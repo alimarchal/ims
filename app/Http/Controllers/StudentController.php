@@ -1,0 +1,353 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreStudentRequest;
+use App\Http\Requests\UpdateStudentRequest;
+use App\Models\AppliedForCertificate;
+use App\Models\FeeSchedule;
+use App\Models\SessionYear;
+use App\Models\Status;
+use App\Models\Student;
+use App\Models\StudentBalance;
+use App\Models\StudentSessionHistory;
+use App\Models\StudentStatusHistory;
+use Auth;
+use Carbon\Carbon;
+use DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
+
+class StudentController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+
+    public function print(Student $student)
+    {
+        // Fetching IDs of applied certificates
+        $student_applied_for_ids = $student->applied_for_certificates()->pluck('certificate_category_id')->toArray();
+
+        // Eager load the sessionYear relationship if not already loaded.
+        // This assumes you have a 'sessionYear' relationship defined in your Student model.
+        if (!$student->relationLoaded('sessionYear')) {
+            $student->load('sessionYear.session');
+        }
+
+        $sessionYear = null;
+        if ($student->sessionYear && $student->sessionYear->session) {
+            $startYear = Carbon::parse($student->sessionYear->session->start_year)->year;
+            $endYear = Carbon::parse($student->sessionYear->session->end_year)->year;
+            $sessionYear = "{$startYear}-{$endYear}";
+        }
+
+
+        $dateOfBirth = $student->dob; // Example date of birth
+        $age = $this->calculateAgeInYearsMonthsDays($dateOfBirth);
+
+        // Assuming you want to pass the 'sessionYear' to the view as well.
+        return view('students.print', compact('student', 'sessionYear','age','student_applied_for_ids'));
+    }
+
+
+    public function calculateAgeInYearsMonthsDays($dateOfBirth)
+    {
+        $dob = Carbon::parse($dateOfBirth);
+        $now = Carbon::now();
+        $years = $now->diffInYears($dob);
+        $months = $now->copy()->subYears($years)->diffInMonths($dob);
+        $days = $now->copy()->subYears($years)->subMonths($months)->diffInDays($dob);
+
+//        return "{$years} years, {$months} months, {$days} days";
+        return "{$years} years";
+    }
+
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        return view('students.create');
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(StoreStudentRequest $request)
+    {
+        DB::beginTransaction();
+        try {
+            $user = Auth::user();
+            $currentDate = Carbon::now();
+            $startOfYear = Carbon::create($currentDate->year, 7, 1, 0, 0, 0); // July 1st of the current year
+            $endOfYear = Carbon::create($currentDate->year + 1, 6, 30, 23, 59, 59); // June 30th of the next year
+
+            // Adjust the year based on whether the current date is before July 1
+            if ($currentDate->lt($startOfYear)) {
+                $startOfYear->subYear();
+                $endOfYear->subYear();
+            }
+
+            $sessionYears = SessionYear::where('status', 1)->get();
+            $currentSessionYearId = null;
+            foreach ($sessionYears as $sessionYear) {
+                $sessionStart = Carbon::parse($sessionYear->start_year);
+                $sessionEnd = Carbon::parse($sessionYear->end_year);
+                if ($sessionStart->gte($startOfYear) && $sessionEnd->lte($endOfYear)) {
+                    $currentSessionYearId = $sessionYear->id;
+                    break;
+                }
+            }
+
+            $request->merge(['session_year_id' => $currentSessionYearId, 'user_id' => $user->id]);
+
+            // Corrected file storage logic for each file type
+            if ($request->hasFile('profile_pic')) {
+                $profilePic = $request->file('profile_pic')->store('students_profile_pictures', 'public');
+                $request->merge(['profile_picture' => $profilePic]);
+            }
+
+
+            if ($request->hasFile('cnic_front')) {
+                $cnicFrontPic = $request->file('cnic_front')->store('cnic_front_pictures', 'public');
+                $request->merge(['cnic_front_picture' => $cnicFrontPic]);
+            }
+
+            if ($request->hasFile('cnic_back')) {
+                $cnicBackPic = $request->file('cnic_back')->store('cnic_back_pictures', 'public');
+                $request->merge(['cnic_back_picture' => $cnicBackPic]);
+            }
+
+            // Create a new student record
+            $admission = Student::create($request->all());
+
+            foreach ($request->applied_for as $cat_id) {
+                AppliedForCertificate::create([
+                    'user_id' => $user->id,
+                    'student_id' => $admission->id,
+                    'certificate_category_id' => $cat_id,
+                    'created_by_id' => $user->id,
+                ]);
+            }
+
+            StudentSessionHistory::create([
+                'user_id' => $user->id,
+                'student_id' => $admission->id,
+                'session_year_id' => $currentSessionYearId,
+                'created_by_id' => $user->id,
+            ]);
+
+            $status = Status::find(1);
+
+            $student_status_history = StudentStatusHistory::create([
+                'user_id' => $user->id,
+                'student_id' => $admission->id,
+                'session_year_id' => $currentSessionYearId,
+                'status_id' => $status->id,
+                'created_by_id' => $user->id,
+            ]);
+
+            DB::commit();
+            session()->flash('success', 'Student record created successfully.');
+            return to_route('admission.course-marks', $admission->id);
+        } catch (\Exception $e) {
+            DB::rollback();
+            // Handle error
+            session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            return back()->withInput();
+        }
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(Student $student)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Student $student)
+    {
+        // Fetching IDs of applied certificates
+        $student_applied_for_ids = $student->applied_for_certificates()->pluck('certificate_category_id')->toArray();
+
+        // Pass these IDs, along with other necessary data, to the view
+        return view('students.edit', compact('student', 'student_applied_for_ids'));
+    }
+
+    public function generateSchedule(Student $student)
+    {
+        return view('students.schedule', compact('student'));
+    }
+
+
+    public function submitSchedule(Student $student)
+    {
+        // Check for an empty schedule upfront to reduce nesting and improve readability
+        if ($student->schedules->isEmpty()) {
+            session()->flash('error', 'You cannot submit empty schedule.');
+            return to_route('admission.generate-schedule', $student->id);
+        }
+
+
+        $total_fee_amount = $num = -1 * abs($student->schedules->sum('fee_amount'));
+
+        DB::beginTransaction();
+        try {
+            // Use the Eloquent collection's each method to iterate over schedules
+            // and create FeeSchedules without converting to an array first
+            $student->schedules->each(function ($schedule) {
+                FeeSchedule::create($schedule->only([
+                    'user_id',
+                    'session_year_id',
+                    'branch_id',
+                    'student_id',
+                    'institute_class_id',
+                    'institute_class_time_id',
+                    'course_id',
+                    'issue_date',
+                    'class_joining_date',
+                    'due_date',
+                    'fine_discount_category_id',
+                    'is_discounted',
+                    'discount_type',
+                    'discounted_number',
+                    'fee_amount',
+                    'fee_amount_after_due_date',
+                    'status',
+                    'generated_user_id',
+                    'teacher_id',
+                    'status',
+                ]));
+            });
+
+            // Delete the schedules after successfully creating FeeSchedules
+            $student->schedules()->delete();
+
+            //
+            StudentBalance::create([
+                'student_id' => $student->id,
+                'fee_schedule_id' => null,
+                'balance' => $total_fee_amount,
+                'type' => 'CREDIT',
+            ]);
+
+            DB::commit(); // Commit the transaction only if all operations succeed
+
+            // Optionally, add a success message
+            session()->flash('success', 'Schedule submitted successfully.');
+
+            // Redirect to a relevant route upon success
+            return to_route('admission.fee-schedule', $student->id);
+        } catch (\Exception $e) {
+            DB::rollback(); // Rollback the transaction in case of an error
+
+            // Handle error with user feedback
+            session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            return back()->withInput();
+        }
+    }
+
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(StoreStudentRequest $request, Student $student)
+    {
+        DB::beginTransaction();
+        try {
+            $user = Auth::user();
+
+            // Update student's information except for file fields initially
+            $student->update($request->except(['profile_pic', 'cnic_front', 'cnic_back']));
+
+            // Handle profile picture
+            if ($request->hasFile('profile_pic')) {
+                // Delete old profile picture if exists
+                if ($student->profile_picture) {
+                    Storage::disk('public')->delete($student->profile_picture);
+                }
+                $profilePic = $request->file('profile_pic')->store('students_profile_pictures', 'public');
+                $student->profile_picture = $profilePic;
+            }
+
+            // Handle CNIC front picture
+            if ($request->hasFile('cnic_front')) {
+                // Delete old CNIC front picture if exists
+                if ($student->cnic_front_picture) {
+                    Storage::disk('public')->delete($student->cnic_front_picture);
+                }
+                $cnicFrontPic = $request->file('cnic_front')->store('cnic_front_pictures', 'public');
+                $student->cnic_front_picture = $cnicFrontPic;
+            }
+
+            // Handle CNIC back picture
+            if ($request->hasFile('cnic_back')) {
+                // Delete old CNIC back picture if exists
+                if ($student->cnic_back_picture) {
+                    Storage::disk('public')->delete($student->cnic_back_picture);
+                }
+                $cnicBackPic = $request->file('cnic_back')->store('cnic_back_pictures', 'public');
+                $student->cnic_back_picture = $cnicBackPic;
+            }
+
+            $student->save();
+
+            // Update AppliedForCertificate records
+            // First, remove old records
+            $student->applied_for_certificates()->delete();
+
+            // Then, add new ones
+            foreach ($request->applied_for as $cat_id) {
+                AppliedForCertificate::create([
+                    'user_id' => $user->id,
+                    'student_id' => $student->id,
+                    'certificate_category_id' => $cat_id,
+                    'created_by_id' => $user->id,
+                ]);
+            }
+
+
+            StudentSessionHistory::create([
+                'user_id' => $user->id,
+                'student_id' => $student->id,
+                'session_year_id' => $request->session_year_id,
+                'created_by_id' => $user->id,
+            ]);
+
+            $student_status_history = StudentStatusHistory::create([
+                'user_id' => $user->id,
+                'student_id' => $student->id,
+                'session_year_id' => $request->session_year_id,
+                'status_id' => $request->status_id,
+                'created_by_id' => $user->id,
+            ]);
+
+            // Assuming status updating logic is to be implemented here as needed
+            // Example: Update the student status if provided in the request
+            // This is a placeholder and should be adjusted to your application's logic
+
+            DB::commit();
+            session()->flash('success', 'Student record updated successfully.');
+            return to_route('admission.edit', $student->id);
+        } catch (\Exception $e) {
+            DB::rollback();
+            session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            return back()->withInput();
+        }
+    }
+
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(Student $student)
+    {
+        //
+    }
+}
