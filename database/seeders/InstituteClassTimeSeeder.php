@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use Carbon\Carbon;
-use DB;
+use Illuminate\Support\Facades\DB;
 use Faker\Factory as Faker;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -29,7 +29,7 @@ class InstituteClassTimeSeeder extends Seeder
                 'institute_class_id' => 1,
                 'start_time' => $startTime->toDateTimeString(),
                 // End time is 59 minutes and 59 seconds after start time
-                'end_time' => $startTime->copy()->addHours(1)->subSecond()->toDateTimeString(),
+                'end_time' => $startTime->copy()->addHours(1)->toDateTimeString(),
                 'created_by_id' => null, // As requested
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -53,7 +53,7 @@ class InstituteClassTimeSeeder extends Seeder
                 'institute_class_id' => 2,
                 'start_time' => $startTime->toDateTimeString(),
                 // End time is 59 minutes and 59 seconds after start time
-                'end_time' => $startTime->copy()->addHours(1)->subSecond()->toDateTimeString(),
+                'end_time' => $startTime->copy()->addHours(1)->toDateTimeString(),
                 'created_by_id' => null, // As requested
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -78,7 +78,7 @@ class InstituteClassTimeSeeder extends Seeder
                 'institute_class_id' => 3,
                 'start_time' => $startTime->toDateTimeString(),
                 // End time is 59 minutes and 59 seconds after start time
-                'end_time' => $startTime->copy()->addHours(1)->subSecond()->toDateTimeString(),
+                'end_time' => $startTime->copy()->addHours(1)->toDateTimeString(),
                 'created_by_id' => null, // As requested
                 'created_at' => now(),
                 'updated_at' => now(),

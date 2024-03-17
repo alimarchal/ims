@@ -201,7 +201,7 @@
                                 <div>
                                     <x-label for="status_id" value="{{ __('Status') }}" :required="true"/>
                                     <select name="status_id" id="status_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                                        <option value="">Select phone network</option>
+                                        <option value="">Select student status</option>
                                         @foreach(\App\Models\Status::all() as $st)
                                             <option value="{{ $st->id }}" {{ old('status_id', $student->latestStatus->status_id ?? '') == $st->id ? 'selected' : '' }}>{{ $st->name }}</option>
                                         @endforeach
@@ -420,8 +420,46 @@
                         openCameraButton.style.display = 'inline-block'; // Allow the user to start the camera again
                     }, 'image/jpeg');
                 });
+
             </script>
 
+
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    const cnicInput = document.getElementById('cnic');
+                    const mobileInput = document.getElementById('mobile_no');
+                    const guardianContactInput = document.getElementById('guardian_emergency_contact');
+                    const smsAlertInput = document.getElementById('mobile_number_for_sms_alert');
+
+                    const formatCNIC = (value) => {
+                        return value.replace(/\D/g, '')
+                                    .replace(/(\d{5})(\d{7})(\d{1})/, '$1-$2-$3')
+                                    .substr(0, 15); // CNIC format: 00000-0000000-0
+                    };
+
+                    const formatPhoneNumber = (value) => {
+                        return value.replace(/\D/g, '')
+                                    .replace(/(\d{4})(\d{7})/, '$1-$2')
+                                    .substr(0, 12); // Phone format: 0000-0000000
+                    };
+
+                    cnicInput.addEventListener('input', function(e) {
+                        e.target.value = formatCNIC(e.target.value);
+                    });
+
+                    mobileInput.addEventListener('input', function(e) {
+                        e.target.value = formatPhoneNumber(e.target.value);
+                    });
+
+                    guardianContactInput.addEventListener('input', function(e) {
+                        e.target.value = formatPhoneNumber(e.target.value);
+                    });
+
+                    smsAlertInput.addEventListener('input', function(e) {
+                        e.target.value = formatPhoneNumber(e.target.value);
+                    });
+                });
+            </script>
 
         @endpush
 </x-app-layout>

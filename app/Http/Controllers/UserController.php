@@ -14,11 +14,11 @@ use Spatie\QueryBuilder\QueryBuilder;
 class UserController extends Controller
 {
 
-    public function __construct()
-    {
-        $this->middleware('role:Super-Admin');
-//            ->only(['create', 'index', 'store', 'edit', 'update']);
-    }
+//    public function __construct()
+//    {
+//        $this->middleware('role:Super-Admin');
+////            ->only(['create', 'index', 'store', 'edit', 'update']);
+//    }
 
     public function index(Request $request)
     {

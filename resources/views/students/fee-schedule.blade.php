@@ -75,7 +75,14 @@
                                         <tr class="border-b border-gray-200 hover:bg-yellow-100">
 
                                             <td class="py-1 px-2 text-center">
-                                                {{ $fee_schedule->branch->id }}-{{ \Carbon\Carbon::parse($fee_schedule->institute_class_time->start_time)->format('H') . ':' . \Carbon\Carbon::parse($fee_schedule->institute_class_time->end_time)->format('ia') }}
+
+                                                @if(in_array($fee_schedule->course_id, [1, 14, 15]))
+                                                    {{-- Your code here to execute if the condition is true --}}
+                                                @else
+                                                    {{ $fee_schedule->branch->id }}/{{ \Carbon\Carbon::parse($fee_schedule->institute_class_time->start_time)->format('H') . '-' . \Carbon\Carbon::parse($fee_schedule->institute_class_time->end_time)->format('Ha') }}
+                                                @endif
+
+
                                                 {{--                                                {{ \Carbon\Carbon::parse($fee_schedule->session_year->start_year)->format('Y') . '-' . \Carbon\Carbon::parse($fee_schedule->session_year->end_year)->format('Y')  }}--}}
                                             </td>
 
@@ -156,30 +163,85 @@
                                                             <div class="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75"></div>
 
                                                             <!-- Modal content -->
-                                                            <div class="receipt-modal-content inline-block overflow-hidden text-left align-bottom transition-all transform bg-white rounded-lg shadow-xl sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                                                            <div class="receipt-modal-content inline-block overflow-hidden print:shadow-none text-left align-bottom transition-all transform bg-white rounded-lg shadow-xl sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+
                                                                 <div class="px-4 pt-5 pb-4 bg-white sm:p-6 sm:pb-4">
+                                                                    <h3 class="text-sm font-extrabold leading-6 text-black text-center" style="border: 2px dashed black!important;">
+
+
+{{--                                                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 mx-auto">--}}
+{{--                                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" />--}}
+{{--                                                                        </svg>--}}
+
+                                                                        {{ $student->branch->name }}
+
+                                                                        {{ $student->branch->address }}, {{ $student->branch->city }}, {{ $student->branch->country }}<br>
+                                                                        Telephone Office: {{ $student->branch->telephone }}
+                                                                    </h3>
+{{--                                                                    <span class="uppercase text-center"> Challan / Receipt #: {{ $fee_schedule->id }}</span>--}}
+                                                                        <h3 class="text-sm font-extrabold leading-6 text-black text-center">
+                                                                            <span class="uppercase text-center"> Challan / Receipt #: {{ $fee_schedule->id }}</span>
+                                                                        </h3>
+
+                                                                        <h3 class="text-sm font-extrabold leading-6 text-black text-center">
+                                                                            <span class="uppercase text-center"> Issue Date #: {{ \Carbon\Carbon::parse($fee_schedule->issue_date)->format('d-M-Y H:i:s') }}</span>
+                                                                        </h3>
+                                                                    <hr style="border: 1px solid black!important;">
+                                                                        <p class="mt-2 text-lg text-black">
+                                                                            Student Name: <strong>{{ $student->gender == 'Male' ? 'Mr.' : 'Ms.' }} {{ $student->firstname . ' ' . $student->lastname }}</strong><br>
+                                                                            Course: <strong>{{ $fee_schedule->course->name }}</strong><br>
+                                                                            Fee Amount: <strong>Rs.{{ number_format($fee_schedule->fee_amount, 2) }}</strong><br>
+                                                                            Due Date: <strong>{{ \Carbon\Carbon::parse($fee_schedule->due_date)->format('d-m-Y') }}</strong><br>
+                                                                            Fee After Due Date: <strong>Rs.{{ number_format($fee_schedule->fee_amount_after_due_date, 2) }}</strong><br>
+                                                                        </p>
+
+                                                                    <h3 class="text-lg mt-1 font-extrabold leading-6 text-black text-center" style="border: 1px solid black!important;">
+                                                                        Payment Status: {{ $fee_schedule->status }}
+
+                                                                    </h3>
+
+
+                                                                    @if($fee_schedule->status == "Paid")
+                                                                        <p class="text-lg font-extrabold leading-6 text-black text-left p-2" style="border: 1px dashed black!important;">
+                                                                            <span class="text-left"> Payment Date: {{ \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d-M-Y H:i:s') }}</span><br>
+                                                                            <span class="text-left"> Amount: Rs.{{ number_format($fee_schedule->payment_amount,2) }}</span><br>
+                                                                            <span class="text-left capitalize"> In Words: {{ Number::spell($fee_schedule->payment_amount) }} only</span><br>
+                                                                            <span class="text-left capitalize"> Fee Received By: {{ \App\Models\User::find($fee_schedule->fee_collected_by_id)->name }}</span><br>
+{{--                                                                            <span class="text-left capitalize"> <img src="{{ url('icons-images/paidstamp.png') }}" class="w-32" alt=""></span>--}}
+                                                                        </p>
+
+                                                                        <p class="text-sm font-extrabold leading-6 text-black text-center p-2">
+                                                                            This is computer generated receipt and does not need signature or stamp.
+                                                                        </p>
+                                                                    <p style="margin-left: 37%; margin-top: 5px;">
+                                                                        @php $qrcode_data = "Payment Date: " . \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d-M-Y H:i:s') . "\n" . "Amount: Rs." . number_format($fee_schedule->payment_amount,2) . "\nReceipt No: " . $fee_schedule->id ; @endphp
+                                                                            {!! DNS2D::getBarcodeSVG($qrcode_data, 'QRCODE',3,3) !!}
+                                                                        @endif
+                                                                    </p>
+{{--                                                                    <h3 class="text-lg font-extrabold leading-6 text-black text-center" style="border: 2px solid black!important;">--}}
+{{--                                                                        Status: {{ $fee_schedule->status }}--}}
+{{--                                                                    </h3>--}}
+
+
                                                                     <div class="sm:flex sm:items-start">
-                                                                        <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                                                                            <h3 class="text-lg font-medium leading-6 text-gray-900">
-                                                                                Receipt for Payment
-                                                                            </h3>
-                                                                            <div class="mt-2">
-                                                                                <p class="text-sm text-gray-500">
-                                                                                    Receipt #{{ $fee_schedule->id }}<br>
-                                                                                    Date: {{ \Carbon\Carbon::parse($fee_schedule->payment_date ?? now())->format('d-M-Y') }}
-                                                                                </p>
-                                                                                <p class="mt-4 text-sm text-gray-500">
-                                                                                    Student Name: <strong>{{ $student->name }}</strong><br>
-                                                                                    Course: <strong>{{ $fee_schedule->course->name }}</strong><br>
-                                                                                    Payment Amount: <strong>${{ number_format($fee_schedule->payment_amount, 2) }}</strong><br>
-                                                                                    Payment Method: <strong>Placeholder</strong><br>
+                                                                        <div class="mt-0 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                                                                            <p class="mt-0 text-lg text-black">
+{{--                                                                                Student Name: <strong>{{ $student->gender == 'Male' ? 'Mr.' : 'Ms.' }} {{ $student->firstname . ' ' . $student->lastname }}</strong><br>--}}
+{{--                                                                                Course: <strong>{{ $fee_schedule->course->name }}</strong><br>--}}
+{{--                                                                                Fee Amount: <strong>Rs.{{ number_format($fee_schedule->fee_amount, 2) }}</strong><br>--}}
+{{--                                                                                Due Date: <strong>{{ \Carbon\Carbon::parse($fee_schedule->due_date)->format('d-m-Y') }}</strong><br>--}}
+{{--                                                                                Fee After Due Date: <strong>Rs.{{ number_format($fee_schedule->fee_amount_after_due_date, 2) }}</strong><br>--}}
+                                                                            </p>
+                                                                            <div class="mt-1">
+                                                                                <p class="mt-1 text-lg text-black">
+
                                                                                 </p>
                                                                                 <!-- Additional details -->
                                                                             </div>
                                                                         </div>
                                                                     </div>
                                                                 </div>
-                                                                <div class="px-4 py-3 bg-gray-50 sm:px-6 sm:flex sm:flex-row-reverse">
+                                                                <div class="px-4 py-3 bg-gray-50 sm:px-6 sm:flex sm:flex-row-reverse print:hidden">
                                                                     <button onclick="window.print();" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-500 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm">
                                                                         Print
                                                                     </button>

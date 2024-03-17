@@ -9,7 +9,7 @@ class PermissionController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('role:Super-Admin');
+//        $this->middleware('role:Super-Admin');
 //        $this->middleware('role:Super-Admin')->only(['create', 'index', 'store', 'edit', 'update']);
     }
 

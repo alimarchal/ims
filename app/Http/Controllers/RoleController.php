@@ -6,14 +6,19 @@ use Illuminate\Http\Request;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
+use Illuminate\Foundation\Configuration\Middleware;
+
+use function Pest\Laravel\withMiddleware;
+
 
 class RoleController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('role:Super-Admin');
-    }
+//        $this->middleware('role:Super-Admin');
+//        $this->middleware(['role_or_permission:manager|edit articles']);
 
+    }
     /**
      * Display a listing of the resource.
      */

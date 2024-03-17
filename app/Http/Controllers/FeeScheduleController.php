@@ -9,11 +9,13 @@ use App\Models\Student;
 use App\Models\StudentBalance;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Number;
 
 class FeeScheduleController extends Controller
 {
     public function feeSchedule(Student $student)
     {
+
         return view('students.fee-schedule', compact('student'));
     }
 
@@ -24,7 +26,7 @@ class FeeScheduleController extends Controller
             $request->merge(['payment_scanned_path' => $cnicFrontPic]);
         }
         $payment_amount = $request->payment_amount;
-        $payment_date = $request->date;
+        $payment_date = now();
         $day_pass_overdue = 0;
         $issue_date = $feeSchedule->issue_date;
         $due_date = $feeSchedule->due_date;

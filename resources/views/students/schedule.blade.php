@@ -281,59 +281,115 @@
         </script>
 
         <script type="text/javascript">
-            $(document).ready(function() {
-            $('#institute_class_id').change(function() {
-                var instituteClassId = $(this).val();
+{{--            $(document).ready(function() {--}}
+{{--            $('#institute_class_id').change(function() {--}}
+{{--                var instituteClassId = $(this).val();--}}
 
-                // Clear the institute_class_time_id select and initialize with the default option
-                $('#institute_class_time_id').empty().append('<option value="">Select Class Time</option>');
+{{--                // Clear the institute_class_time_id select and initialize with the default option--}}
+{{--                $('#institute_class_time_id').empty().append('<option value="">Select Class Time</option>');--}}
 
-                if (instituteClassId) {
-                    // Make an AJAX request
-                    $.ajax({
-                        url: '/institute-class-time/' + instituteClassId, // Adjust the URL as needed
-                        type: 'GET',
-                        dataType: 'json',
-                        success: function(data) {
-                       //console.log("AJAX success, data received:", data); // Log the received data
+{{--                if (instituteClassId) {--}}
+{{--                    // Make an AJAX request--}}
+{{--                    $.ajax({--}}
+{{--                        url: '/institute-class-time/' + instituteClassId, // Adjust the URL as needed--}}
+{{--                        type: 'GET',--}}
+{{--                        dataType: 'json',--}}
+{{--                        success: function(data) {--}}
+{{--                       //console.log("AJAX success, data received:", data); // Log the received data--}}
 
-                       $('#institute_class_time_id').empty().append('<option value="">Select Class Time</option>');
-                       if (data && data.length > 0) {
-                           $.each(data, function() {
-                             // Extract hours and minutes
-                           var startHour = parseInt(this.start_time.substring(11, 13));
-                           var startMinute = this.start_time.substring(14, 16);
-                           var endHour = parseInt(this.end_time.substring(11, 13));
-                           var endMinute = this.end_time.substring(14, 16);
+{{--                       $('#institute_class_time_id').empty().append('<option value="">Select Class Time</option>');--}}
+{{--                       if (data && data.length > 0) {--}}
+{{--                           $.each(data, function() {--}}
+{{--                             // Extract hours and minutes--}}
+{{--                           var startHour = parseInt(this.start_time.substring(11, 13));--}}
+{{--                           var startMinute = this.start_time.substring(14, 16);--}}
+{{--                           var endHour = parseInt(this.end_time.substring(11, 13));--}}
+{{--                           var endMinute = this.end_time.substring(14, 16);--}}
 
-                           // Convert to 12-hour format and determine AM/PM
-                           var startAmPm = startHour >= 12 ? 'PM' : 'AM';
-                           var endAmPm = endHour >= 12 ? 'PM' : 'AM';
-                           startHour = startHour % 12;
-                           startHour = startHour ? startHour : 12; // Convert hour '0' to '12'
-                           endHour = endHour % 12;
-                           endHour = endHour ? endHour : 12; // Convert hour '0' to '12'
+{{--                           // Convert to 12-hour format and determine AM/PM--}}
+{{--                           var startAmPm = startHour >= 12 ? 'PM' : 'AM';--}}
+{{--                           var endAmPm = endHour >= 12 ? 'PM' : 'AM';--}}
+{{--                           startHour = startHour % 12;--}}
+{{--                           startHour = startHour ? startHour : 12; // Convert hour '0' to '12'--}}
+{{--                           endHour = endHour % 12;--}}
+{{--                           endHour = endHour ? endHour : 12; // Convert hour '0' to '12'--}}
 
-                           var startTime = (startHour < 10 ? '0' : '') + startHour + ':' + startMinute + startAmPm.toLowerCase();
-                           var endTime = (endHour < 10 ? '0' : '') + endHour + ':' + endMinute + endAmPm.toLowerCase();
+{{--                           var startTime = (startHour < 10 ? '0' : '') + startHour + ':' + startMinute + startAmPm.toLowerCase();--}}
+{{--                           var endTime = (endHour < 10 ? '0' : '') + endHour + ':' + endMinute + endAmPm.toLowerCase();--}}
 
-                           // Append each class time as an option
-                           $('#institute_class_time_id').append('<option value="' + this.id + '">' + startTime + ' to ' + endTime + '</option>');
-                       });
-                       } else {
-                           console.log("No class times available"); // Log if no data is available
-                       }
+{{--                           // Append each class time as an option--}}
+{{--                           $('#institute_class_time_id').append('<option value="' + this.id + '">' + startTime + ' to ' + endTime + '</option>');--}}
+{{--                       });--}}
+{{--                       } else {--}}
+{{--                           console.log("No class times available"); // Log if no data is available--}}
+{{--                       }--}}
 
-                        $('#institute_class_time_id').select2();
-                   },
+{{--                        $('#institute_class_time_id').select2();--}}
+{{--                   },--}}
 
-                        error: function() {
-                            console.log('Error fetching class times');
-                        }
-                    });
+{{--                        error: function() {--}}
+{{--                            console.log('Error fetching class times');--}}
+{{--                        }--}}
+{{--                    });--}}
+{{--                }--}}
+{{--            });--}}
+{{--        });--}}
+
+
+    $(document).ready(function() {
+    $('#institute_class_id').change(function() {
+        var instituteClassId = $(this).val();
+
+        $('#institute_class_time_id').empty().append('<option value="">Select Class Time</option>');
+
+        if (instituteClassId) {
+            $.ajax({
+                url: '/institute-class-time/' + instituteClassId,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    $('#institute_class_time_id').empty().append('<option value="">Select Class Time</option>');
+                    if (data && data.length > 0) {
+                        $.each(data, function() {
+                            var startHour = parseInt(this.start_time.substring(11, 13));
+                            var startMinute = this.start_time.substring(14, 16);
+                            var endHour = parseInt(this.end_time.substring(11, 13));
+                            var endMinute = this.end_time.substring(14, 16);
+
+                            // Check if the end minute is "59" and adjust the end time accordingly
+                            if (endMinute === "59") {
+                                endMinute = "00"; // Reset minutes to "00"
+                                endHour += 1; // Increment the hour by 1
+                            }
+
+                            // Convert to 12-hour format and determine AM/PM
+                            var startAmPm = startHour >= 12 ? 'PM' : 'AM';
+                            var endAmPm = endHour >= 12 ? 'PM' : 'AM';
+                            startHour = startHour % 12;
+                            startHour = startHour ? startHour : 12; // Convert hour '0' to '12'
+                            endHour = endHour % 12;
+                            endHour = endHour ? endHour : 12; // Convert hour '0' to '12'
+
+                            var startTime = (startHour < 10 ? '0' : '') + startHour + ':' + startMinute + startAmPm.toLowerCase();
+                            var endTime = (endHour < 10 ? '0' : '') + endHour + ':' + endMinute + endAmPm.toLowerCase();
+
+                            $('#institute_class_time_id').append('<option value="' + this.id + '">' + startTime + ' to ' + endTime + '</option>');
+                        });
+                    } else {
+                        console.log("No class times available");
+                    }
+
+                    $('#institute_class_time_id').select2();
+                },
+
+                error: function() {
+                    console.log('Error fetching class times');
                 }
             });
-        });
+        }
+    });
+});
+
 
         </script>
 

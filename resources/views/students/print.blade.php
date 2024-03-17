@@ -1,15 +1,6 @@
 <x-app-layout>
 
     @push('header')
-        <script src="https://cdn.tiny.cloud/1/izbyerk8x92uls8z2ulnezm5uaudhf41lw0lebop5ba724o5/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
-        <script>
-            tinymce.init({
-              selector: 'textarea',
-              plugins: 'anchor autolink charmap codesample emoticons image link lists media searchreplace table visualblocks wordcount',
-              toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | link image media table | align lineheight | numlist bullist indent outdent | emoticons charmap | removeformat',
-            });
-        </script>
-
 
         <style>
             table, td, th {
@@ -98,7 +89,6 @@
                     <path stroke-linecap="round" stroke-linejoin="round"
                           d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/>
                 </svg>
-
             </a>
         </div>
     </x-slot>
@@ -130,7 +120,11 @@
                                 <td style="width: 20%; text-align: center;">
 
                                     <div style="float: right; margin-right: 10%;">
-                                        @php $test_report_data = "jadfjklaslkfjkl asdlkfjklasdjfa dfjasfjklajkls dfa aksfj as ldk faksjfkla aslkjdfa sdajfdajskldf jaksd" . 33; @endphp
+                                        @php
+                                            $test_report_data = 'Branch Code: ' . $student->branch->branch_custom_code . "\n" .
+                                                                $student->branch->short_name . "/" . $student->id . '/' . $sessionYear . "\n" .
+                                                                $student->firstname . ' ' . $student->lastname . "\n" . $student->guardian_is . ' ' . $student->guardian_name . "\n" . "Software Developed By: SeeChange Innovative". "\n" . "03008169924";
+                                        @endphp
                                         {!! DNS2D::getBarcodeSVG($test_report_data, 'QRCODE',3,3) !!}
                                     </div>
                                 </td>
@@ -148,7 +142,7 @@
                                     </p>
 
                                     <p class="text-left font-bold px-2 ">
-                                        <span class="uppercase">Gender / Age: {{ $student->gender }}</span> - {{ \Carbon\Carbon::parse($student->dob)->format('d-M-Y')  }} ({{ $age }})
+                                        <span class="uppercase">Gender / Age: {{ $student->gender }}</span> - {{ \Carbon\Carbon::parse($student->dob)->format('d-M-Y')  }} ({{ \Carbon\Carbon::parse($student->dob)->diff(\Carbon\Carbon::now())->format('%yy') }})
                                     </p>
 
 
@@ -288,8 +282,6 @@
                                 </td>
 
 
-
-
                                 <td style="font-weight: bold;">
                                     <span class="uppercase underline">computer knowledge?</span>
                                     <span>
@@ -313,9 +305,7 @@
                         </table>
 
 
-
-
-                        <table class="hidden print:table mt-28">
+                        <table class="hidden print:table mt-16">
                             <tr>
                                 <td style="font-weight: bold;" class="px-2 print:px-2 print:font-bold">
                                     Admission Date: {{ $student->created_at }}
@@ -333,10 +323,6 @@
                         </div>
 
 
-
-
-
-
                         @if($student->fee_schedules->isNotEmpty())
                             <!-- This div will start on a new page when printing -->
                             <div class="break-before-page mb-2">
@@ -346,23 +332,23 @@
                                 </div>
                             </div>
                             <div class="relative overflow-x-auto">
-                                <table class="table-auto w-full border-collapse border border-black" style="font-size: 10px!important;">
-                                    <thead border-black>
-                                    <tr class="bg-gray-200 text-black  text-sm font-bold">
+                                <table class="table-auto w-full border-collapse border border-black">
+                                    <thead class="border-black">
+                                    <tr class="bg-gray-200 text-black  text-sm font-bold" style="font-size: 12px!important;">
                                         <th class="border-black border py-1 px-2 text-center">Time</th>
                                         <th class="border-black border py-1 px-2 text-center">Course</th>
                                         <th class="border-black border py-1 px-2 text-center">Fee Date</th>
                                         <th class="border-black border py-1 px-2 text-center">Amount</th>
-                                        <th class="border-black border py-1 px-2 text-center">Due Date</th>
-                                        <th class="border-black border py-1 px-2 text-center">Late Fee</th>
-{{--                                        <th class="border-black border py-1 px-2 text-center">Paid Amount</th>--}}
-{{--                                        <th class="border-black border py-1 px-2 text-center">Date</th>--}}
-{{--                                        <th class="border-black border py-1 px-2 text-center">Status</th>--}}
+                                        <th class="border-black border py-1 px-2 text-center">Due</th>
+                                        <th class="border-black border py-1 px-2 text-center">Late fine</th>
+                                        <th class="border-black border py-1 px-2 text-center">Paid</th>
+                                        <th class="border-black border py-1 px-2 text-center">Date</th>
+                                        <th class="border-black border py-1 px-2 text-center">Status</th>
                                     </tr>
                                     </thead>
                                     <tbody class="text-black text-sm font-bold">
                                     @foreach ($student->fee_schedules as $fee_schedule)
-                                        <tr class="border-b border-black border-gray-200 hover:bg-yellow-100">
+                                        <tr class="border-b border-black border-gray-200 hover:bg-yellow-100" style="font-size: 12px!important;">
 
                                             <td class="border-black border py-1 px-1 text-center">
                                                 @if($fee_schedule->course->name == "Registration Fee")
@@ -375,11 +361,9 @@
                                                 {{ $fee_schedule->course->name }}
                                             </td>
 
-
                                             <td class="border-black border py-1 px-1 text-center">
-                                                {{ \Carbon\Carbon::parse($fee_schedule->issue_date)->format('d-m-y') }}
+                                                {{ \Carbon\Carbon::parse($fee_schedule->issue_date)->format('d/m/y') }}
                                             </td>
-
 
                                             <td class="border-black border py-1 px-1 text-center">
 
@@ -387,15 +371,20 @@
                                                     <span class="text-red-600 font-extrabold">{{ number_format($fee_schedule->fee_amount,2) }}<sup>*<br>@if($fee_schedule->discount_type == "FLAT")
                                                                 F-{{ $fee_schedule->discounted_number }} <br><span class="line-through">{{ \App\Models\Course::find($fee_schedule->course_id)->amount }}</span>
                                                             @elseif($fee_schedule->discount_type == "PERCENTAGE")
-                                                                {{ $fee_schedule->discounted_number }}%  <br><span class="line-through">{{ \App\Models\Course::find($fee_schedule->course_id)->amount }}
-                                                            @endif</sup></span>
+                                                                <span class="print:hidden">
+                                                                    {{ $fee_schedule->discounted_number }}%  <br><span class="line-through">{{ \App\Models\Course::find($fee_schedule->course_id)->amount }}
+                                                                </span>
+
+                                                            @endif
+                                                        </sup>
+                                                    </span>
                                                 @else
                                                     {{ number_format($fee_schedule->fee_amount,2) }}
                                                 @endif
                                             </td>
 
                                             <td class="border-black border py-1 px-1 text-center">
-                                                {{ \Carbon\Carbon::parse($fee_schedule->due_date)->format('d-m-y') }}
+                                                {{ \Carbon\Carbon::parse($fee_schedule->due_date)->format('d/m/y') }}
                                             </td>
 
 
@@ -404,23 +393,23 @@
                                             </td>
 
 
-{{--                                            <td class="border-black border py-1 px-1 text-center">--}}
-{{--                                                {{ number_format($fee_schedule->payment_amount,2) }}--}}
-{{--                                            </td>--}}
+                                            <td class="border-black border py-1 px-1 text-center">
+                                                {{ number_format($fee_schedule->payment_amount,2) }}
+                                            </td>
 
 
-{{--                                            <td class="border-black border py-1 px-1 text-center">--}}
-{{--                                                @if(!empty($fee_schedule->payment_date))--}}
-{{--                                                    {{ \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d-M-Y') }}--}}
-{{--                                                @else--}}
-{{--                                                    N/A--}}
-{{--                                                @endif--}}
-{{--                                            </td>--}}
+                                            <td class="border-black border py-1 px-1 text-center">
+                                                @if(!empty($fee_schedule->payment_date))
+                                                    {{ \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d/m/y') }}
+                                                @else
+                                                    N/A
+                                                @endif
+                                            </td>
 
 
-{{--                                            <td class="border-black border py-1 px-1 text-center @if($fee_schedule->status == "Un-Paid") bg-red-300 @elseif($fee_schedule->status == "Canceled") bg-yellow-400 @else bg-green-400 @endif">--}}
-{{--                                                {{ $fee_schedule->status }}--}}
-{{--                                            </td>--}}
+                                            <td class="border-black border py-1 px-1 text-center @if($fee_schedule->status == "Un-Paid") bg-red-300 @elseif($fee_schedule->status == "Canceled") bg-yellow-400 @else bg-green-400 @endif">
+                                                {{ $fee_schedule->status }}
+                                            </td>
 
                                         </tr>
                                     @endforeach
@@ -428,11 +417,12 @@
                                     </tbody>
 
                                     <tfoot>
-                                    <tr  class="text-black text-sm font-bold">
+                                    <tr class="text-black text-sm font-bold">
                                         <th scope="row" class="border-black border py-1 px-1 text-right" colspan="3">Total</th>
                                         <td class="border-black border py-1 px-1 text-center">{{ number_format($student->fee_schedules->sum('fee_amount'),2) }}</td>
-                                        <th scope="row" class="border-black border py-1 px-1 text-center">After Due</th>
-                                        <td class="border-black border py-1 px-1 text-center">{{ number_format($student->fee_schedules->sum('fee_amount_after_due_date'),2) }}</td>
+                                        <th scope="row" class="border-black border py-1 px-1 text-center"></th>
+                                        <td class="border-black border py-1 px-1 text-center"></td>
+                                        <td class="border-black border py-1 px-1 text-center">{{ number_format($student->fee_schedules->sum('payment_amount'),2) }}</td>
                                     </tr>
                                     </tfoot>
                                 </table>
@@ -442,10 +432,117 @@
 
 
 
+                        @if($student->exam_marks->isNotEmpty())
+
+                            <div class="text-center mt-2  mb-2 text-xl">
+                                <span class="uppercase underline" style="font-weight: bold;">Student Assessment </span>
+                            </div>
+                            <table class="table-auto w-full border-collapse border border-black" style="font-size: 10px!important;">
+                                <thead class="border-black" style="font-size: 12px!important;">
+                                <tr class="bg-gray-200 text-black  text-sm font-bold">
+                                    <th class="border-black border py-1 px-2 text-center">#</th>
+                                    {{--                                    <th class="border-black border py-1 px-2 text-center">CLS Time</th>--}}
+                                    <th class="border-black border py-1 px-2 text-center">Date</th>
+                                    <th class="border-black border py-1 px-2 text-center">Course</th>
+                                    <th class="border-black border py-1 px-2 text-center">Tutor</th>
+                                    <th class="border-black border py-1 px-2 text-center">Examiner</th>
+                                    <th class="border-black border py-1 px-2 text-center">Obtain</th>
+
+                                    <th class="border-black border py-1 px-2 text-center">% Score</th>
+                                </tr>
+                                </thead>
+                                <tbody class="text-black text-sm font-bold">
+                                @foreach ($student->exam_marks as $stmrks)
+
+
+                                    <tr class="border-b border-black border-gray-200 hover:bg-yellow-100" style="font-size: 12px!important;">
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ $loop->iteration }}
+                                        </td>
+                                        <td class="border-black border py-1 px-1 text-centerr">
+                                            {{ \Carbon\Carbon::parse($stmrks->created_at)->format('d-m-y') }}
+                                        </td>
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ $stmrks->fee_schedule->course->name }}
+                                        </td>
+
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ $stmrks->teacher->name }}
+                                        </td>
+
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ $stmrks->test_taken_teacher_name->name }}
+                                        </td>
+
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ round($stmrks->obtain_marks,2) }}
+                                        </td>
+
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ round($stmrks->obtain_marks / 100 * 100,2) }}%
+                                        </td>
+
+                                    </tr>
+                                @endforeach
+                            </table>
+                        @endif
+
+
+
+
+                        @if($student->notes->isNotEmpty())
+
+                            <div class="text-center mt-2 mb-2 text-xl">
+                                <span class="uppercase underline" style="font-weight: bold;">Official Remarks / Notes</span>
+                            </div>
+                            <table class="table-auto w-full border-collapse border border-black" style="font-size: 10px!important;">
+                                <thead class="border-black" style="font-size: 12px!important;">
+                                <tr class="bg-gray-200 text-black  text-sm font-bold">
+                                    <th class="border-black border py-1 px-2 text-center">#</th>
+                                    <th class="border-black border py-1 px-2 text-center">Date</th>
+                                    <th class="border-black border py-1 px-2 text-center">User</th>
+                                    <th class="border-black border py-1 px-2 text-center">Details</th>
+                                </tr>
+                                </thead>
+                                <tbody class="text-black text-sm font-bold">
+                                @foreach ($student->notes as $note)
+
+
+                                    <tr class="border-b border-black border-gray-200 hover:bg-yellow-100" style="font-size: 12px!important;">
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ $loop->iteration }}
+                                        </td>
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {{ \Carbon\Carbon::parse($note->created_at)->format('F jS, Y h:i:sa') }}
+                                        </td>
+
+                                        <td class="border-black border py-1 px-1 text-centerr">
+                                            {{ $note->user->name }}
+                                        </td>
+
+                                        <td class="border-black border py-1 px-1 text-center">
+                                            {!! $note->remarks !!}
+                                        </td>
+
+                                    </tr>
+                                @endforeach
+
+                                <tfoot>
+                                </tfoot>
+                            </table>
+                        @endif
+
 
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
 </x-app-layout>

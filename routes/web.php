@@ -1,17 +1,81 @@
 <?php
 
+use App\Http\Controllers\DownloadInvoiceController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CertificateCategoryController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\FeeScheduleController;
+use App\Http\Controllers\InstituteClassController;
+use App\Http\Controllers\InstituteClassTimeController;
+use App\Http\Controllers\NoteController;
+use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\ScheduleCartController;
+use App\Http\Controllers\SettingController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentMarksController;
+use App\Http\Controllers\UserController;
 
 Route::get('/', function () {
-    return view('welcome');
+//    return view('welcome');
+    return to_route('login');
 });
 
-Route::middleware([
-    'auth:sanctum',
-    config('jetstream.auth_session'),
-    'verified',
-])->group(function () {
+Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',])->group(function () {
     Route::get('/dashboard', function () {
         return view('dashboard');
     })->name('dashboard');
+
+
+    //
+    Route::get('admission/create', [StudentController::class, 'create'])->name('admission.create');
+    Route::post('admission', [StudentController::class, 'store'])->name('admission.store');
+    Route::get('student/{student}/edit', [StudentController::class, 'edit'])->name('admission.edit');
+    Route::get('students', [StudentController::class, 'index'])->name('students.index');
+    Route::get('student/{student}/generate-schedule', [StudentController::class, 'generateSchedule'])->name('admission.generate-schedule');
+    Route::post('student/{student}/submit-schedule', [StudentController::class, 'submitSchedule'])->name('admission.submit-schedule');
+    Route::put('student/{student}', [StudentController::class, 'update'])->name('admission.update');
+
+    // cart
+    Route::post('student/{student}/generate-schedule-cart', [ScheduleCartController::class, 'generateScheduleCart'])->name('admission-student.generate-schedule-cart');
+    Route::delete('student/{student}/schedule-cart/{scheduleCart}/destroy', [ScheduleCartController::class, 'destroy'])->name('schedule-cart.destroy');
+
+    Route::get('student/{student}/fee-schedule', [FeeScheduleController::class, 'feeSchedule'])->name('admission.fee-schedule');
+    Route::delete('student/{student}/fee-schedule/{feeSchedule}/destroy', [FeeScheduleController::class, 'destroy'])->name('admission.fee-destroy');
+    Route::post('student/{student}/pay-fee/{feeSchedule}', [FeeScheduleController::class, 'payFee'])->name('admission.pay-fee');
+
+
+    Route::get('student/{student}/course-marks', [StudentMarksController::class, 'courseMarks'])->name('admission.course-marks');
+    Route::post('student/{student}/course-marks-store', [StudentMarksController::class, 'store'])->name('admission.course-marks-store');
+
+    // Student Marks
+    Route::get('student/{student}/fee-schedule', [FeeScheduleController::class, 'feeSchedule'])->name('admission.fee-schedule');
+
+    Route::get('student/{student}/note', [NoteController::class, 'note'])->name('admission.note');
+    Route::post('student/{student}/note-post', [NoteController::class, 'store'])->name('admission.submit-note');
+
+
+    Route::get('student/{student}/profile-print', [StudentController::class, 'print'])->name('student.profile-print');
+
+
+
+    // get class timing
+    Route::get('institute-class-time/{instituteClassTime}', [InstituteClassTimeController::class, 'getClassTime'])->name('institute-class-time.get-class-time');
+
+    // Setting & Other Routes Inside Settings
+    Route::get('settings', [SettingController::class, 'settings'])->name('settings');
+    Route::resource('instituteClass', InstituteClassController::class);
+    Route::resource('certificateCategory',CertificateCategoryController::class);
+    Route::resource('course',CourseController::class);
+    Route::resource('branch',BranchController::class);
+    // Roles & Permission & User
+    Route::resource('users',UserController::class)->middleware('role:Super-Admin');
+    Route::resource('roles',RoleController::class)->middleware('role:Super-Admin');
+    Route::resource('permissions',PermissionController::class)->middleware('role:Super-Admin');
+
+    Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
+
 });
+
+

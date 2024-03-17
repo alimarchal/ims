@@ -12,17 +12,33 @@ use App\Models\Student;
 use App\Models\StudentBalance;
 use App\Models\StudentSessionHistory;
 use App\Models\StudentStatusHistory;
-use Auth;
 use Carbon\Carbon;
-use DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
+use Spatie\Browsershot\Browsershot;
+use Spatie\LaravelPdf\Facades\Pdf;
+
 
 class StudentController extends Controller
 {
+
     /**
      * Display a listing of the resource.
      */
+
+    public function index()
+    {
+        // 'applied_for_certificates', 'latestStatus', 'sessionYear', 'schedules', 'fee_schedules', 'student_balance', 'exam_marks', 'notes', 'blood_group', 'cfs', 'adt',
+
+        $students = Student::with(
+            'branch','latestStatus','latestStatus.status',
+            'sessionYear.session','applied_for_certificates.certificate',
+            'adt'
+        )->get();
+        return view('students.index', compact('students'));
+    }
 
     public function print(Student $student)
     {
@@ -46,7 +62,6 @@ class StudentController extends Controller
         $dateOfBirth = $student->dob; // Example date of birth
         $age = $this->calculateAgeInYearsMonthsDays($dateOfBirth);
 
-        // Assuming you want to pass the 'sessionYear' to the view as well.
         return view('students.print', compact('student', 'sessionYear','age','student_applied_for_ids'));
     }
 
@@ -151,7 +166,7 @@ class StudentController extends Controller
 
             DB::commit();
             session()->flash('success', 'Student record created successfully.');
-            return to_route('admission.course-marks', $admission->id);
+            return to_route('admission.generate-schedule', $admission->id);
         } catch (\Exception $e) {
             DB::rollback();
             // Handle error

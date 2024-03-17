@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\CertificateCategoryCourse;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -15,9 +16,26 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+//        User::factory()->create([
+//            'name' => 'Test User',
+//            'email' => 'test@example.com',
+//        ]);
+
+        $this->call([
+            PermissionsDemoSeeder::class,
+            SettingSeeder::class,
+            PhoneNetworkSeeder::class,
+            BloodGroupSeeder::class,
+            StatusSeeder::class,
+            BranchSeeder::class,
+            CategorySeeder::class,
+            CertificateCategorySeeder::class,
+            CourseSeeder::class,
+            InstituteClassSeeder::class,
+            SessionYearSeeder::class,
+            FineDiscountCategorySeeder::class,
+            InstituteClassTimeSeeder::class,
+            CertificateCategoryCourseSeeder::class,
         ]);
     }
 }
