@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DownloadInvoiceController;
+use App\Http\Controllers\IssuedCertificateController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CertificateCategoryController;
@@ -57,6 +58,15 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
 
 
     Route::get('student/{student}/profile-print', [StudentController::class, 'print'])->name('student.profile-print');
+    Route::get('student/{student}/issue-certificate', [StudentController::class, 'issue_certificate'])->name('student.issue_certificate');
+    Route::post('student/{student}/make-certificate', [IssuedCertificateController::class, 'make_certificate'])->name('student.make-certificate');
+    Route::get('student/{student}/issued-certificate', [StudentController::class, 'issued_certificate'])->name('student.issued_certificate');
+
+
+    Route::get('student/{student}/certificate-show-3-months-cp', [StudentController::class, 'certificate_show_three_month_cp'])->name('student.certificate-show-3-months-cp');
+    Route::get('student/{student}/certificate-show-six-months-cp-diploma', [StudentController::class, 'six_cp_diploma'])->name('student.six_cp_diploma');
+    Route::get('student/{student}/certificate-show-one-year-cp-diploma', [StudentController::class, 'one_year_cp_diploma'])->name('student.certificate-show-one-year-cp-diploma');
+    Route::get('student/{student}/certificate-show-three-month-english', [StudentController::class, 'three_month_english_certificate'])->name('student.three_month_english_certificate');
 
 
 

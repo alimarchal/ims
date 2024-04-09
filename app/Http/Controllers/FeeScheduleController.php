@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreFeeScheduleRequest;
 use App\Http\Requests\UpdateFeeScheduleRequest;
 use App\Models\FeeSchedule;
+use App\Models\Income;
 use App\Models\Student;
 use App\Models\StudentBalance;
 use Carbon\Carbon;
@@ -54,6 +55,8 @@ class FeeScheduleController extends Controller
 
 
         $feeSchedule->payment_date = $payment_date;
+        $feeSchedule->comments = $request->comments;
+        $feeSchedule->teacher_id = $request->teacher_id;
         $feeSchedule->payment_amount = $request->payment_amount;
         $feeSchedule->day_pass_overdue = $day_pass_overdue;
         $feeSchedule->fee_collected_by_id = \Auth::user()->id;
@@ -68,6 +71,14 @@ class FeeScheduleController extends Controller
             'fee_schedule_id' => $feeSchedule->id,
             'balance' => $request->payment_amount,
             'type' => 'DEBIT',
+        ]);
+
+        Income::create([
+            'branch_id' => $feeSchedule->branch_id,
+            'student_id' => $student->id,
+            'fee_schedule_id' => $feeSchedule->id,
+            'amount' => $request->payment_amount,
+            'type' => 'CREDIT',
         ]);
 
 

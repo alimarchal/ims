@@ -6,8 +6,8 @@ use App\Http\Requests\StoreStudentMarksRequest;
 use App\Http\Requests\UpdateStudentMarksRequest;
 use App\Models\Student;
 use App\Models\StudentMarks;
-use DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StudentMarksController extends Controller
 {
@@ -53,6 +53,12 @@ class StudentMarksController extends Controller
         ], $messages);
 
 
+        // Corrected file storage logic for each file type
+        if ($request->hasFile('attachment')) {
+            $profilePic = $request->file('attachment')->store('students_assessment_attachments', 'public');
+            $request->merge(['attachment_path' => $profilePic]);
+        }
+
         $data = [
             'student_id' => $student->id,
             'user_id' => auth()->id(), // Corrected from auth()->id to auth()->id()
@@ -66,6 +72,7 @@ class StudentMarksController extends Controller
             'assignment' => $request->assignment,
             'attendance' => $request->attendance,
             'others' => $request->others,
+            'attachment_path' => $request->attachment_path,
             'obtain_marks' => ($request->theory + $request->practical + $request->viva + $request->assignment + $request->attendance + $request->others),
             'test_taken_by_id' => auth()->id(), // Corrected from auth()->id to auth()->id()
         ];

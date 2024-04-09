@@ -23,6 +23,7 @@ class StudentMarks extends Model
         'attendance',
         'others',
         'obtain_marks',
+        'attachment_path',
         'test_taken_by_id',
     ];
 

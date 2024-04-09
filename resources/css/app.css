@@ -5,3 +5,11 @@
 [x-cloak] {
     display: none;
 }
+
+.mc-bg-blue {
+    background-color: #0f0161;
+}
+
+.mc-blue {
+    color: #0f0161;
+}

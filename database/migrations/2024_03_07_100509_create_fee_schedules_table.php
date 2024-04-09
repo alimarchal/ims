@@ -41,6 +41,7 @@ return new class extends Migration
             $table->timestamp('payment_date')->nullable();
             $table->decimal('day_pass_overdue', 14, 0)->nullable();
             $table->string('payment_scanned_path')->nullable();
+            $table->text('comments')->nullable();
 
             $table->enum('status', ['Paid', 'Un-Paid', 'Canceled'])->default('Un-Paid');
             $table->softDeletes();

@@ -5,12 +5,7 @@
         </h2>
 
 
-        <div class="flex justify-center items-center float-right">
-            <a href="#"
-               class="inline-flex items-center px-4 py-2 bg-blue-800 dark:bg-blue-200 border border-transparent rounded-md font-semibold text-xs text-white dark:text-blue-800 uppercase tracking-widest hover:bg-blue-700 dark:hover:bg-white focus:bg-blue-700 dark:focus:bg-white active:bg-blue-900 dark:active:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-blue-800 transition ease-in-out duration-150">
-                Back
-            </a>
-        </div>
+        @include('back-navigation')
     </x-slot>
 
     <div class="py-6">
@@ -26,7 +21,7 @@
                             <div class="relative overflow-x-auto">
                                 <table class="w-full table-auto">
                                     <thead>
-                                    <tr class="bg-gray-200 text-black uppercase text-sm leading-normal">
+                                    <tr class="bg-gray-200 text-black uppercase text-sm leading-normal" style="background-color: #0f0161;color: #fff;">
                                         <th class="py-1 px-2 text-center">#</th>
                                         <th class="py-1 px-2 text-center">Date</th>
                                         <th class="py-1 px-2 text-center">Course</th>
@@ -39,6 +34,12 @@
                                         <th class="py-1 px-2 text-center">Obtain</th>
 
                                         <th class="py-1 px-2 text-center">% Score</th>
+                                        <th class="py-1 px-2 text-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
+                                            </svg>
+
+                                        </th>
                                     </tr>
                                     </thead>
                                     <tbody class="text-black text-sm font-bold">
@@ -100,6 +101,18 @@
                                                 {{ round($stmrks->obtain_marks / 100 * 100,2) }}%
                                             </td>
 
+                                            <td class="py-1 px-2 text-left">
+                                                @if(!empty($stmrks->attachment_path))
+                                                    <a href="{{ \Illuminate\Support\Facades\Storage::url($stmrks->attachment_path) }}" download="">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
+                                                        </svg>
+                                                    </a>
+                                                @else
+                                                    N/A
+                                                @endif
+                                            </td>
+
                                         </tr>
                                     @endforeach
 
@@ -131,7 +144,7 @@
 
 
                         <x-validation-errors class="mb-4 mt-4"/>
-                        <form method="POST" action="{{ route('admission.course-marks-store', $student->id) }}" onsubmit="return confirm('Are you sure you want to save this student assessment?');" class="px-6 mb-4 lg:px-8">
+                        <form method="POST" action="{{ route('admission.course-marks-store', $student->id) }}" enctype="multipart/form-data" onsubmit="return confirm('Are you sure you want to save this student assessment?');" class="px-6 mb-4 lg:px-8">
                             @csrf
 
                             <h1 class="text-xl text-center pt-3 font-bold text-red-600">*** Mark Assessment Carefully ***</h1>
@@ -247,6 +260,11 @@
                                     </select>
                                 </div>
 
+
+                                <div>
+                                    <x-label for="attachment" value="Attachment" />
+                                    <x-input id="attachment" name="attachment" class="block mt-1 w-full" type="file"/>
+                                </div>
 
 
 

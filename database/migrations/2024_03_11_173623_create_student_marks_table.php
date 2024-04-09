@@ -27,6 +27,7 @@ return new class extends Migration
             $table->decimal('attendance',10,0)->nullable();
             $table->decimal('others',10,0)->nullable();
             $table->decimal('obtain_marks',10,0)->nullable();
+            $table->string('attachment_path')->nullable();
             $table->unsignedInteger('test_taken_by_id')->nullable();
             $table->timestamps();
         });

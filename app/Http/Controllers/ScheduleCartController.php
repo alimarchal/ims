@@ -207,6 +207,7 @@ class ScheduleCartController extends Controller
                     }
                     elseif ($currentIndex === $totalItems) {
                         $issueDate->addMonth();
+                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
                         // This is the last item
 //                    dd($issueDate);
                     }

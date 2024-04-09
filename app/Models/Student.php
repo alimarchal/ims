@@ -7,9 +7,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Builder;
 
 class Student extends Model
 {
+    protected $with = [
+        'branch',
+        'latestStatus',
+        'latestStatus.status',
+        'sessionYear.session',
+        'adt',
+        'blood_group',
+        'cfs',
+    ];
 
     protected $fillable = [
         'user_id',
@@ -23,6 +33,7 @@ class Student extends Model
         'guardian_name',
         'address',
         'dob',
+        'district',
         'qualification',
         'cnic',
         'email',
@@ -39,6 +50,16 @@ class Student extends Model
         'cnic_back_picture',
         'is_lock',
     ];
+
+    public function scopeAgeBetween(Builder $query, $minAge, $maxAge)
+    {
+        // Assuming your 'dob' field is the date of birth
+        return $query->whereBetween('dob', [
+            now()->subYears($maxAge),
+            now()->subYears($minAge)->endOfDay()
+        ]);
+    }
+
 
     public function applied_for_certificates(): HasMany
     {
@@ -79,6 +100,11 @@ class Student extends Model
     public function notes(): HasMany
     {
         return $this->hasMany(Note::class);
+    }
+
+    public function issued_certificates(): HasMany
+    {
+        return $this->hasMany(IssuedCertificate::class);
     }
 
     public function branch(): BelongsTo

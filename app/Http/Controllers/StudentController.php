@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Models\AppliedForCertificate;
+use App\Models\Course;
 use App\Models\FeeSchedule;
+use App\Models\IssuedCertificate;
 use App\Models\SessionYear;
 use App\Models\Status;
 use App\Models\Student;
@@ -13,13 +15,13 @@ use App\Models\StudentBalance;
 use App\Models\StudentSessionHistory;
 use App\Models\StudentStatusHistory;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
-use Spatie\Browsershot\Browsershot;
-use Spatie\LaravelPdf\Facades\Pdf;
-
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
 
 class StudentController extends Controller
 {
@@ -32,11 +34,73 @@ class StudentController extends Controller
     {
         // 'applied_for_certificates', 'latestStatus', 'sessionYear', 'schedules', 'fee_schedules', 'student_balance', 'exam_marks', 'notes', 'blood_group', 'cfs', 'adt',
 
-        $students = Student::with(
-            'branch','latestStatus','latestStatus.status',
-            'sessionYear.session','applied_for_certificates.certificate',
-            'adt'
-        )->get();
+        $students = QueryBuilder::for(Student::class)
+            ->allowedIncludes([
+                'branch',
+                'latestStatus',
+                'latestStatus.status',
+                'sessionYear.session',
+                'applied_for_certificates.certificate',
+                'adt',
+                'blood_group',
+                'cfs',
+                'schedules',
+                'fee_schedules',
+                'student_balance',
+                'exam_marks',
+                'notes',
+                'issued_certificates',
+            ])
+            ->allowedFilters([
+                AllowedFilter::exact('id'),
+                AllowedFilter::exact('branch_id'),
+                AllowedFilter::exact('blood_group_id'),
+                AllowedFilter::exact('gender'),
+                AllowedFilter::exact('district'),
+                AllowedFilter::scope('age_between', 'ageBetween'),
+                AllowedFilter::exact('cnic'),
+                AllowedFilter::exact('qualification'),
+                AllowedFilter::exact('mobile_no'),
+                AllowedFilter::exact('guardian_emergency_contact'),
+                AllowedFilter::exact('mobile_number_for_sms_alert'),
+                AllowedFilter::exact('certification_required'),
+                AllowedFilter::exact('admission_type'),
+                AllowedFilter::exact('computer_knowledge'),
+                AllowedFilter::exact('phone_network_id'),
+                AllowedFilter::exact('session_year_id'),
+
+                AllowedFilter::scope('age_between', 'ageBetween'),
+                AllowedFilter::exact('admission_date'),
+                AllowedFilter::partial('admission_no'),
+                AllowedFilter::partial('roll_no'),
+                AllowedFilter::partial('firstname'),
+                AllowedFilter::partial('lastname'),
+                AllowedFilter::partial('father_name'),
+                AllowedFilter::partial('email'),
+//                AllowedFilter::exact('bloodGroup.id'),
+                AllowedFilter::exact('latestStatus.status_id'),
+                'section.id',
+                'category.id',
+                'dob', 'religion', 'cast', 'house', 'height', 'weight', 'measure_date', 'fees_discount',
+            ])
+            ->defaultSort('firstname')
+            ->with([
+                'branch',
+                'latestStatus',
+                'latestStatus.status',
+                'sessionYear.session',
+                'applied_for_certificates.certificate',
+                'adt',
+                'blood_group',
+                'cfs',
+                'schedules',
+                'fee_schedules',
+                'student_balance',
+                'exam_marks',
+                'notes',
+                'issued_certificates',
+            ])->get();
+//        dd(request('filter')['latestStatus.status_id']);
         return view('students.index', compact('students'));
     }
 
@@ -62,7 +126,7 @@ class StudentController extends Controller
         $dateOfBirth = $student->dob; // Example date of birth
         $age = $this->calculateAgeInYearsMonthsDays($dateOfBirth);
 
-        return view('students.print', compact('student', 'sessionYear','age','student_applied_for_ids'));
+        return view('students.print', compact('student', 'sessionYear', 'age', 'student_applied_for_ids'));
     }
 
 
@@ -358,11 +422,55 @@ class StudentController extends Controller
     }
 
 
+    public function issue_certificate(Request $request, Student $student)
+    {
+        return view('students.issue-certificate', compact('student'));
+    }
+
+    public function issued_certificate(Request $request, Student $student)
+    {
+        return view('students.issued-certificates', compact('student'));
+    }
+
+
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Student $student)
+    public function certificate_show_three_month_cp(Request $request, Student $student)
     {
-        //
+        $certificate_id = decrypt($request->cid);
+        $certificate = IssuedCertificate::find($certificate_id);
+        $course_id = json_decode($certificate->course_id);
+        $courses = Course::whereIn('id', $course_id)->get();
+        return view('certificates.three_months_computer_applications', compact('student', 'certificate', 'courses'));
     }
+
+    public function six_cp_diploma(Request $request, Student $student)
+    {
+        $certificate_id = decrypt($request->cid);
+        $certificate = IssuedCertificate::find($certificate_id);
+        $course_id = json_decode($certificate->course_id);
+        $courses = Course::whereIn('id', $course_id)->get();
+        return view('certificates.six_month_computer_diploma', compact('student', 'certificate', 'courses'));
+    }
+
+    public function one_year_cp_diploma(Request $request, Student $student)
+    {
+        $certificate_id = decrypt($request->cid);
+        $certificate = IssuedCertificate::find($certificate_id);
+        $course_id = json_decode($certificate->course_id);
+        $courses = Course::whereIn('id', $course_id)->get();
+        return view('certificates.one_year_computer_diploma', compact('student', 'certificate', 'courses'));
+    }
+
+
+    public function three_month_english_certificate(Request $request, Student $student)
+    {
+        $certificate_id = decrypt($request->cid);
+        $certificate = IssuedCertificate::find($certificate_id);
+        $course_id = json_decode($certificate->course_id);
+        $courses = Course::whereIn('id', $course_id)->get();
+        return view('certificates.three_month_english_certificate', compact('student', 'certificate', 'courses'));
+    }
+
 }

@@ -18,7 +18,7 @@
 
 
                     @role('Super-Admin')
-                    <x-nav-link href="{{ route('students.index') }}" :active="request()->routeIs(['students.*'])">
+                    <x-nav-link href="{{ route('students.index') }}" :active="request()->routeIs(['students.*','admission.edit',])">
                         {{ __('Students') }}
                     </x-nav-link>
 

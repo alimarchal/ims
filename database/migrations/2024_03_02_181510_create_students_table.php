@@ -24,6 +24,7 @@ return new class extends Migration
             $table->string('guardian_name')->nullable();
             $table->string('address')->nullable();
             $table->date('dob')->nullable();
+            $table->string('district')->nullable();
             $table->string('qualification')->nullable();
             $table->string('cnic')->nullable();
             $table->string('email')->nullable();

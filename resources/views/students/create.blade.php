@@ -85,6 +85,26 @@
                                     <x-input id="address" class="block mt-1 w-full" type="text" name="address" :value="old('address')" required  />
                                 </div>
 
+
+
+                                <div>
+                                    <x-label for="district" value="{{ __('District') }}" :required="true" />
+                                    <select name="district" id="district" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select a district</option>
+                                        <option value="MUZAFFARABAD" @if(old('district') == "MUZAFFARABAD") selected @endif>MUZAFFARABAD</option>
+                                        <option value="JHELUM VALLEY" @if(old('district') == "JHELUM VALLEY") selected @endif>JHELUM VALLEY</option>
+                                        <option value="NEELUM" @if(old('district') == "NEELUM") selected @endif>NEELUM</option>
+                                        <option value="MIRPUR" @if(old('district') == "MIRPUR") selected @endif>MIRPUR</option>
+                                        <option value="BHIMBER" @if(old('district') == "BHIMBER") selected @endif>BHIMBER</option>
+                                        <option value="KOTLI" @if(old('district') == "KOTLI") selected @endif>KOTLI</option>
+                                        <option value="POONCH" @if(old('district') == "POONCH") selected @endif>POONCH</option>
+                                        <option value="BAGH" @if(old('district') == "BAGH") selected @endif>BAGH</option>
+                                        <option value="HAVELI" @if(old('district') == "HAVELI") selected @endif>HAVELI</option>
+                                        <option value="SUDHNATI" @if(old('district') == "SUDHNATI") selected @endif>SUDHNATI</option>
+                                        <option value="OTHER/PAKISTAN" @if(old('district') == "OTHER/PAKISTAN") selected @endif>OTHER/PAKISTAN</option>
+                                    </select>
+                                </div>
+
                                 <div>
                                     <x-label for="dob" value="{{ __('Date of Birth') }}" :required="true" />
                                     <x-input id="dob" class="block mt-1 w-full" type="date" name="dob" max="{{ date('Y-m-d') }}" :value="old('dob')" required  />
@@ -209,7 +229,7 @@
                                     <label for="profile_pic" class="block text-sm font-medium text-gray-700">Student Photo/Picture</label>
                                     <img id="profilePicturePreview" src="" alt="Profile Picture" class="h-32 w-32 object-cover rounded-lg shadow mb-2" style="display: none;">
                                     <div class="mt-1">
-                                        <button type="button" id="openCameraButton" class="py-2 px-4 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-75">
+                                        <button type="button" id="openCameraButton" class="py-2 px-4 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-75" style="background-color: #0f0161;">
                                             Open Camera
                                         </button>
                                         <button type="button" id="captureButton" class="py-2 px-4 bg-green-500 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-75" style="display:none;">

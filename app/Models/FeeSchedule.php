@@ -29,7 +29,6 @@ class FeeSchedule extends Model
         'discounted_number',
         'fee_amount',
         'fee_amount_after_due_date',
-        'status',
         'generated_user_id',
         'teacher_id',
         'fee_collected_by_id',
@@ -37,6 +36,7 @@ class FeeSchedule extends Model
         'payment_date',
         'payment_scanned_path',
         'day_pass_overdue',
+        'comments',
         'status',
     ];
 

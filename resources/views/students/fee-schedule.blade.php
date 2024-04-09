@@ -35,12 +35,7 @@
         </h2>
 
 
-        <div class="flex justify-center items-center float-right">
-            <a href="#"
-               class="inline-flex items-center px-4 py-2 bg-blue-800 dark:bg-blue-200 border border-transparent rounded-md font-semibold text-xs text-white dark:text-blue-800 uppercase tracking-widest hover:bg-blue-700 dark:hover:bg-white focus:bg-blue-700 dark:focus:bg-white active:bg-blue-900 dark:active:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-blue-800 transition ease-in-out duration-150">
-                Back
-            </a>
-        </div>
+        @include('back-navigation')
     </x-slot>
 
     <div class="py-6">
@@ -56,7 +51,7 @@
                             <div class="relative overflow-x-auto">
                                 <table class="w-full table-auto">
                                     <thead>
-                                    <tr class="bg-gray-200 text-black  text-sm font-bold">
+                                    <tr class="bg-gray-200 text-black  text-sm font-bold" style="background-color: #0f0161;color: #fff;">
                                         <th class="py-1 px-2 text-center">Info</th>
                                         <th class="py-1 px-2 text-center">Course</th>
                                         <th class="py-1 px-2 text-center">Fee Date</th>
@@ -157,6 +152,18 @@
                                                         </svg>
                                                     </a>
 
+                                                    @if($fee_schedule->status == "Paid")
+                                                        @if(!empty($fee_schedule->payment_scanned_path))
+                                                        <a href="{{ \Illuminate\Support\Facades\Storage::url($fee_schedule->payment_scanned_path) }}" download="" class="inline-block mr-1">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
+                                                            </svg>
+                                                        </a>
+                                                        @endif
+                                                    @endif
+
+
+
                                                     <!-- Receipt Modal -->
                                                     <div id="receiptModal-{{ $fee_schedule->id }}" class="fixed inset-0 hidden z-10 overflow-y-auto">
                                                         <div class="flex items-end justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
@@ -175,12 +182,12 @@
 
                                                                         {{ $student->branch->name }}
 
-                                                                        {{ $student->branch->address }}, {{ $student->branch->city }}, {{ $student->branch->country }}<br>
+                                                                        {{ $student->branch->address }}, {{ $student->branch->city }}, {{ $student->branch->country }} - {{ \App\Models\Branch::find($fee_schedule->branch_id)->branch_custom_code }}<br>
                                                                         Telephone Office: {{ $student->branch->telephone }}
                                                                     </h3>
 {{--                                                                    <span class="uppercase text-center"> Challan / Receipt #: {{ $fee_schedule->id }}</span>--}}
                                                                         <h3 class="text-sm font-extrabold leading-6 text-black text-center">
-                                                                            <span class="uppercase text-center"> Challan / Receipt #: {{ $fee_schedule->id }}</span>
+                                                                            <span class="uppercase text-center"> Challan / Receipt #: {{ $fee_schedule->id }}</span><br>
                                                                         </h3>
 
                                                                         <h3 class="text-sm font-extrabold leading-6 text-black text-center">
@@ -207,6 +214,7 @@
                                                                             <span class="text-left"> Amount: Rs.{{ number_format($fee_schedule->payment_amount,2) }}</span><br>
                                                                             <span class="text-left capitalize"> In Words: {{ Number::spell($fee_schedule->payment_amount) }} only</span><br>
                                                                             <span class="text-left capitalize"> Fee Received By: {{ \App\Models\User::find($fee_schedule->fee_collected_by_id)->name }}</span><br>
+                                                                            <span class="text-left capitalize"> Comments: {{ $fee_schedule->comments }}</span><br>
 {{--                                                                            <span class="text-left capitalize"> <img src="{{ url('icons-images/paidstamp.png') }}" class="w-32" alt=""></span>--}}
                                                                         </p>
 
@@ -268,12 +276,30 @@
                                                                             <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
                                                                                 Payment Information
                                                                             </h3>
-                                                                            <div class="mt-2">
-                                                                                <input type="date" required name="date" id="payment-date" class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Payment Date">
+{{--                                                                            <div class="mt-2">--}}
+{{--                                                                                <input type="date" required name="date" id="payment-date" class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Payment Date">--}}
+{{--                                                                            </div>--}}
+
+
+                                                                            <div>
+                                                                                <select name="teacher_id" id="teacher_id" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                                                                    <option value="">Select a teacher</option>
+                                                                                    @foreach(\App\Models\User::where('branch_id',$fee_schedule->branch_id)->get() as $user)
+                                                                                        <option value="{{ $user->id }}">{{ $user->name }}</option>
+                                                                                    @endforeach
+
+                                                                                </select>
                                                                             </div>
+
+
                                                                             <div class="mt-2">
-                                                                                <input type="number" required id="paid-amount" name="payment_amount" class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Paid Amount">
+                                                                                <input type="number" required id="paid-amount" name="payment_amount" class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Amount">
                                                                             </div>
+
+                                                                            <div class="mt-2">
+                                                                                <input type="text" id="comments" name="comments" class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Any comments">
+                                                                            </div>
+
                                                                             <div class="mt-2">
                                                                                 <input type="file" id="scanned-copy" name="scanned_receipts">
                                                                             </div>

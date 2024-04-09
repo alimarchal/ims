@@ -1,18 +1,5 @@
 <x-app-layout>
     @push('header')
-{{--        <style>--}}
-{{--            #cameraStream {--}}
-{{--                width: 100%;--}}
-{{--                max-width: 400px;--}}
-{{--            }--}}
-{{--            #profilePicturePreview {--}}
-{{--                width: 2in;--}}
-{{--                height: 2in;--}}
-{{--                object-fit: cover;--}}
-{{--                border-radius: 0.5rem;--}}
-{{--                box-shadow: 0 2px 6px #0003;--}}
-{{--            }--}}
-{{--        </style>--}}
     @endpush
     <x-slot name="header">
         <h2 class="font-semibold text-xl uppercase text-gray-800 dark:text-gray-200 leading-tight inline-block">
@@ -22,11 +9,7 @@
             <span class="text-red-700 font-extrabold">Contact: {{ $student->mobile_number_for_sms_alert }} / {{ $student->guardian_emergency_contact }}</span>
         </h2>
 
-        <div class="flex justify-center items-center float-right">
-            <a href="#" class="inline-flex items-center px-4 py-2 bg-blue-800 dark:bg-blue-200 border border-transparent rounded-md font-semibold text-xs text-white dark:text-blue-800 uppercase tracking-widest hover:bg-blue-700 dark:hover:bg-white focus:bg-blue-700 dark:focus:bg-white active:bg-blue-900 dark:active:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-blue-800 transition ease-in-out duration-150">
-                Back
-            </a>
-        </div>
+        @include('back-navigation')
     </x-slot>
 
     <div class="py-6">
@@ -92,6 +75,27 @@
                                     <x-label for="address" value="{{ __('Address') }}" :required="true" />
                                     <x-input id="address" class="block mt-1 w-full" type="text" name="address" value="{{ old('address', $student->address) }}" required />
                                 </div>
+
+
+
+                                <div>
+                                    <x-label for="district" value="{{ __('District') }}" :required="true" />
+                                    <select name="district" id="district" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select a district</option>
+                                        <option value="MUZAFFARABAD" @if(old('district', $student->district) == "MUZAFFARABAD") selected @endif>MUZAFFARABAD</option>
+                                        <option value="JHELUM VALLEY" @if(old('district', $student->district) == "JHELUM VALLEY") selected @endif>JHELUM VALLEY</option>
+                                        <option value="NEELUM" @if(old('district', $student->district) == "NEELUM") selected @endif>NEELUM</option>
+                                        <option value="MIRPUR" @if(old('district', $student->district) == "MIRPUR") selected @endif>MIRPUR</option>
+                                        <option value="BHIMBER" @if(old('district', $student->district) == "BHIMBER") selected @endif>BHIMBER</option>
+                                        <option value="KOTLI" @if(old('district', $student->district) == "KOTLI") selected @endif>KOTLI</option>
+                                        <option value="POONCH" @if(old('district', $student->district) == "POONCH") selected @endif>POONCH</option>
+                                        <option value="BAGH" @if(old('district', $student->district) == "BAGH") selected @endif>BAGH</option>
+                                        <option value="HAVELI" @if(old('district', $student->district) == "HAVELI") selected @endif>HAVELI</option>
+                                        <option value="SUDHNATI" @if(old('district', $student->district) == "SUDHNATI") selected @endif>SUDHNATI</option>
+                                        <option value="OTHER/PAKISTAN" @if(old('district', $student->district) == "OTHER/PAKISTAN") selected @endif>OTHER/PAKISTAN</option>
+                                    </select>
+                                </div>
+
 
                                 <div>
                                     <x-label for="dob" value="{{ __('Date of Birth') }}" :required="true" />
@@ -222,7 +226,7 @@
 
 
                                 <div>
-                                    <x-label for="is_lock" value="{{ __('Profile Lock') }}" :required="true"/>
+                                    <x-label for="is_lock" value="{{ __('Profile Lock') }}" :required="true" />
                                     <select name="is_lock" id="is_lock" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select Profile Lock Status</option>
                                         <option value="1" {{ old('is_lock', $student->is_lock ?? '') == 1 ? 'selected' : '' }}>Lock</option>
@@ -246,19 +250,6 @@
 
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-                                {{-- Include file input fields for profile picture, CNIC front, and CNIC back --}}
-
-{{--                                <div>--}}
-{{--                                    <x-label for="profile_pic" value="Student Photo/Picture" :required="true"/>--}}
-{{--                                    @if($student->profile_picture)--}}
-{{--                                        <img id="profilePicturePreview" src="{{ Storage::url($student->profile_picture) }}" alt="Profile Picture" class="rounded-lg shadow mb-2" style="width: 2in; height: 2in">--}}
-{{--                                    @endif--}}
-{{--                                    <button type="button" id="openCameraButton">Open Camera</button>--}}
-{{--                                    <button type="button" id="captureButton" style="display:none;">Capture Photo</button>--}}
-{{--                                    <video id="cameraStream" autoplay style="display:none;"></video>--}}
-{{--                                    <x-input id="profile_pic" name="profile_pic" class="block mt-1 w-full" type="file" style="display: none;"/>--}}
-{{--                                </div>--}}
-
                                 <div>
                                     <label for="profile_pic" class="block text-sm font-medium text-gray-700">Student Photo/Picture</label>
                                     @if($student->profile_picture)
@@ -266,7 +257,7 @@
                                     @endif
                                     <img id="profilePicturePreview" src="" alt="Profile Picture" class="h-32 w-32 object-cover rounded-lg shadow mb-2" style="display: none;">
                                     <div class="mt-1">
-                                        <button type="button" id="openCameraButton" class="py-2 px-4 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-75">
+                                        <button type="button" id="openCameraButton" class="py-2 px-4 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-75" style="background-color: #0f0161;">
                                             Open Camera
                                         </button>
                                         <button type="button" id="captureButton" class="py-2 px-4 bg-green-500 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-75" style="display:none;">
@@ -276,17 +267,6 @@
                                     <video id="cameraStream" autoplay style="display:none;" class="rounded-lg mt-2"></video>
                                     <input id="profile_pic" name="profile_pic" type="file" class="mt-1 w-full" style="display: none;"/>
                                 </div>
-
-
-
-                                {{--                                <div>--}}
-{{--                                    <x-label for="profile_pic" value="Student Photo/Picture" :required="true"/>--}}
-{{--                                    @if($student->profile_picture)--}}
-{{--                                        <img id="profilePicturePreview"  src="{{ Storage::url($student->profile_picture) }}" alt="Profile Picture" class="rounded-lg shadow mb-2" style="width: 2in; height: 2in" >--}}
-{{--                                    @endif--}}
-{{--                                    <x-input id="profile_pic" name="profile_pic" class="block mt-1 w-full" type="file" />--}}
-{{--                                </div>--}}
-
                                 <div>
                                     <x-label for="cnic_front" value="CNIC Front" :required="true"/>
                                     @if($student->cnic_front_picture)
@@ -318,53 +298,6 @@
         </div>
     </div>
     @push('modals')
-{{--            <script>--}}
-{{--                const openCameraButton = document.getElementById('openCameraButton');--}}
-{{--                const captureButton = document.getElementById('captureButton');--}}
-{{--                const cameraStreamElement = document.getElementById('cameraStream');--}}
-{{--                const profilePicturePreview = document.getElementById('profilePicturePreview');--}}
-{{--                let stream = null;--}}
-
-{{--                openCameraButton.addEventListener('click', function() {--}}
-{{--                    if (stream === null) { // Start the camera if it hasn't been started yet--}}
-{{--                        navigator.mediaDevices.getUserMedia({ video: true })--}}
-{{--                            .then(function(mediaStream) {--}}
-{{--                                stream = mediaStream;--}}
-{{--                                cameraStreamElement.srcObject = stream;--}}
-{{--                                cameraStreamElement.style.display = 'block';--}}
-{{--                                openCameraButton.style.display = 'none';--}}
-{{--                                captureButton.style.display = 'inline';--}}
-{{--                            }).catch(function(error) {--}}
-{{--                                console.error("Cannot access camera:", error);--}}
-{{--                            });--}}
-{{--                    }--}}
-{{--                });--}}
-
-{{--                captureButton.addEventListener('click', () => {--}}
-{{--                    const canvas = document.createElement('canvas');--}}
-{{--                    canvas.width = cameraStreamElement.videoWidth;--}}
-{{--                    canvas.height = cameraStreamElement.videoHeight;--}}
-{{--                    canvas.getContext('2d').drawImage(cameraStreamElement, 0, 0, canvas.width, canvas.height);--}}
-
-{{--                    canvas.toBlob(blob => {--}}
-{{--                        const url = URL.createObjectURL(blob);--}}
-{{--                        profilePicturePreview.src = url;--}}
-{{--                        profilePicturePreview.style.display = 'block';--}}
-
-{{--                        const file = new File([blob], "webcam.jpg", { type: "image/jpeg" });--}}
-{{--                        const dataTransfer = new DataTransfer();--}}
-{{--                        dataTransfer.items.add(file);--}}
-{{--                        document.getElementById('profile_pic').files = dataTransfer.files;--}}
-
-{{--                        // Cleanup--}}
-{{--                        stream.getTracks().forEach(track => track.stop()); // Stop the camera stream--}}
-{{--                        cameraStreamElement.style.display = 'none';--}}
-{{--                        captureButton.style.display = 'none';--}}
-{{--                        openCameraButton.style.display = 'inline'; // Allow the user to start the camera again if needed--}}
-{{--                    }, 'image/jpeg');--}}
-{{--                });--}}
-{{--            </script>--}}
-
 
             <script>
                 let openCameraButton = document.getElementById('openCameraButton');
