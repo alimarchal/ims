@@ -76,6 +76,7 @@ class Student extends Model
         return $this->hasOne(StudentSessionHistory::class)->latestOfMany();
     }
 
+
     public function schedules(): HasMany
     {
         return $this->hasMany(ScheduleCart::class);

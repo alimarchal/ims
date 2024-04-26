@@ -61,6 +61,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::get('student/{student}/issue-certificate', [StudentController::class, 'issue_certificate'])->name('student.issue_certificate');
     Route::post('student/{student}/make-certificate', [IssuedCertificateController::class, 'make_certificate'])->name('student.make-certificate');
     Route::get('student/{student}/issued-certificate', [StudentController::class, 'issued_certificate'])->name('student.issued_certificate');
+    Route::get('student/{student}/logs', [StudentController::class, 'logs'])->name('student.logs');
 
 
     Route::get('student/{student}/certificate-show-3-months-cp', [StudentController::class, 'certificate_show_three_month_cp'])->name('student.certificate-show-3-months-cp');

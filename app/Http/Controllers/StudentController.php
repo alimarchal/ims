@@ -40,7 +40,7 @@ class StudentController extends Controller
                 'latestStatus',
                 'latestStatus.status',
                 'sessionYear.session',
-                'applied_for_certificates.certificate',
+                'applied_for_certificates.certificate_category_id',
                 'adt',
                 'blood_group',
                 'cfs',
@@ -79,6 +79,7 @@ class StudentController extends Controller
                 AllowedFilter::partial('email'),
 //                AllowedFilter::exact('bloodGroup.id'),
                 AllowedFilter::exact('latestStatus.status_id'),
+                AllowedFilter::exact('applied_for_certificates.certificate_category_id'),
                 'section.id',
                 'category.id',
                 'dob', 'religion', 'cast', 'house', 'height', 'weight', 'measure_date', 'fees_discount',
@@ -471,6 +472,17 @@ class StudentController extends Controller
         $course_id = json_decode($certificate->course_id);
         $courses = Course::whereIn('id', $course_id)->get();
         return view('certificates.three_month_english_certificate', compact('student', 'certificate', 'courses'));
+    }
+
+
+    public function logs(Request $request, Student $student)
+    {
+        $applied_for_certificate_history = AppliedForCertificate::where('student_id', $student->id)->withTrashed()->get();
+        $student_status_history = StudentStatusHistory::where('student_id', $student->id)->get();
+        $student_session_history = StudentSessionHistory::where('student_id', $student->id)->get();
+        $student_deleted_fee_schedule = FeeSchedule::where('student_id', $student->id)->whereNotNull('deleted_at')->get();
+
+        return view('students.logs', compact('student','applied_for_certificate_history','student_status_history','student_session_history','student_deleted_fee_schedule'));
     }
 
 }

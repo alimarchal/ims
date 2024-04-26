@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight inline-block">
-            {{ __('Dashboard') }}
+            {{ __('Students') }}
         </h2>
         <div class="flex justify-center items-center float-right">
             <a href="{{ route('admission.create') }}" class="inline-flex items-center px-4 py-2 bg-blue-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700 focus:bg-blue-700 active:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150">
@@ -19,7 +19,7 @@
     </x-slot>
 
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 bg-white p-4 mt-6 shadow-lg rounded-lg" style="display: none" id="filters">
-        <form method="GET" action="#">
+        <form method="GET" action="{{ route('students.index') }}">
             <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- Admission No -->
                 <div>
@@ -238,15 +238,29 @@
                         <x-label for="age_between" value="{{ __('Age Between') }}" :required="false" />
                         <select name="filter[age_between]" id="age_between" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                             <option value="">Select a age between</option>
-                            <option {{ request('filter.age_between') === '18,20' ? 'selected' : '' }} value="18,20">18 to 20 Years</option>
-                            <option {{ request('filter.age_between') === '21,25' ? 'selected' : '' }} value="21,25">21 to 25 Years</option>
-                            <option {{ request('filter.age_between') === '26,30' ? 'selected' : '' }} value="26,30">26 to 30 Years</option>
-                            <option {{ request('filter.age_between') === '26,35' ? 'selected' : '' }} value="26,35">26 to 35 Years</option>
-                            <option {{ request('filter.age_between') === '31,40' ? 'selected' : '' }} value="31,40">31 to 40 Years</option>
-                            <option {{ request('filter.age_between') === '41,60' ? 'selected' : '' }} value="41,60">41 to 60 Years</option>
+                            <option {{ request('filter.age_between') === '13,20' ? 'selected' : '' }} value="13,20">13 to 20 Years</option>
+                            <option {{ request('filter.age_between') === '20,25' ? 'selected' : '' }} value="20,25">20 to 25 Years</option>
+                            <option {{ request('filter.age_between') === '25,30' ? 'selected' : '' }} value="25,30">25 to 30 Years</option>
+                            <option {{ request('filter.age_between') === '30,35' ? 'selected' : '' }} value="30,35">30 to 35 Years</option>
+                            <option {{ request('filter.age_between') === '35,40' ? 'selected' : '' }} value="35,40">35 to 40 Years</option>
+                            <option {{ request('filter.age_between') === '40,45' ? 'selected' : '' }} value="40,45">40 to 45 Years</option>
+                            <option {{ request('filter.age_between') === '46,50' ? 'selected' : '' }} value="46,50">46 to 50 Years</option>
+                            <option {{ request('filter.age_between') === '51,60' ? 'selected' : '' }} value="41,60">51 to 60 Years</option>
+                            <option {{ request('filter.age_between') === '60,70' ? 'selected' : '' }} value="41,60">60 to 70 Years</option>
+                            <option {{ request('filter.age_between') === '70,150' ? 'selected' : '' }} value="70,150">70 to 150 Years</option>
                         </select>
                     </div>
 
+                </div>
+
+
+                <div>
+                    <x-label for="applied_for" class="uppercase font-extrabold" value="{{ __('Applied For') }}"  :required="false" />
+                    <select name="filter[applied_for_certificates.certificate_category_id]" id="applied_for"  multiple="multiple" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                        @foreach(\App\Models\CertificateCategory::where('status',1)->get() as $cert)
+                            <option value="{{ $cert->id }}"  >{{ $cert->name }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
             </div>
@@ -279,7 +293,7 @@
                         </thead>
                         <tbody class="text-black text-sm font-bold">
                         @foreach ($students as $student)
-                            <tr class="border-b border-black border-gray-200 hover:bg-yellow-100" style="font-size: 12px!important;">
+                            <tr class="border-b border-black border-gray-200 hover:bg-yellow-100" style=" font-size: 14px!important;">
 
                                 <td class="border-black border py-1 px-1 text-center">
                                     {{ $student->branch->id . '-' .$student->id }}/{{ \Carbon\Carbon::parse($student->sessionYear->session->start_year)->format('y-') . \Carbon\Carbon::parse($student->sessionYear->session->end_year)->format('y') }}
