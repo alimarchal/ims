@@ -269,7 +269,7 @@
 
         </div>
     </div>
-    @section('modals')
+    @push('modals')
         <script>
 
 
@@ -278,7 +278,7 @@
                     {{--                @foreach ($gender_wise as $gender => $count)--}}
                         {{--                    {{ $count }},--}}
                         {{--                @endforeach--}}
-                        46,54
+                        46,52, 2
                 ],
                 chart: {
                     width: '100%',
@@ -289,7 +289,7 @@
                     position: 'right',
                 },
                 title: {
-                    text: 'Gender-Wise Ratio',
+                    text: 'Gender-Wise Students All Branches',
                     align: 'center',
                     margin: 0,
                     offsetX: 0,
@@ -306,7 +306,7 @@
                     {{--                @foreach ($gender_wise as $gender => $count)--}}
                         {{--                    '{{ $gender }} ({{ $count }})',--}}
                         {{--                @endforeach--}}
-                        'Male', 'Female',
+                        'Male', 'Female', 'Others'
                 ],
                 responsive: [{
                     breakpoint: 480,
@@ -341,7 +341,7 @@
                     position: 'right',
                 },
                 title: {
-                    text: 'OPD Wise Today Visits Count ',
+                    text: 'Certificate Wise Active Students All Branches',
                     align: 'center',
                     margin: 0,
                     offsetX: 0,
@@ -358,7 +358,9 @@
                     {{--                @foreach ($opd_department_wise as $name => $count)--}}
                         {{--                    '{{ $name }}',--}}
                         {{--                @endforeach--}}
-                        '3 Months Certificate', '6 Months Certificate', '1 Year Certificate',
+                        '3 Months',
+                        '6 Months',
+                        '1 Year',
                 ],
                 responsive: [{
                     breakpoint: 480,
@@ -449,10 +451,10 @@
                     {{--                @foreach ($age_group_wise_data as $data => $count)--}}
                         {{--                    '{{ $data }}',--}}
                         {{--                @endforeach--}}
-                        '10','20','30','40','50',
+                        '15 to 20 Years','20 to 25 Years','25 to 30 Years','30 to 35 Years','35Years+',
                 ],
                 title: {
-                    text: 'Patient Age Group Count Today:  ',
+                    text: 'Total Student Age Wise',
                     align: 'center',
                     margin: 0,
                     offsetX: 0,
@@ -502,7 +504,7 @@
                 chart: {
                     type: 'bar',
                     width: '100%',
-                    height: '300px',
+                    height: '280px',
                 },
 
                 title: {
@@ -516,7 +518,7 @@
                         fontSize:  '16px',
                         fontWeight:  'bold',
                         fontFamily:  undefined,
-                        color:  '#263238'
+                        color:  '#0a0243'
                     },
                 },
 
@@ -540,11 +542,11 @@
                         {{--                    @foreach ($admission_weekly_report as $date => $count)--}}
                             {{--                        '{{ $date }}',--}}
                             {{--                    @endforeach--}}
-                            'One',
-                        'Two',
-                        'Three',
-                        'Four',
-                        'Five',
+                        '27-Apr-24',
+                        '26-Apr-24',
+                        '25-Apr-24',
+                        '24-Apr-24',
+                        '23-Apr-24',
                     ],
                 },
                 yaxis: {
@@ -574,7 +576,7 @@
                     {{--                @foreach ($patient_test_daily_report as $key => $count)--}}
                         {{--                    {{ $count }},--}}
                         {{--                @endforeach--}}
-                        10,20,30,40,50
+                        50,10,30,10
                 ],
                 chart: {
                     width: '100%',
@@ -585,7 +587,7 @@
                     position: 'bottom',
                 },
                 title: {
-                    text: 'Today Total Test Performed In Laboratory',
+                    text: 'Total Category Wise Students',
                     align: 'center',
                     margin: 0,
                     offsetX: 0,
@@ -595,18 +597,17 @@
                         fontSize:  '14px',
                         fontWeight:  'bold',
                         fontFamily:  '', //undefined
-                        color:  '#263238'
+                        color:  '#0a0243'
                     },
                 },
                 labels: [
                     {{--                @foreach ($patient_test_daily_report as $key => $count)--}}
                         {{--                    '{{ App\Models\FeeCategory::find($key)->name }} ({{ $count }})',--}}
                         {{--                @endforeach--}}
-                        '10',
-                    '10',
-                    '10',
-                    '10',
-                    '10',
+                    'General',
+                    'Orphan',
+                    'Deserving',
+                    'Widow',
                 ],
                 responsive: [{
                     breakpoint: 480,
@@ -626,6 +627,6 @@
 
 
         </script>
-    @endsection
+    @endpush
 </x-app-layout>
 

@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight inline-block">
-            {{ __('Students') }}
+            {{ __('Fee Schedule Reporting') }}
         </h2>
         <div class="flex justify-center items-center float-right">
 
