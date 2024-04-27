@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\IssuedCertificateController;
+use App\Http\Controllers\ReportsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CertificateCategoryController;
@@ -24,10 +26,8 @@ Route::get('/', function () {
 });
 
 Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
 
+    Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
 
     //
     Route::get('admission/create', [StudentController::class, 'create'])->name('admission.create');
@@ -62,30 +62,39 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::post('student/{student}/make-certificate', [IssuedCertificateController::class, 'make_certificate'])->name('student.make-certificate');
     Route::get('student/{student}/issued-certificate', [StudentController::class, 'issued_certificate'])->name('student.issued_certificate');
     Route::get('student/{student}/logs', [StudentController::class, 'logs'])->name('student.logs');
+    Route::get('student/{student}/audit', [StudentController::class, 'audit'])->name('student.audit');
 
 
+    // certificates starting....
     Route::get('student/{student}/certificate-show-3-months-cp', [StudentController::class, 'certificate_show_three_month_cp'])->name('student.certificate-show-3-months-cp');
     Route::get('student/{student}/certificate-show-six-months-cp-diploma', [StudentController::class, 'six_cp_diploma'])->name('student.six_cp_diploma');
     Route::get('student/{student}/certificate-show-one-year-cp-diploma', [StudentController::class, 'one_year_cp_diploma'])->name('student.certificate-show-one-year-cp-diploma');
     Route::get('student/{student}/certificate-show-three-month-english', [StudentController::class, 'three_month_english_certificate'])->name('student.three_month_english_certificate');
-
+    // certificates ending....
 
 
     // get class timing
     Route::get('institute-class-time/{instituteClassTime}', [InstituteClassTimeController::class, 'getClassTime'])->name('institute-class-time.get-class-time');
 
     // Setting & Other Routes Inside Settings
-    Route::get('settings', [SettingController::class, 'settings'])->name('settings');
+    Route::get('administration', [SettingController::class, 'settings'])->name('settings');
     Route::resource('instituteClass', InstituteClassController::class);
-    Route::resource('certificateCategory',CertificateCategoryController::class);
-    Route::resource('course',CourseController::class);
-    Route::resource('branch',BranchController::class);
+    Route::resource('certificateCategory', CertificateCategoryController::class);
+    Route::resource('course', CourseController::class);
+    Route::resource('branch', BranchController::class);
     // Roles & Permission & User
-    Route::resource('users',UserController::class)->middleware('role:Super-Admin');
-    Route::resource('roles',RoleController::class)->middleware('role:Super-Admin');
-    Route::resource('permissions',PermissionController::class)->middleware('role:Super-Admin');
+    Route::resource('users', UserController::class)->middleware('role:Super-Admin');
+    Route::resource('roles', RoleController::class)->middleware('role:Super-Admin');
+    Route::resource('permissions', PermissionController::class)->middleware('role:Super-Admin');
 
     Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
+
+
+    // reports...
+
+    Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
+    Route::get('/reports/fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('reports.student_fees_schedules');
+
 
 });
 

@@ -6,11 +6,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class FeeSchedule extends Model
 {
-    use HasFactory;
     use SoftDeletes;
     protected $fillable = [
         'user_id',
@@ -51,9 +51,14 @@ class FeeSchedule extends Model
     }
 
 
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class,'student_id')->withDefault();
+    }
+
     public function branch(): BelongsTo
     {
-        return $this->belongsTo(Branch::class);
+        return $this->belongsTo(Branch::class)->withDefault(['branch_custom_code' => 'MC-0001']);
     }
 
     public function institute_class_time(): BelongsTo
@@ -61,8 +66,14 @@ class FeeSchedule extends Model
         return $this->belongsTo(InstituteClassTime::class);
     }
 
+    public function institute_class(): BelongsTo
+    {
+        return $this->belongsTo(InstituteClass::class,'institute_class_id')->withDefault();
+    }
+
     public function institute_class_time_latest(): HasMany
     {
         return $this->hasMany(InstituteClassTime::class)->latest();
     }
+
 }

@@ -189,7 +189,7 @@
                                 </div>
 
                                 <div>
-                                    <x-label for="institute_class_id" value="{{ __('Lab / Class') }}" class="pb-0.5" :required="true"/>
+                                    <x-label for="institute_class_id" value="{{ __('Class') }}" class="pb-0.5" :required="true"/>
                                     <select name="institute_class_id" id="institute_class_id" class="border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select Lab/Class</option>
                                         @foreach (\App\Models\InstituteClass::where('status',1)->orderBy('name','DESC')->get() as $ic)

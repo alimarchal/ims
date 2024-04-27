@@ -18,13 +18,17 @@
 
 
                     @role('Super-Admin')
-                    <x-nav-link href="{{ route('students.index') }}" :active="request()->routeIs(['students.*','admission.edit',])">
-                        {{ __('Students') }}
-                    </x-nav-link>
+                        <x-nav-link href="{{ route('students.index') }}" :active="request()->routeIs(['students.*','admission.edit',])">
+                            {{ __('Students') }}
+                        </x-nav-link>
 
-                    <x-nav-link href="{{ route('settings') }}" :active="request()->routeIs(['settings','course.*','branch.*', 'users.*', 'roles.*', 'permissions.*',])">
-                        {{ __('Settings') }}
-                    </x-nav-link>
+                        <x-nav-link href="{{ route('settings') }}" :active="request()->routeIs(['settings','course.*','branch.*', 'users.*', 'roles.*', 'permissions.*',])">
+                            {{ __('Administration') }}
+                        </x-nav-link>
+
+                        <x-nav-link href="{{ route('reports.index') }}" :active="request()->routeIs(['reports.*'])">
+                            {{ __('Reports') }}
+                        </x-nav-link>
                     @endrole
 
                 </div>

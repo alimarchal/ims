@@ -485,4 +485,15 @@ class StudentController extends Controller
         return view('students.logs', compact('student','applied_for_certificate_history','student_status_history','student_session_history','student_deleted_fee_schedule'));
     }
 
+
+    public function audits(Request $request, Student $student)
+    {
+//        $applied_for_certificate_history = AppliedForCertificate::where('student_id', $student->id)->withTrashed()->get();
+//        $student_status_history = StudentStatusHistory::where('student_id', $student->id)->get();
+//        $student_session_history = StudentSessionHistory::where('student_id', $student->id)->get();
+//        $student_deleted_fee_schedule = FeeSchedule::where('student_id', $student->id)->whereNotNull('deleted_at')->get();
+//
+//        return view('students.logs', compact('student','applied_for_certificate_history','student_status_history','student_session_history','student_deleted_fee_schedule'));
+    }
+
 }
