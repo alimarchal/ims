@@ -40,8 +40,7 @@
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-
-            <div class="grid grid-cols-12 gap-6 ">
+            <div class="grid grid-cols-12 gap-6">
                 <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y mc-bg-blue text-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
@@ -55,13 +54,12 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/students-dashboard.png') }}" alt="Students Dashboard"  class="h-16 w-16">
-
+                                <img src="{{ url('icons-images/students-dashboard.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y  bg-white ">
+                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -74,7 +72,7 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/enrolled.png') }}" alt="Enrolled Students" class="h-16 w-16">
+                                <img src="{{ url('icons-images/enrolled.png') }}" alt="Enrolled Students" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
@@ -92,8 +90,7 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/income.png') }}" alt="Students Dashboard"  class="h-16 w-16">
-
+                                <img src="{{ url('icons-images/income.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
@@ -111,14 +108,12 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/forecast.png') }}" alt="Students Dashboard"  class="h-16 w-16">
-
+                                <img src="{{ url('icons-images/forecast.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;" class="transform  hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
-
+                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -130,12 +125,12 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/admissions.png') }}" alt="Students Dashboard"  class="h-16 w-16">
+                                <img src="{{ url('icons-images/admissions.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;" class="transform  hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -147,13 +142,12 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/audit.png') }}" alt="Students Dashboard"  class="h-16 w-16">
+                                <img src="{{ url('icons-images/audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;"
-                   class="transform  hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -165,13 +159,12 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/pending-audit.png') }}" alt="Students Dashboard"  class="h-16 w-16">
+                                <img src="{{ url('icons-images/pending-audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="#"
-                   class="transform  hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -179,19 +172,17 @@
                                     {{ 0 }}
                                 </div>
 
-                                <div class="mt-1 text-base  font-bold text-gray-600">
+                                <div class="mt-1 text-base font-bold text-gray-600">
                                     Pending Watch List's (Notes)
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/notes.png') }}" alt="Students Dashboard"  class="h-16 w-16">
+                                <img src="{{ url('icons-images/notes.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="#"
-                   class="transform  hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
-
+                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -203,14 +194,12 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/discount.png') }}" alt="Students Dashboard"  class="h-16 w-16">
+                                <img src="{{ url('icons-images/discount.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="#"
-                   class="transform  hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
-
+                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
@@ -222,53 +211,38 @@
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-
-                                <img src="{{ url('icons-images/cash.png') }}" alt="Students Dashboard"  class="h-16 w-16">
+                                <img src="{{ url('icons-images/cash.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-
             </div>
-
 
             <h1 class="p-4 mc-bg-blue uppercase text-white font-extrabold text-center text-2xl shadow-xl rounded-lg my-4">MOON CREATIONS Executive Dashboard Daily Statistics</h1>
-            <div class="grid grid-cols-12 gap-6 ">
-
+            <div class="grid grid-cols-12 gap-6">
                 <div class="col-span-6 md:col-span-6 lg:col-span-6">
-                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart_two">
-                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart_two"></div>
                 </div>
 
                 <div class="col-span-6 md:col-span-6 lg:col-span-6">
-                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart">
-                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart"></div>
                 </div>
 
                 <div class="col-span-6 md:col-span-6 lg:col-span-6">
-                    <div class="bg-white rounded-lg shadow-lg p-4" id="age_wise_chart">
-                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-4" id="age_wise_chart"></div>
                 </div>
-
-
 
                 <div class="col-span-6 md:col-span-6 lg:col-span-6">
-
-                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart_subjects">
-                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart_subjects"></div>
                 </div>
-
 
                 <div class="col-span-12 md:col-span-12 lg:col-span-12">
-                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart_test_report">
-                    </div>
+                    <div class="bg-white rounded-lg shadow-lg p-4" id="chart_test_report"></div>
                 </div>
-
             </div>
-
-
         </div>
     </div>
+
     @push('modals')
         <script>
 
