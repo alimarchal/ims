@@ -1,0 +1,1 @@
+<div>Name: {{ $accountCategory->name }}</div><div>Type: {{ $accountCategory->category_type }}</div><div>Description: {{ $accountCategory->description }}</div>

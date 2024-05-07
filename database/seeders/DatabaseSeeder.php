@@ -36,6 +36,7 @@ class DatabaseSeeder extends Seeder
             FineDiscountCategorySeeder::class,
             InstituteClassTimeSeeder::class,
             CertificateCategoryCourseSeeder::class,
+            AccountCategorySeeder::class,
         ]);
     }
 }

@@ -17,20 +17,67 @@ class PermissionsDemoSeeder extends Seeder
      */
     public function run()
     {
-        // Reset cached roles and permissions
+// Reset cached roles and permissions
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
-
         // create permissions
-        // Permission::create(['name' => 'edit articles']);
-        // Permission::create(['name' => 'delete articles']);
-        // Permission::create(['name' => 'publish articles']);
-        // Permission::create(['name' => 'unpublish articles']);
+        Permission::create(['name' => 'users-access']);
+        Permission::create(['name' => 'users-create']);
+        Permission::create(['name' => 'users-view']);
+        Permission::create(['name' => 'users-edit']);
 
-        // create roles and assign existing permissions
-        // $role1 = Role::create(['name' => 'writer']);
-        // $role1->givePermissionTo('edit articles');
-        // $role1->givePermissionTo('delete articles');
+        Permission::create(['name' => 'branches-access']);
+        Permission::create(['name' => 'branches-create']);
+        Permission::create(['name' => 'branches-edit']);
+        Permission::create(['name' => 'branches-view']);
+
+        Permission::create(['name' => 'courses-access']);
+        Permission::create(['name' => 'course-create']);
+        Permission::create(['name' => 'course-edit']);
+        Permission::create(['name' => 'course-view']);
+
+        Permission::create(['name' => 'certificate-category-access']);
+        Permission::create(['name' => 'certificate-category-create']);
+        Permission::create(['name' => 'certificate-category-edit']);
+        Permission::create(['name' => 'certificate-category-view']);
+
+
+        Permission::create(['name' => 'class-rooms-access']);
+        Permission::create(['name' => 'class-rooms-create']);
+        Permission::create(['name' => 'class-rooms-edit']);
+        Permission::create(['name' => 'class-rooms-view']);
+
+
+        Permission::create(['name' => 'students-access']);
+        Permission::create(['name' => 'students-multiple-branch-access']);
+
+        Permission::create(['name' => 'student-new-admission']);
+        Permission::create(['name' => 'student-edit-profile-access']);
+        Permission::create(['name' => 'student-edit-profile']);
+        Permission::create(['name' => 'student-view-profile']);
+
+        Permission::create(['name' => 'student-planner-access']);
+        Permission::create(['name' => 'student-planner-create']);
+        Permission::create(['name' => 'student-planner-delete']);
+
+        Permission::create(['name' => 'student-fee-access']);
+        Permission::create(['name' => 'student-fee-delete']);
+        Permission::create(['name' => 'student-fee-collect']);
+        Permission::create(['name' => 'student-fee-print']);
+
+        Permission::create(['name' => 'student-assessment-access']);
+        Permission::create(['name' => 'student-assessment-create']);
+
+        Permission::create(['name' => 'student-notes-access']);
+        Permission::create(['name' => 'student-notes-create']);
+
+        Permission::create(['name' => 'student-profile-print-access']);
+
+        Permission::create(['name' => 'student-make-certificate']);
+        Permission::create(['name' => 'student-issued-certificate-access']);
+        Permission::create(['name' => 'student-log-access']);
+        Permission::create(['name' => 'student-audit-access']);
+
 
 
         $role3 = Role::create(['name' => 'Super-Admin']);

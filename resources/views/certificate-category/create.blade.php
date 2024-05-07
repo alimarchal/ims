@@ -13,10 +13,21 @@
                     <form method="POST" action="{{ route('instituteClass.store') }}">
                         @csrf
 
-                        <div>
+                        <div class="mt-2">
+                            <x-label for="branch_id" value="{{ __('Branch') }}"/>
+                            <select name="branch_id" id="branch_id" class="block mt-1 w-full border-gray-300 dark:border-gray-700 rounded-md shadow-sm">
+                                <option value="">Select a branch</option>
+                                @foreach (\App\Models\Branch::where('status','active')->get() as $branch)
+                                    <option value="{{ $branch->id }}" {{ old('branch_id') == $branch->id ? 'selected' : '' }}>{{ ucwords($branch->name) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="mt-2">
                             <x-label for="name" value="{{ __('Class Room Name') }}"/>
                             <x-input id="name" class="block mt-1 w-full" type="text" name="name" :value="old('name')" autofocus autocomplete="name"/>
                         </div>
+
 
                         <div class="mt-2">
                             <x-label for="strength" value="{{ __('Strength') }}"/>

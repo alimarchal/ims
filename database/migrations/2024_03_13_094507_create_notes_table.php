@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('notes', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained();
+            $table->foreignId('note_register_id')->nullable()->constrained();
             $table->foreignId('student_id')->nullable()->constrained();
             $table->text('remarks')->nullable();
             $table->string('attachment')->nullable();

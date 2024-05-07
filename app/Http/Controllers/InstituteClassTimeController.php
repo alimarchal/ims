@@ -16,6 +16,20 @@ class InstituteClassTimeController extends Controller
         return response()->json($response);
     }
 
+
+    public function getLabs($branchId)
+    {
+        $labs = \App\Models\InstituteClass::where('branch_id', $branchId)->get();
+        return response()->json($labs);
+    }
+
+    public function getClassTimes($classId)
+    {
+        $times = \App\Models\InstituteClassTime::where('institute_class_id', $classId)->get();
+        return response()->json($times);
+    }
+
+
     /**
      * Display a listing of the resource.
      */

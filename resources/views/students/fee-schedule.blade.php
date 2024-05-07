@@ -281,8 +281,8 @@
 {{--                                                                            </div>--}}
 
 
-                                                                            <div>
-                                                                                <select name="teacher_id" id="teacher_id" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                                                            <div class="pt-2">
+                                                                                <select name="teacher_id" id="teacher_id_{{ $fee_schedule->id }}" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                                                                     <option value="">Select a teacher</option>
                                                                                     @foreach(\App\Models\User::where('branch_id',$fee_schedule->branch_id)->get() as $user)
                                                                                         <option value="{{ $user->id }}">{{ $user->name }}</option>

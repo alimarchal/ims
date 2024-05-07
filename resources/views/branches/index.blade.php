@@ -1,63 +1,72 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight inline-block">
             {{ __('Branches') }}
         </h2>
+
+        <div class="flex justify-center items-center float-right">
+            <a href="{{ route('settings') }}" class="flex items-center px-4 py-2 hover:text-white text-black bg-white border rounded-lg focus:outline-none hover:mc-bg-blue transition-colors duration-200 transform ml-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                </svg>
+            </a>
+        </div>
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-8xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg">
                 <x-status-message class="mb-4"/>
-                <div class="relative overflow-x-auto">
+                <div class="relative overflow-x-auto rounded-lg ">
                     <table class="min-w-max w-full table-auto">
-                    <thead>
-                    <tr class="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
-                        <th class="py-3 px-6 text-center">Branch Code</th>
-                        <th class="py-3 px-6 text-center">Name</th>
-                        <th class="py-3 px-6 text-center">Acronym</th>
-                        <th class="py-3 px-6 text-center">Sub Company Name</th>
-                        <th class="py-3 px-6 text-center">Short Name</th>
-                        <th class="py-3 px-6 text-center">Cell Phone</th>
-                        <th class="py-3 px-6 text-center">City</th>
-                        <th class="py-3 px-6 text-center">Actions</th>
+                        <thead>
+                        <tr class="bg-gray-200 text-white mc-bg-blue uppercase text-sm" >
+                        <th class="py-2 px-2 text-center">Branch Code</th>
+                        <th class="py-2 px-2 text-center">Name</th>
+                        <th class="py-2 px-2 text-center">Acronym</th>
+                        <th class="py-2 px-2 text-center">Sub Company Name</th>
+                        <th class="py-2 px-2 text-center">Short Name</th>
+                        <th class="py-2 px-2 text-center">Cell Phone</th>
+                        <th class="py-2 px-2 text-center">City</th>
+                        <th class="py-2 px-2 text-center">Actions</th>
                     </tr>
                     </thead>
-                    <tbody class="text-gray-600 text-sm font-light">
+                        <tbody class="text-black text-md leading-normal ">
+
                     @foreach ($branches as $branch)
                         <tr class="border-b border-gray-200 hover:bg-gray-100">
-                            <td class="py-3 px-6 text-center">
+                            <td class="py-1 px-2 text-center">
                                 {{ $branch->branch_custom_code }}
                             </td>
-                            <td class="py-3 px-6 text-center" title="{{ $branch->name }}">
+                            <td class="py-1 px-2 text-center" title="{{ $branch->name }}">
                                 {{ Str::limit($branch->name, 15) }}
                             </td>
 
-                            <td class="py-3 px-6 text-center" title="{{ $branch->acronym }}">
+                            <td class="py-1 px-2 text-center" title="{{ $branch->acronym }}">
                                 {{ Str::limit($branch->acronym, 15) }}
                             </td>
 
-                            <td class="py-3 px-6 text-center" title="{{ $branch->sub_company_name }}">
+                            <td class="py-1 px-2 text-center" title="{{ $branch->sub_company_name }}">
                                 {{ Str::limit($branch->sub_company_name, 15) }}
                             </td>
 
 
-                            <td class="py-3 px-6 text-center" title="{{ $branch->short_name }}">
+                            <td class="py-1 px-2 text-center" title="{{ $branch->short_name }}">
                                 {{ Str::limit($branch->short_name, 15) }}
                             </td>
 
 
 
-                            <td class="py-3 px-6 text-center" title="{{ $branch->cell_phone }}">
+                            <td class="py-1 px-2 text-center" title="{{ $branch->cell_phone }}">
                                 {{ Str::limit($branch->cell_phone, 15) }}
                             </td>
 
 
-                            <td class="py-3 px-6 text-center" title="{{ $branch->city }}">
+                            <td class="py-1 px-2 text-center" title="{{ $branch->city }}">
                                 {{ Str::limit($branch->city, 15) }}
                             </td>
 
-                            <td class="py-3 px-6 text-center">
+                            <td class="py-1 px-2 text-center">
                                 <div class="flex item-center justify-center">
                                     <!-- Edit Button -->
                                     <a href="{{ route('branch.edit', $branch) }}" class="inline-flex items-center px-4 py-2 bg-blue-800 dark:bg-blue-200 border border-transparent rounded-md font-semibold text-xs text-white dark:text-blue-800 uppercase tracking-widest hover:bg-blue-700 dark:hover:bg-white focus:bg-blue-700 dark:focus:bg-white active:bg-blue-900 dark:active:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-blue-800 transition ease-in-out duration-150">

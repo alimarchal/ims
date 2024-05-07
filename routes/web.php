@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\AccountCategoryController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\IssuedCertificateController;
+use App\Http\Controllers\NoteRegisterController;
 use App\Http\Controllers\ReportsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\BranchController;
@@ -76,24 +79,39 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     // get class timing
     Route::get('institute-class-time/{instituteClassTime}', [InstituteClassTimeController::class, 'getClassTime'])->name('institute-class-time.get-class-time');
 
-    // Setting & Other Routes Inside Settings
-    Route::get('administration', [SettingController::class, 'settings'])->name('settings');
-    Route::resource('instituteClass', InstituteClassController::class);
-    Route::resource('certificateCategory', CertificateCategoryController::class);
-    Route::resource('course', CourseController::class);
-    Route::resource('branch', BranchController::class);
-    // Roles & Permission & User
-    Route::resource('users', UserController::class)->middleware('role:Super-Admin');
-    Route::resource('roles', RoleController::class)->middleware('role:Super-Admin');
-    Route::resource('permissions', PermissionController::class)->middleware('role:Super-Admin');
 
-    Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
+    Route::get('/get-labs/{branchId}',  [InstituteClassTimeController::class, 'getLabs']);
+    Route::get('/get-class-times/{classId}',  [InstituteClassTimeController::class, 'getClassTimes']);
 
 
     // reports...
 
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
     Route::get('/reports/fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('reports.student_fees_schedules');
+
+    // end reor
+
+    // Administration
+    // Setting & Other Routes Inside Settings
+    Route::get('administration', [SettingController::class, 'settings'])->name('settings');
+    // Roles & Permission & User
+    Route::resource('users', UserController::class)->middleware('role:Super-Admin');
+    Route::resource('roles', RoleController::class)->middleware('role:Super-Admin');
+    Route::resource('permissions', PermissionController::class)->middleware('role:Super-Admin');
+    Route::resource('branch', BranchController::class);
+    Route::resource('course', CourseController::class);
+    Route::resource('certificateCategory', CertificateCategoryController::class);
+    Route::resource('instituteClass', InstituteClassController::class);
+
+    Route::resource('noteRegister', NoteRegisterController::class);
+    Route::resource('accountCategory', AccountCategoryController::class);
+    Route::resource('account', AccountController::class);
+
+
+    Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
+
+
+
 
 
 });

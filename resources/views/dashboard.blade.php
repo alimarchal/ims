@@ -41,12 +41,12 @@
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="grid grid-cols-12 gap-6">
-                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y mc-bg-blue text-white">
+                <a href="{{ route('students.index',['filter[latestStatus.status_id]='=> 2]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y mc-bg-blue text-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $status_count[2] }}
                                 </div>
 
                                 <div class="mt-1 text-base font-bold">
@@ -59,12 +59,12 @@
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
+                <a href="{{ route('students.index',['filter[latestStatus.status_id]='=> 1]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $status_count[1] }}
                                 </div>
 
                                 <div class="mt-1 text-base font-bold">
@@ -82,11 +82,11 @@
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $today_income }}
                                 </div>
 
                                 <div class="mt-1 text-base font-bold">
-                                    Today's Revenue
+                                    Today's Income
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
@@ -100,7 +100,7 @@
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $today_forecast_income }}
                                 </div>
 
                                 <div class="mt-1 text-base font-bold">
@@ -113,15 +113,15 @@
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+                <a href="{{ route('students.index',['filter[starts_between]' => \Carbon\Carbon::now()->format('m/d/Y') . ' – ' . \Carbon\Carbon::now()->format('m/d/Y')]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $today_new_admission }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
-                                    Today's New Admissions
+                                    New Admissions
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
@@ -130,6 +130,61 @@
                         </div>
                     </div>
                 </a>
+                <a href="{{ route('noteRegister.index',['filter[status]' => 'Open']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
+                    <div class="p-5">
+                        <div class="grid grid-cols-3 gap-1">
+                            <div class="col-span-2">
+                                <div class="text-3xl font-bold leading-8">
+                                    {{ $today_open_notes }}
+                                </div>
+
+                                <div class="mt-1 text-base font-bold text-gray-600">
+                                   New Notes
+                                </div>
+                            </div>
+                            <div class="col-span-1 flex items-center justify-end">
+                                <img src="{{ url('icons-images/notes.png') }}" alt="Students Dashboard" class="h-16 w-16" />
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                <a href="{{ route('noteRegister.index',['filter[status]' => 'Pending']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
+                    <div class="p-5">
+                        <div class="grid grid-cols-3 gap-1">
+                            <div class="col-span-2">
+                                <div class="text-3xl font-bold leading-8">
+                                    {{ $today_pending_notes }}
+                                </div>
+
+                                <div class="mt-1 text-base font-bold text-gray-600">
+                                    Pending Notes
+                                </div>
+                            </div>
+                            <div class="col-span-1 flex items-center justify-end">
+                                <img src="{{ url('icons-images/pending_notes.png') }}" alt="Students Dashboard" class="h-16 w-16" />
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                <a href="{{ route('noteRegister.index',['filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-3 intro-y bg-white">
+                    <div class="p-5">
+                        <div class="grid grid-cols-3 gap-1">
+                            <div class="col-span-2">
+                                <div class="text-3xl font-bold leading-8">
+                                    {{ $today_closed_notes }}
+                                </div>
+
+                                <div class="mt-1 text-base font-bold text-gray-600">
+                                    Closed Notes
+                                </div>
+                            </div>
+                            <div class="col-span-1 flex items-center justify-end">
+                                <img src="{{ url('icons-images/closed_notes.png') }}" alt="Students Dashboard" class="h-16 w-16" />
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
                 <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
@@ -138,7 +193,7 @@
                                     {{ 0 }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
-                                    New Audit Observations
+                                    OPEN Audit Observations
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
@@ -155,29 +210,11 @@
                                     {{ 0 }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
-                                    Pending Audit Observations
+                                    PENDING Audit Observations
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
                                 <img src="{{ url('icons-images/pending-audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />
-                            </div>
-                        </div>
-                    </div>
-                </a>
-                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
-                    <div class="p-5">
-                        <div class="grid grid-cols-3 gap-1">
-                            <div class="col-span-2">
-                                <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
-                                </div>
-
-                                <div class="mt-1 text-base font-bold text-gray-600">
-                                    Pending Watch List's (Notes)
-                                </div>
-                            </div>
-                            <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/notes.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>

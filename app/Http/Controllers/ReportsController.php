@@ -26,6 +26,14 @@ class ReportsController extends Controller
         $date_start_at = $start_date . ' 00:00:00';
         $date_end_at = $end_date . ' 23:59:59';
 
+
+        $payment_start_date = Carbon::parse($request->payment_start_date)->format('Y-m-d');
+        $payment_end_date = Carbon::parse($request->payment_end_date)->format('Y-m-d');
+
+        $payment_date_start_at = $payment_start_date . ' 00:00:00';
+        $payment_date_end_at = $payment_end_date . ' 23:59:59';
+
+
         $fee_schedules = QueryBuilder::for(FeeSchedule::class)
             ->allowedIncludes([
                 'branch',
@@ -38,6 +46,7 @@ class ReportsController extends Controller
                 'schedules',
                 'fee_schedules',
                 'student_balance',
+                'payment_date',
                 'exam_marks',
                 'notes',
                 'issued_certificates',
@@ -65,7 +74,10 @@ class ReportsController extends Controller
                 'student',
             ])
             ->whereBetween('issue_date', [$date_start_at, $date_end_at])
+            ->orWhereBetween('payment_date', [$date_start_at, $date_end_at])
             ->get();
+
+//        dd($date_end_at);
 
         return view('reports.fee-schedules', compact('fee_schedules'));
     }

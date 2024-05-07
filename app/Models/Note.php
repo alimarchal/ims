@@ -13,6 +13,7 @@ class Note extends Model
     protected $fillable = [
         'user_id',
         'student_id',
+        'note_register_id',
         'remarks',
         'attachment',
     ];

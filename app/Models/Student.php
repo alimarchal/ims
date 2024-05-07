@@ -51,6 +51,37 @@ class Student extends Model
         'is_lock',
     ];
 
+
+
+    public function scopeStartsBetween(Builder $query, $date): Builder
+    {
+        if (!empty($date)) {
+            $datetime1 = null;
+            $datetime2 = null;
+
+            if (isset($date) && !empty($date)) {
+                $dates = explode(' – ', $date);
+                $fdate = @$dates[0];
+                $tdate = @$dates[1];
+                if (!empty($fdate) && !empty($tdate)) {
+                    $datetime1 = new \DateTime($fdate);
+                    $datetime2 = new \DateTime($tdate);
+                }
+            }
+
+            $date_from = null;
+            $date_to = null;
+
+            if (!empty($date)) {
+                $date_from = $datetime1->format('Y-m-d');
+                $date_to = $datetime2->format('Y-m-d');
+            }
+        }
+
+
+        return $query->whereBetween('created_at', [$date_from, $date_to]);
+    }
+
     public function scopeAgeBetween(Builder $query, $minAge, $maxAge)
     {
         // Assuming your 'dob' field is the date of birth
@@ -128,5 +159,7 @@ class Student extends Model
     {
         return $this->belongsTo(Category::class,'admission_type','id');
     }
+
+
 
 }

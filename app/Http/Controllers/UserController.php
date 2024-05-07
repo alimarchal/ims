@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Branch;
 use Illuminate\Http\Request;
 use App\Models\User;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
-class UserController extends Controller
+class UserController extends Controller implements HasMiddleware
 {
 
 //    public function __construct()
@@ -19,6 +21,16 @@ class UserController extends Controller
 //        $this->middleware('role:Super-Admin');
 ////            ->only(['create', 'index', 'store', 'edit', 'update']);
 //    }
+
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:meetings-access|meeting-view|meeting-edit', only: ['index']),
+            new Middleware('role_or_permission:meeting-edit', only: ['edit']),
+            new Middleware('role_or_permission:meeting-view', only: ['show']),
+        ];
+    }
 
     public function index(Request $request)
     {
@@ -39,6 +51,7 @@ class UserController extends Controller
             ->allowedFilters([
                 'users.username',
                 AllowedFilter::exact('branch.id'),
+                AllowedFilter::exact('status'),
                 AllowedFilter::callback('role', function ($query, $roleName) {
                     $query->whereHas('roles', function ($query) use ($roleName) {
                         $query->where('name', $roleName);
@@ -67,26 +80,34 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+
         $request->validate([
-            'username' => 'required|string|unique:users',
+            'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
-            'branch_id' => 'required',
+            'designation' => 'required',
             'password' => 'required|string|min:8|confirmed',
             'role' => 'required|exists:roles,id',
         ]);
 
+
         $user = User::create([
             'name' => $request->name,
+            'branch_id' => $request->branch_id,
             'email' => $request->email,
             'username' => $request->username,
-            'branch_id' => $request->branch_id,
+            'designation' => $request->designation,
             'password' => Hash::make($request->password),
+            'qualification' => $request->qualification,
+            'mobile_no' => $request->mobile_no,
+            'emergency_mobile_no' => $request->emergency_mobile_no,
+            'joining_date' => $request->joining_date,
+            'status' => $request->status,
         ]);
 
         $role = Role::find($request->role);
         $user->assignRole($role);
 
-        session()->flash('status', 'User has been successfully added into database.');
+        session()->flash('status', 'User has been successfully created.');
 
         return to_route('users.index');
     }
@@ -98,30 +119,25 @@ class UserController extends Controller
 
     public function update(User $user, Request $request)
     {
-        $this->validate($request, [
-            'name' => 'required|string|max:255',
+
+        $request->validate([
+            'name' => 'required',
             'email' => 'required|email|unique:users,email,' . $user->id,
-            'username' => 'required|string|max:255|unique:users,username,' . $user->id,
+            'designation' => 'required',
             'permissions' => 'array',
             'permissions.*' => 'exists:permissions,id',
         ]);
 
-        // Retrieve all permission IDs from the database to ensure they exist.
-        $permissionIds = $request->input('permissions', []);
-        $existingPermissionIds = Permission::whereIn('id', $permissionIds)->pluck('id')->toArray();
-
-        // Compare requested permission IDs with existing ones to ensure they all exist.
-        $invalidPermissions = array_diff($permissionIds, $existingPermissionIds);
-        if (!empty($invalidPermissions)) {
-            // You can handle invalid permissions here, e.g., return an error response.
-            return back()->withErrors(['permissions' => 'One or more permissions are invalid.'])->withInput();
+        if ($request->input('pwd')) {
+            $request->merge(['password' => Hash::make($request->input('pwd'))]);
         }
 
-        $user->update($request->only(['name', 'email', 'username', 'status']));
-        $user->syncPermissions($existingPermissionIds);
+        $user->update($request->all());
+        $permissions = array_map('intval', $request->input('permissions', []));
+        $user->syncPermissions($permissions);
 
-        session()->flash('status', 'User has been updated successfully.');
-        return to_route('users.edit', ['user' => $user]);
+        session()->flash('success', 'User has been updated successfully.');
+        return to_route('users.edit', $user->id);
     }
 
 }

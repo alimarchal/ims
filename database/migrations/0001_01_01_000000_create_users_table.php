@@ -19,6 +19,11 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('designation')->nullable();
+            $table->string('qualification')->nullable();
+            $table->string('mobile_no')->nullable();
+            $table->string('emergency_mobile_no')->nullable();
+            $table->string('joining_date')->nullable();
             $table->rememberToken();
             $table->foreignId('current_team_id')->nullable();
             $table->string('profile_photo_path', 2048)->nullable();

@@ -34,6 +34,7 @@ class StudentController extends Controller
     {
         // 'applied_for_certificates', 'latestStatus', 'sessionYear', 'schedules', 'fee_schedules', 'student_balance', 'exam_marks', 'notes', 'blood_group', 'cfs', 'adt',
 
+
         $students = QueryBuilder::for(Student::class)
             ->allowedIncludes([
                 'branch',
@@ -80,6 +81,7 @@ class StudentController extends Controller
 //                AllowedFilter::exact('bloodGroup.id'),
                 AllowedFilter::exact('latestStatus.status_id'),
                 AllowedFilter::exact('applied_for_certificates.certificate_category_id'),
+                AllowedFilter::scope('starts_between'),
                 'section.id',
                 'category.id',
                 'dob', 'religion', 'cast', 'house', 'height', 'weight', 'measure_date', 'fees_discount',

@@ -13,3 +13,8 @@
 .mc-blue {
     color: #0f0161;
 }
+
+/* Define custom hover styles */
+.hover\:mc-bg-blue:hover {
+    background-color: #0f0161;
+}

@@ -28,6 +28,11 @@
                             {{ __('Reports') }}
                         </x-nav-link>
 
+
+                        <x-nav-link href="{{ route('noteRegister.index') }}" :active="request()->routeIs(['noteRegister.*'])">
+                            {{ __('Note Register') }}
+                        </x-nav-link>
+
                         <x-nav-link href="{{ route('settings') }}" :active="request()->routeIs(['settings','course.*','branch.*', 'users.*', 'roles.*', 'permissions.*',])">
                             {{ __('Administration') }}
                         </x-nav-link>
