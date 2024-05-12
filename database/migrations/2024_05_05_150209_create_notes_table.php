@@ -11,13 +11,25 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // notes is commonly used for comments for note register, student remarks, and audit remarks...
         Schema::create('notes', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained();
+            $table->foreignId('branch_id')->nullable()->constrained();
             $table->foreignId('note_register_id')->nullable()->constrained();
+            $table->foreignId('audit_observation_id')->nullable()->constrained();
             $table->foreignId('student_id')->nullable()->constrained();
+
+            // for audit
+            $table->enum('priority',['HIGH', 'MEDIUM', 'LOW'])->nullable();
+            $table->enum('status',['OPEN', 'CLOSED', 'PENDING'])->nullable();
+            $table->unsignedInteger('assigned_to')->nullable();; //  (Foreign Key referencing the user or team responsible for addressing the observation)
+            $table->timestamp('due_date')->nullable(); //  (Foreign Key referencing the user or team responsible for addressing the observation)
+            // end audit
             $table->text('remarks')->nullable();
             $table->string('attachment')->nullable();
+
+
             $table->timestamps();
         });
     }

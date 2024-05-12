@@ -19,11 +19,12 @@ return new class extends Migration
             $table->foreignId('fee_schedule_id')->nullable()->constrained();
 
             $table->foreignId('account_id')->nullable()->constrained();
+            $table->foreignId('account_category_id')->nullable()->constrained(); //  (Foreign Key referencing Categories table)
             $table->timestamp('transaction_date')->useCurrent();
             $table->enum('transaction_type',['Income','Expense'])->default('Income');
-            $table->foreignId('account_category_id')->nullable()->constrained(); //  (Foreign Key referencing Categories table)
-            $table->string('description');
-            $table->string('amount');
+            $table->decimal('amount',14,2)->nullable();
+            $table->string('description')->nullable();
+            $table->string('path_attachment')->nullable();
 
             $table->timestamps();
         });

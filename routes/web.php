@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\AccountCategoryController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AuditObservationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\IssuedCertificateController;
 use App\Http\Controllers\NoteRegisterController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CertificateCategoryController;
@@ -104,8 +106,11 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::resource('instituteClass', InstituteClassController::class);
 
     Route::resource('noteRegister', NoteRegisterController::class);
+    Route::resource('auditObservation', AuditObservationController::class);
+
     Route::resource('accountCategory', AccountCategoryController::class);
     Route::resource('account', AccountController::class);
+    Route::resource('transactions', TransactionController::class);
 
 
     Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');

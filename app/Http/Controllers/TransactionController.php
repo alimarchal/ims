@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTransactionRequest;
 use App\Http\Requests\UpdateTransactionRequest;
 use App\Models\Transaction;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
 
 class TransactionController extends Controller
 {
@@ -13,7 +15,36 @@ class TransactionController extends Controller
      */
     public function index()
     {
-        //
+
+
+        $transaction = QueryBuilder::for(Transaction::class)
+            ->allowedIncludes([
+                'account',
+                'account_category',
+            ])
+            ->allowedFilters([
+                AllowedFilter::exact('id'),
+                AllowedFilter::exact('user_id'),
+                AllowedFilter::exact('branch_id'),
+                AllowedFilter::exact('student_id'),
+                AllowedFilter::exact('fee_schedule_id'),
+                AllowedFilter::exact('account_id'),
+//                AllowedFilter::exact('transaction_date'),
+                AllowedFilter::exact('transaction_type'),
+                AllowedFilter::exact('account_category_id'),
+                AllowedFilter::exact('description'),
+                AllowedFilter::exact('amount'),
+                AllowedFilter::scope('starts_between'),
+//                'transaction_date',
+            ])
+            ->defaultSort('id')
+            ->with([
+                'account',
+                'account_category',
+            ])->get();
+
+
+        return view('transactions.index', compact('transaction'));
     }
 
     /**

@@ -33,6 +33,12 @@
                             {{ __('Note Register') }}
                         </x-nav-link>
 
+
+
+                        <x-nav-link href="{{ route('auditObservation.index') }}" :active="request()->routeIs(['auditObservation.*'])">
+                            {{ __('Audit') }}
+                        </x-nav-link>
+
                         <x-nav-link href="{{ route('settings') }}" :active="request()->routeIs(['settings','course.*','branch.*', 'users.*', 'roles.*', 'permissions.*',])">
                             {{ __('Administration') }}
                         </x-nav-link>

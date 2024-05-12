@@ -94,6 +94,15 @@
                     imageSrc="{{ url('icons-images/accounts.png') }}"
                     imageAlt="Account"
                 />
+
+
+                <x-card
+                    link="{{ route('transactions.index') }}"
+                    number="{{ \App\Models\Transaction::count() }}"
+                    title="Transactions"
+                    imageSrc="{{ url('icons-images/transaction.png') }}"
+                    imageAlt="Transactions"
+                />
             </div>
 
         </div>

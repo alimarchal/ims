@@ -277,7 +277,8 @@ class StudentController extends Controller
         }
 
 
-        $total_fee_amount = $num = -1 * abs($student->schedules->sum('fee_amount'));
+//        $total_fee_amount = $num = -1 * abs($student->schedules->sum('fee_amount'));
+        $total_fee_amount = $student->schedules->sum('fee_amount');
 
         DB::beginTransaction();
         try {

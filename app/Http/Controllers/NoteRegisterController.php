@@ -6,6 +6,8 @@ use App\Http\Requests\StoreNoteRegisterRequest;
 use App\Http\Requests\UpdateNoteRegisterRequest;
 use App\Models\Note;
 use App\Models\NoteRegister;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -14,8 +16,16 @@ class NoteRegisterController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
+
+
+        $start_date = Carbon::parse($request->start_date)->format('Y-m-d');
+        $end_date = Carbon::parse($request->end_date)->format('Y-m-d');
+
+        $date_start_at = $start_date . ' 00:00:00';
+        $date_end_at = $end_date . ' 23:59:59';
+
 
         $noteRegister = QueryBuilder::for(NoteRegister::class)
             ->allowedIncludes([
@@ -25,20 +35,23 @@ class NoteRegisterController extends Controller
             ])
             ->allowedFilters([
                 'id',
-                'branch_id',
                 'title',
                 'description',
+                AllowedFilter::exact('branch_id'),
                 AllowedFilter::exact('priority'),
                 AllowedFilter::exact('status'),
                 AllowedFilter::exact('user_id_assigned_to'),
                 AllowedFilter::exact('due_date'),
             ])
             ->defaultSort('status')
+
             ->with([
                 'branch',
                 'user',
                 'notes',
-            ])->get();
+            ])
+            ->whereBetween('created_at', [$date_start_at, $date_end_at])
+            ->get();
 
         return view('note-registers.index', compact('noteRegister'));
     }
