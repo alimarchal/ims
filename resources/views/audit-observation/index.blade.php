@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight inline-block">
-            Note Register
+            Audit Observations
         </h2>
 
         <div class="flex justify-center items-center float-right">
@@ -11,7 +11,7 @@
                 </svg>
                 Search
             </button>
-            <a href="{{ route('noteRegister.create') }}"
+            <a href="{{ route('auditObservation.create') }}"
                class="flex items-center px-4 py-2 text-gray-600 bg-white border rounded-lg focus:outline-none hover:bg-gray-100 transition-colors duration-200 transform dark:text-gray-200 dark:border-gray-200  dark:hover:bg-gray-700 ml-2" title="Members List">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
@@ -31,9 +31,8 @@
 
     </x-slot>
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 bg-white p-4 mt-6 shadow-lg rounded-lg" style="display: none" id="filters">
-        <form method="GET" action="{{ route('noteRegister.index') }}">
-            <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-
+        <form method="GET" action="{{ route('auditObservation.index') }}">
+            <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
                 <div>
                     <x-label for="branch_id" value="{{ __('Branch') }}" />
@@ -73,7 +72,7 @@
 
                 <div>
                     <x-label for="assignee" value="{{ __('Assignee') }}"/>
-                    <select name="filter[user_id_assigned_to]" id="assignee" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                    <select name="filter[assigned_to]" id="assignee" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                         <option value="">Select assignee</option>
                         @foreach(\App\Models\User::all() as $user)
                             <option value="{{ $user->id }}" {{ request('filter.status') === 'OPEN' ? 'selected' : '' }}>{{ $user->name }}</option>
@@ -115,17 +114,17 @@
 
                             <th class="py-2 px-2 text-center">Branch</th>
                             <th class="py-2 px-2 text-center">Title</th>
-                            <th class="py-2 px-2 text-center">Description</th>
-                            <th class="py-2 px-2 text-center">priority</th>
                             <th class="py-2 px-2 text-center">Assigned to</th>
-                            <th class="py-2 px-2 text-center">due date</th>
-                            <th class="py-2 px-2 text-center">status</th>
+                            <th class="py-2 px-2 text-center">Type</th>
+                            <th class="py-2 px-2 text-center">priority</th>
+                            <th class="py-2 px-2 text-center">Status</th>
+                            <th class="py-2 px-2 text-center">Due Date</th>
                             <th class="py-2 px-2 text-center">Actions</th>
                         </tr>
                         </thead>
                         <tbody class="text-black text-md leading-normal ">
 
-                        @foreach ($noteRegister as $cat)
+                        @foreach ($auditObservation as $cat)
                             <tr class="border-b border-gray-200 hover:bg-gray-100">
                                 <td class="py-1 px-2 text-center">
                                     {{ $cat->branch?->branch_custom_code }}
@@ -138,16 +137,19 @@
 
 
                                 <td class="py-1 px-2 text-center">
-                                    {!! Str::limit($cat->description, 15) !!}
+                                    {{ $cat->assignedTo?->name }}
                                 </td>
 
+                                <td class="py-1 px-2 text-center">
+                                    {{ $cat->type }}
+                                </td>
 
                                 <td class="py-1 px-2 text-center">
                                     {{ $cat->priority }}
                                 </td>
 
-                                <td class="py-1 px-2 text-left">
-                                    {{ $cat->user->name }}
+                                <td class="py-1 px-2 text-center">
+                                    {{ $cat->status }}
                                 </td>
 
 
@@ -157,14 +159,9 @@
 
 
                                 <td class="py-1 px-2 text-center">
-                                    {{ $cat->status }}
-                                </td>
-
-
-                                <td class="py-1 px-2 text-center">
                                     <div class="flex item-center justify-center">
                                         <!-- Edit Button -->
-                                        <a href="{{ route('noteRegister.show',$cat) }}"
+                                        <a href="{{ route('auditObservation.show',$cat) }}"
                                            class="inline-flex items-center px-4 py-2 bg-blue-800 dark:bg-blue-200 border border-transparent rounded-md font-semibold text-xs text-white dark:text-blue-800 uppercase tracking-widest hover:bg-blue-700 dark:hover:bg-white focus:bg-blue-700 dark:focus:bg-white active:bg-blue-900 dark:active:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-blue-800 transition ease-in-out duration-150">
 {{--                                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">--}}
 {{--                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.207V18.5H3.793l13.439-13.439z"></path>--}}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreNoteRegisterRequest;
 use App\Http\Requests\UpdateNoteRegisterRequest;
+use App\Models\AuditObservation;
 use App\Models\Note;
 use App\Models\NoteRegister;
 use Carbon\Carbon;
@@ -128,5 +129,34 @@ class NoteRegisterController extends Controller
     public function destroy(NoteRegister $noteRegister)
     {
         //
+    }
+
+
+    public function update_audit_observation(Request $request, AuditObservation $auditObservation)
+    {
+        // Corrected file storage logic for each file type
+        if ($request->hasFile('attachment_one')) {
+            $profilePic = $request->file('attachment_one')->store('audit_observation_notes', 'public');
+            $request->merge(['attachment' => $profilePic]);
+        }
+
+        $note = Note::create([
+            'user_id' => auth()->user()->id,
+            'student_id' => $auditObservation->student_id,
+            'branch_id' => $auditObservation->branch_id,
+            'audit_observation_id' => $auditObservation->id,
+            'type' => $auditObservation->type,
+            'priority' => $auditObservation->priority,
+            'status' => $request->status,
+            'assigned_to' => $auditObservation->assigned_to,
+            'due_date' => $auditObservation->due_date,
+            'remarks' => $request->remarks,
+            'attachment' => $request->attachment,
+        ]);
+
+        $auditObservation->status = $request->status;
+        $auditObservation->save();
+
+        return redirect()->route('auditObservation.show', $auditObservation->id)->with('success', 'Your remarks has been successfully updated.');
     }
 }

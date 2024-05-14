@@ -1,12 +1,12 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl uppercase text-gray-800 dark:text-gray-200 leading-tight inline-block">
-            Priority - {{ $noteRegister->priority }} :: Status: {{ $noteRegister->status }} - Due Date: {{ \Carbon\Carbon::parse($noteRegister->due_date)->format('d-M-Y') }}
+            Priority - {{ $auditObservation->priority }} :: Status: {{ $auditObservation->status }} :: Type: {{ $auditObservation->type }} - Due Date: {{ \Carbon\Carbon::parse($auditObservation->due_date)->format('d-M-Y') }}
         </h2>
 
 
         <div class="flex justify-center items-center float-right">
-            <a href="{{ route('noteRegister.index') }}" class="flex items-center px-4 py-2 hover:text-white text-black bg-white border rounded-lg focus:outline-none hover:mc-bg-blue transition-colors duration-200 transform ml-2">
+            <a href="{{ route('auditObservation.index') }}" class="flex items-center px-4 py-2 hover:text-white text-black bg-white border rounded-lg focus:outline-none hover:mc-bg-blue transition-colors duration-200 transform ml-2">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
                 </svg>
@@ -33,14 +33,14 @@
                     <div class=" bg-white dark:bg-gray-800 dark:bg-gradient-to-bl dark:from-gray-700/50 dark:via-transparent dark:border-gray-700">
 
 
-                       <div class="pt-8 pl-8 pr-8"> Title: {!! $noteRegister->title !!}</div>
-                       <div class="pt-2 pl-8 pr-8 pb-2"> Description<hr class="mb-2">{!! $noteRegister->description !!}</div>
+                       <div class="pt-8 pl-8 pr-8"> Title: {!! $auditObservation->title !!}</div>
+                       <div class="pt-2 pl-8 pr-8 pb-2"> Description<hr class="mb-2">{!! $auditObservation->description !!}</div>
 
 
-                        @if($noteRegister->notes->isNotEmpty())
+                        @if($auditObservation->notes->isNotEmpty())
                             <ol class="relative border-s border-gray-200 dark:border-gray-700 m-8">
                                 @php
-                                    $notes = $noteRegister->notes->sortByDesc('created_at');
+                                    $notes = $auditObservation->notes->sortByDesc('created_at');
                                     $latestNote = $notes->first();
                                 @endphp
                                 @foreach($notes as $note)
@@ -57,6 +57,7 @@
                                             @endif
                                         </h3>
                                         <time class="block mb-2 text-sm font-normal leading-none text-gray-400 dark:text-gray-500">Noted on {{ \Carbon\Carbon::parse($note->created_at)->format('F jS, Y h:i:sa') }}</time>
+                                        <time class="block mb-2 text-sm font-normal leading-none text-gray-400 dark:text-gray-500">Status: {{ $note->status }}</time>
                                         <div class="mb-4 text-base font-normal text-gray-500 dark:text-gray-400">
                                             {!! $note->remarks !!}
                                         </div>
@@ -79,7 +80,7 @@
 
 
                         <x-validation-errors class="mb-4 ml-4 mt-4"/>
-                        <form method="post" action="{{ route('noteRegister.update', $noteRegister->id) }}" enctype="multipart/form-data" class="print:hidden">
+                        <form method="post" action="{{ route('audit-observation.update_audit_observation', $auditObservation->id) }}" enctype="multipart/form-data" class="print:hidden">
 
                             @csrf
                             @method('PUT')

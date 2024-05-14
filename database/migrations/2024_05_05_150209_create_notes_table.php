@@ -21,8 +21,9 @@ return new class extends Migration
             $table->foreignId('student_id')->nullable()->constrained();
 
             // for audit
+            $table->enum('type',['FINDING', 'RECOMMENDATION', 'COMMENT', 'FINANCIAL', 'OPERATIONAL', 'COMPLIANCE'])->nullable(); //  (e.g., FINDING, RECOMMENDATION, COMMENT, etc. FINANCIAL, OPERATIONAL, COMPLIANCE)
             $table->enum('priority',['HIGH', 'MEDIUM', 'LOW'])->nullable();
-            $table->enum('status',['OPEN', 'CLOSED', 'PENDING'])->nullable();
+            $table->enum('status',['Pending', 'In Progress', 'Resolved', 'Closed', 'Open', 'Deferred', 'Disputed', 'Partially Resolved', 'Reopened', 'Not Applicable'])->nullable();
             $table->unsignedInteger('assigned_to')->nullable();; //  (Foreign Key referencing the user or team responsible for addressing the observation)
             $table->timestamp('due_date')->nullable(); //  (Foreign Key referencing the user or team responsible for addressing the observation)
             // end audit

@@ -16,13 +16,15 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained(); // created by
             $table->foreignId('student_id')->nullable()->constrained();
             $table->foreignId('branch_id')->nullable()->constrained(); // related to branch
-            $table->enum('type',['FINDING', 'RECOMMENDATION', 'COMMENT', 'FINANCIAL', 'OPERATIONAL', 'COMPLIANCE']); //  (e.g., FINDING, RECOMMENDATION, COMMENT, etc. FINANCIAL, OPERATIONAL, COMPLIANCE)
             $table->string('title');
             $table->string('description');
+
+            $table->unsignedInteger('assigned_to')->nullable(); //  (Foreign Key referencing the user or team responsible for addressing the observation)
+            $table->timestamp('due_date'); //  (Foreign Key referencing the user or team responsible for addressing the observation)
+            $table->enum('type',['FINDING', 'RECOMMENDATION', 'COMMENT', 'FINANCIAL', 'OPERATIONAL', 'COMPLIANCE']); //  (e.g., FINDING, RECOMMENDATION, COMMENT, etc. FINANCIAL, OPERATIONAL, COMPLIANCE)
             $table->enum('priority',['HIGH', 'MEDIUM', 'LOW']);
             $table->enum('status',['Pending', 'In Progress', 'Resolved', 'Closed', 'Open', 'Deferred', 'Disputed', 'Partially Resolved', 'Reopened', 'Not Applicable']); // (e.g., OPEN, CLOSED, PENDING, etc.)
-            $table->unsignedInteger('assigned_to'); //  (Foreign Key referencing the user or team responsible for addressing the observation)
-            $table->timestamp('due_date'); //  (Foreign Key referencing the user or team responsible for addressing the observation)
+            $table->string('attachment')->nullable();
             $table->timestamps();
         });
     }

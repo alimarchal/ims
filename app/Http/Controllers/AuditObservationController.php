@@ -20,7 +20,6 @@ class AuditObservationController extends Controller
     public function index(Request $request)
     {
 
-
         $start_date = Carbon::parse($request->start_date)->format('Y-m-d');
         $end_date = Carbon::parse($request->end_date)->format('Y-m-d');
 
@@ -28,7 +27,7 @@ class AuditObservationController extends Controller
         $date_end_at = $end_date . ' 23:59:59';
 
 
-        $noteRegister = QueryBuilder::for(NoteRegister::class)
+        $auditObservation = QueryBuilder::for(AuditObservation::class)
             ->allowedIncludes([
                 'branch',
                 'user',
@@ -40,21 +39,22 @@ class AuditObservationController extends Controller
                 'description',
                 AllowedFilter::exact('branch_id'),
                 AllowedFilter::exact('priority'),
+                AllowedFilter::exact('type'),
                 AllowedFilter::exact('status'),
-                AllowedFilter::exact('user_id_assigned_to'),
+                AllowedFilter::exact('assigned_to'),
                 AllowedFilter::exact('due_date'),
             ])
             ->defaultSort('status')
 
             ->with([
                 'branch',
-                'user',
+                'assignedTo',
                 'notes',
             ])
             ->whereBetween('created_at', [$date_start_at, $date_end_at])
             ->get();
 
-        return view('note-registers.index', compact('noteRegister'));
+        return view('audit-observation.index', compact('auditObservation'));
     }
 
     /**
@@ -62,7 +62,11 @@ class AuditObservationController extends Controller
      */
     public function create()
     {
-        return view('audit-observation.create');
+        $data = ['FINDING', 'RECOMMENDATION', 'COMMENT', 'FINANCIAL', 'OPERATIONAL', 'COMPLIANCE'];
+        $status = ['Pending', 'In Progress', 'Resolved', 'Closed', 'Open', 'Deferred', 'Disputed', 'Partially Resolved', 'Reopened', 'Not Applicable'];
+        sort($data);
+        sort($status);
+        return view('audit-observation.create', compact('data', 'status'));
     }
 
     /**
@@ -72,12 +76,12 @@ class AuditObservationController extends Controller
     {
         // Corrected file storage logic for each file type
         if ($request->hasFile('attachment_one')) {
-            $profilePic = $request->file('attachment_one')->store('note_register_attachments', 'public');
-            $request->merge(['attachment_path' => $profilePic]);
+            $profilePic = $request->file('attachment_one')->store('audit_attachments', 'public');
+            $request->merge(['attachment' => $profilePic]);
         }
         $request->merge(['user_id' => auth()->user()->id]);
-        NoteRegister::create($request->all());
-        return redirect()->route('noteRegister.index')->with('success', 'Note resister data created successfully.');
+        AuditObservation::create($request->all());
+        return redirect()->route('auditObservation.index')->with('success', 'Audit observation has been successfully created.');
     }
 
     /**
@@ -85,7 +89,8 @@ class AuditObservationController extends Controller
      */
     public function show(AuditObservation $auditObservation)
     {
-        return view('note-registers.show', compact('auditObservation'));
+
+        return view('audit-observation.show', compact('auditObservation'));
     }
 
     /**
@@ -109,15 +114,15 @@ class AuditObservationController extends Controller
 
         Note::create([
             'user_id' => auth()->user()->id,
-            'note_register_id' => $noteRegister->id,
+            'note_register_id' => $auditObservation->id,
             'remarks' => $request->remarks,
             'attachment' => $request->attachment_path,
         ]);
 
-        $noteRegister->status = $request->status;
-        $noteRegister->save();
+        $auditObservation->status = $request->status;
+        $auditObservation->save();
 
-        return redirect()->route('noteRegister.show', $noteRegister->id)->with('success', 'Your remarks has been successfully updated.');
+        return redirect()->route('noteRegister.show', $auditObservation->id)->with('success', 'Your remarks has been successfully updated.');
     }
 
     /**

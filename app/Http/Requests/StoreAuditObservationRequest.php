@@ -11,7 +11,7 @@ class StoreAuditObservationRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -22,7 +22,14 @@ class StoreAuditObservationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'branch_id' => 'required|exists:branches,id',
+            'title' => 'required',
+            'description' => 'required',
+            'assigned_to' =>  'required|exists:users,id',
+            'due_date' => 'required',
+            'type' => 'required',
+            'priority' => 'required',
+            'status' => 'required',
         ];
     }
 }

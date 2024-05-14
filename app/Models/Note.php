@@ -8,13 +8,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Note extends Model
 {
-    use HasFactory;
 
     protected $fillable = [
         'user_id',
+        'branch_id',
+        'audit_observation_id',
         'student_id',
         'note_register_id',
         'remarks',
+        'type',
+        'priority',
+        'status',
+        'assigned_to',
+        'due_date',
         'attachment',
     ];
 

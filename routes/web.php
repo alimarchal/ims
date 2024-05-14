@@ -106,7 +106,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::resource('instituteClass', InstituteClassController::class);
 
     Route::resource('noteRegister', NoteRegisterController::class);
-    Route::resource('auditObservation', AuditObservationController::class);
+    Route::put('audit-observation/{auditObservation}', [NoteRegisterController::class,'update_audit_observation'])->name('audit-observation.update_audit_observation');
+
+    Route::resource('audit-observation', AuditObservationController::class)->names('auditObservation');
 
     Route::resource('accountCategory', AccountCategoryController::class);
     Route::resource('account', AccountController::class);
