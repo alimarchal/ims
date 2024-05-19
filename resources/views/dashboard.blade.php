@@ -185,15 +185,21 @@
                     </div>
                 </a>
 
-                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+            </div>
+
+            <h1 class="p-4 mc-bg-blue uppercase text-white font-extrabold text-center text-2xl shadow-xl rounded-lg my-4">Audit Observations Priority Wise</h1>
+
+            <div class="grid grid-cols-12 gap-6">
+
+                <a href="{{ route('auditObservation.index',['filter[priority]' => 'HIGH']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $audit_observation_high }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
-                                    OPEN Audit Observations
+                                    High Priority
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
@@ -202,57 +208,93 @@
                         </div>
                     </div>
                 </a>
-                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+                <a href="{{ route('auditObservation.index',['filter[priority]' => 'MEDIUM']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $audit_observation_medium }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
-                                    PENDING Audit Observations
+                                    Medium Priority
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/pending-audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />
+                                <img src="{{ url('icons-images/audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
+                <a href="{{ route('auditObservation.index',['filter[priority]' => 'LOW']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
                     <div class="p-5">
                         <div class="grid grid-cols-3 gap-1">
                             <div class="col-span-2">
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
+                                    {{ $audit_observation_low }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
-                                    Today Discounted Student
+                                    Low Priority
                                 </div>
                             </div>
                             <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/discount.png') }}" alt="Students Dashboard" class="h-16 w-16" />
+                                <img src="{{ url('icons-images/audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />
                             </div>
                         </div>
                     </div>
                 </a>
-                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">
-                    <div class="p-5">
-                        <div class="grid grid-cols-3 gap-1">
-                            <div class="col-span-2">
-                                <div class="text-3xl font-bold leading-8">
-                                    {{ 0 }}
-                                </div>
-                                <div class="mt-1 text-base font-bold text-gray-600">
-                                    Branches Monthly Income
-                                </div>
-                            </div>
-                            <div class="col-span-1 flex items-center justify-end">
-                                <img src="{{ url('icons-images/cash.png') }}" alt="Students Dashboard" class="h-16 w-16" />
-                            </div>
-                        </div>
-                    </div>
-                </a>
+
+
+{{--                <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">--}}
+{{--                    <div class="p-5">--}}
+{{--                        <div class="grid grid-cols-3 gap-1">--}}
+{{--                            <div class="col-span-2">--}}
+{{--                                <div class="text-3xl font-bold leading-8">--}}
+{{--                                    {{ 0 }}--}}
+{{--                                </div>--}}
+{{--                                <div class="mt-1 text-base font-bold text-gray-600">--}}
+{{--                                    Medium Priority--}}
+{{--                                </div>--}}
+{{--                            </div>--}}
+{{--                            <div class="col-span-1 flex items-center justify-end">--}}
+{{--                                <img src="{{ url('icons-images/pending-audit.png') }}" alt="Students Dashboard" class="h-16 w-16" />--}}
+{{--                            </div>--}}
+{{--                        </div>--}}
+{{--                    </div>--}}
+{{--                </a>--}}
+{{--                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">--}}
+{{--                    <div class="p-5">--}}
+{{--                        <div class="grid grid-cols-3 gap-1">--}}
+{{--                            <div class="col-span-2">--}}
+{{--                                <div class="text-3xl font-bold leading-8">--}}
+{{--                                    {{ 0 }}--}}
+{{--                                </div>--}}
+{{--                                <div class="mt-1 text-base font-bold text-gray-600">--}}
+{{--                                    Low Priority--}}
+{{--                                </div>--}}
+{{--                            </div>--}}
+{{--                            <div class="col-span-1 flex items-center justify-end">--}}
+{{--                                <img src="{{ url('icons-images/discount.png') }}" alt="Students Dashboard" class="h-16 w-16" />--}}
+{{--                            </div>--}}
+{{--                        </div>--}}
+{{--                    </div>--}}
+{{--                </a>--}}
+{{--                <a href="#" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg col-span-12 sm:col-span-6 xl:col-span-4 intro-y bg-white">--}}
+{{--                    <div class="p-5">--}}
+{{--                        <div class="grid grid-cols-3 gap-1">--}}
+{{--                            <div class="col-span-2">--}}
+{{--                                <div class="text-3xl font-bold leading-8">--}}
+{{--                                    {{ 0 }}--}}
+{{--                                </div>--}}
+{{--                                <div class="mt-1 text-base font-bold text-gray-600">--}}
+{{--                                    Branches Monthly Income--}}
+{{--                                </div>--}}
+{{--                            </div>--}}
+{{--                            <div class="col-span-1 flex items-center justify-end">--}}
+{{--                                <img src="{{ url('icons-images/cash.png') }}" alt="Students Dashboard" class="h-16 w-16" />--}}
+{{--                            </div>--}}
+{{--                        </div>--}}
+{{--                    </div>--}}
+{{--                </a>--}}
             </div>
 
             <h1 class="p-4 mc-bg-blue uppercase text-white font-extrabold text-center text-2xl shadow-xl rounded-lg my-4">MOON CREATIONS Executive Dashboard Daily Statistics</h1>

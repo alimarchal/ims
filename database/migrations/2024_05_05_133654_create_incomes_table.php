@@ -14,10 +14,11 @@ return new class extends Migration
         Schema::create('incomes', function (Blueprint $table) {
             $table->id();
             $table->foreignId('branch_id')->nullable()->constrained();
-            $table->foreignId('student_id')->nullable()->constrained();
-            $table->foreignId('fee_schedule_id')->nullable()->constrained();
-            $table->decimal('amount',14,2)->nullable();
-            $table->enum('type',['CREDIT','DEBIT']);
+            $table->foreignId('transaction_id')->nullable()->constrained();
+            $table->decimal('amount', 10, 2)->nullable()->default(null);
+            $table->enum('transaction_type', ['debit', 'credit']);
+            $table->decimal('balance', 10, 2)->default(0);
+
             $table->timestamps();
         });
     }

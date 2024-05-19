@@ -160,6 +160,11 @@ class Student extends Model
         return $this->belongsTo(Category::class,'admission_type','id');
     }
 
+    public function teachers()
+    {
+        return $this->belongsToMany(User::class, 'teacher_students', 'student_id', 'teacher_id');
+    }
+
 
 
 }

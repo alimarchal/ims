@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFeeScheduleRequest;
 use App\Http\Requests\UpdateFeeScheduleRequest;
+use App\Models\Account;
 use App\Models\FeeSchedule;
 use App\Models\Income;
 use App\Models\Student;
@@ -82,33 +83,47 @@ class FeeScheduleController extends Controller
                 'type' => 'DEBIT',
             ]);
 
-            $check_income_type = 'CREDIT';
+            $check_income_type = 'credit';
             if ($request->payment_amount <= 0) {
-                $check_income_type = 'DEBIT';
+                $check_income_type = 'debit';
             }
 
-            Income::create([
-                'branch_id' => $feeSchedule->branch_id,
-                'student_id' => $student->id,
-                'fee_schedule_id' => $feeSchedule->id,
-                'amount' => $request->payment_amount,
-                'type' => $check_income_type,
-            ]);
+            $lastTransactionRecord = Transaction::where('branch_id', $feeSchedule->branch_id)
+                ->orderByDesc('id')
+                ->first();
 
+            $newBalance = $lastTransactionRecord->balance + $request->payment_amount;
 
-            Transaction::create([
+            $transaction = Transaction::create([
                 'user_id' => auth()->user()->id,
                 'branch_id' => $feeSchedule->branch_id,
                 'student_id' => $student->id,
                 'fee_schedule_id' => $feeSchedule->id,
+                'transaction_date' => now(),
+                'description' => $request->comments,
+                'instrument_number' => $request->instrument_number,
+                'amount' => $request->payment_amount,
+                'transaction_type' => $check_income_type,
+                'balance' => $newBalance,
                 'account_id' => 1,
                 'account_category_id' => 1,
-                'transaction_date' => now(),
-                'transaction_type' => 'Income',
-                'amount' => $request->payment_amount,
-                'description' => $request->comments,
                 'path_attachment' => $request->payment_scanned_path,
             ]);
+
+//
+//            Income::create([
+//                'branch_id' => $transaction->branch_id,
+//                'transaction_id' => $transaction->id,
+//                'amount' => $transaction->amount,
+//                'transaction_type' => $transaction->transaction_type,
+//                'balance' => $newBalance,
+//            ]);
+//
+//            $account = Account::find($transaction->account_id);
+//            $account->current_balance = $account->current_balance + $request->payment_amount;
+//            $account->save();
+
+
 
             DB::commit();
             session()->flash('success', 'Fee received successfully.');

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountCategoryController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditObservationController;
+use App\Http\Controllers\BankDepositController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\IssuedCertificateController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\StudentMarksController;
 use App\Http\Controllers\UserController;
 
 Route::get('/', function () {
+
 //    return view('welcome');
     return to_route('login');
 });
@@ -90,6 +92,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
 
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
     Route::get('/reports/fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('reports.student_fees_schedules');
+    Route::get('/reports/students-teacher-wise', [ReportsController::class, 'student_teacher_wise'])->name('reports.student_teacher_wise');
 
     // end reor
 
@@ -105,15 +108,14 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::resource('certificateCategory', CertificateCategoryController::class);
     Route::resource('instituteClass', InstituteClassController::class);
 
-    Route::resource('noteRegister', NoteRegisterController::class);
+    Route::resource('note-register', NoteRegisterController::class)->names('noteRegister');
     Route::put('audit-observation/{auditObservation}', [NoteRegisterController::class,'update_audit_observation'])->name('audit-observation.update_audit_observation');
 
     Route::resource('audit-observation', AuditObservationController::class)->names('auditObservation');
 
-    Route::resource('accountCategory', AccountCategoryController::class);
-    Route::resource('account', AccountController::class);
+    Route::resource('account-category', AccountCategoryController::class)->names('accountCategory');
     Route::resource('transactions', TransactionController::class);
-
+    Route::resource('bank-deposit', BankDepositController::class)->names('bankDeposit');
 
     Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
 

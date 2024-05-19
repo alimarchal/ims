@@ -80,4 +80,9 @@ class User extends Authenticatable
         return $this->belongsTo(Branch::class);
     }
 
+    public function students()
+    {
+        return $this->belongsToMany(Student::class, 'teacher_students', 'teacher_id', 'student_id');
+    }
+
 }

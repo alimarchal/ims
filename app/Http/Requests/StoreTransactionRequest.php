@@ -11,7 +11,7 @@ class StoreTransactionRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -22,7 +22,10 @@ class StoreTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'branch_id' => 'required|exists:branches,id',
+            'account_category_id' => 'required',
+            'description' => 'required',
+            'amount' => 'required',
         ];
     }
 }

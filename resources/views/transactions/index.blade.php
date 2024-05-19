@@ -25,7 +25,7 @@
                 Search
             </button>
 
-            <a href="{{ route('account.create') }}"
+            <a href="{{ route('transactions.create') }}"
                class="flex items-center px-4 py-2 text-gray-600 bg-white border rounded-lg focus:outline-none hover:bg-gray-100 transition-colors duration-200 transform dark:text-gray-200 dark:border-gray-200  dark:hover:bg-gray-700 ml-2">
                 <svg data-slot="icon" fill="none" class="h-6 w-6" stroke-width="1.5" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
@@ -93,17 +93,17 @@
                     </select>
                 </div>
 
-                <div>
-                    <x-label for="account_id" value="{{ __('Account') }}"/>
-                    <select name="filter[account_id]" id="account_id" class=" border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                        <option value="">Select an account</option>
-                        @foreach (\App\Models\Account::all() as $account)
-                            <option value="{{ $account->id }}" {{ request('filter.account_id') == $account->id ? 'selected' : '' }}>
-                                {{ $account->account_name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+{{--                <div>--}}
+{{--                    <x-label for="account_id" value="{{ __('Account') }}"/>--}}
+{{--                    <select name="filter[account_id]" id="account_id" class=" border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">--}}
+{{--                        <option value="">Select an account</option>--}}
+{{--                        @foreach (\App\Models\Account::all() as $account)--}}
+{{--                            <option value="{{ $account->id }}" {{ request('filter.account_id') == $account->id ? 'selected' : '' }}>--}}
+{{--                                {{ $account->account_name }}--}}
+{{--                            </option>--}}
+{{--                        @endforeach--}}
+{{--                    </select>--}}
+{{--                </div>--}}
 
 
                 <div>
@@ -130,12 +130,12 @@
                     <select name="filter[transaction_type]" id="transaction_type" class=" border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                         <option value="">Select a transaction type</option>
                         @foreach (\App\Models\Branch::all() as $branch)
-                            <option value="Income" {{ request('filter.transaction_type') == 'Income' ? 'selected' : '' }}>
-                                Income
+                            <option value="credit" {{ request('filter.transaction_type') == 'credit' ? 'selected' : '' }}>
+                                Credit
                             </option>
 
-                            <option value="Expense" {{ request('filter.transaction_type') == 'Expense' ? 'selected' : '' }}>
-                                Expense
+                            <option value="debit" {{ request('filter.transaction_type') == 'debit' ? 'selected' : '' }}>
+                                Debit
                             </option>
                         @endforeach
                     </select>
@@ -155,86 +155,114 @@
 
     <div class="py-6">
         <div class="max-w-8xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg">
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl print:shadow-none sm:rounded-lg">
                 <x-validation-errors class="mb-4 mt-4"/>
                 <x-status-message class="mb-4"/>
                 @if($transaction->isNotEmpty())
+                    @php $last_balance = 0; @endphp
                     <div class="relative overflow-x-auto rounded-lg ">
                         <table class="min-w-max w-full table-auto">
                             <thead>
-                            <tr class="bg-gray-200 text-white mc-bg-blue uppercase text-sm">
-                                <th class="py-2 px-2 text-center">ID</th>
-                                <th class="py-2 px-2 text-center">
-                                    <abbr title="UserID - Branch ID - Student ID - Invoice ID">UBSI</abbr>
-                                </th>
-                                {{--                                <th class="py-2 px-2 text-left">branch id</th>--}}
-                                {{--                                <th class="py-2 px-2 text-left ">student id</th>--}}
-                                {{--                                <th class="py-2 px-2 text-left">fee_schedule id</th>--}}
-                                <th class="py-2 px-2 text-center">account</th>
-                                <th class="py-2 px-2 text-center">category</th>
-                                <th class="py-2 px-2 text-center">type</th>
-                                <th class="py-2 px-2 text-center">transaction date</th>
+                            <tr class="bg-gray-200 text-white print:text-black print:bg-none mc-bg-blue uppercase text-sm">
+                                <th class="py-2 px-2 text-center"><abbr title="UserID - Branch ID - Student ID - Invoice ID">UBT</abbr></th>
+                                <th class="py-2 px-2 text-center">Transaction Date</th>
+                                <th class="py-2 px-2 text-center">description</th>
+                                <th class="py-2 px-2 text-center">INST NO</th>
+                                <th class="py-2 px-2 text-center">Category</th>
+{{--                                <th class="py-2 px-2 text-center">Type</th>--}}
+                                <th class="py-2 px-2 text-center">Debit</th>
+                                <th class="py-2 px-2 text-center">Credit</th>
+                                <th class="py-2 px-2 text-right">balance</th>
+                                <th class="py-2 px-2 text-right">
 
-                                <th class="py-2 px-2 text-center">amount</th>
-{{--                                <th class="py-2 px-2 text-left">description</th>--}}
-{{--                                <th class="py-2 px-2 text-left">Attachment</th>--}}
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"></path>
+                                        </svg>
+
+                                </th>
                             </tr>
                             </thead>
                             @foreach($transaction as $trs)
                                 <tbody class="text-black text-md leading-normal ">
                                 <tr class="border-b border-gray-200 hover:bg-gray-100">
                                     <td class="py-1 px-2 text-center">
-                                        {{ $trs->id }}
-                                    </td>
-                                    <td class="py-1 px-2 text-center">
-                                        <a href="{{ route('users.show', $trs->id) }}" class="hover:underline text-blue-600 inline">{{ $trs->user_id }}</a>-<a href="{{ route('users.show', $trs->id) }}" class="hover:underline text-blue-600 inline">{{ $trs->branch_id }}</a>-<a href="{{ route('users.show', $trs->id) }}" class="hover:underline text-blue-600 inline">{{ $trs->student_id }}</a>/<a href="{{ route('users.show', $trs->id) }}" class="hover:underline text-blue-600 inline">{{ $trs->fee_schedule_id }}</a>
+                                        {{ $trs->user_id . '-' . $trs->branch_id. '-' .$trs->id }}
                                     </td>
 
                                     <td class="py-1 px-2 text-center">
-                                        {{ $trs->account?->account_name }}
+                                        {{ \Carbon\Carbon::parse($trs->transaction_date)->format('d-M-y') }}
                                     </td>
 
                                     <td class="py-1 px-2 text-center">
-                                        {{ $trs->account_category->name }}
+                                        {{ $trs->description }}
+                                    </td>
+
+                                    <td class="py-1 px-2 text-center">
+                                        {{ $trs->instrument_number }}
                                     </td>
 
 
                                     <td class="py-1 px-2 text-center">
-                                        {{ $trs->transaction_type }}
+                                        {{ \App\Models\AccountCategory::find($trs->account_category_id)->name }} - {{ \App\Models\AccountCategory::find($trs->account_category_id)->category_type }}
+                                    </td>
+
+{{--                                    <td class="py-1 px-2 text-center">--}}
+{{--                                        --}}
+{{--                                    </td>--}}
+
+                                    <td class="py-1 px-2 text-center">
+                                        @if($trs->transaction_type == "debit")
+                                            {{ number_format(abs($trs->amount),2) }}
+                                        @endif
                                     </td>
 
                                     <td class="py-1 px-2 text-center">
-                                        {{ \Carbon\Carbon::parse($trs->transaction_date)->format('d-M-y H:i:s') }}
+                                        @if($trs->transaction_type == "credit")
+                                            {{ number_format(abs($trs->amount),2) }}
+                                        @endif
                                     </td>
-
 
                                     <td class="py-1 px-2 text-right">
-                                        {{ number_format($trs->amount,2) }}
+                                        {{ number_format($trs->balance,2) }}
+                                        @php $last_balance = $trs->balance; @endphp
                                     </td>
 
-{{--                                    <td class="py-1 px-2 text-left">--}}
-{{--                                        {{ $trs->description }}--}}
-{{--                                    </td>--}}
+                                    <td class="py-1 px-2 text-center">
+                                        @if(!empty($trs->path_attachment))
+                                            <a href="{{ \Illuminate\Support\Facades\Storage::url($trs->path_attachment) }}" download="" class="inline-block mr-1">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"></path>
+                                                </svg>
+                                            </a>
+                                        @endif
 
+                                    </td>
 
-
-{{--                                    <td class="py-1 px-2 text-left">--}}
-{{--                                        {{ $trs->path_attachment }}--}}
-{{--                                    </td>--}}
                                 </tr>
                                 </tbody>
                             @endforeach
 
                             <tfoot class="text-black text-md leading-normal ">
                             <tr class="border-b border-gray-200 hover:bg-gray-100">
-                                <td class="py-1 px-2 text-right font-extrabold" colspan="6">
+                                <td class="py-1 px-2 text-right font-extrabold" colspan="5">
                                     Total:
                                 </td>
 
 
-                                <td class="py-1 px-2 text-right font-extrabold">
-                                    {{ number_format($transaction->sum('amount'),2) }}
+                                <td class="py-1 px-2 text-center font-extrabold">
+                                    {{ number_format(abs($transaction->where('transaction_type','debit')->sum('amount')),2) }}
                                 </td>
+
+                                <td class="py-1 px-2 text-center font-extrabold">
+                                    {{ number_format(abs($transaction->where('transaction_type','credit')->sum('amount')),2) }}
+                                </td>
+
+
+                                <td class="py-1 px-2 text-right font-extrabold">
+                                    {{ number_format($last_balance,2) }}
+                                </td>
+
+
 
                             </tr>
                             </tfoot>

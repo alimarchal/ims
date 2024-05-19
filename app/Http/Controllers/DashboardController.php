@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditObservation;
 use App\Models\FeeSchedule;
 use App\Models\Income;
 use App\Models\NoteRegister;
 use App\Models\Status;
 use App\Models\Student;
 use App\Models\StudentStatusHistory;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,13 @@ class DashboardController extends Controller
 {
     public function dashboard()
     {
+/*
+        $teacher = User::find($teacherId); // Make sure $teacherId is set
+        $students = $teacher->students; // Gets all students for the teacher
+        $student = Student::find(13001); // Make sure $studentId is set
+        $teachers = $student->teachers; // Gets all teachers for the student
 
+*/
 
 
         $subQuery = DB::table('student_status_histories')
@@ -52,6 +60,11 @@ class DashboardController extends Controller
         $today_open_notes = NoteRegister::where('status', 'Open')->count();
         $today_closed_notes = NoteRegister::where('status', 'Closed')->count();
 
+
+        $audit_observation_high = AuditObservation::where('priority', 'HIGH')->count();
+        $audit_observation_medium = AuditObservation::where('priority', 'MEDIUM')->count();
+        $audit_observation_low = AuditObservation::where('priority', 'LOW')->count();
+
         return view('dashboard', compact(
             'status_count',
             'today_income',
@@ -60,6 +73,9 @@ class DashboardController extends Controller
             'today_pending_notes',
             'today_open_notes',
             'today_closed_notes',
+            'audit_observation_high',
+            'audit_observation_medium',
+            'audit_observation_low',
         ));
     }
 }

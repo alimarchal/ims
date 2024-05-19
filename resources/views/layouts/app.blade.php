@@ -16,7 +16,9 @@
 
         <style>
             .select2 {
-                width:100%!important;
+                /*width:100%!important;*/
+                width: auto !important;
+                display: block;
             }
 
             .select2-container .select2-selection--single {
@@ -43,7 +45,6 @@
             }
 
             .select2-selection__arrow {
-
                 top: 8px!important;
                 right: 10px!important;
             }

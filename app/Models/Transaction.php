@@ -15,19 +15,19 @@ class Transaction extends Model
         'user_id',
         'branch_id',
         'student_id',
+        'teacher_id',
         'fee_schedule_id',
+        'transaction_date',
+        'description',
+        'instrument_number',
+        'amount',
+        'transaction_type',
+        'balance',
         'account_id',
         'account_category_id',
-        'transaction_date',
-        'transaction_type',
-        'amount',
-        'description',
         'path_attachment',
     ];
-    public function account(): BelongsTo
-    {
-        return $this->belongsTo(Account::class, 'account_id','id');
-    }
+
 
     public function account_category(): BelongsTo
     {
@@ -55,8 +55,8 @@ class Transaction extends Model
             $date_to = null;
 
             if (!empty($date)) {
-                $date_from = $datetime1->format('Y-m-d 00:00:00');
-                $date_to = $datetime2->format('Y-m-d 23:59:59');
+                $date_from = $datetime1->format('Y-m-d');
+                $date_to = $datetime2->format('Y-m-d');
             }
         }
 //

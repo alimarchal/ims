@@ -8,6 +8,5 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class InstituteClassTime extends Model
 {
-    use HasFactory;
     use SoftDeletes;
 }

@@ -464,7 +464,7 @@
                                         </td>
 
                                         <td class="border-black border py-1 px-1 text-center">
-                                            {{ $stmrks->fee_schedule->course->name }}
+                                            {{ $stmrks->fee_schedule?->course->name }}
                                         </td>
 
 

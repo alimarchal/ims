@@ -2,11 +2,11 @@
 
 namespace App\Policies;
 
-use App\Models\Account;
+use App\Models\BankDeposit;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
-class AccountPolicy
+class BankDepositPolicy
 {
     /**
      * Determine whether the user can view any models.
@@ -19,7 +19,7 @@ class AccountPolicy
     /**
      * Determine whether the user can view the model.
      */
-    public function view(User $user, Account $account): bool
+    public function view(User $user, BankDeposit $bankDeposit): bool
     {
         //
     }
@@ -35,7 +35,7 @@ class AccountPolicy
     /**
      * Determine whether the user can update the model.
      */
-    public function update(User $user, Account $account): bool
+    public function update(User $user, BankDeposit $bankDeposit): bool
     {
         //
     }
@@ -43,7 +43,7 @@ class AccountPolicy
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, Account $account): bool
+    public function delete(User $user, BankDeposit $bankDeposit): bool
     {
         //
     }
@@ -51,7 +51,7 @@ class AccountPolicy
     /**
      * Determine whether the user can restore the model.
      */
-    public function restore(User $user, Account $account): bool
+    public function restore(User $user, BankDeposit $bankDeposit): bool
     {
         //
     }
@@ -59,7 +59,7 @@ class AccountPolicy
     /**
      * Determine whether the user can permanently delete the model.
      */
-    public function forceDelete(User $user, Account $account): bool
+    public function forceDelete(User $user, BankDeposit $bankDeposit): bool
     {
         //
     }

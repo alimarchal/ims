@@ -14,7 +14,7 @@ class AccountSeeder extends Seeder
      */
     public function run(): void
     {
-        // Define a comprehensive list of accounts
+        // Define a comprehensive list of bank-deposit
         $accounts = [
             // Asset Accounts
             ['account_name' => 'Cash', 'account_type' => 'Asset', 'description' => 'Cash in hand'],
@@ -56,7 +56,7 @@ class AccountSeeder extends Seeder
 
             // Contra Accounts
             ['account_name' => 'Accumulated Depreciation', 'account_type' => 'Contra Asset', 'description' => 'Total depreciation of fixed assets'],
-            ['account_name' => 'Allowance for Doubtful Accounts', 'account_type' => 'Contra Asset', 'description' => 'Reduction of accounts receivable due to potential uncollectibility'],
+            ['account_name' => 'Allowance for Doubtful Accounts', 'account_type' => 'Contra Asset', 'description' => 'Reduction of bank-deposit receivable due to potential uncollectibility'],
 
             // Gain and Loss Accounts
             ['account_name' => 'Gain on Sale of Assets', 'account_type' => 'Gain', 'description' => 'Gain from selling assets at more than their book value'],
@@ -72,7 +72,7 @@ class AccountSeeder extends Seeder
         });
 
         // Insert data into the database
-        DB::table('accounts')->insert($accounts);
+        DB::table('bank-deposit')->insert($accounts);
 
     }
 }

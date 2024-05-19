@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTransactionRequest;
 use App\Http\Requests\UpdateTransactionRequest;
+use App\Models\AccountCategory;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -19,7 +21,6 @@ class TransactionController extends Controller
 
         $transaction = QueryBuilder::for(Transaction::class)
             ->allowedIncludes([
-                'account',
                 'account_category',
             ])
             ->allowedFilters([
@@ -39,7 +40,6 @@ class TransactionController extends Controller
             ])
             ->defaultSort('id')
             ->with([
-                'account',
                 'account_category',
             ])->get();
 
@@ -52,7 +52,7 @@ class TransactionController extends Controller
      */
     public function create()
     {
-        //
+        return view('transactions.create');
     }
 
     /**
@@ -60,7 +60,55 @@ class TransactionController extends Controller
      */
     public function store(StoreTransactionRequest $request)
     {
-        //
+
+        DB::beginTransaction();
+
+        try {
+
+            if ($request->hasFile('scanned_receipts')) {
+                $scanned_attachment = $request->file('scanned_receipts')->store('scanned_transaction_receipts', 'public');
+                $request->merge(['path_attachment' => $scanned_attachment, 'user_id' => auth()->user()->id]);
+            }
+
+            $account_category = AccountCategory::find($request->account_category_id);
+            $transaction_type = $account_category->category_type == "Income"? 'credit' : 'debit';
+            $amount =   $transaction_type == 'debit'? $request->amount * -1 : $request->amount;
+
+            $lastTransactionRecord = Transaction::where('branch_id', $request->branch_id)
+                ->orderByDesc('id')
+                ->first();
+
+            $newBalance = $lastTransactionRecord->balance + $amount;
+
+            Transaction::create([
+                'user_id' => $request->user_id,
+                'branch_id' => $request->branch_id,
+                'teacher_id' => $request->teacher_id,
+                'transaction_date' => now(),
+                'description' => $request->description,
+                'instrument_number' => $request->instrument_number,
+                'amount' => $amount,
+                'transaction_type' => $transaction_type,
+                'balance' => $newBalance,
+                'account_category_id' => $account_category->id,
+                'path_attachment' => $request->path_attachment,
+            ]);
+
+            DB::commit();
+            session()->flash('success', 'Fee received successfully.');
+            // Redirect to a relevant route upon success
+            return to_route('transactions.index');
+            // all good
+        } catch (\Exception $e) {
+            DB::rollback();
+
+            report($e);
+            return back()->withErrors('Error processing transaction: ' . $e->getMessage());
+            // something went wrong
+        }
+
+
+
     }
 
     /**

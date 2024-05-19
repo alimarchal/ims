@@ -11,9 +11,9 @@ class Income extends Model
 
     protected $fillable = [
         'branch_id',
-        'student_id',
-        'fee_schedule_id',
+        'transaction_id',
         'amount',
-        'type',
+        'transaction_type',
+        'balance',
     ];
 }

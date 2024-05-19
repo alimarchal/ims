@@ -63,8 +63,8 @@
 
                 <x-card
                         link="{{ route('certificateCategory.index') }}"
-                        number="{{ \App\Models\CertificateCategory::count() }}"
-                        title="Certificate Category"
+                        number="Certificate"
+                        title="Category"
                         imageSrc="{{ url('icons-images/certificate.png') }}"
                         imageAlt="Certificates Category"
                 />
@@ -72,36 +72,36 @@
 
                 <x-card
                         link="{{ route('instituteClass.index') }}"
-                        number="{{ \App\Models\InstituteClass::count() }}"
-                        title="Class Rooms"
+                        number="Class"
+                        title="Rooms"
                         imageSrc="{{ url('icons-images/classrooms.png') }}"
                         imageAlt="Class Rooms"
                 />
 
                 <x-card
                     link="{{ route('accountCategory.index') }}"
-                    number="{{ \App\Models\AccountCategory::count() }}"
-                    title="Account Categories"
+                    number="Account"
+                    title="Categories"
                     imageSrc="{{ url('icons-images/accounting.png') }}"
                     imageAlt="Account Category"
                 />
 
 
                 <x-card
-                    link="{{ route('account.index') }}"
-                    number="{{ \App\Models\Account::count() }}"
-                    title="Accounts"
-                    imageSrc="{{ url('icons-images/accounts.png') }}"
-                    imageAlt="Account"
+                    link="{{ route('transactions.index') }}"
+                    number="MC"
+                    title="Transactions"
+                    imageSrc="{{ url('icons-images/transaction.png') }}"
+                    imageAlt="Transactions"
                 />
 
 
                 <x-card
-                    link="{{ route('transactions.index') }}"
-                    number="{{ \App\Models\Transaction::count() }}"
-                    title="Transactions"
-                    imageSrc="{{ url('icons-images/transaction.png') }}"
-                    imageAlt="Transactions"
+                    link="{{ route('bankDeposit.index') }}"
+                    number="Bank"
+                    title="Deposits"
+                    imageSrc="{{ url('icons-images/bank-deposit.png') }}"
+                    imageAlt="Account"
                 />
             </div>
 

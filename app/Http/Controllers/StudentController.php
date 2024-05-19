@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\StudentBalance;
 use App\Models\StudentSessionHistory;
 use App\Models\StudentStatusHistory;
+use App\Models\TeacherStudent;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
@@ -319,6 +320,18 @@ class StudentController extends Controller
                 'balance' => $total_fee_amount,
                 'type' => 'CREDIT',
             ]);
+
+            // Add teacher_student
+            $uniqueTeacherIds = $student->schedules->pluck('teacher_id')->unique();
+//            dd($uniqueTeacherIds);
+            foreach ($uniqueTeacherIds as $uniqueTeacherId) {
+                TeacherStudent::create([
+                    'student_id' => $student->id,
+                    'teacher_id' => $uniqueTeacherId,
+                ]);
+            }
+
+
 
             DB::commit(); // Commit the transaction only if all operations succeed
 
