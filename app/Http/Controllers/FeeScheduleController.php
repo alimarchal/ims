@@ -105,7 +105,7 @@ class FeeScheduleController extends Controller
                 'amount' => $request->payment_amount,
                 'transaction_type' => $check_income_type,
                 'balance' => $newBalance,
-                'account_id' => 1,
+//                'account_id' => 1,
                 'account_category_id' => 1,
                 'path_attachment' => $request->payment_scanned_path,
             ]);

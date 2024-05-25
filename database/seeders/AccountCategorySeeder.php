@@ -16,6 +16,8 @@ class AccountCategorySeeder extends Seeder
     {
         //
         $faker = Faker::create();
+
+
         DB::table('account_categories')->insert([
             'name' => 'Tuition Fees',
             'category_type' => 'Income',
@@ -23,6 +25,99 @@ class AccountCategorySeeder extends Seeder
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'NADRA',
+            'category_type' => 'Income',
+            'description' => 'NADRA',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('account_categories')->insert([
+//            'name' => 'Salaries and Wages',
+            'name' => 'Teachers Shares',
+            'category_type' => 'Expense',
+            'description' => 'Payments to faculty, staff, and administrative personnel.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'Rent',
+            'category_type' => 'Expense',
+            'description' => 'Rent of the institute.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'Phone DSL EVO',
+            'category_type' => 'Expense',
+            'description' => 'Phone DSL EVO bill payments',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+
+
+        DB::table('account_categories')->insert([
+            'name' => 'Electricity Bill',
+            'category_type' => 'Expense',
+            'description' => 'Expenses for electricity, water, gas, and other utilities.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'LED Installment ',
+            'category_type' => 'Expense',
+            'description' => 'LED Installment',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+
+        DB::table('account_categories')->insert([
+            'name' => 'Refreshment',
+            'category_type' => 'Expense',
+            'description' => 'Refreshment',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'Hardware Software',
+            'category_type' => 'Expense',
+            'description' => 'Hardware Software',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'Stationery',
+            'category_type' => 'Expense',
+            'description' => 'Stationery',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'Photocopy',
+            'category_type' => 'Expense',
+            'description' => 'Photocopy',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+
+        DB::table('account_categories')->insert([
+            'name' => 'Miscellaneous',
+            'category_type' => 'Expense',
+            'description' => 'Miscellaneous',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
 
         DB::table('account_categories')->insert([
             'name' => 'Government Grants',
@@ -96,13 +191,6 @@ class AccountCategorySeeder extends Seeder
             'updated_at' => now(),
         ]);
 
-        DB::table('account_categories')->insert([
-            'name' => 'Salaries and Wages',
-            'category_type' => 'Expense',
-            'description' => 'Payments to faculty, staff, and administrative personnel.',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         DB::table('account_categories')->insert([
             'name' => 'Benefits and Pensions',

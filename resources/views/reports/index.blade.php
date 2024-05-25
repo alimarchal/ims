@@ -26,9 +26,9 @@
 
 
                 <x-card
-                    link="{{ route('reports.student_teacher_wise') }}"
-                    number="Students"
-                    title="Teacher Wise Count"
+                    link="{{ route('reports.mcsit_ledger_account') }}"
+                    number="MCSIT"
+                    title="LEDGER ACCOUNT"
                     imageSrc="{{ url('icons-images/student-fee-search.png') }}"
                     imageAlt="Users"
                 />

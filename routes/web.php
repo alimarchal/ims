@@ -93,6 +93,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
     Route::get('/reports/fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('reports.student_fees_schedules');
     Route::get('/reports/students-teacher-wise', [ReportsController::class, 'student_teacher_wise'])->name('reports.student_teacher_wise');
+    Route::get('/reports/mcsit-ledger-account', [ReportsController::class, 'mcsit_ledger_account'])->name('reports.mcsit_ledger_account');
 
     // end reor
 

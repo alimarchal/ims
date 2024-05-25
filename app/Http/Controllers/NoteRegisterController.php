@@ -19,16 +19,8 @@ class NoteRegisterController extends Controller
      */
     public function index(Request $request)
     {
-
-
-        $start_date = Carbon::parse($request->start_date)->format('Y-m-d');
-        $end_date = Carbon::parse($request->end_date)->format('Y-m-d');
-
-        $date_start_at = $start_date . ' 00:00:00';
-        $date_end_at = $end_date . ' 23:59:59';
-
-
-        $noteRegister = QueryBuilder::for(NoteRegister::class)
+        // Initialize the query builder for NoteRegister.
+        $query = QueryBuilder::for(NoteRegister::class)
             ->allowedIncludes([
                 'branch',
                 'user',
@@ -45,17 +37,27 @@ class NoteRegisterController extends Controller
                 AllowedFilter::exact('due_date'),
             ])
             ->defaultSort('status')
-
             ->with([
                 'branch',
                 'user',
                 'notes',
-            ])
-            ->whereBetween('created_at', [$date_start_at, $date_end_at])
-            ->get();
+            ]);
 
+        // Conditionally add date filtering if start_date is provided.
+        if ($request->has('start_date')) {
+            $start_date = Carbon::parse($request->start_date)->startOfDay();
+            // Use the end date from the request if provided, otherwise default to the current date.
+            $end_date = $request->has('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfDay();
+            $query->whereBetween('created_at', [$start_date, $end_date]);
+        }
+
+        // Execute the query and get the results.
+        $noteRegister = $query->get();
+
+        // Return the view with the note registers.
         return view('note-registers.index', compact('noteRegister'));
     }
+
 
     /**
      * Show the form for creating a new resource.
