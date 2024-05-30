@@ -36,6 +36,7 @@ return new class extends Migration {
 
             $table->unsignedInteger('generated_user_id')->nullable();
             $table->unsignedInteger('teacher_id')->nullable();
+            $table->enum('course_selection',['Regular','Fast Track','Crash Program'])->nullable();
             $table->enum('status', ['Paid', 'Un-Paid', 'Canceled'])->default('Un-Paid');
             $table->timestamps();
         });

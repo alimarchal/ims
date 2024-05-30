@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateStudentRequest;
 use App\Models\AppliedForCertificate;
 use App\Models\Course;
 use App\Models\FeeSchedule;
+use App\Models\InstituteClassTime;
 use App\Models\IssuedCertificate;
 use App\Models\SessionYear;
 use App\Models\Status;
@@ -15,6 +16,7 @@ use App\Models\StudentBalance;
 use App\Models\StudentSessionHistory;
 use App\Models\StudentStatusHistory;
 use App\Models\TeacherStudent;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
+use Illuminate\Validation\Validator;
+
 
 class StudentController extends Controller
 {
@@ -152,7 +156,8 @@ class StudentController extends Controller
      */
     public function create()
     {
-        return view('students.create');
+        $teachers = User::role('teacher')->get();
+        return view('students.create', compact('teachers'));
     }
 
     /**
@@ -280,7 +285,7 @@ class StudentController extends Controller
 
 //        $total_fee_amount = $num = -1 * abs($student->schedules->sum('fee_amount'));
         $total_fee_amount = $student->schedules->sum('fee_amount');
-
+        $is_it_cp_ft_rg = null;
         DB::beginTransaction();
         try {
             // Use the Eloquent collection's each method to iterate over schedules
@@ -310,6 +315,10 @@ class StudentController extends Controller
                 ]));
             });
 
+            $uniqueTeacherIds = $student->schedules->pluck('teacher_id')->unique();
+            $uniqueClassTimeIds = $student->schedules->pluck('institute_class_time_id')->unique();
+            $is_it_cp_ft_rg = $student->schedules->pluck('course_selection')->unique();
+            $teacher_student_ids = [];
             // Delete the schedules after successfully creating FeeSchedules
             $student->schedules()->delete();
 
@@ -321,17 +330,46 @@ class StudentController extends Controller
                 'type' => 'CREDIT',
             ]);
 
-            // Add teacher_student
-            $uniqueTeacherIds = $student->schedules->pluck('teacher_id')->unique();
-//            dd($uniqueTeacherIds);
-            foreach ($uniqueTeacherIds as $uniqueTeacherId) {
-                TeacherStudent::create([
-                    'student_id' => $student->id,
-                    'teacher_id' => $uniqueTeacherId,
-                ]);
+
+            // Check if the collection has exactly one item
+            if ($is_it_cp_ft_rg->count() == 1) {
+                // Get the first item in the collection
+                $programType = $is_it_cp_ft_rg->first();
+
+                // Ensure the item is not empty
+                if (!empty($programType)) {
+                    // Determine the number of times to assign teachers based on the program type
+                    $iterations = match ($programType) {
+                        'Regular' => 1,
+                        'Fast Track' => 2,
+                        'Crash Program' => 4,
+                        default => 0,
+                    };
+
+
+                    $uid = [];
+                    $i = 1;
+                    foreach ($uniqueClassTimeIds as $uctid) {
+                        $uid[$i] = $uctid;
+                        $i++;
+                    }
+                    // Loop through each unique teacher ID and create the necessary entries in the TeacherStudent table
+                    for ($i = 1; $i <= $iterations; $i++) {
+                        foreach ($uniqueTeacherIds as $uniqueTeacherId) {
+                            $teacher_student = TeacherStudent::create([
+                                'student_id' => $student->id,
+                                'teacher_id' => $uniqueTeacherId,
+                                'branch_id' => $student->branch_id,
+                                'course_selection' => $programType,
+                                'institute_class_time_id' => $uid[$i],
+                                'class_start_time' => Carbon::parse(InstituteClassTime::find($uid[$i])->start_time)->format('H:i:s'),
+                                'class_end_time' => Carbon::parse(InstituteClassTime::find($uid[$i])->end_time)->format('H:i:s'),
+                            ]);
+                            $teacher_student_ids[$teacher_student->id] = 0;
+                        }
+                    }
+                }
             }
-
-
 
             DB::commit(); // Commit the transaction only if all operations succeed
 
@@ -498,7 +536,7 @@ class StudentController extends Controller
         $student_session_history = StudentSessionHistory::where('student_id', $student->id)->get();
         $student_deleted_fee_schedule = FeeSchedule::where('student_id', $student->id)->whereNotNull('deleted_at')->get();
 
-        return view('students.logs', compact('student','applied_for_certificate_history','student_status_history','student_session_history','student_deleted_fee_schedule'));
+        return view('students.logs', compact('student', 'applied_for_certificate_history', 'student_status_history', 'student_session_history', 'student_deleted_fee_schedule'));
     }
 
 
@@ -511,5 +549,68 @@ class StudentController extends Controller
 //
 //        return view('students.logs', compact('student','applied_for_certificate_history','student_status_history','student_session_history','student_deleted_fee_schedule'));
     }
+
+
+    public function settings(Request $request, Student $student)
+    {
+        $get_teachers_students = TeacherStudent::where('student_id', $student->id)->get();
+        return view('students.settings', compact('student','get_teachers_students'));
+    }
+
+
+    public function settings_store(Request $request, Student $student)
+    {
+        // Retrieve the validated input data...
+        $validated = $request->validate([
+            'teacher_id' => 'required',
+            'branch_id' => 'required',
+            'course_selection' => 'required',
+            'institute_class_time_id' => 'required',
+        ]);
+
+        DB::beginTransaction();
+        try {
+
+            $class_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+            $class_end_time =   Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+
+            $ts = TeacherStudent::create([
+                'teacher_id' => $request->teacher_id,
+                'student_id' => $student->id,
+                'branch_id' =>  $request->branch_id,
+                'course_selection' => $request->course_selection,
+                'institute_class_time_id' => $request->institute_class_time_id,
+                'class_start_time' => $class_start_time,
+                'class_end_time' => $class_end_time,
+            ]);
+            DB::commit(); // Commit the transaction only if all operations succeed
+
+            // Optionally, add a success message
+            session()->flash('success', 'Settings submitted successfully.');
+
+            // Redirect to a relevant route upon success
+            return to_route('student.settings', $student->id);
+        } catch (\Exception $e) {
+            DB::rollback(); // Rollback the transaction in case of an error
+
+            // Handle error with user feedback
+            session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            return back()->withInput();
+        }
+    }
+
+
+    public function settings_destroy(Student $student, TeacherStudent $teacherStudent)
+    {
+        // Detach the teacher-student relationship using the pivot id
+        $student->teachers()->detach($teacherStudent->id);
+
+        // Delete the specific pivot record if necessary
+        $teacherStudent->delete();
+
+        // Redirect back with a success message
+        return redirect()->route('student.settings', $student->id)->with('success', 'Teacher Student setting item deleted successfully.');
+    }
+
 
 }

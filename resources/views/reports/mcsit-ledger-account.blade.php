@@ -5,25 +5,31 @@
         </h2>
         <div class="flex justify-center items-center float-right">
 
-            <button  id="toggle" class="inline-flex items-center ml-2 px-4 py-2 bg-purple-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-purple-700 focus:bg-purple-700 active:bg-purple-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition ease-in-out duration-150">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+            <button  id="toggle" class="text-center px-4 py-2 text-gray-600 bg-white border rounded-lg focus:outline-none hover:bg-gray-100 transition-colors duration-200 transform dark:text-black dark:border-gray-200 dark:hover:bg-white dark:bg-gray-700 ml-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"  class="h-5 w-5" >
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
                 </svg>
-                Search
+
+            </button>
+
+            <button onclick="window.print()" class="text-center px-4 py-2 text-gray-600 bg-white border rounded-lg focus:outline-none hover:bg-gray-100 transition-colors duration-200 transform dark:text-black dark:border-gray-200 dark:hover:bg-white dark:bg-gray-700 ml-2" title="Members List">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                </svg>
             </button>
 
         </div>
     </x-slot>
 
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 bg-white p-4 mt-6 shadow-lg rounded-lg" style="display: none" id="filters">
-        <form method="GET" action="{{ route('reports.student_fees_schedules') }}">
+        <form method="GET" action="{{ route('reports.student_summary_all_teacher') }}">
             <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 
 
 
                 <div>
                     <x-label for="branch_id" value="{{ __('Branch') }}" />
-                    <select name="filter[branch_id]" id="branch_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                    <select name="branch_id" id="branch_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                         <option value="">Select a branch</option>
                         @foreach (\App\Models\Branch::all() as $branch)
                             <option value="{{ $branch->id }}" {{ request('filter.branch_id') == $branch->id ? 'selected' : '' }}>
@@ -73,8 +79,18 @@
                             <td style="width: 60%">
                                 <p class="text-center font-bold uppercase " style=" font-size: 13px;">MOON CREATIONS SCHOOL OF INFORMATION TECHNOLOGY </p>
                                 <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">MCSIT LEDGER ACCOUNT</p>
-                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">For the Month of {{ \Carbon\Carbon::parse($start_date)->format('M') }}</p>
-                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">Branch Code: MC-0001<br></p>
+                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">
+                                    @if(!empty($start_date) && !empty($end_date))
+                                        For the period {{ \Carbon\Carbon::parse($start_date)->format('M j, Y') }} to {{ \Carbon\Carbon::parse($end_date)->format('M j, Y') }}
+                                    @else
+                                        For the Month of {{ \Carbon\Carbon::now()->format('M') }}
+                                    @endif
+                                </p>
+
+                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">
+                                    Branch Code: {{ \App\Models\Branch::find(request('branch_id', 1))?->branch_custom_code }}
+                                </p>
+
                             </td>
                             <td style="width: 20%; text-align: center;">
                                 <div style="float: right; margin-right: 10%;">
@@ -113,14 +129,60 @@
                         <tbody class="text-black font-light">
                         @foreach ($data as $date => $info)
                             <tr class="border-black hover:bg-gray-100">
-                                <td class="border-black border px-2 py-1 text-center">{{ \Carbon\Carbon::parse($date)->format('d/m/Y') }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ \Carbon\Carbon::parse($date)->format('d/m/Y') }}
+                                </td>
                                 @foreach ($incomeCategories as $category)
-                                    <td class="border-black border px-2 py-1 text-center">{{ number_format($info['Income'][$category->id], 2) }}</td>
+                                    <td class="border-black border px-2 py-1 text-center" >
+                                        @php
+                                            // Define the dates and format them
+                                            $startDate =  \Carbon\Carbon::parse($date)->format('m/d/Y');
+                                            $endDate = \Carbon\Carbon::parse($date)->format('m/d/Y');;
+                                            $encodedDates = str_replace([' ', '/', '–'], ['+', '%2F', '%E2%80%93'], "{$startDate} – {$endDate}");
+
+                                            // Construct the URL parameter for 'starts_between'
+                                            $filterParam = "filter[starts_between]={$encodedDates}" . '&filter[account_category_id]=' . $category->id;
+
+                                        @endphp
+
+                                        <a href="{{  route('transactions.index') . '?' . $filterParam }}" class="text-blue-500 hover:underline print:text-black">
+                                            {{ number_format($info['Income'][$category->id], 2) }}
+                                        </a>
+
+                                    </td>
                                 @endforeach
                                 @foreach ($expenseCategories as $category)
-                                    <td class="border-black border px-2 py-1 text-center">{{ number_format(abs($info['Expenses'][$category->id]), 2) }}</td>
+                                    @php
+                                        // Define the dates and format them
+                                        $startDate =  \Carbon\Carbon::parse($date)->format('m/d/Y');
+                                        $endDate = \Carbon\Carbon::parse($date)->format('m/d/Y');;
+                                        $encodedDates = str_replace([' ', '/', '–'], ['+', '%2F', '%E2%80%93'], "{$startDate} – {$endDate}");
+
+                                        // Construct the URL parameter for 'starts_between'
+                                        $filterParam = "filter[starts_between]={$encodedDates}" . '&filter[account_category_id]=' . $category->id;
+
+                                    @endphp
+                                    <td class="border-black border px-2 py-1 text-center">
+                                        <a href="{{  route('transactions.index') . '?' . $filterParam }}" class="text-blue-500 hover:underline print:text-black">
+                                            {{ number_format(abs($info['Expenses'][$category->id]), 2) }}
+                                        </a>
+                                    </td>
                                 @endforeach
-                                <td class="border-black border px-2 py-1 text-center">{{ number_format($info['Bank Deposits'], 2) }}</td>
+                                <td class="border-black border px-2 py-1 text-center">
+
+                                    @php
+                                        // Define the dates and format them
+                                        $startDateBD =  \Carbon\Carbon::parse($date)->format('m/d/Y');
+                                        $endDateBD = \Carbon\Carbon::parse($date)->format('m/d/Y');;
+                                        $encodedDatesBD = str_replace([' ', '/', '–'], ['+', '%2F', '%E2%80%93'], "{$startDateBD} – {$endDateBD}");
+
+                                        // Construct the URL parameter for 'starts_between'
+                                        $filterParamBD = "filter[starts_between]={$encodedDatesBD}";
+
+                                    @endphp
+                                    <a href="{{  route('bankDeposit.index') . '?' . $filterParamBD }}" class="text-blue-500 hover:underline print:text-black">
+                                        {{ number_format($info['Bank Deposits'], 2) }}
+                                    </a>
+                                </td>
 {{--                                <td class="border-black border px-4 py-2 text-center">{{ number_format($info['P & L'], 2) }}</td>--}}
                             </tr>
                         @endforeach
@@ -132,19 +194,19 @@
                             <td class="border-black border px-4 py-2 text-center">Total</td>
                             @foreach ($incomeCategories as $category)
                                 <td class="border-black border px-2 py-1 text-center">
-                                    {{ number_format(\App\Models\Transaction::where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'),2) }}
-                                    @php $income = $income +  \App\Models\Transaction::where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
+                                    {{ number_format(\App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'),2) }}
+                                    @php $income = $income +  \App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
                                 </td>
                             @endforeach
                             @foreach ($expenseCategories as $category)
                                 <td class="border-black border px-2 py-1 text-center">
-                                    {{ number_format(abs(\App\Models\Transaction::where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount')),2) }}
-                                    @php $expense = $expense + \App\Models\Transaction::where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
+                                    {{ number_format(abs(\App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount')),2) }}
+                                    @php $expense = $expense + \App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
                                 </td>
                             @endforeach
                             <td class="border-black border px-2 py-1 text-center">
-                                {{ number_format(\App\Models\BankDeposit::whereBetween('deposit_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'),2) }}
-                                @php $bd = \App\Models\BankDeposit::whereBetween('deposit_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
+                                {{ number_format(\App\Models\BankDeposit::where('branch_id', $branch_id)->whereBetween('deposit_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'),2) }}
+                                @php $bd = \App\Models\BankDeposit::where('branch_id', $branch_id)->whereBetween('deposit_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
                             </td>
                         </tr>
                         </tfoot>
@@ -215,85 +277,6 @@
             }
 
 
-
-            // Ajax Code For Timing
-
-            $(document).ready(function() {
-                $('#branch_id').change(function() {
-                    var branchId = $(this).val();
-                    // Clear existing options
-                    $('#institute_class_id').html('<option value="">Select Lab/Class</option>');
-                    $('#institute_class_time_id').html('<option value="">Select Class Time</option>');
-
-
-                    if (branchId) {
-                        // AJAX request to get labs/classes based on branch
-                        $.ajax({
-                            url: '/get-labs/' + branchId,
-                            type: 'GET',
-                            dataType: 'json',
-                            success: function(response) {
-                                response.forEach(function(lab) {
-                                    $('#institute_class_id').append('<option value="' + lab.id + '">' + lab.name + '</option>');
-                                });
-                            },
-                            error: function() {
-                                alert('Error loading labs/classes.');
-                            }
-                        });
-
-                        // Change handler for the lab/class dropdown to load times
-                        $('#institute_class_id').change(function() {
-                            var classId = $(this).val();
-                            $('#institute_class_time_id').html('<option value="">Select Class Time</option>');
-
-                            if (classId) {
-                                $.ajax({
-                                    url: '/get-class-times/' + classId,
-                                    type: 'GET',
-                                    dataType: 'json',
-                                    success: function(response) {
-                                        response.forEach(function(time) {
-
-                                            // Create Date objects from the start_time and end_time strings
-                                            var startTime = new Date(time.start_time);
-                                            var endTime = new Date(time.end_time);
-
-                                            // Format start time
-                                            var startHours = startTime.getHours();
-                                            var startAmPm = startHours >= 12 ? 'PM' : 'AM';
-                                            startHours = startHours % 12;
-                                            startHours = startHours ? startHours : 12; // the hour '0' should be '12'
-                                            var displayStartTime = startHours + startAmPm;
-
-                                            // Format end time
-                                            var endHours = endTime.getHours();
-                                            var endAmPm = endHours >= 12 ? 'PM' : 'AM';
-                                            endHours = endHours % 12;
-                                            endHours = endHours ? endHours : 12; // the hour '0' should be '12'
-                                            var displayEndTime = endHours + endAmPm;
-
-                                            // Format the display string
-                                            var displayTimeRange = displayStartTime + ' to ' + displayEndTime;
-
-                                            // Append to the dropdown
-                                            $('#institute_class_time_id').append('<option value="' + time.id + '">' + displayTimeRange + '</option>');
-
-                                            //
-                                            // $('#institute_class_time_id').append('<option value="' + time.id + '">' + time.start_time + time.end_time + '</option>');
-                                        });
-                                    },
-                                    error: function() {
-                                        alert('Error loading class times.');
-                                    }
-                                });
-                            }
-                        });
-                    }
-                });
-            });
-
-            // End Ajax Code For Timing
 
 
         </script>

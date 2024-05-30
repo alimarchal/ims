@@ -71,6 +71,10 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::get('student/{student}/logs', [StudentController::class, 'logs'])->name('student.logs');
     Route::get('student/{student}/audit', [StudentController::class, 'audit'])->name('student.audit');
 
+    Route::get('student/{student}/settings', [StudentController::class, 'settings'])->name('student.settings');
+    Route::post('student/{student}/settings', [StudentController::class, 'settings_store'])->name('student.settings_store');
+    Route::delete('student/{student}/settings/{teacherStudent}', [StudentController::class, 'settings_destroy'])->name('student.settings_destroy');
+
 
     // certificates starting....
     Route::get('student/{student}/certificate-show-3-months-cp', [StudentController::class, 'certificate_show_three_month_cp'])->name('student.certificate-show-3-months-cp');
@@ -92,8 +96,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
 
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
     Route::get('/reports/fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('reports.student_fees_schedules');
-    Route::get('/reports/students-teacher-wise', [ReportsController::class, 'student_teacher_wise'])->name('reports.student_teacher_wise');
+//    Route::get('/reports/students-teacher-wise', [ReportsController::class, 'student_teacher_wise'])->name('reports.student_teacher_wise');
     Route::get('/reports/mcsit-ledger-account', [ReportsController::class, 'mcsit_ledger_account'])->name('reports.mcsit_ledger_account');
+    Route::get('/reports/final-students-summary-all-teachers', [ReportsController::class, 'student_summary_all_teacher'])->name('reports.student_summary_all_teacher');
 
     // end reor
 

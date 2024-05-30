@@ -45,12 +45,12 @@ class AuditObservationController extends Controller
             ]);
 
         // Conditionally add date filtering if start_date is provided.
-        if ($request->has('start_date')) {
-            $start_date = Carbon::parse($request->start_date)->startOfDay();
-            // Use the end date from the request if provided, otherwise default to the current date.
-            $end_date = $request->has('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfDay();
-            $query->whereBetween('created_at', [$start_date, $end_date]);
-        }
+//        if ($request->has('start_date')) {
+//            $start_date = Carbon::parse($request->start_date)->startOfDay();
+//            // Use the end date from the request if provided, otherwise default to the current date.
+//            $end_date = $request->has('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfDay();
+//            $query->whereBetween('created_at', [$start_date, $end_date]);
+//        }
 
         // Execute the query and get the results.
         $auditObservation = $query->get();

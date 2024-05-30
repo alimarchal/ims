@@ -52,7 +52,6 @@ class Student extends Model
     ];
 
 
-
     public function scopeStartsBetween(Builder $query, $date): Builder
     {
         if (!empty($date)) {
@@ -141,7 +140,7 @@ class Student extends Model
 
     public function branch(): BelongsTo
     {
-        return $this->belongsTo(Branch::class,'branch_id');
+        return $this->belongsTo(Branch::class, 'branch_id');
     }
 
 
@@ -152,19 +151,24 @@ class Student extends Model
 
     public function cfs(): BelongsTo
     {
-        return $this->belongsTo(Category::class,'certification_required','id');
+        return $this->belongsTo(Category::class, 'certification_required', 'id');
     }
 
     public function adt(): BelongsTo
     {
-        return $this->belongsTo(Category::class,'admission_type','id');
+        return $this->belongsTo(Category::class, 'admission_type', 'id');
     }
 
     public function teachers()
     {
-        return $this->belongsToMany(User::class, 'teacher_students', 'student_id', 'teacher_id');
+        return $this->belongsToMany(User::class, 'teacher_students', 'student_id', 'teacher_id')
+            ->withPivot('branch_id', 'course_selection', 'institute_class_time_id', 'class_start_time', 'class_end_time')
+            ->withTimestamps();
     }
 
-
+    public function teacherStudents()
+    {
+        return $this->hasMany(TeacherStudent::class);
+    }
 
 }

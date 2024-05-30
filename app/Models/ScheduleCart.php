@@ -29,6 +29,7 @@ class ScheduleCart extends Model
         'status',
         'generated_user_id',
         'teacher_id',
+        'course_selection',
         'status',
     ];
 

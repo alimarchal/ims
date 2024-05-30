@@ -82,7 +82,10 @@ class User extends Authenticatable
 
     public function students()
     {
-        return $this->belongsToMany(Student::class, 'teacher_students', 'teacher_id', 'student_id');
+        return $this->belongsToMany(Student::class, 'teacher_students', 'teacher_id', 'student_id')
+            ->withPivot('branch_id', 'course_selection', 'institute_class_time_id', 'class_start_time', 'class_end_time')
+            ->withTimestamps();
     }
+
 
 }

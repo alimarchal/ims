@@ -33,6 +33,14 @@
                     imageAlt="Users"
                 />
 
+                <x-card
+                    link="{{ route('reports.student_summary_all_teacher') }}"
+                    number="Students"
+                    title="Summary All Teachers"
+                    imageSrc="{{ url('icons-images/student-fee-search.png') }}"
+                    imageAlt="Users"
+                />
+
             </div>
 
         </div>

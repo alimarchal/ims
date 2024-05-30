@@ -82,17 +82,17 @@
 
 
 
-                <!-- Start Date -->
-                <div>
-                    <x-label for="start_date" value="{{ __('Start Date') }}"/>
-                    <x-input id="start_date" class="block mt-1 w-full" type="date" name="start_date" value="{{ request('start_date') }}"/>
-                </div>
+{{--                <!-- Start Date -->--}}
+{{--                <div>--}}
+{{--                    <x-label for="start_date" value="{{ __('Start Date') }}"/>--}}
+{{--                    <x-input id="start_date" class="block mt-1 w-full" type="date" name="start_date" value="{{ request('start_date') }}"/>--}}
+{{--                </div>--}}
 
-                <!-- End Date -->
-                <div>
-                    <x-label for="end_date" value="{{ __('End Date') }}"/>
-                    <x-input id="end_date" class="block mt-1 w-full" type="date" name="end_date" value="{{ request('end_date') }}"/>
-                </div>
+{{--                <!-- End Date -->--}}
+{{--                <div>--}}
+{{--                    <x-label for="end_date" value="{{ __('End Date') }}"/>--}}
+{{--                    <x-input id="end_date" class="block mt-1 w-full" type="date" name="end_date" value="{{ request('end_date') }}"/>--}}
+{{--                </div>--}}
 
             </div>
 

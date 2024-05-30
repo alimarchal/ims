@@ -24,6 +24,7 @@ class CertificateCategorySeeder extends Seeder
                         ('6 Months Fast Track Computer Diploma', 1, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),
                         ('1 Year Computer Diploma', 0, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),
                         ('1 Year Fast Track Computer Diploma', 1, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),
+                        ('1 Year Fast Track Computer Diploma CRASH PROGRAM', 2, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),
                         ('3 Months Web Development', 0, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),
                         ('3 Months Freelancing', 0, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),
                         ('1 Month Canva Designing', 0, 1, '2023-03-02 03:35:01', '2023-03-02 03:35:01'),

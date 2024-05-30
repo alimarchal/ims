@@ -37,6 +37,7 @@ class Transaction extends Model
 
     public function scopeStartsBetween(Builder $query, $date): Builder
     {
+
         if (!empty($date)) {
             $datetime1 = null;
             $datetime2 = null;

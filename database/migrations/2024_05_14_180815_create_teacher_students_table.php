@@ -15,6 +15,11 @@ return new class extends Migration
             $table->id();
             $table->foreignId('teacher_id')->constrained('users');
             $table->foreignId('student_id')->constrained('students');
+            $table->foreignId('branch_id')->constrained('branches');
+            $table->string('course_selection')->nullable();
+            $table->string('institute_class_time_id')->nullable();
+            $table->string('class_start_time')->nullable();
+            $table->string('class_end_time')->nullable();
             $table->timestamps();
         });
     }
