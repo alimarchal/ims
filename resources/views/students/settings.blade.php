@@ -86,7 +86,7 @@
 
                             <h1 class="text-xl text-center pt-3 font-bold text-red-600">***Settings***</h1>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2 mt-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 mt-4">
 
 
                                 <div>
@@ -116,7 +116,7 @@
                                 </div>
 
                                 <div>
-                                    <x-label for="institute_class_id" value="{{ __('Lab / Class') }}" class="pb-0.5" :required="true"/>
+                                    <x-label for="institute_class_id" value="{{ __('Lab / Class') }}" :required="true"/>
                                     <select name="institute_class_id" id="institute_class_id"
                                             class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select Lab/Class</option>
@@ -124,12 +124,22 @@
                                 </div>
 
                                 <div>
-                                    <x-label for="institute_class_time_id" value="{{ __('Class Time Starts') }}" class="pb-0.5" :required="true"/>
+                                    <x-label for="institute_class_time_id" value="{{ __('Class Time Starts') }}" :required="true"/>
                                     <select name="institute_class_time_id" id="institute_class_time_id"
                                             class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select Class Time</option>
                                     </select>
                                 </div>
+
+
+                                <div>
+                                    <x-label for="institute_class_time_id_two" value="Class End Time" :required="true"/>
+                                    <select name="institute_class_time_id_two" id="institute_class_time_id_two"
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select Class End Time</option>
+                                    </select>
+                                </div>
+
 
 
                                 <div>
@@ -140,6 +150,24 @@
                                         <option value="Fast Track">Fast Track</option>
                                         <option value="Crash Program">Crash Program</option>
                                     </select>
+                                </div>
+
+
+
+                                <div>
+                                    <x-label for="discount_type" value="Discount Type" :required="true"/>
+                                    <select name="discount_type" id="discount_type"
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select Discount Type</option>
+                                        <option value="FLAT">Special</option>
+                                        <option value="PERCENTAGE">Percentage</option>
+                                        <option value="NO DISCOUNT">No Discount</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <x-label for="discounted_number" value="Discounted Number" :required="true" />
+                                    <x-input id="discounted_number" class="block mt-1 w-full" type="text" name="discounted_number" :value="old('discounted_number')" required  />
                                 </div>
 
 
@@ -168,6 +196,7 @@
                     // Clear existing options
                     $('#institute_class_id').html('<option value="">Select Lab/Class</option>');
                     $('#institute_class_time_id').html('<option value="">Select Class Time</option>');
+                    $('#institute_class_time_id_two').html('<option value="">Select Class Time</option>');
 
 
                     if (branchId) {
@@ -190,6 +219,7 @@
                         $('#institute_class_id').change(function() {
                             var classId = $(this).val();
                             $('#institute_class_time_id').html('<option value="">Select Class Time</option>');
+                            $('#institute_class_time_id_two').html('<option value="">Select Class Time</option>');
 
                             if (classId) {
                                 $.ajax({
@@ -222,6 +252,7 @@
 
                                             // Append to the dropdown
                                             $('#institute_class_time_id').append('<option value="' + time.id + '">' + displayTimeRange + '</option>');
+                                            $('#institute_class_time_id_two').append('<option value="' + time.id + '">' + displayTimeRange + '</option>');
 
                                             //
                                             // $('#institute_class_time_id').append('<option value="' + time.id + '">' + time.start_time + time.end_time + '</option>');

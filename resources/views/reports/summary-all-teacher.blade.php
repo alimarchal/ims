@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight inline-block">
-            {{ __('MCSIT LEDGER ACCOUNT') }}
+            Final Student Summary
         </h2>
         <div class="flex justify-center items-center float-right">
 
@@ -104,115 +104,60 @@
                     <x-status-message class="ml-4 mt-4"/>
                     <x-validation-errors class="ml-4 mt-4"/>
 
-                    {{-- Financial Data Display --}}
-{{--                    <h2 class="text-xl font-bold my-4">Daily Financial Summary</h2>--}}
                     <table class="table-auto w-full border-collapse border border-black" style="font-size: 14px!important;">
-                        <thead  >
+                        <thead class="font-bold">
                         <tr class="border-black">
-                            <th class="border-black border px-4 py-2 text-center" rowspan="2">Date</th>
-                            <th class="border-black border px-4 py-2 text-center" colspan="{{ count($incomeCategories) }}">Income</th>
-                            <th class="border-black border px-4 py-2 text-center" colspan="{{ count($expenseCategories) }}">Expenses</th>
-                            <th class="border-black border px-4 py-2 text-center" rowspan="2">Bank Deposits</th>
-{{--                            <th class="border-black border px-4 py-2 text-center">P & L</th>--}}
+                            <th class="border-black border px-4 py-2 text-center" rowspan="2">Teacher Name</th>
+                            <th class="border-black border px-4 py-2 text-center bg-gray-200" colspan="3">Completed Students</th>
+                            <th class="border-black border px-4 py-2 text-center" colspan="2">Students</th>
+                            <th class="border-black border px-4 py-2 text-center bg-gray-200" colspan="4">Discounted Students</th>
+                            <th class="border-black border px-4 py-2 text-center" rowspan="2">Full Fee</th>
+                            <th class="border-black border px-4 py-2 text-center" rowspan="2">C.P</th>
+                            <th class="border-black border px-4 py-2 text-center" rowspan="2">FT</th>
+                            <th class="border-black border px-4 py-2 text-center" rowspan="2">R</th>
+                            <th class="border-black border px-4 py-2 text-center" colspan="2">Total</th>
                         </tr>
-                        <tr class="border-black  ">
-                            @foreach ($incomeCategories as $category)
-                                <th class="border-black border px-2 py-1 text-center">{{ $category->name }}</th>
-                            @endforeach
-                            @foreach ($expenseCategories as $category)
-                                <th class="border-black border px-2 py-1 text-center">{{ $category->name }}</th>
-                            @endforeach
-{{--                            <td class="border-black border px-4 py-2 text-center">—</td>--}}
-{{--                            <td class="border-black border px-4 py-2 text-center">—</td>--}}
+                        <tr class="border-black">
+                            <th class="border-black border px-4 py-2 text-center uppercase">3 Months</th>
+                            <th class="border-black border px-4 py-2 text-center uppercase">6 Months</th>
+                            <th class="border-black border px-4 py-2 text-center uppercase">1 Year</th>
+                            <th class="border-black border px-4 py-2 text-center">New</th>
+                            <th class="border-black border px-4 py-2 text-center">Free</th>
+                            <td class="border-black border px-4 py-2 text-center">10%</td>
+                            <td class="border-black border px-4 py-2 text-center">20%</td>
+                            <td class="border-black border px-4 py-2 text-center">50%</td>
+                            <td class="border-black border px-4 py-2 text-center">Special</td>
+                            <td class="border-black border px-4 py-2 text-center">Boys</td>
+                            <td class="border-black border px-4 py-2 text-center">Girls</td>
                         </tr>
                         </thead>
                         <tbody class="text-black font-light">
-                        @foreach ($data as $date => $info)
-                            <tr class="border-black hover:bg-gray-100">
-                                <td class="border-black border px-2 py-1 text-center">{{ \Carbon\Carbon::parse($date)->format('d/m/Y') }}
-                                </td>
-                                @foreach ($incomeCategories as $category)
-                                    <td class="border-black border px-2 py-1 text-center" >
-                                        @php
-                                            // Define the dates and format them
-                                            $startDate =  \Carbon\Carbon::parse($date)->format('m/d/Y');
-                                            $endDate = \Carbon\Carbon::parse($date)->format('m/d/Y');;
-                                            $encodedDates = str_replace([' ', '/', '–'], ['+', '%2F', '%E2%80%93'], "{$startDate} – {$endDate}");
-
-                                            // Construct the URL parameter for 'starts_between'
-                                            $filterParam = "filter[starts_between]={$encodedDates}" . '&filter[account_category_id]=' . $category->id;
-
-                                        @endphp
-
-                                        <a href="{{  route('transactions.index') . '?' . $filterParam }}" class="text-blue-500 hover:underline print:text-black">
-                                            {{ number_format($info['Income'][$category->id], 2) }}
-                                        </a>
-
-                                    </td>
-                                @endforeach
-                                @foreach ($expenseCategories as $category)
-                                    @php
-                                        // Define the dates and format them
-                                        $startDate =  \Carbon\Carbon::parse($date)->format('m/d/Y');
-                                        $endDate = \Carbon\Carbon::parse($date)->format('m/d/Y');;
-                                        $encodedDates = str_replace([' ', '/', '–'], ['+', '%2F', '%E2%80%93'], "{$startDate} – {$endDate}");
-
-                                        // Construct the URL parameter for 'starts_between'
-                                        $filterParam = "filter[starts_between]={$encodedDates}" . '&filter[account_category_id]=' . $category->id;
-
-                                    @endphp
-                                    <td class="border-black border px-2 py-1 text-center">
-                                        <a href="{{  route('transactions.index') . '?' . $filterParam }}" class="text-blue-500 hover:underline print:text-black">
-                                            {{ number_format(abs($info['Expenses'][$category->id]), 2) }}
-                                        </a>
-                                    </td>
-                                @endforeach
-                                <td class="border-black border px-2 py-1 text-center">
-
-                                    @php
-                                        // Define the dates and format them
-                                        $startDateBD =  \Carbon\Carbon::parse($date)->format('m/d/Y');
-                                        $endDateBD = \Carbon\Carbon::parse($date)->format('m/d/Y');;
-                                        $encodedDatesBD = str_replace([' ', '/', '–'], ['+', '%2F', '%E2%80%93'], "{$startDateBD} – {$endDateBD}");
-
-                                        // Construct the URL parameter for 'starts_between'
-                                        $filterParamBD = "filter[starts_between]={$encodedDatesBD}";
-
-                                    @endphp
-                                    <a href="{{  route('bankDeposit.index') . '?' . $filterParamBD }}" class="text-blue-500 hover:underline print:text-black">
-                                        {{ number_format($info['Bank Deposits'], 2) }}
-                                    </a>
-                                </td>
-{{--                                <td class="border-black border px-4 py-2 text-center">{{ number_format($info['P & L'], 2) }}</td>--}}
-                            </tr>
+                        @foreach ($data as $teacherId => $teacherData)
+                            @foreach ($teacherData as $teacherName => $info)
+                                <tr class="border-black hover:bg-gray-100">
+                                    <td class="border-black border px-2 py-1 text-left">{{ $teacherName }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['COMPLETED STUDENTS']['03 MONTHS COMPLETE'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['COMPLETED STUDENTS']['06 MONTHS COMPLETE'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['COMPLETED STUDENTS']['01 YEAR COMPLETE'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['NEW STUDENTS'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['FREE STUDENTS'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['UP TO 10%'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['UP TO 20%'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['UP TO 50%'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['SPECIAL DISCOUNT'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['FULL FEE'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['CRASH PROGRAM'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['FAST TRACK'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['REGULAR STUDENTS'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['TOTAL BOYS'] }}</td>
+                                    <td class="border-black border px-2 py-1 text-center">{{ $info['TOTAL GIRLS'] }}</td>
+                                </tr>
+                            @endforeach
                         @endforeach
                         </tbody>
-
-                        <tfoot>
-                        <tr class="border-black font-extrabold">
-                            @php $income = 0; $expense = 0; $profit_and_loss = 0; $bd = 0 @endphp
-                            <td class="border-black border px-4 py-2 text-center">Total</td>
-                            @foreach ($incomeCategories as $category)
-                                <td class="border-black border px-2 py-1 text-center">
-                                    {{ number_format(\App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'),2) }}
-                                    @php $income = $income +  \App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
-                                </td>
-                            @endforeach
-                            @foreach ($expenseCategories as $category)
-                                <td class="border-black border px-2 py-1 text-center">
-                                    {{ number_format(abs(\App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount')),2) }}
-                                    @php $expense = $expense + \App\Models\Transaction::where('branch_id', $branch_id)->where('account_category_id', $category->id)->whereBetween('transaction_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
-                                </td>
-                            @endforeach
-                            <td class="border-black border px-2 py-1 text-center">
-                                {{ number_format(\App\Models\BankDeposit::where('branch_id', $branch_id)->whereBetween('deposit_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'),2) }}
-                                @php $bd = \App\Models\BankDeposit::where('branch_id', $branch_id)->whereBetween('deposit_date',[$start_date->format('Y-m-d'),$end_date->format('Y-m-d')])->sum('amount'); @endphp
-                            </td>
-                        </tr>
-                        </tfoot>
-
-
                     </table>
+
+
                     <style>
                         @media print {
                             body * {
@@ -230,26 +175,28 @@
                         }
                     </style>
 
+                    <br>
+
 
                     {{-- Monthly Totals --}}
-                    <div class="p-4 rounded-lg font-extrabold">
-                        <h3 class="font-extrabold text-lg underline">TOTAL INCOME & EXPENCES</h3>
+{{--                    <div class="p-4 rounded-lg font-extrabold">--}}
+{{--                        <h3 class="font-extrabold text-lg underline">TOTAL INCOME & EXPENCES</h3>--}}
 
-                        <table class="table-auto " style="font-size: 14px!important;">
-                            <tr class="border-black">
-                                <td class=" px-2 py-0.5 text-left">Total Income:</td>
-                                <td class=" px-2 py-0.5 text-right">{{ number_format($income,2) }}</td>
-                            </tr>
-                            <tr class="border-black">
-                                <td class=" px-2 py-0.5 text-left">Total Expenses:</td>
-                                <td class=" px-2 py-0.5 text-right">{{ number_format(abs($expense),2) }}</td>
-                            </tr>
-                            <tr class="border-black">
-                                <td class=" px-2 py-0.5 text-left">Profit & Loss:</td>
-                                <td class=" px-2 py-0.5 text-right">{{ number_format($income - abs($expense),2) }}</td>
-                            </tr>
-                        </table>
-                    </div>
+{{--                        <table class="table-auto " style="font-size: 14px!important;">--}}
+{{--                            <tr class="border-black">--}}
+{{--                                <td class=" px-2 py-0.5 text-left">Total Income:</td>--}}
+{{--                                <td class=" px-2 py-0.5 text-right">{{ number_format($income,2) }}</td>--}}
+{{--                            </tr>--}}
+{{--                            <tr class="border-black">--}}
+{{--                                <td class=" px-2 py-0.5 text-left">Total Expenses:</td>--}}
+{{--                                <td class=" px-2 py-0.5 text-right">{{ number_format(abs($expense),2) }}</td>--}}
+{{--                            </tr>--}}
+{{--                            <tr class="border-black">--}}
+{{--                                <td class=" px-2 py-0.5 text-left">Profit & Loss:</td>--}}
+{{--                                <td class=" px-2 py-0.5 text-right">{{ number_format($income - abs($expense),2) }}</td>--}}
+{{--                            </tr>--}}
+{{--                        </table>--}}
+{{--                    </div>--}}
 
                 </div>
             </div>

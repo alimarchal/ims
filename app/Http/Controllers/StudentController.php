@@ -568,16 +568,24 @@ class StudentController extends Controller
             'institute_class_time_id' => 'required',
         ]);
 
+
         DB::beginTransaction();
         try {
 
             $class_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
-            $class_end_time =   Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+            $class_end_time =   Carbon::parse(InstituteClassTime::find($request->institute_class_time_id_two)->start_time)->format('H:i:s');
+            $is_discounted = 0;
+            if ($request->discount_type == "FLAT" || $request->discount_type == "PERCENTAGE") {
+                $is_discounted = 1;
+            }
 
             $ts = TeacherStudent::create([
                 'teacher_id' => $request->teacher_id,
                 'student_id' => $student->id,
                 'branch_id' =>  $request->branch_id,
+                'is_discounted' => $is_discounted,
+                'discount_type' => $request->discount_type,
+                'discounted_number' => $request->discounted_number,
                 'course_selection' => $request->course_selection,
                 'institute_class_time_id' => $request->institute_class_time_id,
                 'class_start_time' => $class_start_time,

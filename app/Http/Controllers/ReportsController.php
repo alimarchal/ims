@@ -7,6 +7,7 @@ use App\Models\BankDeposit;
 use App\Models\FeeSchedule;
 use App\Models\InstituteClassTime;
 use App\Models\Student;
+use App\Models\TeacherStudent;
 use App\Models\Transaction;
 use Carbon\Carbon;
 use App\Models\User;
@@ -236,36 +237,33 @@ class ReportsController extends Controller
                 ->groupBy('students.id')
                 ->first();
 
+
+
             $newStudentsCount = $result ? $result->total : 0;
 
 
-            $result_gender_wise = $query = DB::table('students as s')
-                ->select('s.gender', 'fs.teacher_id', DB::raw('COUNT(s.gender) as total'))
-                ->join(DB::raw('(SELECT ssh.student_id, ssh.status_id, ssh.created_at
-                     FROM student_status_histories ssh
-                     INNER JOIN (SELECT student_id, MAX(created_at) AS max_created_at
-                                 FROM student_status_histories
-                                 GROUP BY student_id) max_dates
-                     ON ssh.student_id = max_dates.student_id
-                     AND ssh.created_at = max_dates.max_created_at) latest_status'), 's.id', '=', 'latest_status.student_id')
-                ->join('fee_schedules as fs', 's.id', '=', 'fs.student_id')
-                ->where('fs.teacher_id', $teacher->id)
-                ->where('fs.course_id', 1)
-                ->groupBy('s.id')
-                ->groupBy('s.gender', 'fs.teacher_id')
+            $students = DB::table('students as s')
+                ->select('s.*', 'latest_status.status_id', 'ts.teacher_id', 'ts.course_selection', 'ts.class_start_time', 'ts.class_end_time', 'ts.discount_type',  'ts.is_discounted',  'ts.discounted_number',)
+                ->joinSub(function ($query) {
+                    $query->select('ssh.student_id', 'ssh.status_id', 'ssh.created_at')
+                        ->from('student_status_histories as ssh')
+                        ->where('ssh.status_id', 2)  // Adding condition here
+                        ->joinSub(function ($subQuery) {
+                            $subQuery->select('student_id', DB::raw('MAX(created_at) as max_created_at'))
+                                ->from('student_status_histories')
+                                ->groupBy('student_id');
+                        }, 'max_dates', function ($join) {
+                            $join->on('ssh.student_id', '=', 'max_dates.student_id')
+                                ->on('ssh.created_at', '=', 'max_dates.max_created_at');
+                        });
+                }, 'latest_status', function ($join) {
+                    $join->on('s.id', '=', 'latest_status.student_id');
+                })
+                ->join('teacher_students as ts', 's.id', '=', 'ts.student_id')
                 ->get();
 
+//            dd($students);
 
-
-            $total_boys = 0;
-            $total_girls = 0;
-            foreach ($result_gender_wise as $t) {
-                if ($t->gender === "Male") {
-                    $total_boys += $t->total;
-                } elseif ($t->gender === "Female") {
-                    $total_girls += $t->total;
-                }
-            }
 
             $data[$teacher->id][$teacher->name] = [
                 'COMPLETED STUDENTS' => [
@@ -276,106 +274,23 @@ class ReportsController extends Controller
                 'NEW STUDENTS' => $newStudentsCount,
                 'FREE STUDENTS' => 0,
                 'DISCOUNTED STUDENTS' => [
-                    'UP TO 10%' => 0,
-                    'UP TO 20%' => 0,
-                    'UP TO 50%' => 0,
-                    'SPECIAL DISCOUNT' => 0
+                    'UP TO 10%' => $students->where('teacher_id', $teacher->id)->where('discount_type','PERCENTAGE')->where('discounted_number','>',0)->where('discounted_number', '<=',10)->count(),
+                    'UP TO 20%' => $students->where('teacher_id', $teacher->id)->where('discount_type','PERCENTAGE')->where('discounted_number','>=',11)->where('discounted_number','<=',20)->count(),
+                    'UP TO 50%' => $students->where('teacher_id', $teacher->id)->where('discount_type','PERCENTAGE')->where('discounted_number','>=',21)->where('discounted_number','<=',50)->count(),
+                    'SPECIAL DISCOUNT' => $students->where('teacher_id', $teacher->id)->where('discount_type','FLAT')->count(),
                 ],
                 'FULL FEE' => 0,
-                'CRASH PROGRAM' => 0,
-                'FAST TRACK' => 0,
-                'REGULAR STUDENTS' => 0,
-                'TOTAL BOYS' => $total_boys,
-                'TOTAL GIRLS' => $total_girls,
+                'CRASH PROGRAM' => $students->where('teacher_id', $teacher->id)->where('course_selection','Crash Program')->count(),
+                'FAST TRACK' => $students->where('teacher_id', $teacher->id)->where('course_selection','Fast Track')->count(),
+                'REGULAR STUDENTS' => $students->where('teacher_id', $teacher->id)->where('course_selection','Regular')->count(),
+                'TOTAL BOYS' => $students->where('teacher_id', $teacher->id)->where('gender','Male')->count(),
+                'TOTAL GIRLS' => $students->where('teacher_id', $teacher->id)->where('gender','Female')->count(),
             ];
         }
 
-        dd($data);
-        // Get the current month's first and last days
-        // $start_date = Carbon::now()->startOfMonth();
-        // $end_date = Carbon::now()->endOfMonth();
+//        dd($data);
 
-
-        // Retrieve categories from the database
-        $incomeCategories = AccountCategory::where('category_type', 'Income')->where('id' ,'<=', 2)->get();
-        $expenseCategories = AccountCategory::where('category_type', 'Expense')->where('id' ,'>=', 2)->where('id','<=', 12)->get();
-
-        // Prepare a template for the income and expense categories with initial value 0
-        $incomeTemplate = $incomeCategories->mapWithKeys(function ($category) {
-            return [$category->id => 0];
-        })->toArray();
-
-        $expenseTemplate = $expenseCategories->mapWithKeys(function ($category) {
-            return [$category->id => 0];
-        })->toArray();
-
-        // Loop over each day from the start to the end date
-        for ($date = clone $start_date; $date->lte($end_date); $date->addDay()) {
-            $formattedDate = $date->format('Y-m-d');
-
-            // Fetch transactions for the current day
-            $dailyTransactions = Transaction::whereDate('transaction_date', $formattedDate)->where('branch_id', $branch_id)->whereBetween('transaction_date', [$start_date->format('Y-m-d'), $end_date->format('Y-m-d')])->get();
-            $dailyBankDeposits = BankDeposit::whereDate('deposit_date', $formattedDate)->where('branch_id', $branch_id)->whereBetween('deposit_date', [$start_date, $end_date->format('Y-m-d')])->sum('amount');
-
-            // Initialize the arrays to store sums of transactions for each category
-            $dailyIncomeTotals = $incomeTemplate;
-            $dailyExpenseTotals = $expenseTemplate;
-
-
-// Aggregate transactions into their respective categories
-//            foreach ($dailyTransactions as $transaction) {
-//                if ($transaction->transaction_type === 'credit') {
-//                    // Credits should generally increase income
-//                    if (array_key_exists($transaction->account_category_id, $dailyIncomeTotals)) {
-//                        $dailyIncomeTotals[$transaction->account_category_id] += $transaction->amount;
-//                    }
-//                } elseif ($transaction->transaction_type === 'debit') {
-//                    // Debits should generally increase expenses
-//                    if (array_key_exists($transaction->account_category_id, $dailyExpenseTotals)) {
-//                        $dailyExpenseTotals[$transaction->account_category_id] += $transaction->amount;
-//                    }
-//
-//                    // If debits need to decrease income (e.g., for returns or refunds)
-//                    if (array_key_exists($transaction->account_category_id, $dailyIncomeTotals)) {
-//                        // Subtract the amount from income if it represents a refund or return
-//                        $dailyIncomeTotals[$transaction->account_category_id] -= $transaction->amount;
-//                    }
-//                }
-//            }
-
-
-            // Aggregate transactions into their respective categories
-            foreach ($dailyTransactions as $transaction) {
-                if ($transaction->transaction_type === 'credit') {
-                    // Credits increase income
-                    if (array_key_exists($transaction->account_category_id, $dailyIncomeTotals)) {
-                        $dailyIncomeTotals[$transaction->account_category_id] += $transaction->amount;
-                    }
-                } elseif ($transaction->transaction_type === 'debit') {
-                    // Debits increase expenses, refunds (negative debits) decrease them
-                    if (array_key_exists($transaction->account_category_id, $dailyExpenseTotals)) {
-                        $dailyExpenseTotals[$transaction->account_category_id] += $transaction->amount;
-                    }
-                    // Negative debits (refunds) also decrease income if applicable
-                    if (array_key_exists($transaction->account_category_id, $dailyIncomeTotals)) {
-                        $dailyIncomeTotals[$transaction->account_category_id] += $transaction->amount;
-                    }
-                }
-            }
-
-
-
-
-            // Assign the aggregated totals to each date under 'Income', 'Expenses', and 'Bank Deposits'
-            $data[$formattedDate] = [
-                'Income' => $dailyIncomeTotals,
-                'Expenses' => $dailyExpenseTotals,
-                'Bank Deposits' => $dailyBankDeposits,
-            ];
-
-        }
-
-        return view('reports.mcsit-ledger-account', compact('data', 'incomeCategories', 'expenseCategories','start_date', 'end_date','branch_id'));
+        return view('reports.summary-all-teacher', compact('data'));
     }
 
 
