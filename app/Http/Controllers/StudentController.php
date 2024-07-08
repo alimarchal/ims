@@ -37,8 +37,6 @@ class StudentController extends Controller
 
     public function index()
     {
-        // 'applied_for_certificates', 'latestStatus', 'sessionYear', 'schedules', 'fee_schedules', 'student_balance', 'exam_marks', 'notes', 'blood_group', 'cfs', 'adt',
-
 
         $students = QueryBuilder::for(Student::class)
             ->allowedIncludes([
@@ -108,7 +106,6 @@ class StudentController extends Controller
                 'notes',
                 'issued_certificates',
             ])->get();
-//        dd(request('filter')['latestStatus.status_id']);
         return view('students.index', compact('students'));
     }
 

@@ -61,9 +61,37 @@ class DashboardController extends Controller
         $today_closed_notes = NoteRegister::where('status', 'Closed')->count();
 
 
-        $audit_observation_high = AuditObservation::where('priority', 'HIGH')->count();
-        $audit_observation_medium = AuditObservation::where('priority', 'MEDIUM')->count();
-        $audit_observation_low = AuditObservation::where('priority', 'LOW')->count();
+        $audit_observation_high = AuditObservation::where('priority', 'HIGH')->where('status','Open')->count();
+        $audit_observation_medium = AuditObservation::where('priority', 'MEDIUM')->where('status','Open')->count();
+        $audit_observation_low = AuditObservation::where('priority', 'LOW')->where('status','Open')->count();
+        $audit_observation_closed = AuditObservation::where('status','Closed')->count();
+
+
+        // Gender-wise count
+        $male_count = Student::where('gender', 'Male')->count();
+        $female_count = Student::where('gender', 'Female')->count();
+        $other_gender_count = Student::where('gender', 'Other')->count();
+
+        // Age-wise count
+        $now = Carbon::now();
+        $age_15_20 = Student::whereBetween('dob', [$now->copy()->subYears(20), $now->copy()->subYears(15)])->count();
+        $age_20_25 = Student::whereBetween('dob', [$now->copy()->subYears(25), $now->copy()->subYears(20)])->count();
+        $age_25_30 = Student::whereBetween('dob', [$now->copy()->subYears(30), $now->copy()->subYears(25)])->count();
+        $age_30_35 = Student::whereBetween('dob', [$now->copy()->subYears(35), $now->copy()->subYears(30)])->count();
+        $age_35_plus = Student::where('dob', '<', $now->copy()->subYears(35))->count();
+
+        // Daily admissions for the last 13 days
+        $daily_admissions = [];
+        $admission_dates = [];
+        for ($i = 0; $i < 13; $i++) {
+            $date = Carbon::today()->subDays($i);
+            $admissions = Student::whereDate('created_at', $date)->count();
+            $daily_admissions[] = $admissions;
+            $admission_dates[] = $date->format('d-M-y');
+        }
+        $daily_admissions = array_reverse($daily_admissions);
+        $admission_dates = array_reverse($admission_dates);
+
 
         return view('dashboard', compact(
             'status_count',
@@ -76,6 +104,7 @@ class DashboardController extends Controller
             'audit_observation_high',
             'audit_observation_medium',
             'audit_observation_low',
+            'audit_observation_closed',
         ));
     }
 }

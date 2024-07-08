@@ -23,6 +23,12 @@ class FeeScheduleController extends Controller
         return view('students.fee-schedule', compact('student'));
     }
 
+    public function feeScheduleThermalPrint(Student $student, FeeSchedule $feeSchedule)
+    {
+
+        return view('students.fee-schedule-thermal-print', compact('student','feeSchedule'));
+    }
+
     public function payFee(Request $request, Student $student, FeeSchedule $feeSchedule)
     {
 

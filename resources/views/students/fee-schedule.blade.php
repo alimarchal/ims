@@ -144,15 +144,38 @@
                                                 <div class="flex item-center justify-center">
                                                     <!-- Delete Button -->
 
-
-
-                                                    <a href="javascript:;" class="inline-block mr-1 viewReceiptBtn" data-receipt-id="receiptModal-{{ $fee_schedule->id }}">
+                                                    <a href="javascript:;" onclick="openPopup('{{ route('admission.fee-schedule-thermal-print', [$student->id, $fee_schedule->id]) }}')" class="inline-block mr-1 viewReceiptBtn">
                                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"></path>
                                                         </svg>
                                                     </a>
+                                                    <!-- JavaScript to Handle Popup -->
+                                                    <script>
+                                                        function openPopup(url) {
+                                                            // Window size and features
+                                                            const width = 800;
+                                                            const height = 600;
 
-                                                    @if($fee_schedule->status == "Paid")
+                                                            // Calculate the position for the window to be centered
+                                                            const left = (window.screen.width / 2) - (width / 2);
+                                                            const top = (window.screen.height / 2) - (height / 2);
+
+                                                            // Define the size and properties of the popup window
+                                                            const popupFeatures = `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,status=yes`;
+
+                                                            // Open the new window
+                                                            const win = window.open(url, "_blank", popupFeatures);
+
+                                                            // Focus on the popup window if it opens successfully
+                                                            if (win) {
+                                                                win.focus();
+                                                            } else {
+                                                                alert('Popup blocked by browser.');
+                                                            }
+                                                        }
+                                                    </script>
+
+                                                @if($fee_schedule->status == "Paid")
                                                         @if(!empty($fee_schedule->payment_scanned_path))
                                                         <a href="{{ \Illuminate\Support\Facades\Storage::url($fee_schedule->payment_scanned_path) }}" download="" class="inline-block mr-1">
                                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
@@ -160,6 +183,7 @@
                                                             </svg>
                                                         </a>
                                                         @endif
+
                                                     @endif
 
 
@@ -418,40 +442,40 @@
             });
         </script>
 
-        <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                // Open modal
-                document.querySelectorAll('.viewReceiptBtn').forEach(button => {
-                    button.addEventListener('click', () => {
-                        const receiptId = button.getAttribute('data-receipt-id');
-                        document.getElementById(receiptId).classList.remove('hidden');
-                    });
-                });
+{{--        <script>--}}
+{{--            document.addEventListener('DOMContentLoaded', () => {--}}
+{{--                // Open modal--}}
+{{--                document.querySelectorAll('.viewReceiptBtn').forEach(button => {--}}
+{{--                    button.addEventListener('click', () => {--}}
+{{--                        const receiptId = button.getAttribute('data-receipt-id');--}}
+{{--                        document.getElementById(receiptId).classList.remove('hidden');--}}
+{{--                    });--}}
+{{--                });--}}
 
-                // Close modal
-                document.querySelectorAll('.closeModal').forEach(button => {
-                    button.addEventListener('click', () => {
-                        button.closest('.fixed').classList.add('hidden');
-                    });
-                });
+{{--                // Close modal--}}
+{{--                document.querySelectorAll('.closeModal').forEach(button => {--}}
+{{--                    button.addEventListener('click', () => {--}}
+{{--                        button.closest('.fixed').classList.add('hidden');--}}
+{{--                    });--}}
+{{--                });--}}
 
-                document.querySelectorAll('.printReceiptBtn').forEach(button => {
-                    button.addEventListener('click', () => {
-                        const receiptContent = button.closest('.receipt-modal-content');
-                        const printWindow = window.open('', '_blank');
-                        printWindow.document.write('<html><head><title>Print Receipt</title>');
-                        printWindow.document.write('<link rel="stylesheet" href="path_to_your_stylesheet.css" type="text/css">'); // Optional: Include your stylesheet for the print version
-                        printWindow.document.write('</head><body>');
-                        printWindow.document.write(receiptContent.innerHTML);
-                        printWindow.document.write('</body></html>');
-                        printWindow.document.close();
-                        printWindow.print();
-                    });
-                });
+{{--                document.querySelectorAll('.printReceiptBtn').forEach(button => {--}}
+{{--                    button.addEventListener('click', () => {--}}
+{{--                        const receiptContent = button.closest('.receipt-modal-content');--}}
+{{--                        const printWindow = window.open('', '_blank');--}}
+{{--                        printWindow.document.write('<html><head><title>Print Receipt</title>');--}}
+{{--                        printWindow.document.write('<link rel="stylesheet" href="path_to_your_stylesheet.css" type="text/css">'); // Optional: Include your stylesheet for the print version--}}
+{{--                        printWindow.document.write('</head><body>');--}}
+{{--                        printWindow.document.write(receiptContent.innerHTML);--}}
+{{--                        printWindow.document.write('</body></html>');--}}
+{{--                        printWindow.document.close();--}}
+{{--                        printWindow.print();--}}
+{{--                    });--}}
+{{--                });--}}
 
 
-            });
-        </script>
+{{--            });--}}
+{{--        </script>--}}
 
     @endpush
 </x-app-layout>

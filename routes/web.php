@@ -51,6 +51,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::delete('student/{student}/schedule-cart/{scheduleCart}/destroy', [ScheduleCartController::class, 'destroy'])->name('schedule-cart.destroy');
 
     Route::get('student/{student}/fee-schedule', [FeeScheduleController::class, 'feeSchedule'])->name('admission.fee-schedule');
+    Route::get('student/{student}/fee-schedule/thermal-print/{feeSchedule}', [FeeScheduleController::class, 'feeScheduleThermalPrint'])->name('admission.fee-schedule-thermal-print');
     Route::delete('student/{student}/fee-schedule/{feeSchedule}/destroy', [FeeScheduleController::class, 'destroy'])->name('admission.fee-destroy');
     Route::post('student/{student}/pay-fee/{feeSchedule}', [FeeScheduleController::class, 'payFee'])->name('admission.pay-fee');
 
