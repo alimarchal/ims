@@ -26,7 +26,6 @@ class DashboardController extends Controller
 
 */
 
-
         $subQuery = DB::table('student_status_histories')
             ->select('student_id', DB::raw('MAX(id) AS max_id'))
             ->groupBy('student_id');
@@ -68,30 +67,123 @@ class DashboardController extends Controller
 
 
         // Gender-wise count
-        $male_count = Student::where('gender', 'Male')->count();
-        $female_count = Student::where('gender', 'Female')->count();
-        $other_gender_count = Student::where('gender', 'Other')->count();
+        $result_gender_wise = DB::table('students as s')
+            ->join(DB::raw('(SELECT student_id, status_id, MAX(created_at) AS latest_time FROM student_status_histories GROUP BY student_id) latest_status'), 'latest_status.student_id', '=', 's.id')
+            ->join('student_status_histories as ssh', function ($join) {
+                $join->on('ssh.student_id', '=', 's.id')
+                    ->on('ssh.created_at', '=', 'latest_status.latest_time');
+            })
+            ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
+            ->where('sts.name', '=', 'Active')
+            ->groupBy('s.gender')
+            ->orderBy('s.gender')
+            ->select('s.gender', DB::raw('COUNT(s.gender) as student_count'), DB::raw("'Active' AS student_status"))
+            ->get();
+        $gender_wise_count = ['Male' => 0, 'Female' => 0, 'Other' => 0];
+        foreach ($result_gender_wise as $item) {
+            $gender_wise_count[$item->gender] = $item->student_count;
+        };
 
-        // Age-wise count
-        $now = Carbon::now();
-        $age_15_20 = Student::whereBetween('dob', [$now->copy()->subYears(20), $now->copy()->subYears(15)])->count();
-        $age_20_25 = Student::whereBetween('dob', [$now->copy()->subYears(25), $now->copy()->subYears(20)])->count();
-        $age_25_30 = Student::whereBetween('dob', [$now->copy()->subYears(30), $now->copy()->subYears(25)])->count();
-        $age_30_35 = Student::whereBetween('dob', [$now->copy()->subYears(35), $now->copy()->subYears(30)])->count();
-        $age_35_plus = Student::where('dob', '<', $now->copy()->subYears(35))->count();
 
-        // Daily admissions for the last 13 days
-        $daily_admissions = [];
-        $admission_dates = [];
-        for ($i = 0; $i < 13; $i++) {
-            $date = Carbon::today()->subDays($i);
-            $admissions = Student::whereDate('created_at', $date)->count();
-            $daily_admissions[] = $admissions;
-            $admission_dates[] = $date->format('d-M-y');
+
+        // start $orderedAgeDistribution
+        $query_age_dist = DB::table('students as s')
+            ->join(DB::raw('(SELECT student_id, status_id, MAX(created_at) AS latest_time FROM student_status_histories GROUP BY student_id) latest_status'), 'latest_status.student_id', '=', 's.id')
+            ->join('student_status_histories as ssh', function ($join) {
+                $join->on('ssh.student_id', '=', 's.id')
+                    ->on('ssh.created_at', '=', 'latest_time');
+            })
+            ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
+            ->where('sts.name', '=', 'Active')
+            ->select(
+                's.id',
+                's.dob',
+                DB::raw("CONCAT(s.firstname, ' ', s.lastname) AS NAME"),
+                'ssh.status_id',
+                'sts.name AS student_status',
+                DB::raw("
+                CASE
+                    WHEN TIMESTAMPDIFF(YEAR, s.dob, CURDATE()) BETWEEN 15 AND 19 THEN '15 to 20 Years'
+                    WHEN TIMESTAMPDIFF(YEAR, s.dob, CURDATE()) BETWEEN 20 AND 24 THEN '20 to 25 Years'
+                    WHEN TIMESTAMPDIFF(YEAR, s.dob, CURDATE()) BETWEEN 25 AND 29 THEN '25 to 30 Years'
+                    WHEN TIMESTAMPDIFF(YEAR, s.dob, CURDATE()) BETWEEN 30 AND 34 THEN '30 to 35 Years'
+                    ELSE '35Years+'
+                END AS age_group
+            ")
+            );
+
+        $results = $query_age_dist->get();
+
+        // Define all possible age groups
+        $allAgeGroups = [
+            '15 to 20 Years',
+            '20 to 25 Years',
+            '25 to 30 Years',
+            '30 to 35 Years',
+            '35Years+'
+        ];
+
+        // Initialize age distribution with 0 counts
+        $ageDistribution = array_fill_keys($allAgeGroups, 0);
+
+        // Count students in each age group
+        foreach ($results as $student) {
+            if (isset($ageDistribution[$student->age_group])) {
+                $ageDistribution[$student->age_group]++;
+            }
         }
-        $daily_admissions = array_reverse($daily_admissions);
-        $admission_dates = array_reverse($admission_dates);
 
+        // Ensure the age distribution is in the correct order
+        $orderedAgeDistribution = [];
+        foreach ($allAgeGroups as $group) {
+            $orderedAgeDistribution[$group] = $ageDistribution[$group];
+        }
+
+
+        // end $orderedAgeDistribution
+
+
+
+        // start admission statistics
+        $endDate = Carbon::today();
+        $startDate = $endDate->copy()->subDays(14); // 14 days including today
+
+        $dailyCounts = Student::select(DB::raw('DATE(created_at) as date'), DB::raw('COUNT(*) as count'))
+            ->where('created_at', '>=', $startDate)
+            ->groupBy('date')
+            ->orderBy('date')
+            ->get()
+            ->keyBy('date')
+            ->map(function ($item) {
+                return $item->count;
+            });
+
+        $result_admission_statistics  = [];
+        for ($date = $startDate; $date <= $endDate; $date->addDay()) {
+            $dateString = $date->toDateString();
+            $result_admission_statistics[$dateString] = $dailyCounts[$dateString] ?? 0;
+        }
+
+
+        // end admission statistics
+
+        // Get branch ID from request, or use a default
+        $branchIds = [1];
+        $statusTypes = ['Active'];
+        $multiBranchSummary = $this->getCertificateSummary($branchIds);
+        // For multiple branches, counting Active and Enrolled students
+        $categoryWiseStudents = $this->getCategoryWiseStudents($branchIds, $statusTypes);
+        $certificatePopularity = $this->getCertificatePopularity($branchIds);
+
+
+        $startDate = '2024-01-01';
+        $endDate ='2024-07-30';
+
+        $trendsData = $this->getStudentEnrollmentTrends($branchIds, $startDate, $endDate);
+
+
+
+//        dd($trendsData);
 
         return view('dashboard', compact(
             'status_count',
@@ -105,6 +197,140 @@ class DashboardController extends Controller
             'audit_observation_medium',
             'audit_observation_low',
             'audit_observation_closed',
+            'gender_wise_count',
+            'orderedAgeDistribution',
+            'result_admission_statistics',
+            'multiBranchSummary',
+            'categoryWiseStudents',
+            'certificatePopularity',
+            'trendsData',
         ));
+    }
+
+
+
+    public function getCertificateSummary($branchIds)
+    {
+        // Ensure $branchIds is always an array
+        $branchIds = is_array($branchIds) ? $branchIds : [$branchIds];
+
+        $results = DB::table('certificate_categories as cc')
+            ->leftJoin('applied_for_certificates as afc', function ($join) {
+                $join->on('cc.id', '=', 'afc.certificate_category_id')
+                    ->whereNull('afc.deleted_at');
+            })
+            ->leftJoin('students as s', function ($join) use ($branchIds) {
+                $join->on('afc.student_id', '=', 's.id')
+                    ->whereIn('s.branch_id', $branchIds);
+            })
+            ->leftJoin('student_status_histories as ssh', function ($join) {
+                $join->on('s.id', '=', 'ssh.student_id')
+                    ->whereRaw('ssh.id = (SELECT MAX(id) FROM student_status_histories WHERE student_id = s.id)');
+            })
+            ->leftJoin('statuses as st', 'ssh.status_id', '=', 'st.id')
+            ->select('cc.name as certificate_name', 'cc.id as certificate_id')
+            ->selectRaw('COALESCE(COUNT(DISTINCT CASE WHEN st.name IN (\'Active\', \'Enrolled\') THEN afc.student_id END), 0) as count')
+            ->groupBy('cc.id', 'cc.name')
+            ->orderBy('cc.name')
+            ->get();
+
+        // Convert to the desired array format
+        $certificate_wise_active_students = $results->pluck('count', 'certificate_name')->toArray();
+
+        return $certificate_wise_active_students;
+    }
+
+    public function getCategoryWiseStudents($branchIds, $statusTypes)
+    {
+        // Ensure $branchIds and $statusTypes are always arrays
+        $branchIds = is_array($branchIds) ? $branchIds : [$branchIds];
+        $statusTypes = is_array($statusTypes) ? $statusTypes : [$statusTypes];
+
+        $results = DB::table('categories as c')
+            ->leftJoin('students as s', function ($join) use ($branchIds) {
+                $join->on('c.id', '=', 's.admission_type')
+                    ->whereIn('s.branch_id', $branchIds);
+            })
+            ->leftJoin('student_status_histories as ssh', function ($join) {
+                $join->on('s.id', '=', 'ssh.student_id')
+                    ->whereRaw('ssh.id = (SELECT MAX(id) FROM student_status_histories WHERE student_id = s.id)');
+            })
+            ->leftJoin('statuses as st', 'ssh.status_id', '=', 'st.id')
+            ->where('c.category_type', '=', 'Admission Type')
+            ->select('c.name as category_name', 'c.id as category_id')
+            ->selectRaw('COALESCE(COUNT(DISTINCT CASE WHEN st.name IN (\'' . implode("','", $statusTypes) . '\') THEN s.id END), 0) as count')
+            ->groupBy('c.id', 'c.name')
+            ->orderBy('c.name')
+            ->get();
+
+        // Convert to the desired array format
+        $category_wise_students = $results->pluck('count', 'category_name')->toArray();
+
+        return $category_wise_students;
+    }
+
+    public function getCertificatePopularity($branchIds = [1])
+    {
+        // Ensure $branchIds is always an array
+        $branchIds = is_array($branchIds) ? $branchIds : [$branchIds];
+
+        return DB::table('applied_for_certificates as afc')
+            ->join('certificate_categories as cc', 'afc.certificate_category_id', '=', 'cc.id')
+            ->join('students as s', 'afc.student_id', '=', 's.id')
+            ->select('cc.name as certificate_name', DB::raw('COUNT(DISTINCT afc.id) as count'))
+            ->whereNull('afc.deleted_at')
+            ->whereIn('s.branch_id', $branchIds)
+            ->groupBy('cc.id', 'cc.name')
+            ->orderByDesc('count')
+            ->get();
+    }
+
+    public function getStudentEnrollmentTrends($branchIds = [1], $startDate = null, $endDate = null)
+    {
+        // Ensure $branchIds is always an array
+        $branchIds = is_array($branchIds) ? $branchIds : [$branchIds];
+
+        // Set default date range to last 12 months if not provided
+        $endDate = $endDate ? Carbon::parse($endDate) : Carbon::now();
+        $startDate = $startDate ? Carbon::parse($startDate) : $endDate->copy()->subMonths(11)->startOfMonth();
+
+        $query = DB::table('student_status_histories as ssh')
+            ->join('students as s', 's.id', '=', 'ssh.student_id')
+            ->join('statuses as st', 'st.id', '=', 'ssh.status_id')
+            ->whereIn('s.branch_id', $branchIds)
+            ->whereBetween('ssh.created_at', [$startDate, $endDate])
+            ->where(function ($query) {
+                $query->where('st.name', '=', 'Enrolled')
+                    ->orWhere('st.name', '=', 'Active');
+            })
+            ->select(
+                DB::raw('DATE_FORMAT(ssh.created_at, "%Y-%m-%d") as date'),
+                DB::raw('COUNT(DISTINCT ssh.student_id) as count')
+            )
+            ->groupBy('date')
+            ->orderBy('date');
+
+        $results = $query->get();
+
+        // Fill in missing dates with zero counts
+        $filledResults = [];
+        $currentDate = $startDate->copy();
+        while ($currentDate <= $endDate) {
+            $dateKey = $currentDate->format('Y-m-d');
+            $filledResults[$dateKey] = 0;
+            $currentDate->addDay();
+        }
+
+        foreach ($results as $result) {
+            $filledResults[$result->date] = $result->count;
+        }
+
+        // Convert to the format needed for ApexCharts
+        $trendsData = [
+            'dates' => array_keys($filledResults),
+            'counts' => array_values($filledResults)
+        ];
+
+        return $trendsData;
     }
 }

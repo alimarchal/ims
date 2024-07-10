@@ -128,9 +128,6 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
     Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
 
 
-
-
-
 });
 
 

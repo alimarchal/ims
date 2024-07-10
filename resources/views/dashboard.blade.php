@@ -260,7 +260,8 @@
                         <div id="chart_two" class="mx-auto"></div>
                     </div>
                     <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
-                        <div id="chart" class="mx-auto"></div>
+
+                        <div id="chart_test_report" class="mx-auto"></div>
                     </div>
                     <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
                         <div id="age_wise_chart" class="mx-auto"></div>
@@ -268,10 +269,22 @@
                     <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
                         <div id="chart_subjects" class="mx-auto"></div>
                     </div>
+
+                    <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
+                        <div id="certificatePopularity" class="mx-auto"></div>
+                    </div>
+
+
+                    <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
+                        <div id="enrollmentTrendsChart"></div>
+                    </div>
                 </div>
+
+
+
                 <div class="mt-8">
-                    <div class="w-full max-w-4xl mx-auto bg-white rounded-lg shadow-lg p-6">
-                        <div id="chart_test_report" class="mx-auto"></div>
+                    <div class="w-full max-w-7xl mx-auto bg-white rounded-lg shadow-lg p-6">
+                        <div id="chart" class="mx-auto"></div>
                     </div>
                 </div>
             </div>
@@ -282,7 +295,7 @@
         <script>
             // Configuration for Gender-Wise Students Chart
             var options_two = {
-                series: [46, 52, 2],
+                series: [@foreach($gender_wise_count as $key => $value ) {{ $value }}, @endforeach],
                 chart: {
                     width: '100%',
                     height: '400px',
@@ -292,7 +305,7 @@
                     position: 'right',
                 },
                 title: {
-                    text: 'Gender-Wise Students All Branches',
+                    text: 'Gender-Wise Students All Branches (Active Status)',
                     align: 'center',
                     style: {
                         fontSize: '14px',
@@ -300,7 +313,7 @@
                         color: '#263238'
                     },
                 },
-                labels: ['Male', 'Female', 'Others'],
+                labels: [@foreach($gender_wise_count as $key => $value ) '{{ $key }}', @endforeach],
                 responsive: [{
                     breakpoint: 480,
                     options: {
@@ -319,7 +332,7 @@
 
             // Configuration for Certificate-Wise Active Students Chart
             var options = {
-                series: [10, 20, 30],
+                series: [@foreach($multiBranchSummary as $key => $value)  {{ $value }}, @endforeach],
                 chart: {
                     width: '100%',
                     height: '400px',
@@ -337,7 +350,7 @@
                         color: '#263238'
                     },
                 },
-                labels: ['3 Months', '6 Months', '1 Year'],
+                labels: [@foreach($multiBranchSummary as $key => $value) '{{ $key }}', @endforeach],
                 responsive: [{
                     breakpoint: 480,
                     options: {
@@ -356,7 +369,7 @@
 
             // Configuration for Age-Wise Students Chart
             var service_length_options = {
-                series: [10, 20, 30, 40, 50],
+                series: [@foreach($orderedAgeDistribution as $key => $value ) {{ $value }}, @endforeach],
                 dataLabels: {
                     formatter: function (val, opts) {
                         return opts.w.config.series[opts.seriesIndex]
@@ -405,9 +418,9 @@
                         offsetY: 10
                     }
                 },
-                labels: ['15 to 20 Years', '20 to 25 Years', '25 to 30 Years', '30 to 35 Years', '35Years+'],
+                labels: [@foreach($orderedAgeDistribution as $key => $value ) '{{ $key }}', @endforeach],
                 title: {
-                    text: 'Total Student Age Wise',
+                    text: 'Total Student Age Wise All Branches (Active)',
                     align: 'center',
                     style: {
                         fontSize: '18px',
@@ -444,7 +457,7 @@
             var options_subjects = {
                 series: [{
                     name: 'Admissions',
-                    data: [20, 30, 40, 50, 60]
+                    data: [@foreach($result_admission_statistics as $key => $value) {{ $value }}, @endforeach]
                 }],
                 chart: {
                     type: 'bar',
@@ -452,7 +465,7 @@
                     height: '280px',
                 },
                 title: {
-                    text: 'Admission Statistics (Last 13 Days Including Today)',
+                    text: 'Admission Statistics (Last 2 Weeks Including Today)',
                     align: 'center',
                     style: {
                         fontSize: '16px',
@@ -476,7 +489,7 @@
                     colors: ['transparent']
                 },
                 xaxis: {
-                    categories: ['27-Apr-24', '26-Apr-24', '25-Apr-24', '24-Apr-24', '23-Apr-24'],
+                    categories: [@foreach($result_admission_statistics as $key => $value) '{{ $key }}', @endforeach],
                 },
                 yaxis: {
                     title: {
@@ -500,7 +513,7 @@
 
             // Configuration for Category-Wise Students Chart
             var options_test_report = {
-                series: [50, 10, 30, 10],
+                series: [@foreach($categoryWiseStudents as $key => $value) {{ $value }}, @endforeach],
                 chart: {
                     width: '100%',
                     height: '400px',
@@ -518,7 +531,7 @@
                         color: '#0a0243'
                     },
                 },
-                labels: ['General', 'Orphan', 'Deserving', 'Widow'],
+                labels: [@foreach($categoryWiseStudents as $key => $value) '{{ $key }}', @endforeach],
                 responsive: [{
                     breakpoint: 480,
                     options: {
@@ -534,6 +547,107 @@
 
             var chart_test_report = new ApexCharts(document.querySelector("#chart_test_report"), options_test_report);
             chart_test_report.render();
+
+
+            var options_certificatePopularity = {
+                series: [@foreach($certificatePopularity as $item) {{ $item->count }}, @endforeach],
+                labels: [@foreach($certificatePopularity as $item) '{{ $item->certificate_name }}', @endforeach],
+                title: {
+                    text: 'Certificate Popularity (All Branches)',
+                    align: 'left',
+                    style: {
+                        fontSize: '14px',
+                        fontWeight: 'bold',
+                        color: '#263238'
+                    },
+                },
+                chart: {
+                    type: 'donut',
+                },
+                plotOptions: {
+                    pie: {
+                        startAngle: -90,
+                        endAngle: 90,
+                        offsetY: 10
+                    }
+                },
+                grid: {
+                    padding: {
+                        bottom: -80
+                    }
+                },
+                legend: {
+                    position: 'bottom'
+                },
+                responsive: [{
+                    breakpoint: 480,
+                    options: {
+                        chart: {
+                            width: 200
+                        },
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }]
+            };
+
+            var chart_certificatePopularity = new ApexCharts(document.querySelector("#certificatePopularity"), options_certificatePopularity);
+            chart_certificatePopularity.render();
+
+
+
+
+
+            var options_TrendsChart = {
+                series: [{
+                    name: 'Enrollments',
+                    data: @json($trendsData['counts'])
+                }],
+                chart: {
+                    type: 'area',
+                    height: 350,
+                    zoom: {
+                        enabled: true
+                    }
+                },
+                dataLabels: {
+                    enabled: false
+                },
+                stroke: {
+                    curve: 'smooth'
+                },
+                title: {
+                    text: 'Student Enrollment Trends',
+                    align: 'left'
+                },
+                subtitle: {
+                    text: 'Number of new enrollments over time',
+                    align: 'left'
+                },
+                labels: @json($trendsData['dates']),
+                xaxis: {
+                    type: 'datetime',
+                },
+                yaxis: {
+                    title: {
+                        text: 'Number of Enrollments'
+                    },
+                },
+                legend: {
+                    horizontalAlign: 'left'
+                },
+                tooltip: {
+                    x: {
+                        format: 'dd MMM yyyy'
+                    },
+                },
+            };
+
+            var chart_TrendsChart = new ApexCharts(document.querySelector("#enrollmentTrendsChart"), options_TrendsChart);
+            chart_TrendsChart.render();
+
+
 
 
             // Call on initial load and window resize
