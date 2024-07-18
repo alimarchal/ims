@@ -53,6 +53,7 @@ return new class extends Migration
 
 
 
+            $table->enum('is_certificate_issued',['Yes','No'])->nullable()->default('No');
             $table->enum('is_course_completed',['Yes','No'])->nullable()->default('No');
             $table->enum('is_return_voucher',['Yes','No'])->default('No')->nullable();
             $table->enum('status', ['Paid', 'Un-Paid', 'Canceled'])->default('Un-Paid');

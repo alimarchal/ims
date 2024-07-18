@@ -23,6 +23,24 @@ class FeeScheduleController extends Controller
         return view('students.fee-schedule', compact('student'));
     }
 
+    public function feeScheduleUpdate(Request $request, Student $student, FeeSchedule $feeSchedule)
+    {
+        $validatedData = $request->validate([
+            'course_id' => 'required|exists:courses,id',
+            'course_selection' => 'required|in:Regular,Fast Track,Crash Program',
+            'course_start_date' => 'required|date',
+            'course_end_date' => 'required|date|after_or_equal:course_start_date',
+            'course_start_time' => 'required|date_format:H:i:s',
+            'course_end_time' => 'required|date_format:H:i:s|after:course_start_time',
+            'teacher_id' => 'required|exists:users,id',
+        ]);
+
+        $feeSchedule->update($validatedData);
+
+        return redirect()->route('admission.fee-schedule', $student->id)->with('success', 'Fee schedule updated successfully.');
+
+    }
+
     public function feeScheduleThermalPrint(Student $student, FeeSchedule $feeSchedule)
     {
 

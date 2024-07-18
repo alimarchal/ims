@@ -1,40 +1,8 @@
 <x-app-layout>
-{{--    @push('header')--}}
-{{--        <style>--}}
-{{--            @media print {--}}
-{{--                body * {--}}
-{{--                    visibility: hidden; /* Hide everything in the body by default */--}}
-{{--                }--}}
-
-{{--                .receipt-modal-content, .receipt-modal-content * {--}}
-{{--                    visibility: visible; /* Ensure the receipt content is visible */--}}
-{{--                }--}}
-
-{{--                .receipt-modal-content {--}}
-{{--                    position: absolute;--}}
-{{--                    left: 0;--}}
-{{--                    top: 0;--}}
-{{--                    width: 100%; /* Adjust as needed */--}}
-{{--                    margin: 0;--}}
-{{--                    padding: 20px; /* Adjust padding as needed for the print */--}}
-{{--                    font-size: 12pt; /* Larger font for better readability */--}}
-{{--                }--}}
-
-{{--                /* Optional: Adjust the print size and margin */--}}
-{{--                @page {--}}
-{{--                    size: auto; /* auto is the initial value */--}}
-{{--                    margin: 0mm; /* this affects the margin in the printer settings */--}}
-{{--                }--}}
-{{--            }--}}
-{{--        </style>--}}
-
-{{--    @endpush--}}
     <x-slot name="header">
         <h2 class="font-semibold text-xl uppercase text-gray-800 dark:text-gray-200 leading-tight inline-block">
             Invoicing
         </h2>
-
-
         @include('back-navigation')
     </x-slot>
 
@@ -300,11 +268,6 @@
                                                                             <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
                                                                                 Payment Information
                                                                             </h3>
-{{--                                                                            <div class="mt-2">--}}
-{{--                                                                                <input type="date" required name="date" id="payment-date" class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Payment Date">--}}
-{{--                                                                            </div>--}}
-
-
                                                                             <div class="pt-2">
                                                                                 <select name="teacher_id" id="teacher_id_{{ $fee_schedule->id }}" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                                                                     <option value="">Select a teacher</option>
@@ -342,9 +305,104 @@
                                                             </div>
                                                         </div>
 
+                                                        <div id="edit-modal-{{$fee_schedule->id}}" class="fixed z-10 inset-0 overflow-y-auto" style="display: none;">
+                                                            <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                                                                <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+                                                                    <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+                                                                </div>
+                                                                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+                                                                <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                                                                    <form method="POST" action="{{ route('fee-schedule.update', [$student->id, $fee_schedule->id]) }}">
+                                                                        @csrf
+                                                                        @method('PUT')
+                                                                        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                                                                            <div class="mb-4">
+                                                                                <label for="course_id" class="block text-gray-700 text-sm font-bold mb-2">Course</label>
+                                                                                <select name="course_id" id="course_id" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                                    @foreach(\App\Models\Course::all() as $course)
+                                                                                        <option value="{{ $course->id }}" {{ $fee_schedule->course_id == $course->id ? 'selected' : '' }}>
+                                                                                            {{ $course->name }}
+                                                                                        </option>
+                                                                                    @endforeach
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="mb-4">
+                                                                                <label for="course_selection" class="block text-gray-700 text-sm font-bold mb-2">Course Selection</label>
+                                                                                <select name="course_selection" id="course_selection" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                                    <option value="Regular" {{ $fee_schedule->course_selection == 'Regular' ? 'selected' : '' }}>Regular</option>
+                                                                                    <option value="Fast Track" {{ $fee_schedule->course_selection == 'Fast Track' ? 'selected' : '' }}>Fast Track</option>
+                                                                                    <option value="Crash Program" {{ $fee_schedule->course_selection == 'Crash Program' ? 'selected' : '' }}>Crash Program</option>
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="mb-4">
+                                                                                <label for="course_start_date" class="block text-gray-700 text-sm font-bold mb-2">Course Start Date</label>
+                                                                                <input type="date" name="course_start_date" id="course_start_date" value="{{ $fee_schedule->course_start_date ?? '' }}" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                            </div>
+                                                                            <div class="mb-4">
+                                                                                <label for="course_end_date" class="block text-gray-700 text-sm font-bold mb-2">Course End Date</label>
+                                                                                <input type="date" name="course_end_date" id="course_end_date" value="{{ $fee_schedule->course_end_date ?? '' }}" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                            </div>
+                                                                            <div class="mb-4">
+                                                                                <label for="course_start_time" class="block text-gray-700 text-sm font-bold mb-2">Course Start Time</label>
+                                                                                <select name="course_start_time" id="course_start_time" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                                    @for ($hour = 9; $hour <= 20; $hour++)
+                                                                                        @php
+                                                                                            $time24 = sprintf('%02d:00:00', $hour);
+                                                                                            $time12 = date('h:00 A', strtotime($time24));
+                                                                                        @endphp
+                                                                                        <option value="{{ $time24 }}" {{ $fee_schedule->course_start_time == $time24 ? 'selected' : '' }}>
+                                                                                            {{ $time12 }}
+                                                                                        </option>
+                                                                                    @endfor
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="mb-4">
+                                                                                <label for="course_end_time" class="block text-gray-700 text-sm font-bold mb-2">Course End Time</label>
+                                                                                <select name="course_end_time" id="course_end_time" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                                    @for ($hour = 9; $hour <= 20; $hour++)
+                                                                                        @php
+                                                                                            $time24 = sprintf('%02d:00:00', $hour);
+                                                                                            $time12 = date('h:00 A', strtotime($time24));
+                                                                                        @endphp
+                                                                                        <option value="{{ $time24 }}" {{ $fee_schedule->course_end_time == $time24 ? 'selected' : '' }}>
+                                                                                            {{ $time12 }}
+                                                                                        </option>
+                                                                                    @endfor
+                                                                                </select>
+                                                                            </div>
+                                                                            <div class="mb-4">
+                                                                                <label for="teacher_id" class="block text-gray-700 text-sm font-bold mb-2">Teacher</label>
+                                                                                <select name="teacher_id" id="teacher_id" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                                                                                    @foreach(\App\Models\User::where('status', 'active')->get() as $teacher)
+                                                                                        <option value="{{ $teacher->id }}" {{ $fee_schedule->teacher_id == $teacher->id ? 'selected' : '' }}>
+                                                                                            {{ $teacher->name }}
+                                                                                        </option>
+                                                                                    @endforeach
+                                                                                </select>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                                                                            <button type="submit" id="submit-edit-{{$fee_schedule->id}}" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-yellow-600 text-base font-medium text-white hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 sm:ml-3 sm:w-auto sm:text-sm">
+                                                                                Update
+                                                                            </button>
+                                                                            <button type="button" id="cancel-edit-{{$fee_schedule->id}}" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                                                                                Cancel
+                                                                            </button>
+                                                                        </div>
+                                                                    </form>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
                                                         <button  id="open-modal-{{$fee_schedule->id }}" class="inline-flex items-center px-1 py-1 bg-blue-800 dark:bg-blue-200 border border-transparent rounded-md font-semibold text-xs text-white dark:text-blue-800 uppercase tracking-widest hover:bg-blue-700 dark:hover:bg-white focus:bg-blue-700 dark:focus:bg-white active:bg-blue-900 dark:active:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-blue-800 transition ease-in-out duration-150">
                                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 mx-auto">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" />
+                                                            </svg>
+                                                        </button>
+
+                                                        <button id="open-edit-modal-{{$fee_schedule->id}}" class="inline-flex items-center ml-1 px-1 py-1 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-green-500 transition ease-in-out duration-150">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                                             </svg>
                                                         </button>
                                                         <form action="{{ route('admission.fee-destroy', [ 'feeSchedule' => $fee_schedule->id, 'student' => $student->id,]) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this item?');" class="ml-2">
@@ -372,7 +430,7 @@
                                         <th scope="row" class="px-2 py-1 text-base"></th>
                                         <td class="px-2 py-1 text-center">{{ number_format($student->fee_schedules->sum('fee_amount_after_due_date'),2) }}</td>
                                         <td class="px-2 py-1 text-center">{{ number_format($student->fee_schedules->sum('payment_amount'),2) }}</td>
-                                        <th scope="row" class="px-2 py-1 text-right bg-yellow-700" colspan="2">Student Balance: </th>
+                                        <th scope="row" class="px-2 py-1 text-right bg-yellow-700" colspan="2">Collected Amount: </th>
                                         <td class="px-2 py-1 text-center bg-yellow-700" colspan="2">{{ $student->student_balance->sum('balance') }}</td>
                                     </tr>
                                     </tfoot>
@@ -386,10 +444,15 @@
     </div>
     @push('modals')
         <script>
-            // Handle opening and closing modals
-            const openModalButtons = document.querySelectorAll('button[id^="open-modal-"]');
-            const cancelPaymentButtons = document.querySelectorAll('button[id^="cancel-payment-"]');
+            // Function to close all modals
+            function closeAllModals() {
+                document.querySelectorAll('div[id^="modal-"], div[id^="edit-modal-"]').forEach(modal => {
+                    modal.style.display = 'none';
+                });
+            }
 
+            // Handle opening payment modals
+            const openModalButtons = document.querySelectorAll('button[id^="open-modal-"]');
             openModalButtons.forEach(button => {
                 const id = button.id.replace('open-modal-', '');
                 button.addEventListener('click', () => {
@@ -397,6 +460,16 @@
                 });
             });
 
+            // Handle opening edit modals
+            document.querySelectorAll('button[id^="open-edit-modal-"]').forEach(button => {
+                const id = button.id.replace('open-edit-modal-', '');
+                button.addEventListener('click', () => {
+                    document.getElementById(`edit-modal-${id}`).style.display = 'block';
+                });
+            });
+
+            // Handle canceling payment modals
+            const cancelPaymentButtons = document.querySelectorAll('button[id^="cancel-payment-"]');
             cancelPaymentButtons.forEach(button => {
                 const id = button.id.replace('cancel-payment-', '');
                 button.addEventListener('click', event => {
@@ -405,7 +478,17 @@
                 });
             });
 
-            document.querySelectorAll('div[id^="modal-"]').forEach(modal => {
+            // Handle canceling edit modals
+            document.querySelectorAll('button[id^="cancel-edit-"]').forEach(button => {
+                const id = button.id.replace('cancel-edit-', '');
+                button.addEventListener('click', event => {
+                    event.preventDefault();
+                    document.getElementById(`edit-modal-${id}`).style.display = 'none';
+                });
+            });
+
+            // Close modals when clicking outside
+            document.querySelectorAll('div[id^="modal-"], div[id^="edit-modal-"]').forEach(modal => {
                 modal.addEventListener('click', event => {
                     if (event.target === modal) {
                         modal.style.display = 'none';
@@ -413,7 +496,7 @@
                 });
             });
 
-            // Submission logic with confirmation and form validation
+            // Submission logic with confirmation and form validation for payment
             document.querySelectorAll('button[id^="submit-payment"]').forEach(button => {
                 button.addEventListener('click', event => {
                     event.preventDefault();
@@ -425,57 +508,34 @@
                             form.submit();
                         }
                     } else {
-                        // If the form is not valid, let the browser show the validation messages
-                        // Trigger the form's validation
                         form.reportValidity();
                     }
                 });
             });
 
-            // Close modals with Escape key
+            // Submission logic with confirmation and form validation for edit
+            document.querySelectorAll('button[id^="submit-edit"]').forEach(button => {
+                button.addEventListener('click', event => {
+                    event.preventDefault();
+
+                    const form = button.closest('form');
+                    if (form && form.checkValidity()) {
+                        const confirmed = confirm("Are you sure you want to update this fee schedule?");
+                        if (confirmed) {
+                            form.submit();
+                        }
+                    } else {
+                        form.reportValidity();
+                    }
+                });
+            });
+
+            // Close all modals with Escape key
             document.addEventListener('keydown', event => {
                 if (event.key === 'Escape') {
-                    document.querySelectorAll('div[id^="modal-"]').forEach(modal => {
-                        modal.style.display = 'none';
-                    });
+                    closeAllModals();
                 }
             });
         </script>
-
-{{--        <script>--}}
-{{--            document.addEventListener('DOMContentLoaded', () => {--}}
-{{--                // Open modal--}}
-{{--                document.querySelectorAll('.viewReceiptBtn').forEach(button => {--}}
-{{--                    button.addEventListener('click', () => {--}}
-{{--                        const receiptId = button.getAttribute('data-receipt-id');--}}
-{{--                        document.getElementById(receiptId).classList.remove('hidden');--}}
-{{--                    });--}}
-{{--                });--}}
-
-{{--                // Close modal--}}
-{{--                document.querySelectorAll('.closeModal').forEach(button => {--}}
-{{--                    button.addEventListener('click', () => {--}}
-{{--                        button.closest('.fixed').classList.add('hidden');--}}
-{{--                    });--}}
-{{--                });--}}
-
-{{--                document.querySelectorAll('.printReceiptBtn').forEach(button => {--}}
-{{--                    button.addEventListener('click', () => {--}}
-{{--                        const receiptContent = button.closest('.receipt-modal-content');--}}
-{{--                        const printWindow = window.open('', '_blank');--}}
-{{--                        printWindow.document.write('<html><head><title>Print Receipt</title>');--}}
-{{--                        printWindow.document.write('<link rel="stylesheet" href="path_to_your_stylesheet.css" type="text/css">'); // Optional: Include your stylesheet for the print version--}}
-{{--                        printWindow.document.write('</head><body>');--}}
-{{--                        printWindow.document.write(receiptContent.innerHTML);--}}
-{{--                        printWindow.document.write('</body></html>');--}}
-{{--                        printWindow.document.close();--}}
-{{--                        printWindow.print();--}}
-{{--                    });--}}
-{{--                });--}}
-
-
-{{--            });--}}
-{{--        </script>--}}
-
     @endpush
 </x-app-layout>

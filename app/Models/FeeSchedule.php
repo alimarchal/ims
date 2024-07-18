@@ -44,6 +44,7 @@ class FeeSchedule extends Model
         'day_pass_overdue',
         'comments',
         'is_return_voucher',
+        'is_certificate_issued',
         'is_course_completed',
         'status',
     ];
