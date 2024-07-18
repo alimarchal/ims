@@ -21,6 +21,8 @@ class DatabaseSeeder extends Seeder
 //            'email' => 'test@example.com',
 //        ]);
 
+        // write a seeder
+
         $this->call([
             PermissionsDemoSeeder::class,
             SettingSeeder::class,

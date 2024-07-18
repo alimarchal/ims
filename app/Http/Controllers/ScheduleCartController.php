@@ -7,11 +7,13 @@ use App\Http\Requests\UpdateScheduleCartRequest;
 use App\Models\CertificateCategory;
 use App\Models\Course;
 use App\Models\FineDiscountCategory;
+use App\Models\InstituteClassTime;
 use App\Models\ScheduleCart;
 use App\Models\Student;
 use App\Models\StudentBalance;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ScheduleCartController extends Controller
 {
@@ -51,354 +53,544 @@ class ScheduleCartController extends Controller
             'class_joining_date' => 'required|date|after_or_equal:today',
         ], $messages);
 
+        try {
 
+            $user = auth()->user(); // Using the auth helper function.
+            // Check if 'course_selection' is numeric
+            if (is_numeric($request->input('course_selection'))) {
 
-        $user = auth()->user(); // Using the auth helper function.
-        // Check if 'course_selection' is numeric
-        if (is_numeric($request->input('course_selection'))) {
+                $course_certificate = CertificateCategory::with('certificate_category_courses')->find($request->course_selection);
+                $items = $course_certificate->certificate_category_courses; // Assuming this is an array or collection.
+                $totalItems = count($items);
+                $currentIndex = 0;
+                $institute_class_original_time = $request->input('institute_class_time_id');
+                $institute_class_fast_track_time = $request->input('institute_class_time_id') + 1;
+                $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('issue_date'))->startOfDay();
+                $first = true; // Initialize a boolean flag
+                $is_fast_track = $course_certificate->is_fast_track;
+                // regular
+                if ($is_fast_track === 0) {
+                    foreach ($course_certificate->certificate_category_courses as $crs) {
+                        $course = Course::find($crs->course_id);
 
-            $course_certificate = CertificateCategory::with('certificate_category_courses')->find($request->course_selection);
-
-            $items = $course_certificate->certificate_category_courses; // Assuming this is an array or collection.
-            $totalItems = count($items);
-            $currentIndex = 0;
-            $institute_class_original_time = $request->input('institute_class_time_id');
-            $institute_class_fast_track_time = $request->input('institute_class_time_id') + 1;
-            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('issue_date'))->startOfDay();
-            $first = true; // Initialize a boolean flag
-            $is_fast_track = $course_certificate->is_fast_track;
-
-            // fast track
-            if ($is_fast_track === 1) {
-                foreach ($course_certificate->certificate_category_courses as $crs) {
-                    $course = Course::find($crs->course_id);
-                    // Calculate issue and due dates using Carbon.
-                    $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-
-                    $currentIndex++;
-
-                    // Check if it's the first iteration
-                    if ($currentIndex === 1) {
-                        // do nothing
-                    }
-                    elseif ($currentIndex === 2 || $currentIndex === 3) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                        // Calculate issue and due dates using Carbon.
                         $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
 
-                        if ($currentIndex === 2) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                        $currentIndex++;
+                        $course_start_date = null;
+                        $course_end_date = null;
+                        $course_start_time = null;
+                        $course_end_time = null;
+                        // Check if it's the first iteration
+                        if ($currentIndex === 1) {
+                            // do nothing
                         }
-                        elseif ($currentIndex === 3) {
-                            $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
-                        }
-                    }
-                    elseif ($currentIndex === 4 || $currentIndex === 5) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                        elseif ($currentIndex === 2) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                            $course_start_date = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                            $course_end_date =   $course_start_date->copy()->addMonth()->subDay(1);
 
-                        if ($currentIndex === 4) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
-                        }
-                        elseif ($currentIndex === 5) {
-                            $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
-                        }
-                    }
-                    elseif ($currentIndex === 6 || $currentIndex === 7) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                            $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                            $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
 
-                        if ($currentIndex === 6) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
                         }
-                        elseif ($currentIndex === 7) {
-                            $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
-                        }
-                    }
-                    // fast track 1 year
-                    elseif ($currentIndex === 8 || $currentIndex === 9) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                        elseif ($currentIndex === $totalItems) {
+                            $issueDate->addMonth();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
 
-                        if ($currentIndex === 8) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                            // This is the last item
                         }
-                        elseif ($currentIndex === 9) {
-                            $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
-                        }
-                    }
+                        else {
+                            $issueDate->addMonth();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                            $course_start_date = $issueDate->copy();
+                            $course_end_date =   $course_start_date->copy()->addMonth()->subDay(1);
 
-                    elseif ($currentIndex === 10 || $currentIndex === 11) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->addMonth()->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                        if ($currentIndex === 10) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                            $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                            $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
                         }
-                        elseif ($currentIndex === 11) {
-                            $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
-                        }
-                    }
 
-                    elseif ($currentIndex === 12 || $currentIndex === 13) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->addMonth()->addMonth()->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                        if ($currentIndex === 12) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
-                        }
-                        elseif ($currentIndex === 13) {
-                            $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
-                        }
-                    }
-                    elseif ($currentIndex === $totalItems) {
-                        $issueDate->addMonth();
-                    }
-                    else {
-                        $issueDate->addMonth();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                    }
+                        // Your existing logic here...
 
-                    // Simplify discount logic with a method call.
-                    [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
+                        // Check if it's the last iteration
 
-                    // Create or update the schedule cart.
-                    ScheduleCart::create([
-                        'user_id' => $user->id,
-                        'student_id' => $student->id,
-                        'session_year_id' => $request->input('session_year_id'),
-                        'branch_id' => $user->branch_id,
-                        'institute_class_id' => $request->input('institute_class_id'),
-                        'institute_class_time_id' => $request->input('institute_class_time_id'),
-                        'course_id' => $course->id ?? null,
-                        'issue_date' => $issueDate,
-                        'due_date' => $dueDate,
-                        'class_joining_date' => Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay(),
-                        'fine_discount_category_id' => $request->input('fine_discount_category_id'),
-                        'is_discounted' => $isDiscounted,
-                        'discount_type' => $discountType,
-                        'discounted_number' => $discountedNumber,
-                        'fee_amount' => $feeAmount,
-                        'teacher_id' => $request->input('teacher_id'),
-                        'course_selection' => 'Fast Track',
-                        'generated_user_id' => $user->id,
-                        'fee_amount_after_due_date' => $feeAmountAfterDueDate,
-                        'status' => "Un-Paid", // Assuming constant value for the demonstration.
-                    ]);
+
+                        // Simplify discount logic with a method call.
+                        [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
+
+                        // Create or update the schedule cart.
+                        ScheduleCart::create([
+                            'user_id' => $user->id,
+                            'student_id' => $student->id,
+                            'session_year_id' => $request->input('session_year_id'),
+                            'branch_id' => $user->branch_id,
+                            'institute_class_id' => $request->input('institute_class_id'),
+                            'institute_class_time_id' => $request->input('institute_class_time_id'),
+                            'course_id' => $course->id ?? null,
+                            'certificate_category_id' => $course_certificate?->id ?? null,
+                            'issue_date' => $issueDate,
+                            'due_date' => $dueDate,
+                            'course_start_date' => $course_start_date,
+                            'course_end_date' => $course_end_date,
+                            'course_start_time' => $course_start_time,
+                            'course_end_time' => $course_end_time,
+                            'class_joining_date' => $course_start_date,
+                            'fine_discount_category_id' => $request->input('fine_discount_category_id'),
+                            'is_discounted' => $isDiscounted,
+                            'discount_type' => $discountType,
+                            'discounted_number' => $discountedNumber,
+                            'fee_amount' => $feeAmount,
+                            'teacher_id' => $request->input('teacher_id'),
+                            'generated_user_id' => $user->id,
+                            'fee_amount_after_due_date' => $feeAmountAfterDueDate,
+                            'course_selection' => 'Regular',
+                            'status' => "Un-Paid", // Assuming constant value for the demonstration.
+                        ]);
+                    }
                 }
-            }
-            // crash program
-            if ($is_fast_track === 2) {
-                foreach ($course_certificate->certificate_category_courses as $crs) {
-                    $course = Course::find($crs->course_id);
-                    // Calculate issue and due dates using Carbon.
-                    $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-
-                    $currentIndex++;
-
-                    // Check if it's the first iteration
-                    if ($currentIndex === 1) {
-                        // do nothing
-                    }
-                    elseif ($currentIndex === 2 || $currentIndex === 3 ||$currentIndex === 4 || $currentIndex === 5) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                // fast track
+                if ($is_fast_track === 1) {
+                    foreach ($course_certificate->certificate_category_courses as $crs) {
+                        $course = Course::find($crs->course_id);
+                        // Calculate issue and due dates using Carbon.
                         $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
 
-                        if ($currentIndex === 2) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                        $currentIndex++;
+                        $course_start_date = null;
+                        $course_end_date = null;
+                        $course_start_time = null;
+                        $course_end_time = null;
+
+                        // Check if it's the first iteration
+                        if ($currentIndex === 1) {
+                            // do nothing
                         }
-                        elseif ($currentIndex === 3) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 1]);
+                        elseif ($currentIndex === 2 || $currentIndex === 3) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                            if ($currentIndex === 2) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+
+                            }
+                            elseif ($currentIndex === 3) {
+                                $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2)->addDay(1);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+
+                            }
+                        }
+                        elseif ($currentIndex === 4 || $currentIndex === 5) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                            if ($currentIndex === 4) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = $issueDate->copy();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 5) {
+                                $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2)->addDay(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                        }
+                        elseif ($currentIndex === 6 || $currentIndex === 7) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                            if ($currentIndex === 6) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = $issueDate->copy();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 7) {
+                                $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2)->addDay(1);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                        }
+                        // fast track 1 year
+                        elseif ($currentIndex === 8 || $currentIndex === 9) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                            if ($currentIndex === 8) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                if ($course_certificate->name === "6 Months Fast Track Computer Diploma"){
+
+                                } else {
+                                    $course_start_date = $issueDate->copy();
+                                    $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                    $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                    $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                                }
+
+                            }
+                            elseif ($currentIndex === 9) {
+                                $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
                         }
 
-                        elseif ($currentIndex === 4) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 2]);
+                        elseif ($currentIndex === 10 || $currentIndex === 11) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->addMonth()->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                            if ($currentIndex === 10) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = $issueDate->copy();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 11) {
+                                $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
                         }
 
-                        elseif ($currentIndex === 5) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 3]);
+                        elseif ($currentIndex === 12 || $currentIndex === 13) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->addMonth()->addMonth()->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                            if ($currentIndex === 12) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = $issueDate->copy();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 13) {
+                                $request->merge(['institute_class_time_id' => $institute_class_fast_track_time]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(2);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
                         }
+                        elseif ($currentIndex === $totalItems) {
+                            $issueDate->addMonth();
+                        }
+                        else {
+                            $issueDate->addMonth();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                        }
+
+                        // Simplify discount logic with a method call.
+                        [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
+
+                        // Create or update the schedule cart.
+                        ScheduleCart::create([
+                            'user_id' => $user->id,
+                            'student_id' => $student->id,
+                            'session_year_id' => $request->input('session_year_id'),
+                            'branch_id' => $user->branch_id,
+                            'institute_class_id' => $request->input('institute_class_id'),
+                            'institute_class_time_id' => $request->input('institute_class_time_id'),
+                            'course_id' => $course->id ?? null,
+                            'certificate_category_id' => $course_certificate?->id ?? null,
+                            'issue_date' => $issueDate,
+                            'due_date' => $dueDate,
+                            'course_start_date' => $course_start_date,
+                            'course_end_date' => $course_end_date,
+                            'course_start_time' => $course_start_time,
+                            'course_end_time' => $course_end_time,
+                            'class_joining_date' => $course_start_date,
+                            'fine_discount_category_id' => $request->input('fine_discount_category_id'),
+                            'is_discounted' => $isDiscounted,
+                            'discount_type' => $discountType,
+                            'discounted_number' => $discountedNumber,
+                            'fee_amount' => $feeAmount,
+                            'teacher_id' => $request->input('teacher_id'),
+                            'course_selection' => 'Fast Track',
+                            'generated_user_id' => $user->id,
+                            'fee_amount_after_due_date' => $feeAmountAfterDueDate,
+                            'status' => "Un-Paid", // Assuming constant value for the demonstration.
+                        ]);
                     }
-                    elseif ($currentIndex === 6 || $currentIndex === 7 || $currentIndex === 8 || $currentIndex === 9) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-
-                        if ($currentIndex === 6) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
-                        }
-                        elseif ($currentIndex === 7) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 1]);
-                        }
-
-                        elseif ($currentIndex === 8) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 2]);
-                        }
-
-                        elseif ($currentIndex === 9) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 3]);
-                        }
-                    }
-
-                    elseif ($currentIndex === 10 || $currentIndex === 11 || $currentIndex === 12 || $currentIndex === 13) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->startOfDay();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                        if ($currentIndex === 10) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time]);
-                        }
-                        elseif ($currentIndex === 11) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 1]);
-                        }
-                        elseif ($currentIndex === 12) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 2]);
-                        }
-                        elseif ($currentIndex === 13) {
-                            $request->merge(['institute_class_time_id' => $institute_class_original_time + 3]);
-                        }
-
-                    }
-
-                    else {
-                        $issueDate->addMonth();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                    }
-
-                    // Simplify discount logic with a method call.
-                    [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
-
-                    // Create or update the schedule cart.
-                    ScheduleCart::create([
-                        'user_id' => $user->id,
-                        'student_id' => $student->id,
-                        'session_year_id' => $request->input('session_year_id'),
-                        'branch_id' => $user->branch_id,
-                        'institute_class_id' => $request->input('institute_class_id'),
-                        'institute_class_time_id' => $request->input('institute_class_time_id'),
-                        'course_id' => $course->id ?? null,
-                        'issue_date' => $issueDate,
-                        'due_date' => $dueDate,
-                        'class_joining_date' => Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay(),
-                        'fine_discount_category_id' => $request->input('fine_discount_category_id'),
-                        'is_discounted' => $isDiscounted,
-                        'discount_type' => $discountType,
-                        'discounted_number' => $discountedNumber,
-                        'fee_amount' => $feeAmount,
-                        'teacher_id' => $request->input('teacher_id'),
-                        'course_selection' => 'Crash Program',
-                        'generated_user_id' => $user->id,
-                        'fee_amount_after_due_date' => $feeAmountAfterDueDate,
-                        'status' => "Un-Paid", // Assuming constant value for the demonstration.
-                    ]);
                 }
-            }
-            // regular
-            if ($is_fast_track === 0) {
-                foreach ($course_certificate->certificate_category_courses as $crs) {
-                    $course = Course::find($crs->course_id);
-
-                    // Calculate issue and due dates using Carbon.
-                    $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-
-                    $currentIndex++;
-
-                    // Check if it's the first iteration
-                    if ($currentIndex === 1) {
-                        // do nothing
-                    }
-                    elseif ($currentIndex === 2) {
-                        // create date of class joining
-                        $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                // crash program
+                if ($is_fast_track === 2) {
+                    foreach ($course_certificate->certificate_category_courses as $crs) {
+                        $course = Course::find($crs->course_id);
+                        // Calculate issue and due dates using Carbon.
                         $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                        $currentIndex++;
+                        $course_start_date = null;
+                        $course_end_date = null;
+                        $course_start_time = null;
+                        $course_end_time = null;
+
+                        // Check if it's the first iteration
+                        if ($currentIndex === 1) {
+                            // do nothing
+                        }
+                        elseif ($currentIndex === 2 || $currentIndex === 3 ||$currentIndex === 4 || $currentIndex === 5) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                            if ($currentIndex === 2) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 3) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 1]);
+                                $course_start_date = $issueDate->copy()->addWeeks(1)->addDays(1);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+
+                            elseif ($currentIndex === 4) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 2]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2)->addDays(1);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+
+                            elseif ($currentIndex === 5) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 3]);
+                                $course_start_date = $issueDate->copy()->addWeeks(3)->addDays(2);
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                        }
+                        elseif ($currentIndex === 6 || $currentIndex === 7 || $currentIndex === 8 || $currentIndex === 9) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+
+                            if ($currentIndex === 6) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = $issueDate->copy();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 7) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 1]);
+                                $course_start_date = $issueDate->copy()->addWeeks(1)->addDays(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+
+                            elseif ($currentIndex === 8) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 2]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2)->addDays(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+
+                            elseif ($currentIndex === 9) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 3]);
+                                $course_start_date = $issueDate->copy()->addWeeks(3)->addDays(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                        }
+
+                        elseif ($currentIndex === 10 || $currentIndex === 11 || $currentIndex === 12 || $currentIndex === 13) {
+                            // create date of class joining
+                            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->addMonth()->addMonth()->startOfDay();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                            if ($currentIndex === 10) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time]);
+                                $course_start_date = $issueDate->copy();
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 11) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 1]);
+                                $course_start_date = $issueDate->copy()->addWeeks(1)->addDays(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 12) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 2]);
+                                $course_start_date = $issueDate->copy()->addWeeks(2)->addDays(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+                            elseif ($currentIndex === 13) {
+                                $request->merge(['institute_class_time_id' => $institute_class_original_time + 3]);
+                                $course_start_date = $issueDate->copy()->addWeeks(3)->addDays(1);;
+                                $course_end_date =   $course_start_date->copy()->addWeeks(1);
+
+                                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+                            }
+
+                        }
+
+                        else {
+                            $issueDate->addMonth();
+                            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
+                        }
+
+                        // Simplify discount logic with a method call.
+                        [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
+
+                        // Create or update the schedule cart.
+                        ScheduleCart::create([
+                            'user_id' => $user->id,
+                            'student_id' => $student->id,
+                            'session_year_id' => $request->input('session_year_id'),
+                            'branch_id' => $user->branch_id,
+                            'institute_class_id' => $request->input('institute_class_id'),
+                            'institute_class_time_id' => $request->input('institute_class_time_id'),
+                            'course_id' => $course->id ?? null,
+                            'certificate_category_id' => $course_certificate?->id ?? null,
+                            'issue_date' => $issueDate,
+                            'due_date' => $dueDate,
+                            'course_start_date' => $course_start_date,
+                            'course_end_date' => $course_end_date,
+                            'course_start_time' => $course_start_time,
+                            'course_end_time' => $course_end_time,
+                            'class_joining_date' => $course_start_date,
+                            'fine_discount_category_id' => $request->input('fine_discount_category_id'),
+                            'is_discounted' => $isDiscounted,
+                            'discount_type' => $discountType,
+                            'discounted_number' => $discountedNumber,
+                            'fee_amount' => $feeAmount,
+                            'teacher_id' => $request->input('teacher_id'),
+                            'course_selection' => 'Crash Program',
+                            'generated_user_id' => $user->id,
+                            'fee_amount_after_due_date' => $feeAmountAfterDueDate,
+                            'status' => "Un-Paid", // Assuming constant value for the demonstration.
+                        ]);
                     }
-                    elseif ($currentIndex === $totalItems) {
-                        $issueDate->addMonth();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                        // This is the last item
-//                    dd($issueDate);
-                    }
-                    else {
-                        $issueDate->addMonth();
-                        $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);
-                    }
-
-                    // Your existing logic here...
-
-                    // Check if it's the last iteration
-
-
-                    // Simplify discount logic with a method call.
-                    [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
-
-                    // Create or update the schedule cart.
-                    ScheduleCart::create([
-                        'user_id' => $user->id,
-                        'student_id' => $student->id,
-                        'session_year_id' => $request->input('session_year_id'),
-                        'branch_id' => $user->branch_id,
-                        'institute_class_id' => $request->input('institute_class_id'),
-                        'institute_class_time_id' => $request->input('institute_class_time_id'),
-                        'course_id' => $course->id ?? null,
-                        'issue_date' => $issueDate,
-                        'due_date' => $dueDate,
-                        'class_joining_date' => Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay(),
-                        'fine_discount_category_id' => $request->input('fine_discount_category_id'),
-                        'is_discounted' => $isDiscounted,
-                        'discount_type' => $discountType,
-                        'discounted_number' => $discountedNumber,
-                        'fee_amount' => $feeAmount,
-                        'teacher_id' => $request->input('teacher_id'),
-                        'generated_user_id' => $user->id,
-                        'fee_amount_after_due_date' => $feeAmountAfterDueDate,
-                        'course_selection' => 'Regular',
-                        'status' => "Un-Paid", // Assuming constant value for the demonstration.
-                    ]);
                 }
+
+
+                return to_route('admission.generate-schedule', $student->id)->with('success', 'Schedule generated successfully.');
+                // Handle the individual course logic here
+            }
+            else {
+
+                // Proceed with full course logic.
+                $course = Course::where('name', $request->input('course_selection'))->first();
+                // Calculate issue and due dates using Carbon.
+                $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('issue_date'))->startOfDay();
+                $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);;
+
+                // Simplify discount logic with a method call.
+                [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
+                $course_start_date = $issueDate;
+                $course_end_date = $issueDate->copy()->addMonth();
+                $course_start_time = null;
+                $course_end_time = null;
+
+                $course_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
+                $course_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->end_time)->format('H:i:s');
+
+                if ($request->is_return_voucher == "Yes")
+                {
+                    $feeAmount =  $feeAmount * -1;
+                    $dueDate = $issueDate;
+                }
+
+                // Create or update the schedule cart.
+                ScheduleCart::create([
+                    'user_id' => $user->id,
+                    'student_id' => $student->id,
+                    'session_year_id' => $request->input('session_year_id'),
+                    'branch_id' => $user->branch_id,
+                    'institute_class_id' => $request->input('institute_class_id'),
+                    'institute_class_time_id' => $request->input('institute_class_time_id'),
+                    'course_id' => $course->id ?? null,
+                    'certificate_category_id' => null,
+                    'issue_date' => $issueDate,
+                    'due_date' => $dueDate,
+                    'course_start_date' => $course_start_date,
+                    'course_end_date' => $course_end_date,
+                    'course_start_time' => $course_start_time,
+                    'course_end_time' => $course_end_time,
+                    'class_joining_date' => $issueDate,
+                    'fine_discount_category_id' => $request->input('fine_discount_category_id'),
+                    'is_discounted' => $isDiscounted,
+                    'discount_type' => $discountType,
+                    'discounted_number' => $discountedNumber,
+                    'fee_amount' => $feeAmount,
+                    'fee_amount_after_due_date' => $feeAmountAfterDueDate,
+                    'teacher_id' => $request->input('teacher_id'),
+                    'generated_user_id' => auth()->user()->id,
+                    'is_return_voucher' => $request->is_return_voucher,
+                    'course_selection' => 'Regular',
+                    'status' => "Un-Paid", // Assuming constant value for the demonstration.
+                ]);
+
+                return to_route('admission.generate-schedule', $student->id)->with('success', 'Schedule generated successfully.');
             }
 
-            return to_route('admission.generate-schedule', $student->id)->with('success', 'Schedule generated successfully.');
-            // Handle the individual course logic here
-        }
-        else {
+            DB::commit(); // Commit the transaction only if all operations succeed
+        } catch (\Exception $e) {
+            DB::rollback(); // Rollback the transaction in case of an error
 
-            // Proceed with full course logic.
-            $course = Course::where('name', $request->input('course_selection'))->first();
-            // Calculate issue and due dates using Carbon.
-            $issueDate = Carbon::createFromFormat('Y-m-d', $request->input('issue_date'))->startOfDay();
-            $dueDate = $issueDate->copy()->addDays(5)->setTime(23, 59, 59);;
-
-            // Simplify discount logic with a method call.
-            [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate] = $this->calculateDiscount($request, $course);
-
-            // Create or update the schedule cart.
-            ScheduleCart::create([
-                'user_id' => $user->id,
-                'student_id' => $student->id,
-                'session_year_id' => $request->input('session_year_id'),
-                'branch_id' => $user->branch_id,
-                'institute_class_id' => $request->input('institute_class_id'),
-                'institute_class_time_id' => $request->input('institute_class_time_id'),
-                'course_id' => $course->id ?? null,
-                'issue_date' => $issueDate,
-                'due_date' => $dueDate,
-                'class_joining_date' => Carbon::createFromFormat('Y-m-d', $request->input('class_joining_date'))->startOfDay(),
-                'fine_discount_category_id' => $request->input('fine_discount_category_id'),
-                'is_discounted' => $isDiscounted,
-                'discount_type' => $discountType,
-                'discounted_number' => $discountedNumber,
-                'fee_amount' => $feeAmount,
-                'fee_amount_after_due_date' => $feeAmountAfterDueDate,
-                'teacher_id' => $request->input('teacher_id'),
-                'generated_user_id' => auth()->user()->id,
-                'course_selection' => 'Regular',
-                'status' => "Un-Paid", // Assuming constant value for the demonstration.
-            ]);
-
-            return to_route('admission.generate-schedule', $student->id)->with('success', 'Schedule generated successfully.');
+            // Handle error with user feedback
+            session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            return back()->withInput();
         }
     }
 

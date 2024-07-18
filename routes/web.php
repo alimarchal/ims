@@ -101,6 +101,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',
 //    Route::get('/reports/students-teacher-wise', [ReportsController::class, 'student_teacher_wise'])->name('reports.student_teacher_wise');
     Route::get('/reports/mcsit-ledger-account', [ReportsController::class, 'mcsit_ledger_account'])->name('reports.mcsit_ledger_account');
     Route::get('/reports/final-students-summary-all-teachers', [ReportsController::class, 'student_summary_all_teacher'])->name('reports.student_summary_all_teacher');
+    Route::get('/reports/teacher-wise-student-timing', [ReportsController::class, 'teacher_wise_student_timing'])->name('reports.teacher_wise_student_timing');
 
     // end reor
 

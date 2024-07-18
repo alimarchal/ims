@@ -41,6 +41,14 @@
                     imageAlt="Users"
                 />
 
+                <x-card
+                        link="{{ route('reports.teacher_wise_student_timing') }}"
+                        number="Teacher"
+                        title="Wise Student Timing"
+                        imageSrc="{{ url('icons-images/student-fee-search.png') }}"
+                        imageAlt="Users"
+                />
+
             </div>
 
         </div>

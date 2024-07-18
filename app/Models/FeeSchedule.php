@@ -20,6 +20,12 @@ class FeeSchedule extends Model
         'institute_class_id',
         'institute_class_time_id',
         'course_id',
+        'certificate_category_id',
+        'course_start_date',
+        'course_end_date',
+        'course_start_time',
+        'course_end_time',
+        'course_selection',
         'issue_date',
         'class_joining_date',
         'due_date',
@@ -37,6 +43,8 @@ class FeeSchedule extends Model
         'payment_scanned_path',
         'day_pass_overdue',
         'comments',
+        'is_return_voucher',
+        'is_course_completed',
         'status',
     ];
 

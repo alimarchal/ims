@@ -17,9 +17,14 @@ class ScheduleCart extends Model
         'institute_class_id',
         'institute_class_time_id',
         'course_id',
+        'certificate_category_id',
         'issue_date',
         'class_joining_date',
         'due_date',
+        'course_start_date',
+        'course_end_date',
+        'course_start_time',
+        'course_end_time',
         'fine_discount_category_id',
         'is_discounted',
         'discount_type',
@@ -30,6 +35,7 @@ class ScheduleCart extends Model
         'generated_user_id',
         'teacher_id',
         'course_selection',
+        'is_return_voucher',
         'status',
     ];
 

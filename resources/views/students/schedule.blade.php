@@ -135,7 +135,7 @@
 
                                 <div>
                                     <x-label for="session_year_id" value="{{ __('Session Year') }}" class="pb-0.5" :required="true"/>
-                                    <select name="session_year_id" id="session_year_id"
+                                    <select name="session_year_id" id="session_year_id" required
                                             class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select session year</option>
                                         @foreach(\App\Models\SessionYear::all() as $st)
@@ -148,7 +148,7 @@
 
                                 <div>
                                     <x-label for="course_selection" value="{{ __('Schedule / Course') }}" class="pb-0.5" :required="true"/>
-                                    <select name="course_selection" id="course_selection"
+                                    <select name="course_selection" id="course_selection" required
                                             class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select Course/Certificate</option>
 
@@ -164,8 +164,32 @@
 
 
                                 <div>
+                                    <x-label for="is_return_voucher" value="{{ __('Are you returning a fee?') }}" class="pb-0.5" :required="true"/>
+                                    <select name="is_return_voucher" id="is_return_voucher" required
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full"
+                                            onchange="if(this.value === 'Yes') alert('You are generating a return fee voucher. Please double check.')">
+                                        <option value="No" selected>No</option>
+                                        <option value="Yes">Yes</option>
+                                    </select>
+                                </div>
+
+
+                                <div>
+                                    <x-label for="teacher_id" value="{{ __('Select teacher name') }}" class="pb-0.5" :required="true"/>
+                                    <select name="teacher_id" id="teacher_id" required
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select teacher name</option>
+                                        @foreach(\App\Models\User::all() as $st)
+                                            <option value="{{ $st->id }}">{{ $st->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+
+
+                                <div>
                                     <x-label for="fine_discount_category_id" value="{{ __('Discount Category') }}" class="pb-0.5" :required="true"/>
-                                    <select name="fine_discount_category_id" id="fine_discount_category_id"
+                                    <select name="fine_discount_category_id" id="fine_discount_category_id" required
                                             class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select discount category</option>
                                         @foreach (\App\Models\FineDiscountCategory::where('type','Discount')->orderBy('name','DESC')->get() as $df)
@@ -180,57 +204,6 @@
                                     <x-input id="discounted_number" class="block mt-1 w-full" type="number" min="0" step="0.01" name="discounted_number" value="{{ old('discounted_number','0.00') }}" required/>
                                 </div>
 
-                                <div>
-                                    <x-label for="teacher_id" value="{{ __('Select teacher name') }}" class="pb-0.5" :required="true"/>
-                                    <select name="teacher_id" id="teacher_id"
-                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                                        <option value="">Select teacher name</option>
-                                        @foreach(\App\Models\User::all() as $st)
-                                            <option value="{{ $st->id }}">{{ $st->name }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-
-
-                                <div>
-                                    <x-label for="branch_id" value="{{ __('Branch') }}"/>
-                                    <select name="filter[branch_id]" id="branch_id"
-                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                                        <option value="">Select a branch</option>
-                                        @foreach (\App\Models\Branch::all() as $branch)
-                                            <option value="{{ $branch->id }}" {{ request('filter.branch_id') == $branch->id ? 'selected' : '' }}>
-                                                {{ $branch->branch_custom_code }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <x-label for="institute_class_id" value="{{ __('Lab / Class') }}" class="pb-0.5" :required="false"/>
-                                    <select name="institute_class_id" id="institute_class_id"
-                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                                        <option value="">Select Lab/Class</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <x-label for="institute_class_time_id" value="{{ __('Class Time Starts') }}" class="pb-0.5" :required="false"/>
-                                    <select name="institute_class_time_id" id="institute_class_time_id"
-                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                                        <option value="">Select Class Time</option>
-                                    </select>
-                                </div>
-
-
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 mt-4">
-
-
-
-
-
 
                                 <div>
                                     <x-label for="issue_date" value="{{ __('Registration Date') }}" :required="true"/>
@@ -243,7 +216,48 @@
                                     <x-input id="class_joining_date" class="block mt-1 w-full" type="date" name="class_joining_date" min="{{ date('Y-m-d') }}" value="{{ old('issue_date') }}" required/>
                                 </div>
 
+
+
+                                <div>
+                                    <x-label for="branch_id" value="{{ __('Branch') }}"/>
+                                    <select name="filter[branch_id]" id="branch_id" required
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select a branch</option>
+                                        @foreach (\App\Models\Branch::all() as $branch)
+                                            <option value="{{ $branch->id }}" {{ request('filter.branch_id') == $branch->id ? 'selected' : '' }}>
+                                                {{ $branch->branch_custom_code }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <x-label for="institute_class_id" value="{{ __('Lab / Class') }}" class="pb-0.5" :required="false"/>
+                                    <select name="institute_class_id" id="institute_class_id" required
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select Lab/Class</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <x-label for="institute_class_time_id" value="{{ __('Class Time Starts') }}" class="pb-0.5" :required="false"/>
+                                    <select name="institute_class_time_id" id="institute_class_time_id" required
+                                            class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                        <option value="">Select Class Time</option>
+                                    </select>
+                                </div>
+
+
+
+
+
+
+
                             </div>
+
+
+
+
 
                             <div class="flex items-center justify-end mt-4">
 

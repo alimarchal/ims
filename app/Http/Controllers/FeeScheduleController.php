@@ -40,7 +40,16 @@ class FeeScheduleController extends Controller
                 $cnicFrontPic = $request->file('scanned_receipts')->store('scanned_receipts', 'public');
                 $request->merge(['payment_scanned_path' => $cnicFrontPic]);
             }
+
             $payment_amount = $request->payment_amount;
+            $check_income_type = 'credit';
+            $type = "CREDIT";
+            if ($feeSchedule->is_return_voucher === "Yes") {
+                $payment_amount = -$payment_amount;
+                $type = "DEBIT";
+                $check_income_type = 'debit';
+            }
+
             $payment_date = now();
             $day_pass_overdue = 0;
             $issue_date = $feeSchedule->issue_date;
@@ -52,27 +61,20 @@ class FeeScheduleController extends Controller
             $due_date = Carbon::parse($due_date);
             $payment_date = Carbon::parse($payment_date);
 
+
             // Compare dates
             if ($payment_date->gt($due_date)) { // If payment_date is greater than due_date
                 $day_pass_overdue = $due_date->diffInDays($payment_date);
-                StudentBalance::create([
-                    'student_id' => $student->id,
-                    'fee_schedule_id' => $feeSchedule->id,
-//                    'balance' => -($feeSchedule->fee_amount_after_due_date - $feeSchedule->fee_amount),
-                    'balance' => ($feeSchedule->fee_amount_after_due_date - $feeSchedule->fee_amount),
-                    'type' => 'CREDIT',
-                ]);
             }
             else {
                 // Payment is early or on time, calculate as negative or zero
                 $day_pass_overdue = -1 * $payment_date->diffInDays($due_date);
             }
 
-
             $feeSchedule->payment_date = $payment_date;
             $feeSchedule->comments = $request->comments;
             $feeSchedule->teacher_id = $request->teacher_id;
-            $feeSchedule->payment_amount = $request->payment_amount;
+            $feeSchedule->payment_amount = $payment_amount;
             $feeSchedule->day_pass_overdue = $day_pass_overdue;
             $feeSchedule->fee_collected_by_id = \Auth::user()->id;
             $feeSchedule->payment_scanned_path = $request->payment_scanned_path;
@@ -81,24 +83,19 @@ class FeeScheduleController extends Controller
 
 
 
+
             StudentBalance::create([
                 'student_id' => $student->id,
                 'fee_schedule_id' => $feeSchedule->id,
-//                'balance' => $request->payment_amount,
-                'balance' => -($request->payment_amount),
-                'type' => 'DEBIT',
+                'balance' => $payment_amount,
+                'type' => $type,
             ]);
-
-            $check_income_type = 'credit';
-            if ($request->payment_amount <= 0) {
-                $check_income_type = 'debit';
-            }
 
             $lastTransactionRecord = Transaction::where('branch_id', $feeSchedule->branch_id)
                 ->orderByDesc('id')
                 ->first();
 
-            $newBalance = $lastTransactionRecord->balance + $request->payment_amount;
+            $newBalance = $lastTransactionRecord?->balance + $payment_amount;
 
             $transaction = Transaction::create([
                 'user_id' => auth()->user()->id,
@@ -108,28 +105,12 @@ class FeeScheduleController extends Controller
                 'transaction_date' => now(),
                 'description' => $request->comments,
                 'instrument_number' => $request->instrument_number,
-                'amount' => $request->payment_amount,
+                'amount' => $payment_amount,
                 'transaction_type' => $check_income_type,
                 'balance' => $newBalance,
-//                'account_id' => 1,
                 'account_category_id' => 1,
                 'path_attachment' => $request->payment_scanned_path,
             ]);
-
-//
-//            Income::create([
-//                'branch_id' => $transaction->branch_id,
-//                'transaction_id' => $transaction->id,
-//                'amount' => $transaction->amount,
-//                'transaction_type' => $transaction->transaction_type,
-//                'balance' => $newBalance,
-//            ]);
-//
-//            $account = Account::find($transaction->account_id);
-//            $account->current_balance = $account->current_balance + $request->payment_amount;
-//            $account->save();
-
-
 
             DB::commit();
             session()->flash('success', 'Fee received successfully.');
@@ -203,15 +184,6 @@ class FeeScheduleController extends Controller
             // Redirect to a relevant route upon success
             return to_route('admission.fee-schedule', $student->id);
         }
-
-
-        StudentBalance::create([
-            'student_id' => $student->id,
-            'fee_schedule_id' => $feeSchedule->id,
-//            'balance' => $feeSchedule->fee_amount,
-            'balance' => -($feeSchedule->fee_amount),
-            'type' => 'DEBIT',
-        ]);
 
         $feeSchedule->delete();
         // Optionally, add a success message

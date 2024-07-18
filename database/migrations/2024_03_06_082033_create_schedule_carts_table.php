@@ -19,12 +19,17 @@ return new class extends Migration {
             $table->foreignId('institute_class_id')->nullable()->constrained();
             $table->foreignId('institute_class_time_id')->nullable()->constrained();
             $table->foreignId('course_id')->nullable()->constrained();
+            $table->foreignId('certificate_category_id')->nullable()->constrained();
 
 
 
             $table->timestamp('issue_date')->nullable();
             $table->timestamp('due_date')->nullable();
             $table->timestamp('class_joining_date')->nullable();
+            $table->date('course_start_date')->nullable();
+            $table->date('course_end_date')->nullable();
+            $table->time('course_start_time')->nullable();
+            $table->time('course_end_time')->nullable();
 
             $table->foreignId('fine_discount_category_id')->nullable()->constrained();
             $table->boolean('is_discounted')->default(0);
@@ -36,6 +41,7 @@ return new class extends Migration {
 
             $table->unsignedInteger('generated_user_id')->nullable();
             $table->unsignedInteger('teacher_id')->nullable();
+            $table->enum('is_return_voucher',['Yes','No'])->default('No');
             $table->enum('course_selection',['Regular','Fast Track','Crash Program'])->nullable();
             $table->enum('status', ['Paid', 'Un-Paid', 'Canceled'])->default('Un-Paid');
             $table->timestamps();

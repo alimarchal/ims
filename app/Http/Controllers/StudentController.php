@@ -280,7 +280,6 @@ class StudentController extends Controller
         }
 
 
-//        $total_fee_amount = $num = -1 * abs($student->schedules->sum('fee_amount'));
         $total_fee_amount = $student->schedules->sum('fee_amount');
         $is_it_cp_ft_rg = null;
         DB::beginTransaction();
@@ -296,6 +295,11 @@ class StudentController extends Controller
                     'institute_class_id',
                     'institute_class_time_id',
                     'course_id',
+                    'certificate_category_id',
+                    'course_start_date',
+                    'course_end_date',
+                    'course_start_time',
+                    'course_end_time',
                     'issue_date',
                     'class_joining_date',
                     'due_date',
@@ -308,6 +312,9 @@ class StudentController extends Controller
                     'status',
                     'generated_user_id',
                     'teacher_id',
+                    'course_selection',
+                    'is_return_voucher',
+                    'is_course_completed',
                     'status',
                 ]));
             });
@@ -318,14 +325,6 @@ class StudentController extends Controller
             $teacher_student_ids = [];
             // Delete the schedules after successfully creating FeeSchedules
             $student->schedules()->delete();
-
-            //
-            StudentBalance::create([
-                'student_id' => $student->id,
-                'fee_schedule_id' => null,
-                'balance' => $total_fee_amount,
-                'type' => 'CREDIT',
-            ]);
 
 
             // Check if the collection has exactly one item

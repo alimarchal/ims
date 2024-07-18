@@ -21,187 +21,130 @@
         </div>
     </x-slot>
 
-    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 bg-white p-4 mt-6 shadow-lg rounded-lg" style="display: none" id="filters">
-        <form method="GET" action="{{ route('reports.mcsit_ledger_account') }}">
-            <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 mt-4">
+        <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg" id="filters" style="display: none">
+            <div class="p-6">
+                <form method="GET" action="{{ route('reports.student_summary_all_teacher') }}">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <x-label for="branch_id" value="{{ __('Branch') }}" />
+                            <select name="branch_id" id="branch_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                <option value="">Select a branch</option>
+                                @foreach (\App\Models\Branch::all() as $branch)
+                                    <option value="{{ $branch->id }}" {{ request('branch_id') == $branch->id ? 'selected' : '' }}>
+                                        {{ $branch->branch_custom_code }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <x-label for="start_date" value="{{ __('Start Date') }}"/>
+                            <input name="start_date" type="date" id="start_date" value="{{ old('start_date', request('start_date')) }}" class="border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                        </div>
+
+                        <div>
+                            <x-label for="end_date" value="{{ __('End Date') }}"/>
+                            <input name="end_date" type="date" id="end_date" value="{{ old('end_date', request('end_date')) }}" class="border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                        </div>
+
+                        <div>
+
+                        </div>
 
 
+                        <div>
+                            <x-label for="statusTypes" value="{{ __('Status') }}" />
+                            <select name="statusTypes[]" id="statusTypes" multiple class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                <option value="">Select a status</option>
+                                @foreach(\App\Models\Status::all() as $item)
+                                    <option value="{{ $item->name }}" {{ in_array($item->name, request('statusTypes', [])) ? 'selected' : '' }}>
+                                        {{ $item->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                <div>
-                    <x-label for="branch_id" value="{{ __('Branch') }}" />
-                    <select name="branch_id" id="branch_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
-                        <option value="">Select a branch</option>
-                        @foreach (\App\Models\Branch::all() as $branch)
-                            <option value="{{ $branch->id }}" {{ request('filter.branch_id') == $branch->id ? 'selected' : '' }}>
-                                {{ $branch->branch_custom_code }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
 
-                <!-- Start Date -->
-                <div>
-                    <x-label for="start_date" value="{{ __('Fee Issue Start Date') }}"/>
-                    <x-input id="start_date" class="block mt-1 w-full" type="date" name="start_date" value="{{ request('start_date') }}"/>
-                </div>
+                        <div>
+                            <x-label for="teacherIds" value="{{ __('Teachers') }}" />
+                            <select name="teacherIds[]" id="teacherIds" multiple class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                <option value="">Select a teacher</option>
+                                @foreach(\App\Models\User::all() as $item)
+                                    <option value="{{ $item->id }}" {{ in_array((string) $item->id, request('teacherIds', [])) ? 'selected' : '' }}>
+                                        {{ $item->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                <!-- End Date -->
-                <div>
-                    <x-label for="end_date" value="{{ __('Fee Issue End Date') }}"/>
-                    <x-input id="end_date" class="block mt-1 w-full" type="date" name="end_date" value="{{ request('end_date') }}"/>
-                </div>
 
+                    </div>
+
+                    <div class="mt-4">
+                        <x-button class="mc-bg-blue text-white hover:bg-black">
+                            {{ __('Apply Filters') }}
+                        </x-button>
+
+                    </div>
+                </form>
             </div>
-
-            <div class="mt-4">
-                <x-button class="bg-indigo-500 text-white">
-                    {{ __('Apply Filters') }}
-                </x-button>
-            </div>
-        </form>
+        </div>
     </div>
-    {{-- Existing table for fee schedules --}}
 
     <div class="py-6">
-        <div class="max-w-8xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden ">
-                <div class="relative overflow-x-auto rounded-lg ">
-
-                    <table class="table-auto w-full mb-4 mt-4" >
-
-                        <tbody>
-                        <tr>
-                            <td style="width: 20%">
-                                <div style="margin: auto;">
-{{--                                    <img src="/storage/logo-and-icon/android-chrome-192x192.png" alt="Internee Picture" style=" border: 1px solid #000; margin: auto; width: 100px">--}}
-                                </div>
-                            </td>
-                            <td style="width: 60%">
-                                <p class="text-center font-bold uppercase " style=" font-size: 13px;">MOON CREATIONS SCHOOL OF INFORMATION TECHNOLOGY </p>
-                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">MCSIT LEDGER ACCOUNT</p>
-                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">
-                                    @if(!empty($start_date) && !empty($end_date))
-                                        For the period {{ \Carbon\Carbon::parse($start_date)->format('M j, Y') }} to {{ \Carbon\Carbon::parse($end_date)->format('M j, Y') }}
-                                    @else
-                                        For the Month of {{ \Carbon\Carbon::now()->format('M') }}
-                                    @endif
-                                </p>
-
-                                <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">
-                                    Branch Code: {{ \App\Models\Branch::find(request('branch_id', 1))?->branch_custom_code }}
-                                </p>
-
-                            </td>
-                            <td style="width: 20%; text-align: center;">
-                                <div style="float: right; margin-right: 10%;">
-                                    <!--?xml version="1.0" standalone="no"?-->
-                                </div>
-                            </td>
-                        </tr>
-                        </tbody></table>
-
-
-                    <x-status-message class="ml-4 mt-4"/>
-                    <x-validation-errors class="ml-4 mt-4"/>
-
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl ">
+                <x-status-message class="ml-4 mt-4"/>
+                <x-validation-errors class="ml-4 mt-4"/>
+                <div class="relative overflow-x-auto  ">
                     <table class="table-auto w-full border-collapse border border-black" style="font-size: 14px!important;">
                         <thead class="font-bold">
                         <tr class="border-black">
                             <th class="border-black border px-4 py-2 text-center" rowspan="2">Teacher Name</th>
-                            <th class="border-black border px-4 py-2 text-center bg-gray-200" colspan="3">Completed Students</th>
                             <th class="border-black border px-4 py-2 text-center" colspan="2">Students</th>
                             <th class="border-black border px-4 py-2 text-center bg-gray-200" colspan="4">Discounted Students</th>
-                            <th class="border-black border px-4 py-2 text-center" rowspan="2">Full Fee</th>
-                            <th class="border-black border px-4 py-2 text-center" rowspan="2">C.P</th>
-                            <th class="border-black border px-4 py-2 text-center" rowspan="2">FT</th>
-                            <th class="border-black border px-4 py-2 text-center" rowspan="2">R</th>
+                            <th class="border-black border px-4 py-2 text-center" colspan="3">Category</th>
                             <th class="border-black border px-4 py-2 text-center" colspan="2">Total</th>
                         </tr>
                         <tr class="border-black">
-                            <th class="border-black border px-4 py-2 text-center uppercase">3 Months</th>
-                            <th class="border-black border px-4 py-2 text-center uppercase">6 Months</th>
-                            <th class="border-black border px-4 py-2 text-center uppercase">1 Year</th>
                             <th class="border-black border px-4 py-2 text-center">New</th>
                             <th class="border-black border px-4 py-2 text-center">Free</th>
                             <td class="border-black border px-4 py-2 text-center">10%</td>
                             <td class="border-black border px-4 py-2 text-center">20%</td>
                             <td class="border-black border px-4 py-2 text-center">50%</td>
                             <td class="border-black border px-4 py-2 text-center">Special</td>
+                            <th class="border-black border px-4 py-2 text-center">C.P</th>
+                            <th class="border-black border px-4 py-2 text-center">FT</th>
+                            <th class="border-black border px-4 py-2 text-center">R</th>
                             <td class="border-black border px-4 py-2 text-center">Boys</td>
                             <td class="border-black border px-4 py-2 text-center">Girls</td>
                         </tr>
                         </thead>
                         <tbody class="text-black font-light">
-                        @foreach ($data as $teacherId => $teacherData)
-                            @foreach ($teacherData as $teacherName => $info)
-                                <tr class="border-black hover:bg-gray-100">
-                                    <td class="border-black border px-2 py-1 text-left">{{ $teacherName }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['COMPLETED STUDENTS']['03 MONTHS COMPLETE'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['COMPLETED STUDENTS']['06 MONTHS COMPLETE'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['COMPLETED STUDENTS']['01 YEAR COMPLETE'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['NEW STUDENTS'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['FREE STUDENTS'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['UP TO 10%'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['UP TO 20%'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['UP TO 50%'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['DISCOUNTED STUDENTS']['SPECIAL DISCOUNT'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['FULL FEE'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['CRASH PROGRAM'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['FAST TRACK'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['REGULAR STUDENTS'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['TOTAL BOYS'] }}</td>
-                                    <td class="border-black border px-2 py-1 text-center">{{ $info['TOTAL GIRLS'] }}</td>
-                                </tr>
-                            @endforeach
+                        @foreach($studentCounts as $count)
+                            <tr class="border-black hover:bg-gray-100 {{ $count->teacher_name === 'Total' ? 'font-bold' : '' }}">
+                                <td class="border-black border px-2 py-1 text-left">{{ $count->teacher_name }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->new_admission_students ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->free_students ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->{'10%'} ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->{'20%'} ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->{'50%'} ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->special_students ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->crash_program ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->fast_track ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->regular ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->boys ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->girls ?? 0 }}</td>
+                            </tr>
                         @endforeach
                         </tbody>
                     </table>
-
-
-                    <style>
-                        @media print {
-                            body * {
-                                visibility: hidden;
-                            }
-                            .bg-white, .bg-white * {
-                                visibility: visible;
-                            }
-                            .bg-white {
-                                position: absolute;
-                                left: 0;
-                                top: 0;
-                                width: 100%;
-                            }
-                        }
-                    </style>
-
-                    <br>
-
-
-                    {{-- Monthly Totals --}}
-{{--                    <div class="p-4 rounded-lg font-extrabold">--}}
-{{--                        <h3 class="font-extrabold text-lg underline">TOTAL INCOME & EXPENCES</h3>--}}
-
-{{--                        <table class="table-auto " style="font-size: 14px!important;">--}}
-{{--                            <tr class="border-black">--}}
-{{--                                <td class=" px-2 py-0.5 text-left">Total Income:</td>--}}
-{{--                                <td class=" px-2 py-0.5 text-right">{{ number_format($income,2) }}</td>--}}
-{{--                            </tr>--}}
-{{--                            <tr class="border-black">--}}
-{{--                                <td class=" px-2 py-0.5 text-left">Total Expenses:</td>--}}
-{{--                                <td class=" px-2 py-0.5 text-right">{{ number_format(abs($expense),2) }}</td>--}}
-{{--                            </tr>--}}
-{{--                            <tr class="border-black">--}}
-{{--                                <td class=" px-2 py-0.5 text-left">Profit & Loss:</td>--}}
-{{--                                <td class=" px-2 py-0.5 text-right">{{ number_format($income - abs($expense),2) }}</td>--}}
-{{--                            </tr>--}}
-{{--                        </table>--}}
-{{--                    </div>--}}
-
                 </div>
             </div>
         </div>
     </div>
+
 
     @push('modals')
         <script>
