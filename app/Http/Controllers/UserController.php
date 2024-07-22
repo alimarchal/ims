@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
@@ -132,7 +133,19 @@ class UserController extends Controller implements HasMiddleware
             $request->merge(['password' => Hash::make($request->input('pwd'))]);
         }
 
+        $oldStatus = $user->status;
+
+        // Update user data
         $user->update($request->all());
+        // If status changed to inactive
+        if ($oldStatus !== 'inactive' && $user->status === 'inactive') {
+            // Revoke all of the user's tokens/sessions
+            $user->tokens()->delete();
+
+            $logout = DB::table('sessions')->whereUserId($user->id)->delete();
+            // If using session authentication, you might need to clear sessions:
+            // \Session::getHandler()->destroy($user->id);
+        }
         $permissions = array_map('intval', $request->input('permissions', []));
         $user->syncPermissions($permissions);
 

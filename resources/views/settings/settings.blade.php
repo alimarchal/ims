@@ -79,7 +79,7 @@
                 />
 
                 <x-card
-                    link="{{ route('accountCategory.index') }}"
+                    link="{{ route('account-category.index') }}"
                     number="Account"
                     title="Categories"
                     imageSrc="{{ url('icons-images/accounting.png') }}"
@@ -97,7 +97,7 @@
 
 
                 <x-card
-                    link="{{ route('bankDeposit.index') }}"
+                    link="{{ route('bank-deposit.index') }}"
                     number="Bank"
                     title="Deposits"
                     imageSrc="{{ url('icons-images/bank-deposit.png') }}"

@@ -22,6 +22,9 @@ class BankDepositController extends Controller
                 AllowedFilter::exact('user_id'),
                 AllowedFilter::exact('instrument_number'),
                 AllowedFilter::exact('branch_id'),
+                AllowedFilter::exact('bank_name'),
+                AllowedFilter::exact('account_number'),
+                AllowedFilter::exact('deposit_type'),
                 AllowedFilter::scope('starts_between'),
             ])
             ->defaultSort('id')->get();
@@ -33,12 +36,32 @@ class BankDepositController extends Controller
      */
     public function create()
     {
-        return view('bank-deposit.create');
+        $bankAccounts = $this->getBankAccountList();
+        return view('bank-deposit.create', compact('bankAccounts'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
+    public function getBankAccountList(){
+        return [
+            ['bank_name' => 'Allied Bank Limited (ABL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Askari Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Bank Alfalah', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Bank Al-Habib', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'BankIslami Pakistan', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Faysal Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Habib Bank Limited (HBL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'JS Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'MCB Bank Limited', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Meezan Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'National Bank of Pakistan (NBP)', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Silk Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Soneri Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Standard Chartered Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Summit Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'United Bank Limited (UBL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Zarai Taraqiati Bank Limited (ZTBL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            // Add more banks as needed
+        ];
+    }
     public function store(StoreBankDepositRequest $request)
     {
 
@@ -53,41 +76,13 @@ class BankDepositController extends Controller
             'deposit_date' => $request->deposit_date,
             'amount' => $request->amount,
             'instrument_number' => $request->instrument_number,
+            'bank_name' => $request->bank_name,
+            'account_number' => $request->account_number,
+            'deposit_type' => $request->deposit_type,
             'path_attachment' => $request->path_attachment,
         ]);
         session()->flash('success', 'Bank deposit has been created successfully...');
-        return redirect()->route('bankDeposit.index');
+        return redirect()->route('bank-deposit.index');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(BankDeposit $bankDeposit)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(BankDeposit $bankDeposit)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateBankDepositRequest $request, BankDeposit $bankDeposit)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(BankDeposit $bankDeposit)
-    {
-        //
-    }
 }

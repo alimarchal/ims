@@ -6,7 +6,7 @@
 
 
         <div class="flex justify-center items-center float-right">
-            <a href="{{ route('noteRegister.index') }}" class="flex items-center px-4 py-2 hover:text-white text-black bg-white border rounded-lg focus:outline-none hover:mc-bg-blue transition-colors duration-200 transform ml-2">
+            <a href="{{ route('note-register.index') }}" class="flex items-center px-4 py-2 hover:text-white text-black bg-white border rounded-lg focus:outline-none hover:mc-bg-blue transition-colors duration-200 transform ml-2">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
                 </svg>
@@ -26,15 +26,45 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+
+            <div class="max-w-7xl mx-auto mt-8 p-6 bg-white rounded-lg shadow-md dark:bg-gray-800">
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white mb-4">
+                    Title: <span class="text-indigo-600 dark:text-indigo-400">{!! $noteRegister->title !!}</span>
+                </h2>
+
+                <div class="mt-4">
+                    <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-2">Written By: {{ $noteRegister->user?->name }} on {{ \Carbon\Carbon::parse($noteRegister->created_at)->format('F jS, Y h:i:sa') }} PST</h3>
+                    <div class="prose dark:prose-invert max-w-none">
+                        {!! $noteRegister->description !!}
+                    </div>
+                </div>
+
+                @if($noteRegister->attachment_path)
+                    <div class="mt-4">
+                        <a href="{{ \Illuminate\Support\Facades\Storage::url($noteRegister->attachment_path) }}" download="{{$noteRegister->attachment_path}}"
+                           class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-900 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:outline-none focus:ring-gray-100 focus:text-blue-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700 dark:focus:ring-gray-700">
+                            <svg class="w-3.5 h-3.5 me-2.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M14.707 7.793a1 1 0 0 0-1.414 0L11 10.086V1.5a1 1 0 0 0-2 0v8.586L6.707 7.793a1 1 0 1 0-1.414 1.414l4 4a1 1 0 0 0 1.416 0l4-4a1 1 0 0 0-.002-1.414Z"/>
+                                <path d="M18 12h-2.55l-2.975 2.975a3.5 3.5 0 0 1-4.95 0L4.55 12H2a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2Zm-3 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>
+                            </svg>
+                            Download
+                        </a>
+                    </div>
+                @endif
+
+            </div>
+            <br>
+
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg  print:shadow-none">
 
                 <x-status-message class="mb-4"/>
+
                 <div class="pb-4 lg:pb-4 bg-white dark:bg-gray-800 dark:bg-gradient-to-bl dark:from-gray-700/50 dark:via-transparent border-b border-gray-200 dark:border-gray-700">
                     <div class=" bg-white dark:bg-gray-800 dark:bg-gradient-to-bl dark:from-gray-700/50 dark:via-transparent dark:border-gray-700">
 
 
-                       <div class="pt-8 pl-8 pr-8"> Title: {!! $noteRegister->title !!}</div>
-                       <div class="pt-2 pl-8 pr-8 pb-2"> Description<hr class="mb-2">{!! $noteRegister->description !!}</div>
+
+
 
 
                         @if($noteRegister->notes->isNotEmpty())
@@ -79,7 +109,7 @@
 
 
                         <x-validation-errors class="mb-4 ml-4 mt-4"/>
-                        <form method="post" action="{{ route('noteRegister.update', $noteRegister->id) }}" enctype="multipart/form-data" class="print:hidden">
+                        <form method="post" action="{{ route('note-register.update', $noteRegister->id) }}" enctype="multipart/form-data" class="print:hidden">
 
                             @csrf
                             @method('PUT')

@@ -18,9 +18,12 @@ use App\Models\StudentStatusHistory;
 use App\Models\TeacherStudent;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -28,17 +31,35 @@ use Spatie\QueryBuilder\QueryBuilder;
 use Illuminate\Validation\Validator;
 
 
-class StudentController extends Controller
+class StudentController extends Controller implements HasMiddleware
 {
 
     /**
      * Display a listing of the resource.
      */
 
+
+
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:student-new-admission', only: ['create']),
+            new Middleware('role_or_permission:student-profile-access', only: ['index']),
+            new Middleware('role_or_permission:student-profile-update', only: ['update']),
+            new Middleware('role_or_permission:student-planner-access', only: ['generateSchedule']),
+            new Middleware('role_or_permission:student-make-certificate-access', only: ['issue_certificate']),
+            new Middleware('role_or_permission:student-issued-certificate-access', only: ['issued_certificate']),
+            new Middleware('role_or_permission:student-log-access', only: ['logs']),
+            new Middleware('role_or_permission:student-profile-print-access', only: ['print']),
+
+        ];
+    }
+
     public function index()
     {
-
-        $students = QueryBuilder::for(Student::class)
+        $user = auth()->user();
+        $query = QueryBuilder::for(Student::class)
             ->allowedIncludes([
                 'branch',
                 'latestStatus',
@@ -105,7 +126,19 @@ class StudentController extends Controller
                 'exam_marks',
                 'notes',
                 'issued_certificates',
-            ])->get();
+            ]);
+
+        // Check if the user is a teacher
+        if ($user->hasRole('teacher')) {
+            // Filter students based on the teacher's ID
+            $query->whereHas('fee_schedules', function ($q) use ($user) {
+                $q->where('teacher_id', $user->id);
+            });
+        }
+        // For SuperAdmin or admin, no additional filtering is needed
+        $students = $query->get();
+
+
         return view('students.index', compact('students'));
     }
 
@@ -165,85 +198,102 @@ class StudentController extends Controller
         DB::beginTransaction();
         try {
             $user = Auth::user();
-            $currentDate = Carbon::now();
-            $startOfYear = Carbon::create($currentDate->year, 7, 1, 0, 0, 0); // July 1st of the current year
-            $endOfYear = Carbon::create($currentDate->year + 1, 6, 30, 23, 59, 59); // June 30th of the next year
-
-            // Adjust the year based on whether the current date is before July 1
-            if ($currentDate->lt($startOfYear)) {
-                $startOfYear->subYear();
-                $endOfYear->subYear();
-            }
-
-            $sessionYears = SessionYear::where('status', 1)->get();
-            $currentSessionYearId = null;
-            foreach ($sessionYears as $sessionYear) {
-                $sessionStart = Carbon::parse($sessionYear->start_year);
-                $sessionEnd = Carbon::parse($sessionYear->end_year);
-                if ($sessionStart->gte($startOfYear) && $sessionEnd->lte($endOfYear)) {
-                    $currentSessionYearId = $sessionYear->id;
-                    break;
-                }
-            }
-
-            $request->merge(['session_year_id' => $currentSessionYearId, 'user_id' => $user->id]);
-
-            // Corrected file storage logic for each file type
-            if ($request->hasFile('profile_pic')) {
-                $profilePic = $request->file('profile_pic')->store('students_profile_pictures', 'public');
-                $request->merge(['profile_picture' => $profilePic]);
-            }
-
-
-            if ($request->hasFile('cnic_front')) {
-                $cnicFrontPic = $request->file('cnic_front')->store('cnic_front_pictures', 'public');
-                $request->merge(['cnic_front_picture' => $cnicFrontPic]);
-            }
-
-            if ($request->hasFile('cnic_back')) {
-                $cnicBackPic = $request->file('cnic_back')->store('cnic_back_pictures', 'public');
-                $request->merge(['cnic_back_picture' => $cnicBackPic]);
-            }
-
-            // Create a new student record
-            $admission = Student::create($request->all());
-
-            foreach ($request->applied_for as $cat_id) {
-                AppliedForCertificate::create([
-                    'user_id' => $user->id,
-                    'student_id' => $admission->id,
-                    'certificate_category_id' => $cat_id,
-                    'created_by_id' => $user->id,
-                ]);
-            }
-
-            StudentSessionHistory::create([
-                'user_id' => $user->id,
-                'student_id' => $admission->id,
-                'session_year_id' => $currentSessionYearId,
-                'created_by_id' => $user->id,
-            ]);
-
-            $status = Status::find(1);
-
-            $student_status_history = StudentStatusHistory::create([
-                'user_id' => $user->id,
-                'student_id' => $admission->id,
-                'session_year_id' => $currentSessionYearId,
-                'status_id' => $status->id,
-                'created_by_id' => $user->id,
-            ]);
-
+            $currentSessionYearId = $this->getCurrentSessionYear();
+            $studentData = $this->prepareStudentData($request, $user, $currentSessionYearId);
+            $admission = Student::create($studentData);
+            $this->createAppliedForCertificates($admission, $request->applied_for, $user);
+            $this->createStudentSessionHistory($admission, $user, $currentSessionYearId);
+            $this->createStudentStatusHistory($admission, $user, $currentSessionYearId);
             DB::commit();
+            Log::info('Student record created successfully', ['student_id' => $admission->id]);
             session()->flash('success', 'Student record created successfully.');
             return to_route('admission.generate-schedule', $admission->id);
         } catch (\Exception $e) {
             DB::rollback();
-            // Handle error
-            session()->flash('error', 'An error occurred: ' . $e->getMessage());
+            Log::error('Error creating student record: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+            session()->flash('error', 'An error occurred while creating the student record.');
             return back()->withInput();
         }
     }
+
+
+    private function getCurrentSessionYear()
+    {
+        $latestSessionYear = SessionYear::where('status', 1)
+            ->orderBy('end_year', 'desc')
+            ->first();
+
+        $currentSessionYearId = null;
+        if ($latestSessionYear) {
+            $currentSessionYearId = $latestSessionYear->id;
+        } else {
+            // Handle the case where no active session year is found
+            Log::warning('No active session year found.');
+            // Optionally, you could throw an exception here if a session year is required
+            // throw new \Exception('No active session year available.');
+        }
+        return $currentSessionYearId;
+    }
+
+    private function prepareStudentData(StoreStudentRequest $request, $user, $sessionYearId)
+    {
+        $data = $request->validated();
+        $data = $request->all();
+        $data['user_id'] = $user->id;
+        $data['session_year_id'] = $sessionYearId;
+
+        $fileFields = ['profile_pic' => 'profile_picture', 'cnic_front' => 'cnic_front_picture', 'cnic_back' => 'cnic_back_picture'];
+        foreach ($fileFields as $requestField => $dbField) {
+            if ($request->hasFile($requestField)) {
+                $data[$dbField] = $this->storeFile($request->file($requestField), $requestField);
+            }
+        }
+
+        return $data;
+    }
+
+    private function storeFile($file, $type)
+    {
+        $directory = $type === 'profile_pic' ? 'students_profile_pictures' : 'cnic_pictures';
+        return $file->store($directory, 'public');
+    }
+
+
+    private function createAppliedForCertificates($student, $categories, $user)
+    {
+        foreach ($categories as $categoryId) {
+            AppliedForCertificate::create([
+                'user_id' => $user->id,
+                'student_id' => $student->id,
+                'certificate_category_id' => $categoryId,
+                'created_by_id' => $user->id,
+            ]);
+        }
+    }
+
+
+    private function createStudentSessionHistory($student, $user, $sessionYearId)
+    {
+        StudentSessionHistory::create([
+            'user_id' => $user->id,
+            'student_id' => $student->id,
+            'session_year_id' => $sessionYearId,
+            'created_by_id' => $user->id,
+        ]);
+    }
+
+    private function createStudentStatusHistory($student, $user, $sessionYearId)
+    {
+        $status = Status::findOrFail(2);
+        StudentStatusHistory::create([
+            'user_id' => $user->id,
+            'student_id' => $student->id,
+            'session_year_id' => $sessionYearId,
+            'status_id' => $status->id,
+            'created_by_id' => $user->id,
+        ]);
+    }
+
 
     /**
      * Display the specified resource.
@@ -392,76 +442,18 @@ class StudentController extends Controller
         DB::beginTransaction();
         try {
             $user = Auth::user();
-
+            $currentSessionYearId = $request->session_year_id;
             // Update student's information except for file fields initially
             $student->update($request->except(['profile_pic', 'cnic_front', 'cnic_back']));
 
-            // Handle profile picture
-            if ($request->hasFile('profile_pic')) {
-                // Delete old profile picture if exists
-                if ($student->profile_picture) {
-                    Storage::disk('public')->delete($student->profile_picture);
-                }
-                $profilePic = $request->file('profile_pic')->store('students_profile_pictures', 'public');
-                $student->profile_picture = $profilePic;
-            }
-
-            // Handle CNIC front picture
-            if ($request->hasFile('cnic_front')) {
-                // Delete old CNIC front picture if exists
-                if ($student->cnic_front_picture) {
-                    Storage::disk('public')->delete($student->cnic_front_picture);
-                }
-                $cnicFrontPic = $request->file('cnic_front')->store('cnic_front_pictures', 'public');
-                $student->cnic_front_picture = $cnicFrontPic;
-            }
-
-            // Handle CNIC back picture
-            if ($request->hasFile('cnic_back')) {
-                // Delete old CNIC back picture if exists
-                if ($student->cnic_back_picture) {
-                    Storage::disk('public')->delete($student->cnic_back_picture);
-                }
-                $cnicBackPic = $request->file('cnic_back')->store('cnic_back_pictures', 'public');
-                $student->cnic_back_picture = $cnicBackPic;
-            }
-
+            $this->uploadProfileCnic($student, $request);
             $student->save();
-
-            // Update AppliedForCertificate records
             // First, remove old records
             $student->applied_for_certificates()->delete();
-
             // Then, add new ones
-            foreach ($request->applied_for as $cat_id) {
-                AppliedForCertificate::create([
-                    'user_id' => $user->id,
-                    'student_id' => $student->id,
-                    'certificate_category_id' => $cat_id,
-                    'created_by_id' => $user->id,
-                ]);
-            }
-
-
-            StudentSessionHistory::create([
-                'user_id' => $user->id,
-                'student_id' => $student->id,
-                'session_year_id' => $request->session_year_id,
-                'created_by_id' => $user->id,
-            ]);
-
-            $student_status_history = StudentStatusHistory::create([
-                'user_id' => $user->id,
-                'student_id' => $student->id,
-                'session_year_id' => $request->session_year_id,
-                'status_id' => $request->status_id,
-                'created_by_id' => $user->id,
-            ]);
-
-            // Assuming status updating logic is to be implemented here as needed
-            // Example: Update the student status if provided in the request
-            // This is a placeholder and should be adjusted to your application's logic
-
+            $this->createAppliedForCertificates($student, $request->applied_for, $user);
+            $this->createStudentSessionHistory($student, $user, $currentSessionYearId);
+            $this->createStudentStatusHistory($student, $user, $currentSessionYearId);
             DB::commit();
             session()->flash('success', 'Student record updated successfully.');
             return to_route('admission.edit', $student->id);
@@ -472,6 +464,38 @@ class StudentController extends Controller
         }
     }
 
+
+    private function uploadProfileCnic($student, $request){
+        // Handle profile picture
+        if ($request->hasFile('profile_pic')) {
+            // Delete old profile picture if exists
+            if ($student->profile_picture) {
+                Storage::disk('public')->delete($student->profile_picture);
+            }
+            $profilePic = $request->file('profile_pic')->store('students_profile_pictures', 'public');
+            $student->profile_picture = $profilePic;
+        }
+
+        // Handle CNIC front picture
+        if ($request->hasFile('cnic_front')) {
+            // Delete old CNIC front picture if exists
+            if ($student->cnic_front_picture) {
+                Storage::disk('public')->delete($student->cnic_front_picture);
+            }
+            $cnicFrontPic = $request->file('cnic_front')->store('cnic_front_pictures', 'public');
+            $student->cnic_front_picture = $cnicFrontPic;
+        }
+
+        // Handle CNIC back picture
+        if ($request->hasFile('cnic_back')) {
+            // Delete old CNIC back picture if exists
+            if ($student->cnic_back_picture) {
+                Storage::disk('public')->delete($student->cnic_back_picture);
+            }
+            $cnicBackPic = $request->file('cnic_back')->store('cnic_back_pictures', 'public');
+            $student->cnic_back_picture = $cnicBackPic;
+        }
+    }
 
     public function issue_certificate(Request $request, Student $student)
     {
@@ -550,7 +574,7 @@ class StudentController extends Controller
     public function settings(Request $request, Student $student)
     {
         $get_teachers_students = TeacherStudent::where('student_id', $student->id)->get();
-        return view('students.settings', compact('student','get_teachers_students'));
+        return view('students.settings', compact('student', 'get_teachers_students'));
     }
 
 
@@ -569,7 +593,7 @@ class StudentController extends Controller
         try {
 
             $class_start_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id)->start_time)->format('H:i:s');
-            $class_end_time =   Carbon::parse(InstituteClassTime::find($request->institute_class_time_id_two)->start_time)->format('H:i:s');
+            $class_end_time = Carbon::parse(InstituteClassTime::find($request->institute_class_time_id_two)->start_time)->format('H:i:s');
             $is_discounted = 0;
             if ($request->discount_type == "FLAT" || $request->discount_type == "PERCENTAGE") {
                 $is_discounted = 1;
@@ -578,7 +602,7 @@ class StudentController extends Controller
             $ts = TeacherStudent::create([
                 'teacher_id' => $request->teacher_id,
                 'student_id' => $student->id,
-                'branch_id' =>  $request->branch_id,
+                'branch_id' => $request->branch_id,
                 'is_discounted' => $is_discounted,
                 'discount_type' => $request->discount_type,
                 'discounted_number' => $request->discounted_number,

@@ -18,6 +18,7 @@
                 <div class="p-6 lg:p-8 bg-white dark:bg-gray-800 dark:bg-gradient-to-bl dark:from-gray-700/50 dark:via-transparent border-b border-gray-200 dark:border-gray-700">
                     <!-- resources/views/users/create.blade.php -->
                     <x-validation-errors class="mb-4" />
+                    <x-status-message class="mb-4" />
                     <form method="POST" action="{{ route('users.update', $user->id) }}">
                         @csrf
                         @method('PUT')
@@ -117,8 +118,8 @@
                             <x-label for="status" value="{{ __('Status') }}"/>
                             <select name="status" id="status" class="block mt-1 w-full border-gray-300 dark:border-gray-700 rounded-md shadow-sm">
                                 <option value="">Select a status</option>
-                                <option value="1" {{ old('status') == "active" ? 'selected' : '' }} @if($user->status == "active") selected @endif>active</option>
-                                <option value="0" {{ old('status') == "inactive" ? 'selected' : '' }} @if($user->status == "inactive") selected @endif>inactive</option>
+                                <option value="active" {{ old('status') == "active" ? 'selected' : '' }} @if($user->status == "active") selected @endif>active</option>
+                                <option value="inactive" {{ old('status') == "inactive" ? 'selected' : '' }} @if($user->status == "inactive") selected @endif>inactive</option>
                             </select>
                         </div>
 

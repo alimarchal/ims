@@ -125,7 +125,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('noteRegister.index',['filter[status]' => 'Open']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('note-register.index',['filter[status]' => 'Open']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -141,7 +141,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('noteRegister.index',['filter[status]' => 'Pending']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('note-register.index',['filter[status]' => 'Pending']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -157,7 +157,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('noteRegister.index',['filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('note-register.index',['filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -178,7 +178,7 @@
 
             <!-- Third section: 4 cards per row -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-                <a href="{{ route('auditObservation.index',['filter[priority]' => 'HIGH', 'filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('audit-observation.index',['filter[priority]' => 'HIGH', 'filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -196,7 +196,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('auditObservation.index',['filter[priority]' => 'MEDIUM', 'filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('audit-observation.index',['filter[priority]' => 'MEDIUM', 'filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -214,7 +214,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('auditObservation.index',['filter[priority]' => 'LOW', 'filter[status]' => 'Closed' ]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('audit-observation.index',['filter[priority]' => 'LOW', 'filter[status]' => 'Closed' ]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -232,7 +232,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('auditObservation.index',['filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('audit-observation.index',['filter[status]' => 'Closed']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>

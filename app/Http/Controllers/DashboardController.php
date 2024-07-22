@@ -13,11 +13,18 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 
 class DashboardController extends Controller
 {
     public function dashboard()
     {
+
+//        Permission::create(['name' => 'reports-access']);
+//        Permission::create(['name' => 'note-register-access']);
+//        Permission::create(['name' => 'audit-register-access']);
+//        Permission::create(['name' => 'administration-access']);
+//        app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 /*
         $teacher = User::find($teacherId); // Make sure $teacherId is set
         $students = $teacher->students; // Gets all students for the teacher

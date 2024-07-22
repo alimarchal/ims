@@ -46,7 +46,7 @@
                                     <option value="">Select an account category</option>
                                     @foreach (\App\Models\AccountCategory::all() as $acid)
 {{--                                        <option value="{{ $acid->id }}" {{ old('account_category_id') == $acid->id ? 'selected' : '' }} @if(!empty(Auth::user()->branch_id)) @if(Auth::user()->branch_id == $acid->id) selected @endif @endif>{{ $acid->name }}</option>--}}
-                                        <option value="{{ $acid->id }}" >{{ $acid->name }}</option>
+                                        <option value="{{ $acid->id }}" >{{ $acid->name }} -- {{ $acid->category_type }}</option>
                                     @endforeach
                                 </select>
                             </div>

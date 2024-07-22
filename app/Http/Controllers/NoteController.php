@@ -7,9 +7,20 @@ use App\Http\Requests\UpdateNoteRequest;
 use App\Models\Note;
 use App\Models\Student;
 use DB;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class NoteController extends Controller
+class NoteController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:student-notes-access', only: ['note']),
+            new Middleware('role_or_permission:student-notes-create', only: ['store']),
+
+        ];
+    }
     /**
      * Display a listing of the resource.
      */

@@ -7,12 +7,21 @@ use App\Http\Requests\UpdateIssuedCertificateRequest;
 use App\Models\IssuedCertificate;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use PhpParser\Node\Scalar\String_;
 use Validator;
 
-class IssuedCertificateController extends Controller
+class IssuedCertificateController extends Controller implements HasMiddleware
 {
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('role_or_permission:student-make-certificate-create', only: ['make_certificate']),
+        ];
+    }
     public function make_certificate(Request $request, Student $student)
     {
         $messages = [
@@ -161,53 +170,5 @@ class IssuedCertificateController extends Controller
             return to_route('student.issue_certificate', $student->id);
         }
 
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreIssuedCertificateRequest $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(IssuedCertificate $issuedCertificate)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(IssuedCertificate $issuedCertificate)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateIssuedCertificateRequest $request, IssuedCertificate $issuedCertificate)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(IssuedCertificate $issuedCertificate)
-    {
-        //
     }
 }

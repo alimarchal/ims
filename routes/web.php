@@ -32,104 +32,103 @@ Route::get('/', function () {
     return to_route('login');
 });
 
-
-Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',])->group(function () {
-
+Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified'])->group(function () {
+    // Dashboard
     Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
 
-    //
-    Route::get('admission/create', [StudentController::class, 'create'])->name('admission.create');
-    Route::post('admission', [StudentController::class, 'store'])->name('admission.store');
-    Route::get('student/{student}/edit', [StudentController::class, 'edit'])->name('admission.edit');
-    Route::get('students', [StudentController::class, 'index'])->name('students.index');
-    Route::get('student/{student}/generate-schedule', [StudentController::class, 'generateSchedule'])->name('admission.generate-schedule');
-    Route::post('student/{student}/submit-schedule', [StudentController::class, 'submitSchedule'])->name('admission.submit-schedule');
-    Route::put('student/{student}', [StudentController::class, 'update'])->name('admission.update');
+    // Student Management
+    Route::group(['prefix' => 'student', 'as' => 'admission.'], function () {
+        Route::get('create', [StudentController::class, 'create'])->name('create');
+        Route::post('/', [StudentController::class, 'store'])->name('store');
+        Route::get('{student}/edit', [StudentController::class, 'edit'])->name('edit');
+        Route::get('{student}/generate-schedule', [StudentController::class, 'generateSchedule'])->name('generate-schedule');
+        Route::post('{student}/submit-schedule', [StudentController::class, 'submitSchedule'])->name('submit-schedule');
+        Route::put('{student}', [StudentController::class, 'update'])->name('update');
+    });
 
-    // cart
+    Route::get('students', [StudentController::class, 'index'])->name('students.index');
+
+    // Schedule Cart
     Route::post('student/{student}/generate-schedule-cart', [ScheduleCartController::class, 'generateScheduleCart'])->name('admission-student.generate-schedule-cart');
     Route::delete('student/{student}/schedule-cart/{scheduleCart}/destroy', [ScheduleCartController::class, 'destroy'])->name('schedule-cart.destroy');
 
-    Route::get('student/{student}/fee-schedule', [FeeScheduleController::class, 'feeSchedule'])->name('admission.fee-schedule');
-    Route::put('student/{student}/fee-schedule/{feeSchedule}', [FeeScheduleController::class, 'feeScheduleUpdate'])->name('fee-schedule.update');
-    Route::get('student/{student}/fee-schedule/thermal-print/{feeSchedule}', [FeeScheduleController::class, 'feeScheduleThermalPrint'])->name('admission.fee-schedule-thermal-print');
-    Route::delete('student/{student}/fee-schedule/{feeSchedule}/destroy', [FeeScheduleController::class, 'destroy'])->name('admission.fee-destroy');
-    Route::post('student/{student}/pay-fee/{feeSchedule}', [FeeScheduleController::class, 'payFee'])->name('admission.pay-fee');
+    // Fee Schedule
+    Route::group(['prefix' => 'student/{student}/fee-schedule', 'as' => 'admission.'], function () {
+        Route::get('/', [FeeScheduleController::class, 'feeSchedule'])->name('fee-schedule');
+        Route::put('{feeSchedule}', [FeeScheduleController::class, 'feeScheduleUpdate'])->name('fee-schedule.update');
+        Route::get('thermal-print/{feeSchedule}', [FeeScheduleController::class, 'feeScheduleThermalPrint'])->name('fee-schedule-thermal-print');
+        Route::delete('{feeSchedule}/destroy', [FeeScheduleController::class, 'destroy'])->name('fee-destroy');
+        Route::post('pay-fee/{feeSchedule}', [FeeScheduleController::class, 'payFee'])->name('pay-fee');
+    });
 
-
+    // Student Marks
     Route::get('student/{student}/course-marks', [StudentMarksController::class, 'courseMarks'])->name('admission.course-marks');
     Route::post('student/{student}/course-marks-store', [StudentMarksController::class, 'store'])->name('admission.course-marks-store');
 
-    // Student Marks
-    Route::get('student/{student}/fee-schedule', [FeeScheduleController::class, 'feeSchedule'])->name('admission.fee-schedule');
-
+    // Student Notes
     Route::get('student/{student}/note', [NoteController::class, 'note'])->name('admission.note');
     Route::post('student/{student}/note-post', [NoteController::class, 'store'])->name('admission.submit-note');
 
+    // Student Profile and Certificates
+    Route::group(['prefix' => 'student/{student}', 'as' => 'student.'], function () {
+        Route::get('profile-print', [StudentController::class, 'print'])->name('profile-print');
+        Route::get('issue-certificate', [StudentController::class, 'issue_certificate'])->name('issue_certificate');
+        Route::post('make-certificate', [IssuedCertificateController::class, 'make_certificate'])->name('make-certificate');
+        Route::get('issued-certificate', [StudentController::class, 'issued_certificate'])->name('issued_certificate');
+        Route::get('logs', [StudentController::class, 'logs'])->name('logs');
+        Route::get('audit', [StudentController::class, 'audit'])->name('audit');
+        Route::get('settings', [StudentController::class, 'settings'])->name('settings');
+        Route::post('settings', [StudentController::class, 'settings_store'])->name('settings_store');
+        Route::delete('settings/{teacherStudent}', [StudentController::class, 'settings_destroy'])->name('settings_destroy');
+    });
 
-    Route::get('student/{student}/profile-print', [StudentController::class, 'print'])->name('student.profile-print');
-    Route::get('student/{student}/issue-certificate', [StudentController::class, 'issue_certificate'])->name('student.issue_certificate');
-    Route::post('student/{student}/make-certificate', [IssuedCertificateController::class, 'make_certificate'])->name('student.make-certificate');
-    Route::get('student/{student}/issued-certificate', [StudentController::class, 'issued_certificate'])->name('student.issued_certificate');
-    Route::get('student/{student}/logs', [StudentController::class, 'logs'])->name('student.logs');
-    Route::get('student/{student}/audit', [StudentController::class, 'audit'])->name('student.audit');
+    // Certificates
+    Route::group(['prefix' => 'student/{student}', 'as' => 'student.'], function () {
+        Route::get('certificate-show-3-months-cp', [StudentController::class, 'certificate_show_three_month_cp'])->name('certificate-show-3-months-cp');
+        Route::get('certificate-show-six-months-cp-diploma', [StudentController::class, 'six_cp_diploma'])->name('six_cp_diploma');
+        Route::get('certificate-show-one-year-cp-diploma', [StudentController::class, 'one_year_cp_diploma'])->name('certificate-show-one-year-cp-diploma');
+        Route::get('certificate-show-three-month-english', [StudentController::class, 'three_month_english_certificate'])->name('three_month_english_certificate');
+    });
 
-    Route::get('student/{student}/settings', [StudentController::class, 'settings'])->name('student.settings');
-    Route::post('student/{student}/settings', [StudentController::class, 'settings_store'])->name('student.settings_store');
-    Route::delete('student/{student}/settings/{teacherStudent}', [StudentController::class, 'settings_destroy'])->name('student.settings_destroy');
-
-
-    // certificates starting....
-    Route::get('student/{student}/certificate-show-3-months-cp', [StudentController::class, 'certificate_show_three_month_cp'])->name('student.certificate-show-3-months-cp');
-    Route::get('student/{student}/certificate-show-six-months-cp-diploma', [StudentController::class, 'six_cp_diploma'])->name('student.six_cp_diploma');
-    Route::get('student/{student}/certificate-show-one-year-cp-diploma', [StudentController::class, 'one_year_cp_diploma'])->name('student.certificate-show-one-year-cp-diploma');
-    Route::get('student/{student}/certificate-show-three-month-english', [StudentController::class, 'three_month_english_certificate'])->name('student.three_month_english_certificate');
-    // certificates ending....
-
-
-    // get class timing
+    // Class Timing and Labs
     Route::get('institute-class-time/{instituteClassTime}', [InstituteClassTimeController::class, 'getClassTime'])->name('institute-class-time.get-class-time');
+    Route::get('/get-labs/{branchId}', [InstituteClassTimeController::class, 'getLabs']);
+    Route::get('/get-class-times/{classId}', [InstituteClassTimeController::class, 'getClassTimes']);
 
-
-    Route::get('/get-labs/{branchId}',  [InstituteClassTimeController::class, 'getLabs']);
-    Route::get('/get-class-times/{classId}',  [InstituteClassTimeController::class, 'getClassTimes']);
-
-
-    // reports...
-
-    Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
-    Route::get('/reports/fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('reports.student_fees_schedules');
-//    Route::get('/reports/students-teacher-wise', [ReportsController::class, 'student_teacher_wise'])->name('reports.student_teacher_wise');
-    Route::get('/reports/mcsit-ledger-account', [ReportsController::class, 'mcsit_ledger_account'])->name('reports.mcsit_ledger_account');
-    Route::get('/reports/final-students-summary-all-teachers', [ReportsController::class, 'student_summary_all_teacher'])->name('reports.student_summary_all_teacher');
-    Route::get('/reports/teacher-wise-student-timing', [ReportsController::class, 'teacher_wise_student_timing'])->name('reports.teacher_wise_student_timing');
-
-    // end reor
+    // Reports
+    Route::group(['prefix' => 'reports', 'as' => 'reports.'], function () {
+        Route::get('/', [ReportsController::class, 'index'])->name('index');
+        Route::get('fee-schedule', [ReportsController::class, 'student_fees_schedules'])->name('student_fees_schedules');
+        Route::get('mcsit-ledger-account', [ReportsController::class, 'mcsit_ledger_account'])->name('mcsit_ledger_account');
+        Route::get('final-students-summary-all-teachers', [ReportsController::class, 'student_summary_all_teacher'])->name('student_summary_all_teacher');
+        Route::get('teacher-wise-student-timing', [ReportsController::class, 'teacher_wise_student_timing'])->name('teacher_wise_student_timing');
+    });
 
     // Administration
-    // Setting & Other Routes Inside Settings
     Route::get('administration', [SettingController::class, 'settings'])->name('settings');
-    // Roles & Permission & User
-    Route::resource('users', UserController::class)->middleware('role:Super-Admin');
-    Route::resource('roles', RoleController::class)->middleware('role:Super-Admin');
-    Route::resource('permissions', PermissionController::class)->middleware('role:Super-Admin');
-    Route::resource('branch', BranchController::class);
-    Route::resource('course', CourseController::class);
-    Route::resource('certificateCategory', CertificateCategoryController::class);
-    Route::resource('instituteClass', InstituteClassController::class);
 
-    Route::resource('note-register', NoteRegisterController::class)->names('noteRegister');
-    Route::put('audit-observation/{auditObservation}', [NoteRegisterController::class,'update_audit_observation'])->name('audit-observation.update_audit_observation');
+    // Resources
+    Route::group(['middleware' => 'role:Super-Admin'], function () {
+        Route::resources([
+            'users' => UserController::class,
+            'roles' => RoleController::class,
+            'permissions' => PermissionController::class,
+        ]);
+    });
 
-    Route::resource('audit-observation', AuditObservationController::class)->names('auditObservation');
+    Route::resources([
+        'branch' => BranchController::class,
+        'course' => CourseController::class,
+        'certificateCategory' => CertificateCategoryController::class,
+        'instituteClass' => InstituteClassController::class,
+        'note-register' => NoteRegisterController::class,
+        'audit-observation' => AuditObservationController::class,
+        'account-category' => AccountCategoryController::class,
+        'transactions' => TransactionController::class,
+        'bank-deposit' => BankDepositController::class,
+    ]);
 
-    Route::resource('account-category', AccountCategoryController::class)->names('accountCategory');
-    Route::resource('transactions', TransactionController::class);
-    Route::resource('bank-deposit', BankDepositController::class)->names('bankDeposit');
-
+    // Misc Routes
+    Route::put('audit-observation/{auditObservation}', [NoteRegisterController::class, 'update_audit_observation'])->name('audit-observation.update_audit_observation');
     Route::get('/invoice', DownloadInvoiceController::class)->name('pdf.invoice');
-
-
 });
-
-

@@ -13,8 +13,10 @@ return new class extends Migration
     {
         Schema::create('courses', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('branch_id')->nullable()->constrained();
             $table->string('name')->nullable();
             $table->decimal('amount',14,2)->default(0.00);
+            $table->decimal('old_amount',14,2)->default(0.00);
             $table->boolean('status')->default(1);
             $table->timestamps();
         });

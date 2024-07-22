@@ -49,70 +49,92 @@ class PermissionsDemoSeeder extends Seeder
 
 
         Permission::create(['name' => 'students-access']);
-        Permission::create(['name' => 'students-multiple-branch-access']);
-
+        Permission::create(['name' => 'reports-access']);
+        Permission::create(['name' => 'note-register-access']);
+        Permission::create(['name' => 'audit-register-access']);
+        Permission::create(['name' => 'administration-access']);
+        Permission::create(['name' => 'multiple-branch-access']);
+        Permission::create(['name' => 'self-branch-access']);
         Permission::create(['name' => 'student-new-admission']);
-        Permission::create(['name' => 'student-edit-profile-access']);
-        Permission::create(['name' => 'student-edit-profile']);
-        Permission::create(['name' => 'student-view-profile']);
 
+        Permission::create(['name' => 'student-profile-access']);
+        Permission::create(['name' => 'student-profile-update']);
         Permission::create(['name' => 'student-planner-access']);
         Permission::create(['name' => 'student-planner-create']);
         Permission::create(['name' => 'student-planner-delete']);
-
-        Permission::create(['name' => 'student-fee-access']);
-        Permission::create(['name' => 'student-fee-delete']);
-        Permission::create(['name' => 'student-fee-collect']);
-        Permission::create(['name' => 'student-fee-print']);
-
+        Permission::create(['name' => 'student-invoicing-access']);
+        Permission::create(['name' => 'student-invoicing-print']);
+        Permission::create(['name' => 'student-invoicing-edit']);
+        Permission::create(['name' => 'student-invoicing-collect-fee']);
+        Permission::create(['name' => 'student-invoicing-delete']);
         Permission::create(['name' => 'student-assessment-access']);
         Permission::create(['name' => 'student-assessment-create']);
-
         Permission::create(['name' => 'student-notes-access']);
         Permission::create(['name' => 'student-notes-create']);
-
-        Permission::create(['name' => 'student-profile-print-access']);
-
-        Permission::create(['name' => 'student-make-certificate']);
+        Permission::create(['name' => 'student-make-certificate-access']);
+        Permission::create(['name' => 'student-make-certificate-create']);
         Permission::create(['name' => 'student-issued-certificate-access']);
         Permission::create(['name' => 'student-log-access']);
-        Permission::create(['name' => 'student-audit-access']);
+        Permission::create(['name' => 'student-profile-print-access']);
 
-
-
-        $role3 = Role::create(['name' => 'Super-Admin']);
-        // gets all permissions via Gate::before rule; see AuthServiceProvider
-
-
-        $role2 = Role::create(['name' => 'admin']);
-        // $role2->givePermissionTo('publish articles');
-        // $role2->givePermissionTo('unpublish articles');
-
-
-        $user = \App\Models\User::factory()->create([
-            'name' => 'Super-Admin User',
-            'username' => 'superadmin',
-            'email' => 'superadmin@example.com',
-            'password' => Hash::make('12345678'),
-        ]);
-        $user->assignRole($role3);
-
-
-        $user = \App\Models\User::factory()->create([
-            'name' => 'Admin User',
-            'username' => 'admin',
-            'email' => 'admin@example.com',
-            'password' => Hash::make('12345678'),
-        ]);
-        $user->assignRole($role2);
-
-
+        Role::create(['name' => 'Super-Admin']);
+        Role::create(['name' => 'admin']);
         Role::create(['name' => 'accountant']);
         Role::create(['name' => 'parent']);
         Role::create(['name' => 'teacher']);
         Role::create(['name' => 'receptionist']);
         Role::create(['name' => 'student']);
         Role::create(['name' => 'printer']);
+        Role::create(['name' => 'branch-admin']);
+
+//
+//
+//
+//        $role3 = Role::create(['name' => 'Super-Admin']);
+//        // gets all permissions via Gate::before rule; see AuthServiceProvider
+//
+//
+//        $role2 = Role::create(['name' => 'admin']);
+//        // $role2->givePermissionTo('publish articles');
+//        // $role2->givePermissionTo('unpublish articles');
+//
+//
+//        $user = \App\Models\User::factory()->create([
+//            'name' => 'Super-Admin User',
+//            'username' => 'superadmin',
+//            'email' => 'superadmin@example.com',
+//            'password' => Hash::make('12345678'),
+//        ]);
+//        $user->assignRole($role3);
+//
+//
+//        $user = \App\Models\User::factory()->create([
+//            'name' => 'Admin User',
+//            'username' => 'admin',
+//            'email' => 'admin@example.com',
+//            'password' => Hash::make('12345678'),
+//        ]);
+//        $user->assignRole($role2);
+//
+//
+//
+//
+//
+//        $user_teacher = \App\Models\User::factory()->create([
+//            'name' => 'Ali Raza Marchal',
+//            'username' => 'ali',
+//            'email' => 'ali@example.com',
+//            'password' => Hash::make('12345678'),
+//        ]);
+//        $user_teacher->assignRole('teacher');
+//
+//        $user_teacher = \App\Models\User::factory()->create([
+//            'name' => 'Shabar',
+//            'username' => 'shabarali',
+//            'email' => 'shabar@example.com',
+//            'password' => Hash::make('12345678'),
+//        ]);
+//        $user_teacher->assignRole('teacher');
         // php artisan migrate:fresh --seed --seeder=PermissionsDemoSeeder
 
     }

@@ -123,7 +123,7 @@
                                         @php
                                             $test_report_data = 'Branch Code: ' . $student->branch->branch_custom_code . "\n" .
                                                                 $student->branch->short_name . "/" . $student->id . '/' . $sessionYear . "\n" .
-                                                                $student->firstname . ' ' . $student->lastname . "\n" . $student->guardian_is . ' ' . $student->guardian_name . "\n" . "Software Developed By: SeeChange Innovative". "\n" . "03008169924";
+                                                                $student->firstname . ' ' . $student->lastname . "\n" . $student->guardian_is . ' ' . $student->guardian_name . "\n" . "Software Developed By: SeeChange Innovative". "\n" . "UAN: 0335-999.1441";
                                         @endphp
                                         {!! DNS2D::getBarcodeSVG($test_report_data, 'QRCODE',3,3) !!}
                                     </div>
@@ -319,7 +319,7 @@
 
                         <div class="text-xs text-gray-600 mt-4 hidden print:block">
                             <p>Software Developed By: <span class="font-semibold">SeeChange Innovative</span></p>
-                            <p>Contact: <a href="tel:+03008169924" class="text-blue-600 hover:text-blue-700" style="text-decoration: none;">0300-8169924</a></p>
+                            <p>Contact: <a href="tel:+03008169924" class="text-blue-600 hover:text-blue-700" style="text-decoration: none;">UAN: +92-335.999.1441</a></p>
                         </div>
 
 

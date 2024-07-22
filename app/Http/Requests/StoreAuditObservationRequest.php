@@ -23,6 +23,7 @@ class StoreAuditObservationRequest extends FormRequest
     {
         return [
             'branch_id' => 'required|exists:branches,id',
+            'student_id' => ['nullable', 'integer', 'exists:students,id'],
             'title' => 'required',
             'description' => 'required',
             'assigned_to' =>  'required|exists:users,id',

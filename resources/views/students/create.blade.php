@@ -61,7 +61,6 @@
                                         <option value="">Select a gender</option>
                                         <option value="Male" {{ old('gender') === 'Male' ? 'selected' : '' }}>Male</option>
                                         <option value="Female" {{ old('gender') === 'Female' ? 'selected' : '' }}>Female</option>
-                                        <option value="Other" {{ old('gender') === 'Other' ? 'selected' : '' }}>Other</option>
                                     </select>
                                 </div>
 
@@ -243,15 +242,15 @@
 
 
                                 <div>
-                                    <x-label for="cnic_front" value="CNIC Front" :required="true"/>
+                                    <x-label for="cnic_front" value="CNIC Front / Student Mark-sheet" :required="true"/>
                                     <img id="cnicFrontImage" class="rounded-lg " style="width: 3.5in; height: 2in" src="{{ url('icons-images/front.png') }}" alt="CNIC FRONT">
                                     <x-input id="cnic_front" required name="cnic_front" class="block mt-1 w-full" type="file"/>
                                 </div>
 
                                 <div>
-                                    <x-label for="cnic_back" value="CNIC Back" :required="true"/>
+                                    <x-label for="cnic_back" value="CNIC Back" :required="false"/>
                                     <img id="cnicBackImage" class="rounded-lg" style="width: 3.5in; height: 2in" src="{{ url('icons-images/back.png') }}" alt="CNIC BACK">
-                                    <x-input id="cnic_back" required name="cnic_back" class="block mt-1 w-full" type="file"/>
+                                    <x-input id="cnic_back" name="cnic_back" class="block mt-1 w-full" type="file"/>
                                 </div>
                             </div>
                             <div class="flex items-center justify-end mt-4">

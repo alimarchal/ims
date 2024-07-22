@@ -19,6 +19,7 @@ class AuditObservationController extends Controller
      */
     public function index(Request $request)
     {
+        $user = auth()->user();
         // Initialize the query builder for AuditObservation.
         $query = QueryBuilder::for(AuditObservation::class)
             ->allowedIncludes([
@@ -44,6 +45,12 @@ class AuditObservationController extends Controller
                 'notes',
             ]);
 
+
+        if ($user->hasRole('teacher')) {
+            // Filter students based on the teacher's ID
+            $query->where('assigned_to',$user->id);
+
+        }
 
         // Execute the query and get the results.
         $auditObservation = $query->get();
@@ -77,7 +84,7 @@ class AuditObservationController extends Controller
         }
         $request->merge(['user_id' => auth()->user()->id]);
         AuditObservation::create($request->all());
-        return redirect()->route('auditObservation.index')->with('success', 'Audit observation has been successfully created.');
+        return redirect()->route('audit-observation.index')->with('success', 'Audit observation has been successfully created.');
     }
 
     /**
@@ -94,7 +101,7 @@ class AuditObservationController extends Controller
      */
     public function edit(AuditObservation $auditObservation)
     {
-        return view('certificate-category.edit', compact('certificateCategory'));
+        return view('certificate-category.edit', compact('auditObservation'));
     }
 
     /**

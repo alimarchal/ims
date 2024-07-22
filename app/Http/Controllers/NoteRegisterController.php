@@ -19,6 +19,7 @@ class NoteRegisterController extends Controller
      */
     public function index(Request $request)
     {
+        $user = auth()->user();
         // Initialize the query builder for NoteRegister.
         $query = QueryBuilder::for(NoteRegister::class)
             ->allowedIncludes([
@@ -43,13 +44,13 @@ class NoteRegisterController extends Controller
                 'notes',
             ]);
 
-        // Conditionally add date filtering if start_date is provided.
-//        if ($request->has('start_date')) {
-//            $start_date = Carbon::parse($request->start_date)->startOfDay();
-//            // Use the end date from the request if provided, otherwise default to the current date.
-//            $end_date = $request->has('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfDay();
-//            $query->whereBetween('created_at', [$start_date, $end_date]);
-//        }
+
+
+        if ($user->hasRole('teacher')) {
+            // Filter students based on the teacher's ID
+            $query->where('user_id_assigned_to',$user->id);
+
+        }
 
         // Execute the query and get the results.
         $noteRegister = $query->get();
@@ -79,7 +80,7 @@ class NoteRegisterController extends Controller
         }
         $request->merge(['user_id' => auth()->user()->id]);
         NoteRegister::create($request->all());
-        return redirect()->route('noteRegister.index')->with('success', 'Note resister data created successfully.');
+        return redirect()->route('note-register.index')->with('success', 'Note resister data created successfully.');
     }
 
     /**
@@ -122,7 +123,7 @@ class NoteRegisterController extends Controller
         $noteRegister->status = $request->status;
         $noteRegister->save();
 
-        return redirect()->route('noteRegister.show', $noteRegister->id)->with('success', 'Your remarks has been successfully updated.');
+        return redirect()->route('note-register.show', $noteRegister->id)->with('success', 'Your remarks has been successfully updated.');
     }
 
     /**

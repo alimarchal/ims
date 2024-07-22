@@ -223,11 +223,17 @@
                                     <select name="filter[branch_id]" id="branch_id" required
                                             class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select a branch</option>
+
                                         @foreach (\App\Models\Branch::all() as $branch)
                                             <option value="{{ $branch->id }}" {{ request('filter.branch_id') == $branch->id ? 'selected' : '' }}>
                                                 {{ $branch->branch_custom_code }}
                                             </option>
                                         @endforeach
+
+
+
+
+
                                     </select>
                                 </div>
 

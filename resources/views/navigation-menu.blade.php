@@ -17,32 +17,41 @@
                     </x-nav-link>
 
 
-                    @role('Super-Admin')
+
+                    @can('students-access')
                         <x-nav-link href="{{ route('students.index') }}" :active="request()->routeIs(['students.*','admission.edit',])">
                             {{ __('Students') }}
                         </x-nav-link>
+                    @endcan
 
 
-
+                    @can('reports-access')
                         <x-nav-link href="{{ route('reports.index') }}" :active="request()->routeIs(['reports.*'])">
                             {{ __('Reports') }}
                         </x-nav-link>
+                    @endcan
 
 
-                        <x-nav-link href="{{ route('noteRegister.index') }}" :active="request()->routeIs(['noteRegister.*'])">
+                    @can('note-register-access')
+                        <x-nav-link href="{{ route('note-register.index') }}" :active="request()->routeIs(['note-register.*'])">
                             {{ __('Note Register') }}
                         </x-nav-link>
+                    @endcan
 
 
-
-                        <x-nav-link href="{{ route('auditObservation.index') }}" :active="request()->routeIs(['auditObservation.*'])">
+                    @can('audit-register-access')
+                        <x-nav-link href="{{ route('audit-observation.index') }}" :active="request()->routeIs(['audit-observation.*'])">
                             {{ __('Audit') }}
                         </x-nav-link>
+                    @endcan
 
+
+                    @can('administration-access')
                         <x-nav-link href="{{ route('settings') }}" :active="request()->routeIs(['settings','course.*','branch.*', 'users.*', 'roles.*', 'permissions.*',])">
                             {{ __('Administration') }}
                         </x-nav-link>
-                    @endrole
+                    @endcan
+
 
                 </div>
             </div>

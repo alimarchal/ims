@@ -33,6 +33,15 @@ class AccountCategorySeeder extends Seeder
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        DB::table('account_categories')->insert([
+            'name' => 'Miscellaneous',
+            'category_type' => 'Income',
+            'description' => 'Miscellaneous Income',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         DB::table('account_categories')->insert([
 //            'name' => 'Salaries and Wages',
             'name' => 'Teachers Shares',

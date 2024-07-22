@@ -93,8 +93,7 @@ class ReportsController extends Controller
     public function mcsit_ledger_account(Request $request)
     {
         // Set default branch_id and check for 'branch_id' in the request
-        $branch_id = $request->input('branch_id', 1);
-
+        $branch_id = $request->input('filter.branch_id', 1);
         // Initialize start_date and end_date with checks for empty values
         $start_date = $request->input('start_date') && !empty($request->input('start_date'))
             ? Carbon::parse($request->input('start_date'))
@@ -109,14 +108,10 @@ class ReportsController extends Controller
         // Initialize the data array
         $data = [];
 
-        // Get the current month's first and last days
-        // $start_date = Carbon::now()->startOfMonth();
-        // $end_date = Carbon::now()->endOfMonth();
-
 
         // Retrieve categories from the database
-        $incomeCategories = AccountCategory::where('category_type', 'Income')->where('id' ,'<=', 2)->get();
-        $expenseCategories = AccountCategory::where('category_type', 'Expense')->where('id' ,'>=', 2)->where('id','<=', 12)->get();
+        $incomeCategories = AccountCategory::where('category_type', 'Income')->where('id' ,'<=', 3)->get();
+        $expenseCategories = AccountCategory::where('category_type', 'Expense')->where('id' ,'>', 3)->where('id','<=', 12)->get();
 
         // Prepare a template for the income and expense categories with initial value 0
         $incomeTemplate = $incomeCategories->mapWithKeys(function ($category) {
@@ -138,28 +133,6 @@ class ReportsController extends Controller
             // Initialize the arrays to store sums of transactions for each category
             $dailyIncomeTotals = $incomeTemplate;
             $dailyExpenseTotals = $expenseTemplate;
-
-
-// Aggregate transactions into their respective categories
-//            foreach ($dailyTransactions as $transaction) {
-//                if ($transaction->transaction_type === 'credit') {
-//                    // Credits should generally increase income
-//                    if (array_key_exists($transaction->account_category_id, $dailyIncomeTotals)) {
-//                        $dailyIncomeTotals[$transaction->account_category_id] += $transaction->amount;
-//                    }
-//                } elseif ($transaction->transaction_type === 'debit') {
-//                    // Debits should generally increase expenses
-//                    if (array_key_exists($transaction->account_category_id, $dailyExpenseTotals)) {
-//                        $dailyExpenseTotals[$transaction->account_category_id] += $transaction->amount;
-//                    }
-//
-//                    // If debits need to decrease income (e.g., for returns or refunds)
-//                    if (array_key_exists($transaction->account_category_id, $dailyIncomeTotals)) {
-//                        // Subtract the amount from income if it represents a refund or return
-//                        $dailyIncomeTotals[$transaction->account_category_id] -= $transaction->amount;
-//                    }
-//                }
-//            }
 
 
             // Aggregate transactions into their respective categories
@@ -234,9 +207,6 @@ class ReportsController extends Controller
                 WHEN s.created_at BETWEEN ? AND ? THEN s.id 
             END) AS new_admission_students,
             COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 50 AND fs.discounted_number < 80 THEN s.id 
-            END) AS free_students,
-            COUNT(DISTINCT CASE 
                 WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number <= 10 THEN s.id 
             END) AS `10%`,
             COUNT(DISTINCT CASE 
@@ -246,7 +216,10 @@ class ReportsController extends Controller
                 WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 20 AND fs.discounted_number <= 50 THEN s.id 
             END) AS `50%`,
             COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 90 THEN s.id 
+                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 50 AND fs.discounted_number <= 100 THEN s.id 
+            END) AS `100%`,
+            COUNT(DISTINCT CASE 
+                WHEN fs.discount_type = 'FLAT' AND fs.discounted_number > 90 THEN s.id 
             END) AS special_students,
             COUNT(DISTINCT CASE 
                 WHEN fs.course_selection = 'Crash Program' THEN s.id 
@@ -258,7 +231,9 @@ class ReportsController extends Controller
                 WHEN fs.course_selection = 'Regular' THEN s.id 
             END) AS regular,
             COUNT(DISTINCT CASE WHEN s.gender = 'Male' THEN s.id END) AS boys,
-            COUNT(DISTINCT CASE WHEN s.gender = 'Female' THEN s.id END) AS girls
+            COUNT(DISTINCT CASE WHEN s.gender = 'Female' THEN s.id END) AS girls,
+            COUNT(DISTINCT CASE WHEN s.gender = 'Male' THEN s.id END) +
+            COUNT(DISTINCT CASE WHEN s.gender = 'Female' THEN s.id END) AS total
         FROM 
             users u
         LEFT JOIN 
@@ -289,32 +264,34 @@ class ReportsController extends Controller
     SELECT 
         teacher_name,
         new_admission_students,
-        free_students,
         `10%`,
         `20%`,
         `50%`,
+        `100%`,
         special_students,
         crash_program,
         fast_track,
         regular,
         boys,
-        girls
+        girls,
+        total
     FROM 
         StudentCounts
     UNION ALL
     SELECT 
         'Total' AS teacher_name,
         SUM(new_admission_students) AS new_admission_students,
-        SUM(free_students) AS free_students,
         SUM(`10%`) AS `10%`,
         SUM(`20%`) AS `20%`,
         SUM(`50%`) AS `50%`,
+        SUM(`100%`) AS `100%`,
         SUM(special_students) AS special_students,
         SUM(crash_program) AS crash_program,
         SUM(fast_track) AS fast_track,
         SUM(regular) AS regular,
         SUM(boys) AS boys,
-        SUM(girls) AS girls
+        SUM(girls) AS girls,
+        SUM(boys)+SUM(girls) AS grand_total
     FROM 
         StudentCounts
     ORDER BY 
@@ -331,9 +308,9 @@ class ReportsController extends Controller
         ]);
 
         $defaultKeys = [
-            'teacher_name', 'new_admission_students', 'free_students',
-            '10%', '20%', '50%', 'special_students',
-            'crash_program', 'fast_track', 'regular', 'boys', 'girls'
+            'teacher_name', 'new_admission_students',
+            '10%', '20%', '50%', '100%', 'special_students',
+            'crash_program', 'fast_track', 'regular', 'boys', 'girls','total'
         ];
 
         $results = collect($results)->map(function ($item) use ($defaultKeys) {

@@ -15,7 +15,7 @@
                 Search
             </button>
 
-            <a href="{{ route('bankDeposit.create') }}" class="flex items-center px-4 py-2 text-gray-600 bg-white border rounded-lg focus:outline-none hover:bg-gray-100 transition-colors duration-200 transform dark:text-gray-200 dark:border-gray-200  dark:hover:bg-gray-700 ml-2">
+            <a href="{{ route('bank-deposit.create') }}" class="flex items-center px-4 py-2 text-gray-600 bg-white border rounded-lg focus:outline-none hover:bg-gray-100 transition-colors duration-200 transform dark:text-gray-200 dark:border-gray-200  dark:hover:bg-gray-700 ml-2">
                 <svg data-slot="icon" fill="none" class="h-6 w-6" stroke-width="1.5" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
                 </svg>
@@ -43,8 +43,10 @@
 
     @endpush
 
-    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 bg-white p-4 mt-6 shadow-lg rounded-lg" style="display: none" id="filters">
-        <form method="GET" action="{{ route('bankDeposit.index') }}">
+    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 mt-4">
+        <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg" id="filters" style="display: none">
+            <div class="p-6">
+        <form method="GET" action="{{ route('bank-deposit.index') }}">
             <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- Admission No -->
                 <div>
@@ -99,6 +101,8 @@
             </div>
         </form>
     </div>
+        </div>
+    </div>
 
 
 
@@ -116,6 +120,9 @@
                                 <th class="py-2 px-2 text-center">ID</th>
                                 <th class="py-2 px-2 text-center">Deposit By</th>
                                 <th class="py-2 px-2 text-center">Branch ID</th>
+                                <th class="py-2 px-2 text-center">bank name</th>
+                                <th class="py-2 px-2 text-center">account number</th>
+                                <th class="py-2 px-2 text-center">deposit type</th>
                                 <th class="py-2 px-2 text-center">Deposit Date</th>
                                 <th class="py-2 px-2 text-center">Instrument No</th>
                                 <th class="py-2 px-2 text-center">Amount</th>
@@ -132,14 +139,22 @@
                                     </td>
                                     <td class="py-1 px-2 text-center">
                                         {{ \App\Models\User::find($bd->user_id)->name }}
-{{--                                        <a href="#" class="hover:underline text-blue-600">--}}
-{{--                                           --}}
-{{--                                        </a>--}}
                                     </td>
 
                                     <td class="py-1 px-2 text-center">
                                         {{ \App\Models\Branch::find($bd->branch_id)->branch_custom_code }}
                                     </td>
+
+                                    <td class="py-1 px-2 text-center">
+                                        {{ $bd->bank_name }}
+                                    </td>
+                                    <td class="py-1 px-2 text-center">
+                                        {{ $bd->account_number }}
+                                    </td>
+                                    <td class="py-1 px-2 text-center">
+                                        {{ $bd->deposit_type }}
+                                    </td>
+
                                     <td class="py-1 px-2 text-center">
                                         {{ \Carbon\Carbon::parse($bd->deposit_date)->format('d-M-Y') }}
                                     </td>
@@ -147,6 +162,8 @@
                                     <td class="py-1 px-2 text-center">
                                         {{ $bd->instrument_number }}
                                     </td>
+
+
 
                                     <td class="py-1 px-2 text-right">
                                         {{ $bd->amount }}

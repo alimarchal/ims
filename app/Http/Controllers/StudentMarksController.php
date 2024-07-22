@@ -7,10 +7,22 @@ use App\Http\Requests\UpdateStudentMarksRequest;
 use App\Models\Student;
 use App\Models\StudentMarks;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 
-class StudentMarksController extends Controller
+class StudentMarksController extends Controller implements HasMiddleware
 {
+
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:student-assessment-access', only: ['courseMarks']),
+            new Middleware('role_or_permission:student-assessment-create', only: ['store']),
+
+        ];
+    }
     /**
      * Display a listing of the resource.
      */

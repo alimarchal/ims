@@ -12,11 +12,21 @@ use App\Models\StudentBalance;
 use App\Models\Transaction;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 
-class FeeScheduleController extends Controller
+class FeeScheduleController extends Controller implements HasMiddleware
 {
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('role_or_permission:student-invoicing-access', only: ['feeSchedule']),
+        ];
+    }
+
     public function feeSchedule(Student $student)
     {
 

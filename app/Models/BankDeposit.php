@@ -17,6 +17,9 @@ class BankDeposit extends Model
         'amount',
         'instrument_number',
         'path_attachment',
+        'bank_name',
+        'account_number',
+        'deposit_type',
     ];
 
 
@@ -47,4 +50,7 @@ class BankDeposit extends Model
 
         return $query->whereBetween('deposit_date', [$date_from, $date_to]);
     }
+
+
+
 }

@@ -45,8 +45,9 @@
     </x-slot>
 
 
-
-    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 bg-white p-4 mt-6 shadow-lg rounded-lg" style="display: none" id="filters">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 mt-4">
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg" id="filters" style="display: none">
+                <div class="p-6">
         <form method="GET" action="{{ route('transactions.index') }}">
             <div class="mt-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- Admission No -->
@@ -150,11 +151,13 @@
                 </x-button>
             </div>
         </form>
-    </div>
+                </div>
+            </div>
+        </div>
 
 
     <div class="py-6">
-        <div class="max-w-8xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl print:shadow-none sm:rounded-lg">
                 <x-validation-errors class="mb-4 mt-4"/>
                 <x-status-message class="mb-4"/>
@@ -166,6 +169,7 @@
                             <tr class="bg-gray-200 text-white print:text-black print:bg-none mc-bg-blue uppercase text-sm">
                                 <th class="py-2 px-2 text-center"><abbr title="UserID - Branch ID - Student ID - Invoice ID">UBT</abbr></th>
                                 <th class="py-2 px-2 text-center">Transaction Date</th>
+                                <th class="py-2 px-2 text-center">Executed</th>
                                 <th class="py-2 px-2 text-center">description</th>
                                 <th class="py-2 px-2 text-center">INST NO</th>
                                 <th class="py-2 px-2 text-center">Category</th>
@@ -191,6 +195,10 @@
 
                                     <td class="py-1 px-2 text-center">
                                         {{ \Carbon\Carbon::parse($trs->transaction_date)->format('d-M-y') }}
+                                    </td>
+
+                                    <td class="py-1 px-2 text-center">
+                                        {{ \App\Models\User::find($trs->user_id)?->name }}
                                     </td>
 
                                     <td class="py-1 px-2 text-center">
@@ -244,6 +252,11 @@
 
                             <tfoot class="text-black text-md leading-normal ">
                             <tr class="border-b border-gray-200 hover:bg-gray-100">
+
+                                <td class="py-1 px-2 text-right font-extrabold">
+
+                                </td>
+
                                 <td class="py-1 px-2 text-right font-extrabold" colspan="5">
                                     Total:
                                 </td>
@@ -260,6 +273,11 @@
 
                                 <td class="py-1 px-2 text-right font-extrabold">
                                     {{ number_format($last_balance,2) }}
+                                </td>
+
+
+                                <td class="py-1 px-2 text-right font-extrabold">
+
                                 </td>
 
 

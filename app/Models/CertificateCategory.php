@@ -15,8 +15,14 @@ class CertificateCategory extends Model
     protected $fillable = ['name', 'status'];
 
 
-    public function certificate_category_courses(): HasMany
+    public function certificate_category_courses($branch_id = null): HasMany
     {
+
+//        if (empty($branch_id)) {
+//            $branch_id = 1;
+//        }
+//        return $this->hasMany(CertificateCategoryCourse::class)->where('branch_id', $branch_id);
         return $this->hasMany(CertificateCategoryCourse::class);
     }
+
 }

@@ -102,23 +102,24 @@
                         <thead class="font-bold">
                         <tr class="border-black">
                             <th class="border-black border px-4 py-2 text-center" rowspan="2">Teacher Name</th>
-                            <th class="border-black border px-4 py-2 text-center" colspan="2">Students</th>
-                            <th class="border-black border px-4 py-2 text-center bg-gray-200" colspan="4">Discounted Students</th>
+                            <th class="border-black border px-4 py-2 text-center">Students</th>
+                            <th class="border-black border px-4 py-2 text-center bg-gray-200" colspan="5">Discounted Students</th>
                             <th class="border-black border px-4 py-2 text-center" colspan="3">Category</th>
-                            <th class="border-black border px-4 py-2 text-center" colspan="2">Total</th>
+                            <th class="border-black border px-4 py-2 text-center" colspan="3">Total</th>
                         </tr>
                         <tr class="border-black">
                             <th class="border-black border px-4 py-2 text-center">New</th>
-                            <th class="border-black border px-4 py-2 text-center">Free</th>
                             <td class="border-black border px-4 py-2 text-center">10%</td>
                             <td class="border-black border px-4 py-2 text-center">20%</td>
                             <td class="border-black border px-4 py-2 text-center">50%</td>
+                            <td class="border-black border px-4 py-2 text-center">100%</td>
                             <td class="border-black border px-4 py-2 text-center">Special</td>
                             <th class="border-black border px-4 py-2 text-center">C.P</th>
                             <th class="border-black border px-4 py-2 text-center">FT</th>
                             <th class="border-black border px-4 py-2 text-center">R</th>
                             <td class="border-black border px-4 py-2 text-center">Boys</td>
                             <td class="border-black border px-4 py-2 text-center">Girls</td>
+                            <td class="border-black border px-4 py-2 text-center">Total</td>
                         </tr>
                         </thead>
                         <tbody class="text-black font-light">
@@ -126,16 +127,17 @@
                             <tr class="border-black hover:bg-gray-100 {{ $count->teacher_name === 'Total' ? 'font-bold' : '' }}">
                                 <td class="border-black border px-2 py-1 text-left">{{ $count->teacher_name }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->new_admission_students ?? 0 }}</td>
-                                <td class="border-black border px-2 py-1 text-center">{{ $count->free_students ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->{'10%'} ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->{'20%'} ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->{'50%'} ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->{'100%'} ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->special_students ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->crash_program ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->fast_track ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->regular ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->boys ?? 0 }}</td>
                                 <td class="border-black border px-2 py-1 text-center">{{ $count->girls ?? 0 }}</td>
+                                <td class="border-black border px-2 py-1 text-center">{{ $count->total ?? 0 }}</td>
                             </tr>
                         @endforeach
                         </tbody>

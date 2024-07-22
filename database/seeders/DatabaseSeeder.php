@@ -6,6 +6,7 @@ use App\Models\CertificateCategoryCourse;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -40,5 +41,9 @@ class DatabaseSeeder extends Seeder
             CertificateCategoryCourseSeeder::class,
             AccountCategorySeeder::class,
         ]);
+
+        DB::statement('UPDATE courses SET branch_id= 1');
+        DB::statement('UPDATE institute_classes SET branch_id= 1');
+        DB::statement('UPDATE users SET branch_id= 1');
     }
 }

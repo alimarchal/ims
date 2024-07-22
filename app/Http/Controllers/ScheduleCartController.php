@@ -13,10 +13,21 @@ use App\Models\Student;
 use App\Models\StudentBalance;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 
-class ScheduleCartController extends Controller
+class ScheduleCartController extends Controller implements HasMiddleware
 {
+
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('role_or_permission:student-planner-create', only: ['generateScheduleCart']),
+            new Middleware('role_or_permission:student-planner-delete', only: ['destroy']),
+        ];
+    }
+
     public function generateScheduleCart(Request $request, Student $student)
     {
         $messages = [
@@ -125,7 +136,7 @@ class ScheduleCartController extends Controller
                             'user_id' => $user->id,
                             'student_id' => $student->id,
                             'session_year_id' => $request->input('session_year_id'),
-                            'branch_id' => $user->branch_id,
+                            'branch_id' => $request->input('filter.branch_id'),
                             'institute_class_id' => $request->input('institute_class_id'),
                             'institute_class_time_id' => $request->input('institute_class_time_id'),
                             'course_id' => $course->id ?? null,
@@ -556,7 +567,7 @@ class ScheduleCartController extends Controller
                     'user_id' => $user->id,
                     'student_id' => $student->id,
                     'session_year_id' => $request->input('session_year_id'),
-                    'branch_id' => $user->branch_id,
+                    'branch_id' => $request->input('filter.branch_id'),
                     'institute_class_id' => $request->input('institute_class_id'),
                     'institute_class_time_id' => $request->input('institute_class_time_id'),
                     'course_id' => $course->id ?? null,
@@ -625,57 +636,6 @@ class ScheduleCartController extends Controller
         return [$isDiscounted, $discountType, $discountedNumber, $feeAmount, $feeAmountAfterDueDate];
     }
 
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreScheduleCartRequest $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(ScheduleCart $scheduleCart)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(ScheduleCart $scheduleCart)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateScheduleCartRequest $request, ScheduleCart $scheduleCart)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Student $student, ScheduleCart $scheduleCart)
     {
         $scheduleCart->delete();

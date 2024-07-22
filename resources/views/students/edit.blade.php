@@ -53,7 +53,6 @@
                                         <option value="">Select gender</option>
                                         <option value="Male" {{ old('gender', $student->gender) === 'Male' ? 'selected' : '' }}>Male</option>
                                         <option value="Female" {{ old('gender', $student->gender) === 'Female' ? 'selected' : '' }}>Female</option>
-                                        <option value="Other" {{ old('gender', $student->gender) === 'Other' ? 'selected' : '' }}>Other</option>
                                     </select>
                                 </div>
 
@@ -253,7 +252,9 @@
                                 <div>
                                     <label for="profile_pic" class="block text-sm font-medium text-gray-700">Student Photo/Picture</label>
                                     @if($student->profile_picture)
-                                        <img id="profilePicturePreview" src="{{ Storage::url($student->profile_picture) }}" alt="Profile Picture" class="rounded-lg shadow mb-2" style="width: 2in; height: 2in">
+                                        <a href="#" onclick="openImageViewer('{{ Storage::url($student->profile_picture) }}', 'Profile Picture'); return false;">
+                                             <img id="profilePicturePreview" src="{{ Storage::url($student->profile_picture) }}" alt="Profile Picture" class="rounded-lg shadow mb-2" style="width: 2in; height: 2in">
+                                        </a>
                                     @endif
                                     <img id="profilePicturePreview" src="" alt="Profile Picture" class="h-32 w-32 object-cover rounded-lg shadow mb-2" style="display: none;">
                                     <div class="mt-1">
@@ -268,17 +269,22 @@
                                     <input id="profile_pic" name="profile_pic" type="file" class="mt-1 w-full" style="display: none;"/>
                                 </div>
                                 <div>
-                                    <x-label for="cnic_front" value="CNIC Front" :required="true"/>
+                                    <x-label for="cnic_front" value="CNIC Front / Student Mark-sheet" :required="true"/>
                                     @if($student->cnic_front_picture)
-                                        <img id="cnicFrontPreview" src="{{ Storage::url($student->cnic_front_picture) }}" alt="CNIC Front" class="rounded-lg" style="width: 3.5in; height: 2in">
+                                        <a href="#" onclick="openImageViewer('{{ Storage::url($student->cnic_front_picture) }}', 'CNIC Front'); return false;">
+                                            <img id="cnicFrontPreview" src="{{ Storage::url($student->cnic_front_picture) }}" alt="CNIC Front" class="rounded-lg" style="width: 3.5in; height: 2in">
+                                        </a>
+
                                     @endif
                                     <x-input id="cnic_front" name="cnic_front" class="block mt-1 w-full" type="file" />
                                 </div>
 
                                 <div>
-                                    <x-label for="cnic_back" value="CNIC Back" :required="true"/>
+                                    <x-label for="cnic_back" value="CNIC Back" :required="false"/>
                                     @if($student->cnic_back_picture)
-                                        <img id="cnicBackPreview" src="{{ Storage::url($student->cnic_back_picture) }}" alt="CNIC Back" class="rounded-lg" style="width: 3.5in; height: 2in">
+                                        <a href="#" onclick="openImageViewer('{{ Storage::url($student->cnic_back_picture) }}', 'CNIC Back'); return false;">
+                                            <img id="cnicBackPreview" src="{{ Storage::url($student->cnic_back_picture) }}" alt="CNIC Back" class="rounded-lg" style="width: 3.5in; height: 2in">
+                                        </a>
                                     @endif
                                     <x-input id="cnic_back" name="cnic_back" class="block mt-1 w-full" type="file" />
                                 </div>
@@ -288,7 +294,10 @@
 
                             {{-- For the submit button --}}
                             <div class="flex items-center justify-end mt-4">
-                                <x-button class="ml-4"> {{ __('Update Student') }} </x-button>
+                                @can('student-profile-update')
+                                    <x-button class="ml-4"> {{ __('Update Student') }} </x-button>
+                                @endcan
+
                             </div>
                         </form>
 
@@ -298,7 +307,20 @@
         </div>
     </div>
     @push('modals')
-
+            <script>
+                function openImageViewer(imageUrl, title) {
+                    var width = 800;
+                    var height = 600;
+                    var left = (screen.width - width) / 2;
+                    var top = (screen.height - height) / 2;
+                    var options = 'width=' + width + ',height=' + height + ',top=' + top + ',left=' + left;
+                    var newWindow = window.open('', title, options);
+                    newWindow.document.write('<html><head><title>' + title + '</title></head><body style="margin:0;display:flex;justify-content:center;align-items:center;background-color:#f0f0f0;">');
+                    newWindow.document.write('<img src="' + imageUrl + '" style="max-width:100%;max-height:100%;object-fit:contain;">');
+                    newWindow.document.write('</body></html>');
+                    newWindow.document.close();
+                }
+            </script>
             <script>
                 let openCameraButton = document.getElementById('openCameraButton');
                 let captureButton = document.getElementById('captureButton');
