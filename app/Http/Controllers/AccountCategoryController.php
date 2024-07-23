@@ -5,12 +5,22 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreAccountCategoryRequest;
 use App\Http\Requests\UpdateAccountCategoryRequest;
 use App\Models\AccountCategory;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class AccountCategoryController extends Controller
+class AccountCategoryController extends Controller implements HasMiddleware
 {
-    /**
-     * Display a listing of the resource.
-     */
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:account-categories-access|account-categories-view', only: ['index']),
+            new Middleware('role_or_permission:account-categories-create', only: ['create']),
+            new Middleware('role_or_permission:account-categories-edit', only: ['edit']),
+            new Middleware('role_or_permission:account-categories-edit', only: ['update']),
+
+        ];
+    }
     public function index()
     {
         $categories = AccountCategory::all();

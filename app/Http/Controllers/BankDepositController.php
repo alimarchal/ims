@@ -5,14 +5,20 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBankDepositRequest;
 use App\Http\Requests\UpdateBankDepositRequest;
 use App\Models\BankDeposit;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
-class BankDepositController extends Controller
+class BankDepositController extends Controller implements HasMiddleware
 {
-    /**
-     * Display a listing of the resource.
-     */
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('role_or_permission:bank-deposit-access', only: ['index']),
+            new Middleware('role_or_permission:bank-deposit-add', only: ['create']),
+        ];
+    }
     public function index()
     {
 
@@ -42,23 +48,8 @@ class BankDepositController extends Controller
 
     public function getBankAccountList(){
         return [
-            ['bank_name' => 'Allied Bank Limited (ABL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Askari Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Bank Alfalah', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Bank Al-Habib', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'BankIslami Pakistan', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Faysal Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Habib Bank Limited (HBL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'JS Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'MCB Bank Limited', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Meezan Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'National Bank of Pakistan (NBP)', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Silk Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Soneri Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Standard Chartered Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Summit Bank', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'United Bank Limited (UBL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
-            ['bank_name' => 'Zarai Taraqiati Bank Limited (ZTBL)', 'account_number' => 'XXXX-XXXXXXXXXX'],
+            ['bank_name' => 'Meezan Bank (Salahuddin) - Madina Market Branch Muzaffarabad AJK', 'account_number' => '34020100298708'],
+            ['bank_name' => 'United Bank Limited (UBL) - MOON CREATIONS', 'account_number' => '1105202176468'],
             // Add more banks as needed
         ];
     }

@@ -5,9 +5,21 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBranchRequest;
 use App\Http\Requests\UpdateBranchRequest;
 use App\Models\Branch;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class BranchController extends Controller
+class BranchController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:branches-access|branches-view', only: ['index']),
+            new Middleware('role_or_permission:branches-create', only: ['create']),
+            new Middleware('role_or_permission:branches-edit', only: ['edit']),
+
+        ];
+    }
     /**
      * Display a listing of the resource.
      */

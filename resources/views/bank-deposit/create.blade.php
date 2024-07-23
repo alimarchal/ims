@@ -48,7 +48,7 @@
                                 <select name="bank_name" id="bank_name" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                     <option value="">Select a branch</option>
                                     @foreach($bankAccounts as $account)
-                                        <option value="{{ $account['bank_name'] }}">{{ $account['bank_name'] }} ({{ $account['account_number'] }})</option>
+                                        <option value="{{ $account['bank_name'] }}">{{ $account['bank_name'] }}</option>
                                     @endforeach
                                 </select>
                             </div>

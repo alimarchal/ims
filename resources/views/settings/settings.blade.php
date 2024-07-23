@@ -16,95 +16,35 @@
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="grid grid-cols-12 mb-4 gap-6">
-                <x-card
-                        link="{{ route('users.index') }}"
-                        number="{{ \App\Models\User::count() }}"
-                        title="Users"
-                        imageSrc="{{ url('icons-images/users.png') }}"
-                        imageAlt="Users"
-                />
-
-                @if(Auth::user()->hasRole('Super-Admin'))
-
-
-                <x-card
-                        link="{{ route('permissions.index') }}"
-                        number="{{ \Spatie\Permission\Models\Permission::count() }}"
-                        title="Permissions"
-                        imageSrc="{{ url('icons-images/permissions.png') }}"
-                        imageAlt="Permissions"
-                />
-
-                <x-card
-                        link="{{ route('roles.index') }}"
-                        number="{{ \Spatie\Permission\Models\Role::count() }}"
-                        title="Roles"
-                        imageSrc="{{ url('icons-images/roles.png') }}"
-                        imageAlt="Roles"
-                />
-                @endif
-
-
-                <x-card
-                        link="{{ route('branch.index') }}"
-                        number="{{ \App\Models\Branch::count() }}"
-                        title="Branches"
-                        imageSrc="{{ url('icons-images/branches.png') }}"
-                        imageAlt="Branches"
-                />
-
-                <x-card
-                        link="{{ route('course.index') }}"
-                        number="{{ \App\Models\Course::count() }}"
-                        title="Courses"
-                        imageSrc="{{ url('icons-images/course.png') }}"
-                        imageAlt="Courses"
-                />
-
-                <x-card
-                        link="{{ route('certificateCategory.index') }}"
-                        number="Certificate"
-                        title="Category"
-                        imageSrc="{{ url('icons-images/certificate.png') }}"
-                        imageAlt="Certificates Category"
-                />
-
-
-                <x-card
-                        link="{{ route('instituteClass.index') }}"
-                        number="Class"
-                        title="Rooms"
-                        imageSrc="{{ url('icons-images/classrooms.png') }}"
-                        imageAlt="Class Rooms"
-                />
-
-                <x-card
-                    link="{{ route('account-category.index') }}"
-                    number="Account"
-                    title="Categories"
-                    imageSrc="{{ url('icons-images/accounting.png') }}"
-                    imageAlt="Account Category"
-                />
-
-
-                <x-card
-                    link="{{ route('transactions.index') }}"
-                    number="MC"
-                    title="Transactions"
-                    imageSrc="{{ url('icons-images/transaction.png') }}"
-                    imageAlt="Transactions"
-                />
-
-
-                <x-card
-                    link="{{ route('bank-deposit.index') }}"
-                    number="Bank"
-                    title="Deposits"
-                    imageSrc="{{ url('icons-images/bank-deposit.png') }}"
-                    imageAlt="Account"
-                />
+                    @can('users-access')
+                        <x-card link="{{ route('users.index') }}" number="{{ \App\Models\User::count() }}" title="Users" imageSrc="{{ url('icons-images/users.png') }}" imageAlt="Users" />
+                    @endcan
+                    @can('users-access')
+                    <x-card link="{{ route('permissions.index') }}" number="{{ \Spatie\Permission\Models\Permission::count() }}" title="Permissions" imageSrc="{{ url('icons-images/permissions.png') }}" imageAlt="Permissions" /> @endcan @can('branches-access')
+                    <x-card link="{{ route('roles.index') }}" number="{{ \Spatie\Permission\Models\Role::count() }}" title="Roles" imageSrc="{{ url('icons-images/roles.png') }}" imageAlt="Roles" />
+                    @endcan
+                    @can('courses-access')
+                    <x-card link="{{ route('branch.index') }}" number="{{ \App\Models\Branch::count() }}" title="Branches" imageSrc="{{ url('icons-images/branches.png') }}" imageAlt="Branches" />
+                    @endcan
+                    @can('courses-access')
+                    <x-card link="{{ route('course.index') }}" number="{{ \App\Models\Course::count() }}" title="Courses" imageSrc="{{ url('icons-images/course.png') }}" imageAlt="Courses" />
+                    @endcan
+                    @can('certificate-category-access')
+                    <x-card link="{{ route('certificateCategory.index') }}" number="Certificate" title="Category" imageSrc="{{ url('icons-images/certificate.png') }}" imageAlt="Certificates Category" />
+                    @endcan
+                    @can('class-rooms-access')
+                    <x-card link="{{ route('instituteClass.index') }}" number="Class" title="Rooms" imageSrc="{{ url('icons-images/classrooms.png') }}" imageAlt="Class Rooms" />
+                    @endcan
+                    @can('account-categories-access')
+                    <x-card link="{{ route('account-category.index') }}" number="Account" title="Categories" imageSrc="{{ url('icons-images/accounting.png') }}" imageAlt="Account Category" />
+                    @endcan
+                    @can('transaction-access')
+                    <x-card link="{{ route('transactions.index') }}" number="MC" title="Transactions" imageSrc="{{ url('icons-images/transaction.png') }}" imageAlt="Transactions" />
+                    @endcan
+                    @can('bank-deposit-access')
+                    <x-card link="{{ route('bank-deposit.index') }}" number="Bank" title="Deposits" imageSrc="{{ url('icons-images/bank-deposit.png') }}" imageAlt="Account" />
+                    @endcan
             </div>
-
         </div>
     </div>
 </x-app-layout>

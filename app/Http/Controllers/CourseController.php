@@ -5,12 +5,22 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreCourseRequest;
 use App\Http\Requests\UpdateCourseRequest;
 use App\Models\Course;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class CourseController extends Controller
+class CourseController extends Controller implements HasMiddleware
 {
-    /**
-     * Display a listing of the resource.
-     */
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:courses-access|course-view', only: ['index']),
+            new Middleware('role_or_permission:course-create', only: ['create']),
+            new Middleware('role_or_permission:course-edit', only: ['edit']),
+            new Middleware('role_or_permission:course-edit', only: ['update']),
+
+        ];
+    }
     public function index()
     {
         $courses = Course::all();

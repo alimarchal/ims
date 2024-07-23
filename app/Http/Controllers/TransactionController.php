@@ -6,15 +6,23 @@ use App\Http\Requests\StoreTransactionRequest;
 use App\Http\Requests\UpdateTransactionRequest;
 use App\Models\AccountCategory;
 use App\Models\Transaction;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
-class TransactionController extends Controller
+class TransactionController extends Controller implements HasMiddleware
 {
-    /**
-     * Display a listing of the resource.
-     */
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:transaction-access', only: ['index']),
+            new Middleware('role_or_permission:transaction-create', only: ['create']),
+
+        ];
+    }
     public function index()
     {
 

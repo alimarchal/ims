@@ -17,19 +17,14 @@ use Spatie\QueryBuilder\QueryBuilder;
 class UserController extends Controller implements HasMiddleware
 {
 
-//    public function __construct()
-//    {
-//        $this->middleware('role:Super-Admin');
-////            ->only(['create', 'index', 'store', 'edit', 'update']);
-//    }
-
     public static function middleware(): array
     {
         return [
 
-            new Middleware('role_or_permission:meetings-access|meeting-view|meeting-edit', only: ['index']),
-            new Middleware('role_or_permission:meeting-edit', only: ['edit']),
-            new Middleware('role_or_permission:meeting-view', only: ['show']),
+            new Middleware('role_or_permission:users-access|users-view', only: ['index']),
+            new Middleware('role_or_permission:users-create', only: ['create']),
+            new Middleware('role_or_permission:users-edit', only: ['edit']),
+
         ];
     }
 

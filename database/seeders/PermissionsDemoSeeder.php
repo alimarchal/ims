@@ -29,7 +29,6 @@ class PermissionsDemoSeeder extends Seeder
         Permission::create(['name' => 'branches-access']);
         Permission::create(['name' => 'branches-create']);
         Permission::create(['name' => 'branches-edit']);
-        Permission::create(['name' => 'branches-view']);
 
         Permission::create(['name' => 'courses-access']);
         Permission::create(['name' => 'course-create']);
@@ -41,11 +40,21 @@ class PermissionsDemoSeeder extends Seeder
         Permission::create(['name' => 'certificate-category-edit']);
         Permission::create(['name' => 'certificate-category-view']);
 
-
         Permission::create(['name' => 'class-rooms-access']);
         Permission::create(['name' => 'class-rooms-create']);
         Permission::create(['name' => 'class-rooms-edit']);
         Permission::create(['name' => 'class-rooms-view']);
+
+        Permission::create(['name' => 'account-categories-access']);
+        Permission::create(['name' => 'account-categories-create']);
+        Permission::create(['name' => 'account-categories-edit']);
+
+        Permission::create(['name' => 'transaction-access']);
+        Permission::create(['name' => 'transaction-create']);
+
+        Permission::create(['name' => 'bank-deposit-access']);
+        Permission::create(['name' => 'bank-deposit-add']);
+
 
 
         Permission::create(['name' => 'students-access']);
@@ -55,8 +64,8 @@ class PermissionsDemoSeeder extends Seeder
         Permission::create(['name' => 'administration-access']);
         Permission::create(['name' => 'multiple-branch-access']);
         Permission::create(['name' => 'self-branch-access']);
-        Permission::create(['name' => 'student-new-admission']);
 
+        Permission::create(['name' => 'student-new-admission']);
         Permission::create(['name' => 'student-profile-access']);
         Permission::create(['name' => 'student-profile-update']);
         Permission::create(['name' => 'student-planner-access']);

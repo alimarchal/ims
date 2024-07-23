@@ -5,12 +5,22 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreCertificateCategoryRequest;
 use App\Http\Requests\UpdateCertificateCategoryRequest;
 use App\Models\CertificateCategory;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class CertificateCategoryController extends Controller
+class CertificateCategoryController extends Controller implements HasMiddleware
 {
-    /**
-     * Display a listing of the resource.
-     */
+    public static function middleware(): array
+    {
+        return [
+
+            new Middleware('role_or_permission:certificate-category-access|certificate-category-view', only: ['index']),
+            new Middleware('role_or_permission:certificate-category-create', only: ['create']),
+            new Middleware('role_or_permission:certificate-category-edit', only: ['edit']),
+            new Middleware('role_or_permission:certificate-category-edit', only: ['update']),
+
+        ];
+    }
     public function index()
     {
         $certificateCategory = CertificateCategory::all();
