@@ -54,6 +54,7 @@ class Student extends Model
 
     public function scopeStartsBetween(Builder $query, $date): Builder
     {
+
         if (!empty($date)) {
             $datetime1 = null;
             $datetime2 = null;
@@ -72,8 +73,8 @@ class Student extends Model
             $date_to = null;
 
             if (!empty($date)) {
-                $date_from = $datetime1->format('Y-m-d');
-                $date_to = $datetime2->format('Y-m-d');
+                $date_from = $datetime1->format('Y-m-d 00:00:00');
+                $date_to = $datetime2->format('Y-m-d 23:59:59');
             }
         }
 

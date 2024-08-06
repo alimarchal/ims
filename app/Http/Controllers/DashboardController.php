@@ -61,7 +61,11 @@ class DashboardController extends Controller
             })
             ->sum('fee_schedules.fee_amount');
 
-        $today_new_admission = Student::where('created_at', Carbon::today())->count();
+
+        // Start and end of the current day
+        $startOfDay = Carbon::today()->startOfDay();  // 2024-08-01 00:00:00
+        $endOfDay = Carbon::today()->endOfDay();      // 2024-08-01 23:59:59
+        $today_new_admission = Student::whereBetween('created_at', [$startOfDay, $endOfDay])->count();
         $today_pending_notes = NoteRegister::where('status', 'Pending')->count();
         $today_open_notes = NoteRegister::where('status', 'Open')->count();
         $today_closed_notes = NoteRegister::where('status', 'Closed')->count();

@@ -135,8 +135,8 @@
 
 
                                 <div>
-                                    <x-label for="email" value="{{ __('Email') }}"  :required="true" />
-                                    <x-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required  />
+                                    <x-label for="email" value="{{ __('Email') }}"  :required="false" />
+                                    <x-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')"   />
                                 </div>
 
 
@@ -146,7 +146,7 @@
                                 </div>
 
                                 <div>
-                                    <x-label for="blood_group_id" value="{{ __('Blood Group') }}" :required="true" />
+                                    <x-label for="blood_group_id" value="{{ __('Blood Group') }}" :required="false" />
                                     <select name="blood_group_id" id="blood_group_id" class="border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select a blood group</option>
                                         @foreach (\App\Models\BloodGroup::all() as $bg)
