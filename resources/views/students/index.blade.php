@@ -227,7 +227,7 @@
 
 
     <div class="py-6">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8  print:shadow-none">
+        <div class="max-w-8xl mx-auto sm:px-6 lg:px-8  print:shadow-none">
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg print:shadow-none">
                 <x-status-message class="ml-4 mt-4"/>
                 <x-validation-errors class="ml-4 mt-4"/>
@@ -330,9 +330,18 @@
                         </table>
                     </div>
                 @endif
+                <div class="px-2 py-2">
+                    {{ $students->links() }}
+                </div>
             </div>
+
+
         </div>
     </div>
+
+
+
+
 
     @push('modals')
         <script>

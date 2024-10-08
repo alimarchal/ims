@@ -113,8 +113,8 @@
                                     <x-label for="qualification" value="{{ __('Education Qualification') }}" :required="true" />
                                     <select name="qualification" id="qualification" required class="border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select a qualification</option>
-                                        <option value="Secondary School Certificate / Matriculation / O - level" @if(old('qualification') == "Secondary School Certificate / Matriculation / O - level") selected @endif>Secondary School Certificate / Matriculation / O - level</option>
-                                        <option value="Higher Secondary School Certificate / Intermediate/ A - level" @if(old('qualification') == "Higher Secondary School Certificate / Intermediate/ A - level") selected @endif>Higher Secondary School Certificate / Intermediate/ A - level</option>
+                                        <option value="SSC / Matriculation / O - level" @if(old('qualification') == "SSC / Matriculation / O - level") selected @endif>Secondary School Certificate / Matriculation / O - level</option>
+                                        <option value="HSSC / Intermediate/ A - level" @if(old('qualification') == "HSSC / Intermediate/ A - level") selected @endif>Higher Secondary School Certificate / Intermediate/ A - level</option>
                                         <option value="Bachelor (14 Years) Degree" @if(old('qualification') == "Bachelor (14 Years) Degree") selected @endif>Bachelor (14 Years) Degree</option>
                                         <option value="Bachelor (16 Years) Degree" @if(old('qualification') == "Bachelor (16 Years) Degree") selected @endif>Bachelor (16 Years) Degree</option>
                                         <option value="Master (16 Years) Degree" @if(old('qualification') == "Master (16 Years) Degree") selected @endif>Master (16 Years) Degree</option>

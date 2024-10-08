@@ -95,10 +95,10 @@
                         <div class="flex justify-between items-center">
                             <div>
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ $today_forecast_income }}
+                                    {{ number_format($this_month_forecast_income,2) }}
                                 </div>
                                 <div class="mt-1 text-base font-bold">
-                                    Revenue Forecast
+                                    Revenue (This Month)
                                 </div>
                             </div>
                             <img src="{{ url('icons-images/forecast.png') }}" alt="Revenue Forecast" class="h-16 w-16" />
@@ -109,12 +109,12 @@
 
             <!-- Second section: 4 cards per row -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-                <a href="{{ route('students.index',['filter[starts_between]' => \Carbon\Carbon::now()->format('m/d/Y') . ' – ' . \Carbon\Carbon::now()->format('m/d/Y')]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('students.index',['filter[starts_between]' => \Carbon\Carbon::now()->startOfMonth()->format('m/d/Y') . ' – ' . \Carbon\Carbon::now()->endOfMonth()->format('m/d/Y')]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ $today_new_admission }}
+                                    {{ $this_month_new_admission }}
                                 </div>
                                 <div class="mt-1 text-base font-bold text-gray-600">
                                     New Admissions

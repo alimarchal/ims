@@ -110,7 +110,7 @@ class StudentController extends Controller implements HasMiddleware
                 'category.id',
                 'dob', 'religion', 'cast', 'house', 'height', 'weight', 'measure_date', 'fees_discount',
             ])
-            ->defaultSort('firstname')
+            ->orderByDesc('id')
             ->with([
                 'branch',
                 'latestStatus',
@@ -136,7 +136,7 @@ class StudentController extends Controller implements HasMiddleware
             });
         }
         // For SuperAdmin or admin, no additional filtering is needed
-        $students = $query->get();
+        $students = $query->paginate(15)->withQueryString();
 
 
         return view('students.index', compact('students'));

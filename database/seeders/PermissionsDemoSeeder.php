@@ -86,8 +86,8 @@ class PermissionsDemoSeeder extends Seeder
         Permission::create(['name' => 'student-log-access']);
         Permission::create(['name' => 'student-profile-print-access']);
 
-//        Role::create(['name' => 'Super-Admin']);
-//        Role::create(['name' => 'admin']);
+        Role::create(['name' => 'Super-Admin']);
+        Role::create(['name' => 'admin']);
         Role::create(['name' => 'accountant']);
         Role::create(['name' => 'parent']);
         Role::create(['name' => 'teacher']);
@@ -96,30 +96,35 @@ class PermissionsDemoSeeder extends Seeder
         Role::create(['name' => 'printer']);
         Role::create(['name' => 'branch-admin']);
 
-
-        $role3 = Role::create(['name' => 'Super-Admin']);
-        // gets all permissions via Gate::before rule; see AuthServiceProvider
-
-        $role2 = Role::create(['name' => 'admin']);
-
-
-        $user = \App\Models\User::factory()->create([
-            'name' => 'Super-Admin User',
-            'username' => 'superadmin',
-            'email' => 'superadmin@example.com',
-            'password' => Hash::make('12345678'),
-        ]);
-        $user->assignRole($role3);
-
-
-        $user = \App\Models\User::factory()->create([
-            'name' => 'Admin User',
-            'username' => 'admin',
-            'email' => 'admin@example.com',
-            'password' => Hash::make('12345678'),
-        ]);
-        $user->assignRole($role2);
-
+//
+//
+//
+//        $role3 = Role::create(['name' => 'Super-Admin']);
+//        // gets all permissions via Gate::before rule; see AuthServiceProvider
+//
+//
+//        $role2 = Role::create(['name' => 'admin']);
+//        // $role2->givePermissionTo('publish articles');
+//        // $role2->givePermissionTo('unpublish articles');
+//
+//
+//        $user = \App\Models\User::factory()->create([
+//            'name' => 'Super-Admin User',
+//            'username' => 'superadmin',
+//            'email' => 'superadmin@example.com',
+//            'password' => Hash::make('12345678'),
+//        ]);
+//        $user->assignRole($role3);
+//
+//
+//        $user = \App\Models\User::factory()->create([
+//            'name' => 'Admin User',
+//            'username' => 'admin',
+//            'email' => 'admin@example.com',
+//            'password' => Hash::make('12345678'),
+//        ]);
+//        $user->assignRole($role2);
+//
 //
 //
 //

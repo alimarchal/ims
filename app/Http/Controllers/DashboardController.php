@@ -19,20 +19,6 @@ class DashboardController extends Controller
 {
     public function dashboard()
     {
-
-//        Permission::create(['name' => 'reports-access']);
-//        Permission::create(['name' => 'note-register-access']);
-//        Permission::create(['name' => 'audit-register-access']);
-//        Permission::create(['name' => 'administration-access']);
-//        app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
-/*
-        $teacher = User::find($teacherId); // Make sure $teacherId is set
-        $students = $teacher->students; // Gets all students for the teacher
-        $student = Student::find(13001); // Make sure $studentId is set
-        $teachers = $student->teachers; // Gets all teachers for the student
-
-*/
-
         $subQuery = DB::table('student_status_histories')
             ->select('student_id', DB::raw('MAX(id) AS max_id'))
             ->groupBy('student_id');
@@ -51,21 +37,26 @@ class DashboardController extends Controller
             $status_count[$result->id] = $result->student_count;
         }
 
+        $startOfMonth = Carbon::now()->startOfMonth();
+        $endOfMonth = Carbon::now()->endOfMonth();
+
 
         $today_income = Income::where('created_at', Carbon::today())->sum('amount');
-        $today_forecast_income = FeeSchedule::with('student')
-            ->where('status', 'Un-Paid')
-            ->where('fee_schedules.issue_date', Carbon::today())
-            ->whereHas('student.latestStatus', function ($query) {
-                $query->where('status_id', 2)->latest();
-            })
+        $this_month_forecast_income = FeeSchedule::with('student')
+            ->where('status', 'Paid')
+            ->whereBetween('fee_schedules.issue_date', [$startOfMonth, $endOfMonth])
+//            ->whereHas('student.latestStatus', function ($query) {
+//                $query->where('status_id', 2)->latest();
+//            })
             ->sum('fee_schedules.fee_amount');
+
+
 
 
         // Start and end of the current day
         $startOfDay = Carbon::today()->startOfDay();  // 2024-08-01 00:00:00
         $endOfDay = Carbon::today()->endOfDay();      // 2024-08-01 23:59:59
-        $today_new_admission = Student::whereBetween('created_at', [$startOfDay, $endOfDay])->count();
+        $this_month_new_admission = Student::whereBetween('created_at', [$startOfMonth, $endOfMonth])->count();
         $today_pending_notes = NoteRegister::where('status', 'Pending')->count();
         $today_open_notes = NoteRegister::where('status', 'Open')->count();
         $today_closed_notes = NoteRegister::where('status', 'Closed')->count();
@@ -199,8 +190,8 @@ class DashboardController extends Controller
         return view('dashboard', compact(
             'status_count',
             'today_income',
-            'today_forecast_income',
-            'today_new_admission',
+            'this_month_forecast_income',
+            'this_month_new_admission',
             'today_pending_notes',
             'today_open_notes',
             'today_closed_notes',

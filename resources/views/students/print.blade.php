@@ -187,7 +187,7 @@
                                 <td style="font-weight: bold;" class=" px-2">Email ID:</td>
                                 <td>{{ $student->email }}</td>
                                 <td style="font-weight: bold;">Blood Group</td>
-                                <td>{{ $student->blood_group->name }}</td>
+                                <td>{{ $student->blood_group?->name }}</td>
                             </tr>
                         </table>
 

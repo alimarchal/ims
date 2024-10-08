@@ -15,7 +15,7 @@
 
 
                     {{-- Assuming you're passing a $branch model instance to the view --}}
-                    <form method="POST" action="{{ route('course.update', $branch->id) }}">
+                    <form method="POST" action="{{ route('branch.update', $branch->id) }}">
                         @csrf
                         @method('PUT') {{-- Method spoofing for PUT request --}}
 
