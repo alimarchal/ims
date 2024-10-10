@@ -48,9 +48,12 @@
                             <div>
                                 <div class="text-3xl font-bold leading-8">
                                     {{ $status_count[2] }}
+                                    <span style="font-size: 14px">
+                                       As of ({{ date('d M, y') }})
+                                    </span>
                                 </div>
                                 <div class="mt-1 text-base font-bold">
-                                    Total Active Students
+                                    Active Students
                                 </div>
                             </div>
                             <img src="{{ url('icons-images/students-dashboard.png') }}" alt="Students Dashboard" class="h-16 w-16" />
@@ -79,10 +82,13 @@
                         <div class="flex justify-between items-center">
                             <div>
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ $today_income }}
+                                    {{ number_format($this_month_forecast_income,2) }}
                                 </div>
                                 <div class="mt-1 text-base font-bold">
-                                    Today's Income
+                                    <span style="font-size: 14px">
+                                        Forecasted ({{ date('M, Y') }})
+                                    </span>
+
                                 </div>
                             </div>
                             <img src="{{ url('icons-images/income.png') }}" alt="Today's Income" class="h-16 w-16" />
@@ -95,10 +101,10 @@
                         <div class="flex justify-between items-center">
                             <div>
                                 <div class="text-3xl font-bold leading-8">
-                                    {{ number_format($this_month_forecast_income,2) }}
+                                    {{ number_format($this_month_income,2) }}
                                 </div>
                                 <div class="mt-1 text-base font-bold">
-                                    Revenue (This Month)
+                                    Income ({{ date('M, Y') }})
                                 </div>
                             </div>
                             <img src="{{ url('icons-images/forecast.png') }}" alt="Revenue Forecast" class="h-16 w-16" />
@@ -115,9 +121,14 @@
                             <div>
                                 <div class="text-3xl font-bold leading-8">
                                     {{ $this_month_new_admission }}
+                                    <span style="font-size: 14px">
+                                        ({{ date('M, Y') }})
+                                    </span>
                                 </div>
-                                <div class="mt-1 text-base font-bold text-gray-600">
+                                <div class="mt-1 text-base font-bold text-black">
                                     New Admissions
+
+
                                 </div>
                             </div>
                             <img src="{{ url('icons-images/admissions.png') }}" alt="New Admissions" class="h-16 w-16" />

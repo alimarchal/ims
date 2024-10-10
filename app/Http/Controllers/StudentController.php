@@ -312,9 +312,9 @@ class StudentController extends Controller implements HasMiddleware
         ]);
     }
 
-    private function createStudentStatusHistory($student, $user, $sessionYearId)
+    private function createStudentStatusHistory($student, $user, $sessionYearId, $currentStatusId)
     {
-        $status = Status::findOrFail(2);
+        $status = Status::findOrFail($currentStatusId);
         StudentStatusHistory::create([
             'user_id' => $user->id,
             'student_id' => $student->id,
@@ -473,6 +473,7 @@ class StudentController extends Controller implements HasMiddleware
         try {
             $user = Auth::user();
             $currentSessionYearId = $request->session_year_id;
+            $currentStatusId = $request->status_id;
             // Update student's information except for file fields initially
             $student->update($request->except(['profile_pic', 'cnic_front', 'cnic_back']));
 
@@ -483,7 +484,7 @@ class StudentController extends Controller implements HasMiddleware
             // Then, add new ones
             $this->createAppliedForCertificates($student, $request->applied_for, $user);
             $this->createStudentSessionHistory($student, $user, $currentSessionYearId);
-            $this->createStudentStatusHistory($student, $user, $currentSessionYearId);
+            $this->createStudentStatusHistory($student, $user, $currentSessionYearId, $currentStatusId);
             DB::commit();
             session()->flash('success', 'Student record updated successfully.');
             return to_route('admission.edit', $student->id);

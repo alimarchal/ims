@@ -41,8 +41,8 @@ class DashboardController extends Controller
         $endOfMonth = Carbon::now()->endOfMonth();
 
 
-        $today_income = Income::where('created_at', Carbon::today())->sum('amount');
-        $this_month_forecast_income = FeeSchedule::with('student')
+        $this_month_forecast_income = FeeSchedule::whereBetween('fee_schedules.issue_date', [$startOfMonth, $endOfMonth])->sum('fee_amount');
+        $this_month_income = FeeSchedule::with('student')
             ->where('status', 'Paid')
             ->whereBetween('fee_schedules.issue_date', [$startOfMonth, $endOfMonth])
 //            ->whereHas('student.latestStatus', function ($query) {
@@ -188,9 +188,11 @@ class DashboardController extends Controller
 //        dd($trendsData);
 
         return view('dashboard', compact(
+            'startOfMonth',
+            'endOfMonth',
             'status_count',
-            'today_income',
             'this_month_forecast_income',
+            'this_month_income',
             'this_month_new_admission',
             'today_pending_notes',
             'today_open_notes',

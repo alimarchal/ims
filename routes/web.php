@@ -10,6 +10,8 @@ use App\Http\Controllers\IssuedCertificateController;
 use App\Http\Controllers\NoteRegisterController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\TransactionController;
+use App\Models\FeeSchedule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CertificateCategoryController;
