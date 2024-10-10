@@ -172,4 +172,6 @@ class Student extends Model
         return $this->hasMany(TeacherStudent::class);
     }
 
+
+
 }

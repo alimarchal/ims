@@ -336,7 +336,7 @@ class ReportsController extends Controller
             ? $requestedTeacherIds
             : User::where('status', 'active')->pluck('id')->toArray();
 
-        $statusTypes = $request->has('statusTypes') ? (array) $request->input('statusTypes') : ['Active','Enrolled'];
+        $statusTypes = $request->has('statusTypes') ? (array) $request->input('statusTypes') : [2];
 
         $start_date = $request->input('start_date') && !empty($request->input('start_date'))
             ? Carbon::parse($request->input('start_date'))
@@ -348,98 +348,260 @@ class ReportsController extends Controller
 
         $statusList = "'" . implode("', '", $statusTypes) . "'";
 
-        $query = "
-    WITH TeacherCounts AS (
-        SELECT 
-            u.id AS teacher_id,
-            u.name AS teacher_name,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '10:00:00' AND TIME(fs.course_end_time) > '09:00:00' THEN fs.student_id END) AS `09:00-10:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '11:00:00' AND TIME(fs.course_end_time) > '10:00:00' THEN fs.student_id END) AS `10:00-11:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '12:00:00' AND TIME(fs.course_end_time) > '11:00:00' THEN fs.student_id END) AS `11:00-12:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '13:00:00' AND TIME(fs.course_end_time) > '12:00:00' THEN fs.student_id END) AS `12:00-13:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '14:00:00' AND TIME(fs.course_end_time) > '13:00:00' THEN fs.student_id END) AS `13:00-14:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '15:00:00' AND TIME(fs.course_end_time) > '14:00:00' THEN fs.student_id END) AS `14:00-15:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '16:00:00' AND TIME(fs.course_end_time) > '15:00:00' THEN fs.student_id END) AS `15:00-16:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '17:00:00' AND TIME(fs.course_end_time) > '16:00:00' THEN fs.student_id END) AS `16:00-17:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '18:00:00' AND TIME(fs.course_end_time) > '17:00:00' THEN fs.student_id END) AS `17:00-18:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '19:00:00' AND TIME(fs.course_end_time) > '18:00:00' THEN fs.student_id END) AS `18:00-19:00`,
-            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '20:00:00' AND TIME(fs.course_end_time) > '19:00:00' THEN fs.student_id END) AS `19:00-20:00`
-        FROM 
-            users u
-        LEFT JOIN 
-            fee_schedules fs ON u.id = fs.teacher_id
-        LEFT JOIN 
-            students s ON fs.student_id = s.id
-        LEFT JOIN (
-            SELECT student_id, MAX(created_at) AS latest_status_date
-            FROM student_status_histories
-            GROUP BY student_id
-        ) latest ON s.id = latest.student_id
-        LEFT JOIN 
-            student_status_histories ssh ON ssh.student_id = latest.student_id AND ssh.created_at = latest.latest_status_date
-        LEFT JOIN 
-            statuses st ON ssh.status_id = st.id
-        WHERE 
-            u.id IN (".implode(',', $teacherIds).")
-            AND u.status = 'active'
-            AND (fs.branch_id = ? OR fs.branch_id IS NULL)
-            AND (st.name IN ($statusList) OR st.name IS NULL)
-            AND (fs.course_start_date <= ? OR fs.course_start_date IS NULL)
-            AND (fs.course_end_date >= ? OR fs.course_end_date IS NULL)
-            AND fs.deleted_at IS NULL
-        GROUP BY 
-            u.id, u.name
-    )
-    SELECT 
-        teacher_name,
-        `09:00-10:00`,
-        `10:00-11:00`,
-        `11:00-12:00`,
-        `12:00-13:00`,
-        `13:00-14:00`,
-        `14:00-15:00`,
-        `15:00-16:00`,
-        `16:00-17:00`,
-        `17:00-18:00`,
-        `18:00-19:00`,
-        `19:00-20:00`,
-        (`09:00-10:00` + `10:00-11:00` + `11:00-12:00` + `12:00-13:00` + 
-         `13:00-14:00` + `14:00-15:00` + `15:00-16:00` + `16:00-17:00` + 
-         `17:00-18:00` + `18:00-19:00` + `19:00-20:00`) AS Total
-    FROM 
-        TeacherCounts
-    UNION ALL
-    SELECT 
-        'Total' AS teacher_name,
-        SUM(`09:00-10:00`) AS `09:00-10:00`,
-        SUM(`10:00-11:00`) AS `10:00-11:00`,
-        SUM(`11:00-12:00`) AS `11:00-12:00`,
-        SUM(`12:00-13:00`) AS `12:00-13:00`,
-        SUM(`13:00-14:00`) AS `13:00-14:00`,
-        SUM(`14:00-15:00`) AS `14:00-15:00`,
-        SUM(`15:00-16:00`) AS `15:00-16:00`,
-        SUM(`16:00-17:00`) AS `16:00-17:00`,
-        SUM(`17:00-18:00`) AS `17:00-18:00`,
-        SUM(`18:00-19:00`) AS `18:00-19:00`,
-        SUM(`19:00-20:00`) AS `19:00-20:00`,
-        SUM(`09:00-10:00` + `10:00-11:00` + `11:00-12:00` + `12:00-13:00` + 
-            `13:00-14:00` + `14:00-15:00` + `15:00-16:00` + `16:00-17:00` + 
-            `17:00-18:00` + `18:00-19:00` + `19:00-20:00`) AS Total
-    FROM 
-        TeacherCounts
-    ORDER BY 
-        CASE WHEN teacher_name = 'Total' THEN 1 ELSE 0 END, 
-        teacher_name
-    ";
 
-        $results = DB::select($query, [$branchId, $end_date, $start_date]);
 
-        $time_slot = [
-            '09-10am', '10-11am', '11-12pm', '12-01pm', '01-02pm',
-            '02-03pm', '03-04pm', '04-05pm', '05-06pm', '06-07pm', '07-08pm',
+
+        $latestStatusSubquery = DB::table('student_status_histories as ssh_latest')
+            ->select('ssh_latest.student_id', DB::raw('MAX(ssh_latest.created_at) as latest_time'))
+            ->groupBy('ssh_latest.student_id');
+
+        $students = DB::table('students as s')
+            ->joinSub($latestStatusSubquery, 'latest_status', function ($join) {
+                $join->on('latest_status.student_id', '=', 's.id');
+            })
+            ->join('student_status_histories as ssh', function ($join) {
+                $join->on('ssh.student_id', '=', 's.id')
+                    ->on('ssh.created_at', '=', 'latest_status.latest_time');
+            })
+            ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
+            ->join('fee_schedules as fs', 'fs.student_id', '=', 's.id')
+            ->whereBetween('fs.course_start_date', ['2024-10-01', '2024-10-30'])
+            ->whereIn('ssh.status_id', $statusTypes)
+            ->where('fs.branch_id', '=', $branchId)
+            ->whereNotIn('fs.course_id', [1, 14, 15])
+            ->whereIn('fs.teacher_id', $teacherIds)
+            ->select(
+                's.id',
+                DB::raw("CONCAT(s.firstname, ' ', s.lastname) AS NAME"),
+                'ssh.status_id',
+                'sts.name AS student_status',
+                'fs.*'
+            )
+            ->get();
+
+
+
+        // Define the time slots we're interested in
+        $timeSlots = [
+            '09:00:00-10:00:00',
+            '10:00:00-11:00:00',
+            '11:00:00-12:00:00',
+            '12:00:00-13:00:00',
+            '13:00:00-14:00:00',
+            '14:00:00-15:00:00',
+            '15:00:00-16:00:00',
+            '16:00:00-17:00:00',
+            '17:00:00-18:00:00',
+            '18:00:00-19:00:00',
+            '19:00:00-20:00:00',
+            '20:00:00-21:00:00',
         ];
 
-        return view('reports.teacher-wise-student-timing', compact('results', 'time_slot'));
+// Initialize the array to hold counts for each teacher
+        $teacher = [];
+
+// Initialize an array to track which courses have been counted for each teacher
+        $coursesCounted = [];
+
+// Loop through each student record
+        foreach ($students as $std) {
+            // Get the teacher ID and course ID from the current student record
+            $teacherId = $std->teacher_id;
+            $courseId = $std->course_id;
+
+            // If the teacher's array is not already initialized, do so
+            if (!isset($teacher[$teacherId])) {
+                // Initialize counts for each time slot to zero
+                $teacher[$teacherId] = array_fill_keys($timeSlots, 0);
+                // Initialize total count to zero
+                $teacher[$teacherId]['total'] = 0;
+            }
+
+            // Create a unique key for the teacher-course combination
+            $teacherCourseKey = $teacherId . '-' . $courseId;
+
+            // Check if we've already counted this course for this teacher
+            if (!isset($coursesCounted[$teacherCourseKey])) {
+                // Mark this course as counted for this teacher
+                $coursesCounted[$teacherCourseKey] = true;
+                // Increment the total count for this teacher
+                $teacher[$teacherId]['total']++;
+            }
+
+            // Get the course's start and end times
+            $courseStartTime = $std->course_start_time; // e.g., '18:00:00'
+            $courseEndTime = $std->course_end_time;     // e.g., '19:00:00'
+
+            // Iterate over each time slot to check for overlaps
+            foreach ($timeSlots as $slot) {
+                // Split the time slot into start and end times
+                list($slotStart, $slotEnd) = explode('-', $slot); // e.g., ['18:00:00', '19:00:00']
+
+                // Check if the course overlaps with the current time slot
+                if (
+                    ($courseStartTime >= $slotStart && $courseStartTime < $slotEnd) || // Course starts within the slot
+                    ($courseEndTime > $slotStart && $courseEndTime <= $slotEnd) ||     // Course ends within the slot
+                    ($courseStartTime <= $slotStart && $courseEndTime >= $slotEnd)     // Course covers the entire slot
+                ) {
+                    // Increment the count for this time slot
+                    $teacher[$teacherId][$slot]++;
+                }
+            }
+        }
+
+// Now, $teacher array contains counts per time slot and total unique courses per teacher
+
+// Example output structure:
+// $teacher = [
+//     1 => [ // Teacher ID
+//         '09:00:00-10:00:00' => 2,
+//         '10:00:00-11:00:00' => 1,
+//         // ... other time slots
+//         'total' => 3, // Total unique courses for teacher 1
+//     ],
+//     2 => [ // Teacher ID
+//         '11:00:00-12:00:00' => 3,
+//         '12:00:00-13:00:00' => 1,
+//         // ... other time slots
+//         'total' => 4, // Total unique courses for teacher 2
+//     ],
+//     // ... other teachers
+// ];
+
+// You can print or use the $teacher array as needed
+//        dd($teacher);
+//
+//
+//
+//        $query = "
+//    WITH TeacherCounts AS (
+//        SELECT
+//            u.id AS teacher_id,
+//            u.name AS teacher_name,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '10:00:00' AND TIME(fs.course_end_time) > '09:00:00' THEN fs.student_id END) AS `09:00-10:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '11:00:00' AND TIME(fs.course_end_time) > '10:00:00' THEN fs.student_id END) AS `10:00-11:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '12:00:00' AND TIME(fs.course_end_time) > '11:00:00' THEN fs.student_id END) AS `11:00-12:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '13:00:00' AND TIME(fs.course_end_time) > '12:00:00' THEN fs.student_id END) AS `12:00-13:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '14:00:00' AND TIME(fs.course_end_time) > '13:00:00' THEN fs.student_id END) AS `13:00-14:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '15:00:00' AND TIME(fs.course_end_time) > '14:00:00' THEN fs.student_id END) AS `14:00-15:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '16:00:00' AND TIME(fs.course_end_time) > '15:00:00' THEN fs.student_id END) AS `15:00-16:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '17:00:00' AND TIME(fs.course_end_time) > '16:00:00' THEN fs.student_id END) AS `16:00-17:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '18:00:00' AND TIME(fs.course_end_time) > '17:00:00' THEN fs.student_id END) AS `17:00-18:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '19:00:00' AND TIME(fs.course_end_time) > '18:00:00' THEN fs.student_id END) AS `18:00-19:00`,
+//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '20:00:00' AND TIME(fs.course_end_time) > '19:00:00' THEN fs.student_id END) AS `19:00-20:00`
+//        FROM
+//            users u
+//        LEFT JOIN
+//            fee_schedules fs ON u.id = fs.teacher_id
+//        LEFT JOIN
+//            students s ON fs.student_id = s.id
+//        LEFT JOIN (
+//            SELECT student_id, MAX(created_at) AS latest_status_date
+//            FROM student_status_histories
+//            GROUP BY student_id
+//        ) latest ON s.id = latest.student_id
+//        LEFT JOIN
+//            student_status_histories ssh ON ssh.student_id = latest.student_id AND ssh.created_at = latest.latest_status_date
+//        LEFT JOIN
+//            statuses st ON ssh.status_id = st.id
+//        WHERE
+//            u.id IN (".implode(',', $teacherIds).")
+//            AND u.status = 'active'
+//            AND (fs.branch_id = ? OR fs.branch_id IS NULL)
+//            AND (st.name IN ($statusList) OR st.name IS NULL)
+//            AND (fs.course_start_date <= ? OR fs.course_start_date IS NULL)
+//            AND (fs.course_end_date >= ? OR fs.course_end_date IS NULL)
+//            AND fs.deleted_at IS NULL
+//        GROUP BY
+//            u.id, u.name
+//    )
+//    SELECT
+//        teacher_id,
+//        teacher_name,
+//        `09:00-10:00`,
+//        `10:00-11:00`,
+//        `11:00-12:00`,
+//        `12:00-13:00`,
+//        `13:00-14:00`,
+//        `14:00-15:00`,
+//        `15:00-16:00`,
+//        `16:00-17:00`,
+//        `17:00-18:00`,
+//        `18:00-19:00`,
+//        `19:00-20:00`,
+//        (`09:00-10:00` + `10:00-11:00` + `11:00-12:00` + `12:00-13:00` +
+//         `13:00-14:00` + `14:00-15:00` + `15:00-16:00` + `16:00-17:00` +
+//         `17:00-18:00` + `18:00-19:00` + `19:00-20:00`) AS Total
+//    FROM
+//        TeacherCounts
+//    UNION ALL
+//    SELECT
+//     NULL AS teacher_id,
+//        'Total' AS teacher_name,
+//        SUM(`09:00-10:00`) AS `09:00-10:00`,
+//        SUM(`10:00-11:00`) AS `10:00-11:00`,
+//        SUM(`11:00-12:00`) AS `11:00-12:00`,
+//        SUM(`12:00-13:00`) AS `12:00-13:00`,
+//        SUM(`13:00-14:00`) AS `13:00-14:00`,
+//        SUM(`14:00-15:00`) AS `14:00-15:00`,
+//        SUM(`15:00-16:00`) AS `15:00-16:00`,
+//        SUM(`16:00-17:00`) AS `16:00-17:00`,
+//        SUM(`17:00-18:00`) AS `17:00-18:00`,
+//        SUM(`18:00-19:00`) AS `18:00-19:00`,
+//        SUM(`19:00-20:00`) AS `19:00-20:00`,
+//        SUM(`09:00-10:00` + `10:00-11:00` + `11:00-12:00` + `12:00-13:00` +
+//            `13:00-14:00` + `14:00-15:00` + `15:00-16:00` + `16:00-17:00` +
+//            `17:00-18:00` + `18:00-19:00` + `19:00-20:00`) AS Total
+//    FROM
+//        TeacherCounts
+//    ORDER BY
+//        CASE WHEN teacher_name = 'Total' THEN 1 ELSE 0 END,
+//        teacher_name
+//    ";
+//
+//            $results = DB::select($query, [$branchId, $end_date, $start_date]);
+//
+//        $time_slot = [
+//            '09-10am', '10-11am', '11-12pm', '12-01pm', '01-02pm',
+//            '02-03pm', '03-04pm', '04-05pm', '05-06pm', '06-07pm', '07-08pm',
+//        ];
+//
+////        dd($start_date);
+//        return view('reports.teacher-wise-student-timing', compact('results', 'time_slot','start_date','end_date'));
+//        return view('reports.teacher-wise-student-timing', compact('teacher'));
+
+
+// Initialize grand totals
+        $grandTotal = array_fill_keys($timeSlots, 0);
+        $grandTotal['total'] = 0;
+
+// Prepare data for each teacher and calculate totals
+        $results = [];
+        foreach ($teacher as $teacherId => $counts) {
+            // Calculate the total for each teacher
+            $teacherTotal = 0;
+            foreach ($timeSlots as $slot) {
+                $teacherTotal += $counts[$slot];
+                $grandTotal[$slot] += $counts[$slot]; // Add to grand total per time slot
+            }
+            $counts['teacher_total'] = $teacherTotal;
+            $grandTotal['total'] += $teacherTotal; // Add to overall grand total
+            $results[$teacherId] = $counts;
+        }
+
+// Fetch teacher names
+        $teacherNames = \App\Models\User::whereIn('id', array_keys($teacher))->pluck('name', 'id')->toArray();
+
+// Pass data to the view
+        return view('reports.teacher-wise-student-timing', [
+            'results' => $results,
+            'teacherNames' => $teacherNames,
+            'time_slot' => $timeSlots,
+            'start_date' => $start_date, // Your start date variable
+            'end_date' => $end_date,     // Your end date variable
+            'grandTotal' => $grandTotal,
+        ]);
+
     }
 
 }

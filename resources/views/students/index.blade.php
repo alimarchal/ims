@@ -32,7 +32,7 @@
     </x-slot>
 
 
-    <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 mt-2">
+    <div class="max-w-8xl mx-auto sm:px-6 lg:px-8 mt-2">
         <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg">
             <div class="p-6" id="filters" style="display: none;">
                 <form method="GET" action="{{ route('students.index') }}">
@@ -182,6 +182,17 @@
                             </select>
                         </div>
 
+
+                        <div>
+                            <x-label for="branch_id" value="{{ __('Teacher') }}"/>
+                            <select name="filter[teacher_id]" id="teacher_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
+                                <option value="">Select a branch</option>
+                                @foreach (\App\Models\User::where('status','active')->get() as $user)
+                                    <option value="{{ $user->id }}" {{ request('filter.teacher_id') == $user->id ? 'selected' : '' }}>{{ $user->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         <div>
                             <x-label for="status" value="{{ __('Status') }}"/>
                             <select name="filter[latestStatus.status_id]" id="status" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
@@ -241,7 +252,8 @@
                                 <th class="py-2 px-2 text-center">Age/Sex</th>
                                 <th class="py-2 px-2 text-center">CNIC</th>
                                 <th class="py-2 px-2 text-center">Cell No</th>
-                                <th class="py-2 px-2 text-center">Reg. Date</th>
+                                <th class="py-2 px-2 text-center">Time</th>
+{{--                                <th class="py-2 px-2 text-center">Reg. Date</th>--}}
                                 <th class="py-2 px-2 text-center">Category</th>
                                 <th class="py-2 px-2 text-center">Certificate</th>
                                 <th class="py-2 px-2 text-center">Status</th>
@@ -275,8 +287,24 @@
                                         {{ $student->mobile_no }}
                                     </td>
 
+{{--                                    <td class="py-1 px-2 text-center">--}}
+{{--                                        {{ \Carbon\Carbon::parse($student->created_at)->format('d/m/y H:i') }}--}}
+{{--                                    </td>--}}
+
+
                                     <td class="py-1 px-2 text-center">
-                                        {{ \Carbon\Carbon::parse($student->created_at)->format('d/m/y H:i') }}
+
+
+                                        @php
+
+                                            $schedules = $student->fee_schedules?->whereBetween('course_start_date', [\Carbon\Carbon::now()->startOfMonth()->format('Y-m-d'), \Carbon\Carbon::now()->endOfMonth()->format('Y-m-d')]);
+
+                                        @endphp
+
+                                        @foreach($schedules as $item)
+                                            {{ \Carbon\Carbon::parse($item->course_start_time)->format('h') }}-{{ \Carbon\Carbon::parse($item->course_end_time)->format('ha') }}<br>
+                                        @endforeach
+{{--                                        {{ \Carbon\Carbon::parse($student->created_at)->format('d/m/y H:i') }}--}}
                                     </td>
 
                                     <td class="py-1 px-2 text-center">

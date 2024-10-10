@@ -115,7 +115,7 @@
                                     <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">Phone Office: {{ $student->branch->telephone }} , Mobile: {{ $student->branch->cell_phone }}</p>
                                     <p class="text-center capitalize font-extrabold text-black" style="font-size: 12px;">Branch Code: {{ $student->branch->branch_custom_code }}<br></p>
                                     <p class="text-center font-bold underline uppercase" style="font-size: 12px;">digital admission profile</p>
-                                    <p class="text-center font-bold uppercase" style="font-size: 12px;">Student ID: {{ $student->branch->short_name }}/{{ $student->id }}/{{ $sessionYear }}</p>
+                                    <p class="text-center font-bold uppercase" style="font-size: 12px;">Student ID: {{ $student->branch->short_name }}/{{ $student->id }}/{{ $sessionYear }}/{{ \Carbon\Carbon::parse($student->created_at)->format('d-M-Y') }}</p>
                                 </td>
                                 <td style="width: 20%; text-align: center;">
 

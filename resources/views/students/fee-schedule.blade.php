@@ -22,18 +22,23 @@
                                 <table class="w-full table-auto">
                                     <thead>
                                     <tr class="bg-gray-200 text-black  text-sm font-bold" style="background-color: #0f0161;color: #fff;">
-                                        <th class="py-1 px-2 text-center">Info</th>
+                                        <th class="py-1 px-2 text-center">ID</th>
                                         <th class="py-1 px-2 text-center">Course</th>
+                                        <th class="py-1 px-2 text-center">Teacher Name</th>
                                         <th class="py-1 px-2 text-center">Start Date</th>
                                         <th class="py-1 px-2 text-center">End Date</th>
+                                        <th class="py-1 px-2 text-center">Time</th>
+
+
                                         <th class="py-1 px-2 text-center">Program</th>
                                         <th class="py-1 px-2 text-center">Fee Date</th>
-                                        <th class="py-1 px-2 text-center">Amount</th>
-                                        <th class="py-1 px-2 text-center">Due Date</th>
-                                        <th class="py-1 px-2 text-center">Late Fee</th>
+                                        <th class="py-1 px-2 text-center">Payable</th>
+{{--                                        <th class="py-1 px-2 text-center">Late Fee</th>--}}
                                         <th class="py-1 px-2 text-center">Paid Amount</th>
-                                        <th class="py-1 px-2 text-center">Date</th>
-                                        <th class="py-1 px-2 text-center">DPD</th>
+{{--                                        <th class="py-1 px-2 text-center">Date</th>--}}
+                                        <th class="py-1 px-2 text-center">
+                                            <abbr title="سٹوڈنٹ نے کتنا لیٹ فیس ادا کی ہے۔ منفی کا مطلب ہے، وقت پر دی ہے۔ مصبت کا مطلب ہے، لیٹ۔">DPD</abbr>
+                                        </th>
                                         <th class="py-1 px-2 text-center">Status</th>
                                         <th class="py-1 px-2 text-center">Actions</th>
                                     </tr>
@@ -42,40 +47,102 @@
                                     @foreach ($student->fee_schedules as $fee_schedule)
                                         <tr class="border-b border-gray-200 hover:bg-yellow-100">
 
+
+
                                             <td class="py-1 px-2 text-center">
 
                                                 @if(in_array($fee_schedule->course_id, [1, 14, 15]))
                                                     {{-- Your code here to execute if the condition is true --}}
                                                 @else
-                                                    {{ $fee_schedule->branch->id }}/{{ \Carbon\Carbon::parse($fee_schedule->institute_class_time->start_time)->format('H') . '-' . \Carbon\Carbon::parse($fee_schedule->institute_class_time->end_time)->format('Ha') }}
+                                                    {{ $fee_schedule->id }}
+{{--                                                    {{ $fee_schedule->branch->id }}/{{ \Carbon\Carbon::parse($fee_schedule->institute_class_time->start_time)->format('H') . '-' . \Carbon\Carbon::parse($fee_schedule->institute_class_time->end_time)->format('Ha') }}--}}
                                                 @endif
 
 
                                                 {{--                                                {{ \Carbon\Carbon::parse($fee_schedule->session_year->start_year)->format('Y') . '-' . \Carbon\Carbon::parse($fee_schedule->session_year->end_year)->format('Y')  }}--}}
                                             </td>
 
+
                                             <td class="py-1 px-2 text-left">
                                                 {{ $fee_schedule->course->name }}
                                             </td>
 
 
+                                            <td class="py-1 px-2 text-center">
 
 
-
-                                            <td class="py-1 px-2 text-left">
-                                                @if(!empty($fee_schedule->course_start_date))
-                                                    {{ \Carbon\Carbon::parse($fee_schedule?->course_start_date)->format('d/m/y') }}
+                                                @if(in_array($fee_schedule->course_id, [1, 14, 15]))
+                                                    {{-- Your code here to execute if the condition is true --}}
+                                                    Office
+                                                @else
+                                                    @if(!empty($fee_schedule->teacher_id))
+                                                        {{ App\Models\User::find($fee_schedule->teacher_id)->name }}
+                                                    @endif
                                                 @endif
+
+
 
                                             </td>
 
 
-                                            <td class="py-1 px-2 text-left">
-                                                @if(!empty($fee_schedule->course_start_date))
-                                                    {{ \Carbon\Carbon::parse($fee_schedule?->course_end_date)->format('d/m/y') }}
+
+
+
+
+                                            <td class="py-1 px-2 text-center">
+
+                                                @if(in_array($fee_schedule->course_id, [1, 14, 15]))
+                                                    {{-- Your code here to execute if the condition is true --}}
+
+                                                @else
+                                                    @if(!empty($fee_schedule->course_start_date))
+                                                        {{ \Carbon\Carbon::parse($fee_schedule?->course_start_date)->format('d-M-y') }}
+                                                    @endif
                                                 @endif
 
+
+
                                             </td>
+
+
+                                            <td class="py-1 px-2 text-center">
+
+                                                @if(in_array($fee_schedule->course_id, [1, 14, 15]))
+                                                    {{-- Your code here to execute if the condition is true --}}
+
+                                                @else
+                                                    @if(!empty($fee_schedule->course_start_date))
+                                                        {{ \Carbon\Carbon::parse($fee_schedule?->course_end_date)->format('d-M-y') }}
+                                                    @endif
+                                                @endif
+
+
+
+                                            </td>
+
+
+
+
+
+
+                                            <td class="py-1 px-2 text-center">
+
+                                                @if(in_array($fee_schedule->course_id, [1, 14, 15]))
+                                                    {{-- Your code here to execute if the condition is true --}}
+
+                                                @else
+                                                    @if(!empty($fee_schedule->course_start_date))
+
+                                                        {{ \Carbon\Carbon::parse($fee_schedule?->course_start_time)->format('h') }}-{{ \Carbon\Carbon::parse($fee_schedule?->course_end_time)->format('ha') }}
+                                                    @endif
+                                                @endif
+
+
+
+                                            </td>
+
+
+
 
 
                                             <td class="py-1 px-2 text-left">
@@ -85,7 +152,7 @@
 
 
                                             <td class="py-1 px-2 text-center">
-                                                {{ \Carbon\Carbon::parse($fee_schedule->issue_date)->format('d/m/y') }}
+                                                {{ \Carbon\Carbon::parse($fee_schedule->issue_date)->format('d-M-y') }}
                                             </td>
 
 
@@ -98,36 +165,40 @@
                                                                 {{ $fee_schedule->discounted_number }}%  <br><span class="line-through">{{ \App\Models\Course::find($fee_schedule->course_id)->amount }}
                                                             @endif</sup></span>
                                                 @else
+
                                                     {{ number_format($fee_schedule->fee_amount,2) }}
                                                 @endif
                                             </td>
 
-                                            <td class="py-1 px-2 text-center">
-                                                {{ \Carbon\Carbon::parse($fee_schedule->due_date)->format('d/m/y') }}
-                                            </td>
+
+
+{{--                                            <td class="py-1 px-2 text-center">--}}
+{{--                                                {{ number_format($fee_schedule->fee_amount_after_due_date,2) }}--}}
+{{--                                            </td>--}}
 
 
                                             <td class="py-1 px-2 text-center">
-                                                {{ number_format($fee_schedule->fee_amount_after_due_date,2) }}
-                                            </td>
-
-
-                                            <td class="py-1 px-2 text-center">
-                                                {{ number_format($fee_schedule->payment_amount,2) }}
-                                            </td>
-
-
-                                            <td class="py-1 px-2 text-center">
+                                                {{ number_format($fee_schedule->payment_amount,2) }} <br>
                                                 @if(!empty($fee_schedule->payment_date))
-                                                    {{ \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d/m/y') }}
+                                                    {{ \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d-M-y') }}
                                                 @else
-                                                    N/A
+
                                                 @endif
                                             </td>
 
 
+{{--                                            <td class="py-1 px-2 text-center">--}}
+{{--                                                @if(!empty($fee_schedule->payment_date))--}}
+{{--                                                    {{ \Carbon\Carbon::parse($fee_schedule->payment_date)->format('d/m/y') }}--}}
+{{--                                                @else--}}
+{{--                                                    N/A--}}
+{{--                                                @endif--}}
+{{--                                            </td>--}}
+
+
                                             <td class="py-1 px-2 text-center @if($fee_schedule->day_pass_overdue > 0) bg-red-800 text-white font-extrabold @endif">
                                                 {{ number_format($fee_schedule->day_pass_overdue,0) }}
+
                                             </td>
 
                                             <td class="py-1 px-2 text-center @if($fee_schedule->status == "Un-Paid") bg-red-300 @elseif($fee_schedule->status == "Canceled") bg-yellow-400 @else bg-green-400 @endif">
@@ -392,7 +463,22 @@
                                                                         @csrf
                                                                         <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                                                                             <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
-                                                                                Payment Information
+
+
+                                                                                @if(Carbon\Carbon::now() > $fee_schedule->due_date)
+                                                                                    <p class="bg-red-500 text-white rounded-2xl px-2 py-2">
+                                                                                    Fine Imposed:
+                                                                                    {{ number_format($fee_schedule->fee_amount_after_due_date - $fee_schedule->fee_amount,2) }}
+                                                                                        <br>
+                                                                                        Due Date: {{ \Carbon\Carbon::parse($fee_schedule->due_date)->format('d-M-Y') }}
+                                                                                        <br>
+                                                                                    Payable: {{ number_format($fee_schedule->fee_amount_after_due_date,2) }}
+                                                                                    </p>
+
+                                                                                @else
+                                                                                    Payable:
+                                                                                    {{ number_format($fee_schedule->fee_amount,2) }}
+                                                                                @endif
                                                                             </h3>
                                                                             <div class="pt-2">
                                                                                 <select name="teacher_id" id="teacher_id_{{ $fee_schedule->id }}" required class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
@@ -466,12 +552,9 @@
 
                                     <tfoot>
                                     <tr class="font-extrabold text-white bg-black">
-                                        <th scope="row" class="px-2 py-1 text-base text-center" colspan="6">Total</th>
+                                        <th scope="row" class="px-2 py-1 text-base text-center" colspan="8">Total</th>
                                         <td class="px-2 py-1 text-center">{{ number_format($student->fee_schedules->sum('fee_amount'),2) }}</td>
-                                        <th scope="row" class="px-2 py-1 text-base"></th>
-                                        <td class="px-2 py-1 text-center">{{ number_format($student->fee_schedules->sum('fee_amount_after_due_date'),2) }}</td>
                                         <td class="px-2 py-1 text-center">{{ number_format($student->fee_schedules->sum('payment_amount'),2) }}</td>
-                                        <th scope="row" class="px-2 py-1 text-right bg-yellow-700" ></th>
                                         <td class="px-2 py-1 text-center bg-yellow-700" colspan="3"></td>
                                     </tr>
                                     </tfoot>

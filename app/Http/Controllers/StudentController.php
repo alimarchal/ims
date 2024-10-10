@@ -29,6 +29,8 @@ use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 use Illuminate\Validation\Validator;
+use Illuminate\Database\Eloquent\Builder;  // Add this import
+
 
 
 class StudentController extends Controller implements HasMiddleware
@@ -59,6 +61,7 @@ class StudentController extends Controller implements HasMiddleware
     public function index()
     {
         $user = auth()->user();
+
         $query = QueryBuilder::for(Student::class)
             ->allowedIncludes([
                 'branch',
@@ -77,6 +80,33 @@ class StudentController extends Controller implements HasMiddleware
                 'issued_certificates',
             ])
             ->allowedFilters([
+
+                AllowedFilter::callback('teacher_id', function (Builder $query, $value) {
+                    $query->whereHas('fee_schedules', function ($q) use ($value) {
+                        $q->where('teacher_id', $value);
+                    });
+                }),
+                AllowedFilter::callback('course_start_time', function (Builder $query, $value) {
+                    $query->whereHas('fee_schedules', function ($q) use ($value) {
+                        $q->where('course_start_time', $value);
+                    });
+                }),
+                AllowedFilter::callback('course_end_time', function (Builder $query, $value) {
+                    $query->whereHas('fee_schedules', function ($q) use ($value) {
+                        $q->where('course_end_time', $value);
+                    });
+                }),
+                AllowedFilter::callback('course_start_date', function (Builder $query, $value) {
+                    $query->whereHas('fee_schedules', function ($q) use ($value) {
+                        $q->whereBetween('course_start_date', [$value, '2024-11-30']);
+                    });
+                }),
+                AllowedFilter::callback('course_end_date', function (Builder $query, $value) {
+//                    $query->whereHas('fee_schedules', function ($q) use ($value) {
+//                        $q->where('course_end_date', '<=', $value);
+//                    });
+                }),
+
                 AllowedFilter::exact('id'),
                 AllowedFilter::exact('branch_id'),
                 AllowedFilter::exact('blood_group_id'),
