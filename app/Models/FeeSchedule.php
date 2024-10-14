@@ -85,4 +85,9 @@ class FeeSchedule extends Model
         return $this->hasMany(InstituteClassTime::class)->latest();
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'teacher_id');
+    }
+
 }

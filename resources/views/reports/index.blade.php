@@ -49,6 +49,14 @@
                         imageAlt="Users"
                 />
 
+{{--                <x-card--}}
+{{--                        link="{{ route('reports.new_admissions_date_wise') }}"--}}
+{{--                        number="New"--}}
+{{--                        title="Admission Date Wise"--}}
+{{--                        imageSrc="{{ url('icons-images/student-fee-search.png') }}"--}}
+{{--                        imageAlt="Users"--}}
+{{--                />--}}
+
             </div>
 
         </div>

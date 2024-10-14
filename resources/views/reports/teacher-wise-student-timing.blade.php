@@ -20,10 +20,10 @@
                 $teachers = \App\Models\User::whereIn('id', request('teacherIds'))->get()->pluck('name')->join(', ');
                 $searchCriteria[] = 'Teachers: ' . $teachers;
             }
-            $headerTitle = count($searchCriteria) > 0 ? 'Search Criteria: ' . join(' | ', $searchCriteria) : 'Teacher Wise Students';
+            $headerTitle = count($searchCriteria) > 0 ? 'Search Criteria: ' . join(' | ', $searchCriteria) : 'Teacher Wise Student Timing From';
         @endphp
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight inline-block">
-            {{ $headerTitle }}
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight inline-block ">
+            {{ $headerTitle }} {{ \Carbon\Carbon::parse($start_date)->format('d-M-Y') }} to {{ \Carbon\Carbon::parse($end_date)->format('d-M-Y') }}
         </h2>
         <div class="flex justify-center items-center float-right">
 
@@ -120,107 +120,6 @@
                 <x-status-message class="ml-4 mt-4"/>
                 <x-validation-errors class="ml-4 mt-4"/>
                     <div class="relative overflow-x-auto rounded-lg ">
-{{--                        <table class="min-w-max w-full table-auto text-sm">--}}
-{{--                            <thead>--}}
-{{--                            <tr class="bg-gray-200 text-white mc-bg-blue uppercase text-sm print:text-black  ">--}}
-{{--                                <th class="py-2 px-2 text-center print:border-1 print:border-black ">Sr.No</th>--}}
-{{--                                <th class="py-2 px-2 text-center">Teacher Name</th>--}}
-{{--                                @foreach($time_slot as $key)--}}
-{{--                                    <th class="py-2 px-2 text-center ">{{ $key }}</th>--}}
-{{--                                @endforeach--}}
-{{--                                <th class="py-2 px-2 text-center ">Total</th>--}}
-{{--                            </tr>--}}
-{{--                            </thead>--}}
-{{--                            @foreach ($results as $item)--}}
-{{--                                <tbody class="text-black text-md leading-normal font-extrabold">--}}
-{{--                                <tr class="border-b border-gray-200 hover:bg-gray-100">--}}
-
-{{--                                    <td class="py-1 px-2 text-center">--}}
-{{--                                        {{ $loop->iteration }}--}}
-{{--                                    </td>--}}
-
-{{--                                    <td class="py-1 px-2 text-center">--}}
-{{--                                        {{ $item->teacher_name }}--}}
-{{--                                    </td>--}}
-
-
-
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'09:00-10:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'10:00-11:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'11:00-12:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'12:00-13:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'13:00-14:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'14:00-15:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'15:00-16:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'16:00-17:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'17:00-18:00'} }}</td>--}}
-{{--                                    <td class="py-1 px-2 text-center">--}}
-{{--                                        <a href="{{ route('students.index',[--}}
-{{--                                                'filter[teacher_id]' => $item->{'teacher_id'},--}}
-{{--                                                'filter[course_start_date]' => request('filter.course_start_date', $start_date->format('Y-m-d')),--}}
-{{--                                                'filter[course_end_date]' => request('filter.course_start_date', $end_date->format('Y-m-d')),--}}
-{{--                                            ]) }}"--}}
-{{--                                           class="hover:underline text-blue-500">--}}
-{{--                                            {{ $item->{'18:00-19:00'} }}--}}
-{{--                                        </a>--}}
-{{--                                    </td>--}}
-{{--                                    <td class="py-1 px-2 text-center">{{ $item->{'19:00-20:00'} }}</td>--}}
-
-{{--                                    <td class="py-1 px-2 text-center">--}}
-{{--                                        {{ $item->Total }}--}}
-{{--                                    </td>--}}
-
-{{--                                </tr>--}}
-
-
-{{--<tr class="border-b border-gray-200 hover:bg-gray-100">--}}
-{{--    <td class="py-1 px-2 text-center">--}}
-{{--        {{ $loop->iteration }}--}}
-{{--    </td>--}}
-
-{{--    <td class="py-1 px-2 text-center">--}}
-{{--        {{ $item->teacher_name }}--}}
-{{--    </td>--}}
-
-{{--    @php--}}
-{{--        $timeSlots = [--}}
-{{--            '09:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00',--}}
-{{--            '13:00-14:00', '14:00-15:00', '15:00-16:00', '16:00-17:00',--}}
-{{--            '17:00-18:00', '18:00-19:00', '19:00-20:00'--}}
-{{--        ];--}}
-{{--    @endphp--}}
-
-{{--    @foreach($timeSlots as $slot)--}}
-{{--        <td class="py-1 px-2 text-center">--}}
-{{--            @php--}}
-{{--                $timeRange = explode('-', $slot);--}}
-{{--                $startTime = $timeRange[0] . ':00';--}}
-{{--                $endTime = $timeRange[1] . ':00';--}}
-{{--            @endphp--}}
-{{--            <a href="{{ route('students.index', [--}}
-{{--                'filter[teacher_id]' => $item->teacher_id,--}}
-{{--                'filter[course_start_time]' => $startTime,--}}
-{{--                'filter[course_end_time]' => $endTime,--}}
-{{--                'filter[course_start_date]' => request('filter.course_start_date', $start_date->format('Y-m-d')),--}}
-{{--                'filter[course_end_date]' => request('filter.course_end_date', $end_date->format('Y-m-d')),--}}
-{{--            ]) }}"--}}
-{{--               class="hover:underline text-blue-500">--}}
-{{--                {{ $item->{$slot} }}--}}
-{{--            </a>--}}
-{{--        </td>--}}
-{{--    @endforeach--}}
-
-{{--    <td class="py-1 px-2 text-center">--}}
-{{--        {{ $item->Total }}--}}
-{{--    </td>--}}
-{{--</tr>--}}
-
-
-{{--                                </tbody>--}}
-{{--                            @endforeach--}}
-{{--                        </table>--}}
-
-
 
                         <table class="min-w-max w-full table-auto text-sm">
                             <thead>

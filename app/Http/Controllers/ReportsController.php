@@ -11,6 +11,7 @@ use App\Models\TeacherStudent;
 use App\Models\Transaction;
 use Carbon\Carbon;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -171,159 +172,82 @@ class ReportsController extends Controller
 
     public function student_summary_all_teacher(Request $request)
     {
-        // Fetch and handle branch_id, casting to integer if it's not empty
+
         $branchId = $request->input('branch_id') ? (int) $request->input('branch_id') : 1;
 
-        // Handle teacherIds input
-        $teacherIds = $request->input('teacherIds', []);
-        if (!empty($teacherIds)) {
-            $teacherIds = is_array($teacherIds) ? $teacherIds : [$teacherIds];
-            $teacherIds = array_map('intval', $teacherIds);
-        } else {
-            $teacherIds = User::where('status', 'active')->pluck('id')->toArray();
-        }
-        $teacherIdsString = implode(',', $teacherIds);
+        $requestedTeacherIds = $request->input('teacherIds', []);
+        $teacherIds = !empty($requestedTeacherIds)
+            ? $requestedTeacherIds
+            : User::where('status', 'active')->pluck('id')->toArray();
 
-        // Similar handling for statusTypes if needed, though usually these would be strings
-        $statusTypes = $request->has('statusTypes') ? (array) $request->input('statusTypes') : ['Active', 'Enrolled'];
+        $statusTypes = $request->has('statusTypes') ? (array) $request->input('statusTypes') : [2];
 
-        // Initialize start_date and end_date with checks for empty values
         $start_date = $request->input('start_date') && !empty($request->input('start_date'))
             ? Carbon::parse($request->input('start_date'))
-            : Carbon::now()->startOfMonth(); // Default to the start of the current month if start_date is empty
+            : Carbon::now()->startOfMonth();
 
         $end_date = $request->input('end_date') && !empty($request->input('end_date'))
             ? Carbon::parse($request->input('end_date'))
-            : Carbon::now()->endOfMonth(); // Default to the end of the current month if end_date is empty
+            : Carbon::now()->endOfMonth();
 
-        $statusList = "'" . implode("','", $statusTypes) . "'";
+        $statusList = "'" . implode("', '", $statusTypes) . "'";
 
-        $query = "
-    WITH StudentCounts AS (
-        SELECT 
-            u.id AS teacher_id,
-            u.name AS teacher_name,
-            COUNT(DISTINCT CASE 
-                WHEN s.created_at BETWEEN ? AND ? THEN s.id 
-            END) AS new_admission_students,
-            COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number <= 10 THEN s.id 
-            END) AS `10%`,
-            COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 10 AND fs.discounted_number <= 20 THEN s.id 
-            END) AS `20%`,
-            COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 20 AND fs.discounted_number <= 50 THEN s.id 
-            END) AS `50%`,
-            COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'PERCENTAGE' AND fs.discounted_number > 50 AND fs.discounted_number <= 100 THEN s.id 
-            END) AS `100%`,
-            COUNT(DISTINCT CASE 
-                WHEN fs.discount_type = 'FLAT' AND fs.discounted_number > 90 THEN s.id 
-            END) AS special_students,
-            COUNT(DISTINCT CASE 
-                WHEN fs.course_selection = 'Crash Program' THEN s.id 
-            END) AS crash_program,
-            COUNT(DISTINCT CASE 
-                WHEN fs.course_selection = 'Fast Track' THEN s.id 
-            END) AS fast_track,
-            COUNT(DISTINCT CASE 
-                WHEN fs.course_selection = 'Regular' THEN s.id 
-            END) AS regular,
-            COUNT(DISTINCT CASE WHEN s.gender = 'Male' THEN s.id END) AS boys,
-            COUNT(DISTINCT CASE WHEN s.gender = 'Female' THEN s.id END) AS girls,
-            COUNT(DISTINCT CASE WHEN s.gender = 'Male' THEN s.id END) +
-            COUNT(DISTINCT CASE WHEN s.gender = 'Female' THEN s.id END) AS total
-        FROM 
-            users u
-        LEFT JOIN 
-            fee_schedules fs ON u.id = fs.teacher_id
-        LEFT JOIN 
-            students s ON fs.student_id = s.id
-        LEFT JOIN (
-            SELECT student_id, MAX(created_at) AS latest_status_date
-            FROM student_status_histories
-            GROUP BY student_id
-        ) latest ON s.id = latest.student_id
-        LEFT JOIN 
-            student_status_histories ssh ON ssh.student_id = latest.student_id 
-            AND ssh.created_at = latest.latest_status_date
-        LEFT JOIN 
-            statuses st ON ssh.status_id = st.id
-        WHERE 
-            u.id IN ({$teacherIdsString})
-            AND u.status = 'active'
-            AND (st.name IN ({$statusList}) OR st.name IS NULL)
-            AND (fs.course_start_date <= ? OR fs.course_start_date IS NULL)
-            AND (fs.course_end_date >= ? OR fs.course_end_date IS NULL)
-            AND (s.branch_id = ? OR s.branch_id IS NULL)
-            AND (fs.deleted_at IS NULL OR fs.deleted_at IS NULL)
-        GROUP BY 
-            u.id, u.name
-    )
-    SELECT 
-        teacher_name,
-        new_admission_students,
-        `10%`,
-        `20%`,
-        `50%`,
-        `100%`,
-        special_students,
-        crash_program,
-        fast_track,
-        regular,
-        boys,
-        girls,
-        total
-    FROM 
-        StudentCounts
-    UNION ALL
-    SELECT 
-        'Total' AS teacher_name,
-        SUM(new_admission_students) AS new_admission_students,
-        SUM(`10%`) AS `10%`,
-        SUM(`20%`) AS `20%`,
-        SUM(`50%`) AS `50%`,
-        SUM(`100%`) AS `100%`,
-        SUM(special_students) AS special_students,
-        SUM(crash_program) AS crash_program,
-        SUM(fast_track) AS fast_track,
-        SUM(regular) AS regular,
-        SUM(boys) AS boys,
-        SUM(girls) AS girls,
-        SUM(boys)+SUM(girls) AS grand_total
-    FROM 
-        StudentCounts
-    ORDER BY 
-        CASE WHEN teacher_name = 'Total' THEN 1 ELSE 0 END, 
-        teacher_name
-    ";
 
-        $results = DB::select($query, [
-            $start_date->format('Y-m-d'),
-            $end_date->format('Y-m-d'),
-            $end_date->format('Y-m-d'),
-            $start_date->format('Y-m-d'),
-            $branchId
-        ]);
+        $latestStatusSubquery = DB::table('student_status_histories as ssh_latest')
+            ->select('ssh_latest.student_id', DB::raw('MAX(ssh_latest.created_at) as latest_time'))
+            ->groupBy('ssh_latest.student_id');
 
-        $defaultKeys = [
-            'teacher_name', 'new_admission_students',
-            '10%', '20%', '50%', '100%', 'special_students',
-            'crash_program', 'fast_track', 'regular', 'boys', 'girls','total'
-        ];
+        $students = DB::table('students as s')
+            ->joinSub($latestStatusSubquery, 'latest_status', function ($join) {
+                $join->on('latest_status.student_id', '=', 's.id');
+            })
+            ->join('student_status_histories as ssh', function ($join) {
+                $join->on('ssh.student_id', '=', 's.id')
+                    ->on('ssh.created_at', '=', 'latest_status.latest_time');
+            })
+            ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
+            ->join('fee_schedules as fs', 'fs.student_id', '=', 's.id')
+            ->whereBetween('fs.course_start_date', [$start_date->format('Y-m-d'), $end_date->format('Y-m-d')])
+            ->whereIn('ssh.status_id', $statusTypes)
+            ->where('fs.branch_id', '=', $branchId)
+            ->whereNotIn('fs.course_id', [1, 14, 15])
+            ->whereIn('fs.teacher_id', $teacherIds)
+            ->select(
+                's.id',
+                DB::raw("CONCAT(s.firstname, ' ', s.lastname) AS NAME"),
+                's.gender',
+                'ssh.status_id',
+                'sts.name AS student_status',
+                'fs.*'
+            )
+            ->get();
 
-        $results = collect($results)->map(function ($item) use ($defaultKeys) {
-            $itemArray = (array) $item;
-            foreach ($defaultKeys as $key) {
-                if (!isset($itemArray[$key])) {
-                    $itemArray[$key] = 0;
-                }
-            }
-            return (object) $itemArray;
-        });
+        $teachers = [];
+        $users = User::role('teacher')->get();
+        foreach ($users as $user) {
+            $teachers[$user->id] = [
+                'Discounted' => [
+                    '10' => $students->where('teacher_id', $user->id)->where('discount_type', 'PERCENTAGE')->where('discounted_number','>=', 1)->where('discounted_number','<=', 10)->groupBy(['student_id','teacher_id'])->count(),
+                    '20' => $students->where('teacher_id', $user->id)->where('discount_type', 'PERCENTAGE')->where('discounted_number','>=', 11)->where('discounted_number','<=', 20)->groupBy(['student_id','teacher_id'])->count(),
+                    '50' => $students->where('teacher_id', $user->id)->where('discount_type', 'PERCENTAGE')->where('discounted_number','>=', 50)->where('discounted_number','<=', 100)->groupBy(['student_id','teacher_id'])->count(),
+                    'SPECIAL' => $students->where('teacher_id', $user->id)->where('discount_type', 'FLAT')->count(),
+                    'NO DISCOUNT' => $students->where('teacher_id', $user->id)->where('discount_type', 'NO DISCOUNT')->count(),
+                ],
+                'Category' => [
+                    'Regular' => $students->where('teacher_id', $user->id)->where('course_selection', 'Regular')->groupBy('student_id')->count(),
+                    'Fast Track' => $students->where('teacher_id', $user->id)->where('course_selection', 'Fast Track')->groupBy('student_id')->count(),
+                    'Crash Program' => $students->where('teacher_id', $user->id)->where('course_selection', 'Crash Program')->groupBy('student_id')->count(),
+                ],
+                'Gender' => [
+                    'Male' => $students->where('teacher_id', $user->id)->where('gender', 'Male')->groupBy('student_id')->count(),
+                    'Female' => $students->where('teacher_id', $user->id)->where('gender', 'Female')->groupBy('student_id')->count(),
+                ]
+            ];
+        }
 
-        return view('reports.summary-all-teacher', ['studentCounts' => $results]);
+//        dd($teachers);
+
+        return view('reports.summary-all-teacher', ['teachers' => $teachers, 'start_date' => $start_date, 'end_date' => $end_date]);
     }
 
 
@@ -365,7 +289,7 @@ class ReportsController extends Controller
             })
             ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
             ->join('fee_schedules as fs', 'fs.student_id', '=', 's.id')
-            ->whereBetween('fs.course_start_date', ['2024-10-01', '2024-10-30'])
+            ->whereBetween('fs.course_start_date', [$start_date->format('Y-m-d'), $end_date->format('Y-m-d')])
             ->whereIn('ssh.status_id', $statusTypes)
             ->where('fs.branch_id', '=', $branchId)
             ->whereNotIn('fs.course_id', [1, 14, 15])
@@ -397,13 +321,13 @@ class ReportsController extends Controller
             '20:00:00-21:00:00',
         ];
 
-// Initialize the array to hold counts for each teacher
+        // Initialize the array to hold counts for each teacher
         $teacher = [];
 
-// Initialize an array to track which courses have been counted for each teacher
+        // Initialize an array to track which courses have been counted for each teacher
         $coursesCounted = [];
 
-// Loop through each student record
+        // Loop through each student record
         foreach ($students as $std) {
             // Get the teacher ID and course ID from the current student record
             $teacherId = $std->teacher_id;
@@ -448,128 +372,6 @@ class ReportsController extends Controller
                 }
             }
         }
-
-// Now, $teacher array contains counts per time slot and total unique courses per teacher
-
-// Example output structure:
-// $teacher = [
-//     1 => [ // Teacher ID
-//         '09:00:00-10:00:00' => 2,
-//         '10:00:00-11:00:00' => 1,
-//         // ... other time slots
-//         'total' => 3, // Total unique courses for teacher 1
-//     ],
-//     2 => [ // Teacher ID
-//         '11:00:00-12:00:00' => 3,
-//         '12:00:00-13:00:00' => 1,
-//         // ... other time slots
-//         'total' => 4, // Total unique courses for teacher 2
-//     ],
-//     // ... other teachers
-// ];
-
-// You can print or use the $teacher array as needed
-//        dd($teacher);
-//
-//
-//
-//        $query = "
-//    WITH TeacherCounts AS (
-//        SELECT
-//            u.id AS teacher_id,
-//            u.name AS teacher_name,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '10:00:00' AND TIME(fs.course_end_time) > '09:00:00' THEN fs.student_id END) AS `09:00-10:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '11:00:00' AND TIME(fs.course_end_time) > '10:00:00' THEN fs.student_id END) AS `10:00-11:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '12:00:00' AND TIME(fs.course_end_time) > '11:00:00' THEN fs.student_id END) AS `11:00-12:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '13:00:00' AND TIME(fs.course_end_time) > '12:00:00' THEN fs.student_id END) AS `12:00-13:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '14:00:00' AND TIME(fs.course_end_time) > '13:00:00' THEN fs.student_id END) AS `13:00-14:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '15:00:00' AND TIME(fs.course_end_time) > '14:00:00' THEN fs.student_id END) AS `14:00-15:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '16:00:00' AND TIME(fs.course_end_time) > '15:00:00' THEN fs.student_id END) AS `15:00-16:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '17:00:00' AND TIME(fs.course_end_time) > '16:00:00' THEN fs.student_id END) AS `16:00-17:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '18:00:00' AND TIME(fs.course_end_time) > '17:00:00' THEN fs.student_id END) AS `17:00-18:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '19:00:00' AND TIME(fs.course_end_time) > '18:00:00' THEN fs.student_id END) AS `18:00-19:00`,
-//            COUNT(DISTINCT CASE WHEN TIME(fs.course_start_time) < '20:00:00' AND TIME(fs.course_end_time) > '19:00:00' THEN fs.student_id END) AS `19:00-20:00`
-//        FROM
-//            users u
-//        LEFT JOIN
-//            fee_schedules fs ON u.id = fs.teacher_id
-//        LEFT JOIN
-//            students s ON fs.student_id = s.id
-//        LEFT JOIN (
-//            SELECT student_id, MAX(created_at) AS latest_status_date
-//            FROM student_status_histories
-//            GROUP BY student_id
-//        ) latest ON s.id = latest.student_id
-//        LEFT JOIN
-//            student_status_histories ssh ON ssh.student_id = latest.student_id AND ssh.created_at = latest.latest_status_date
-//        LEFT JOIN
-//            statuses st ON ssh.status_id = st.id
-//        WHERE
-//            u.id IN (".implode(',', $teacherIds).")
-//            AND u.status = 'active'
-//            AND (fs.branch_id = ? OR fs.branch_id IS NULL)
-//            AND (st.name IN ($statusList) OR st.name IS NULL)
-//            AND (fs.course_start_date <= ? OR fs.course_start_date IS NULL)
-//            AND (fs.course_end_date >= ? OR fs.course_end_date IS NULL)
-//            AND fs.deleted_at IS NULL
-//        GROUP BY
-//            u.id, u.name
-//    )
-//    SELECT
-//        teacher_id,
-//        teacher_name,
-//        `09:00-10:00`,
-//        `10:00-11:00`,
-//        `11:00-12:00`,
-//        `12:00-13:00`,
-//        `13:00-14:00`,
-//        `14:00-15:00`,
-//        `15:00-16:00`,
-//        `16:00-17:00`,
-//        `17:00-18:00`,
-//        `18:00-19:00`,
-//        `19:00-20:00`,
-//        (`09:00-10:00` + `10:00-11:00` + `11:00-12:00` + `12:00-13:00` +
-//         `13:00-14:00` + `14:00-15:00` + `15:00-16:00` + `16:00-17:00` +
-//         `17:00-18:00` + `18:00-19:00` + `19:00-20:00`) AS Total
-//    FROM
-//        TeacherCounts
-//    UNION ALL
-//    SELECT
-//     NULL AS teacher_id,
-//        'Total' AS teacher_name,
-//        SUM(`09:00-10:00`) AS `09:00-10:00`,
-//        SUM(`10:00-11:00`) AS `10:00-11:00`,
-//        SUM(`11:00-12:00`) AS `11:00-12:00`,
-//        SUM(`12:00-13:00`) AS `12:00-13:00`,
-//        SUM(`13:00-14:00`) AS `13:00-14:00`,
-//        SUM(`14:00-15:00`) AS `14:00-15:00`,
-//        SUM(`15:00-16:00`) AS `15:00-16:00`,
-//        SUM(`16:00-17:00`) AS `16:00-17:00`,
-//        SUM(`17:00-18:00`) AS `17:00-18:00`,
-//        SUM(`18:00-19:00`) AS `18:00-19:00`,
-//        SUM(`19:00-20:00`) AS `19:00-20:00`,
-//        SUM(`09:00-10:00` + `10:00-11:00` + `11:00-12:00` + `12:00-13:00` +
-//            `13:00-14:00` + `14:00-15:00` + `15:00-16:00` + `16:00-17:00` +
-//            `17:00-18:00` + `18:00-19:00` + `19:00-20:00`) AS Total
-//    FROM
-//        TeacherCounts
-//    ORDER BY
-//        CASE WHEN teacher_name = 'Total' THEN 1 ELSE 0 END,
-//        teacher_name
-//    ";
-//
-//            $results = DB::select($query, [$branchId, $end_date, $start_date]);
-//
-//        $time_slot = [
-//            '09-10am', '10-11am', '11-12pm', '12-01pm', '01-02pm',
-//            '02-03pm', '03-04pm', '04-05pm', '05-06pm', '06-07pm', '07-08pm',
-//        ];
-//
-////        dd($start_date);
-//        return view('reports.teacher-wise-student-timing', compact('results', 'time_slot','start_date','end_date'));
-//        return view('reports.teacher-wise-student-timing', compact('teacher'));
-
 
 // Initialize grand totals
         $grandTotal = array_fill_keys($timeSlots, 0);

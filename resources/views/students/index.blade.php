@@ -296,15 +296,29 @@
 
 
                                         @php
+                                            // Get schedules that fall within the current month
+                                            $schedules = $student->fee_schedules?->whereBetween('course_start_date', [
+                                                \Carbon\Carbon::now()->startOfMonth()->format('Y-m-d'),
+                                                \Carbon\Carbon::now()->endOfMonth()->format('Y-m-d')
+                                            ]);
 
-                                            $schedules = $student->fee_schedules?->whereBetween('course_start_date', [\Carbon\Carbon::now()->startOfMonth()->format('Y-m-d'), \Carbon\Carbon::now()->endOfMonth()->format('Y-m-d')]);
-
+                                            // Group schedules by their start and end time
+                                            $groupedSchedules = $schedules->groupBy(function($item) {
+                                                return \Carbon\Carbon::parse($item->course_start_time)->format('h') . '-' . \Carbon\Carbon::parse($item->course_end_time)->format('ha');
+                                            });
                                         @endphp
 
-                                        @foreach($schedules as $item)
-                                            {{ \Carbon\Carbon::parse($item->course_start_time)->format('h') }}-{{ \Carbon\Carbon::parse($item->course_end_time)->format('ha') }}<br>
+                                        @foreach($groupedSchedules as $timeRange => $group)
+                                            <strong>{{ $timeRange }}</strong><br>
+{{--                                            @foreach($group as $item)--}}
+{{--                                                Student: {{ $item->student_name }}<br>--}}
+{{--                                                Course: {{ $item->course_name }}<br>--}}
+{{--                                                Start Date: {{ \Carbon\Carbon::parse($item->course_start_date)->format('d-m-y') }}<br>--}}
+{{--                                                End Date: {{ \Carbon\Carbon::parse($item->course_end_date)->format('d-m-y') }}<br>--}}
+{{--                                            @endforeach--}}
+                                            <hr>
                                         @endforeach
-{{--                                        {{ \Carbon\Carbon::parse($student->created_at)->format('d/m/y H:i') }}--}}
+
                                     </td>
 
                                     <td class="py-1 px-2 text-center">

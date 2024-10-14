@@ -98,7 +98,7 @@ class StudentController extends Controller implements HasMiddleware
                 }),
                 AllowedFilter::callback('course_start_date', function (Builder $query, $value) {
                     $query->whereHas('fee_schedules', function ($q) use ($value) {
-                        $q->whereBetween('course_start_date', [$value, '2024-11-30']);
+                        $q->whereBetween('course_start_date', [$value, Carbon::parse($value)->endOfMonth()->format('Y-m-d')]);
                     });
                 }),
                 AllowedFilter::callback('course_end_date', function (Builder $query, $value) {
@@ -231,9 +231,10 @@ class StudentController extends Controller implements HasMiddleware
             $currentSessionYearId = $this->getCurrentSessionYear();
             $studentData = $this->prepareStudentData($request, $user, $currentSessionYearId);
             $admission = Student::create($studentData);
+            $currentStatusId = 2;
             $this->createAppliedForCertificates($admission, $request->applied_for, $user);
             $this->createStudentSessionHistory($admission, $user, $currentSessionYearId);
-            $this->createStudentStatusHistory($admission, $user, $currentSessionYearId);
+            $this->createStudentStatusHistory($admission, $user, $currentSessionYearId, $currentStatusId);
             DB::commit();
             Log::info('Student record created successfully', ['student_id' => $admission->id]);
             session()->flash('success', 'Student record created successfully.');

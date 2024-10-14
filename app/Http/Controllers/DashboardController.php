@@ -33,6 +33,7 @@ class DashboardController extends Controller
             ->get();
 
         $status_count = [];
+
         foreach ($results as $result) {
             $status_count[$result->id] = $result->student_count;
         }

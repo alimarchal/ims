@@ -10,8 +10,12 @@ use App\Http\Controllers\IssuedCertificateController;
 use App\Http\Controllers\NoteRegisterController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\TransactionController;
+use App\Mail\WeeklyFeeSchedule;
 use App\Models\FeeSchedule;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CertificateCategoryController;
@@ -29,12 +33,12 @@ use App\Http\Controllers\StudentMarksController;
 use App\Http\Controllers\UserController;
 
 Route::get('/', function () {
-
-//    return view('welcome');
     return to_route('login');
 });
 
+
 Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified'])->group(function () {
+
     // Dashboard
     Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
 
