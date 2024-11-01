@@ -29,7 +29,6 @@ class FeeScheduleController extends Controller implements HasMiddleware
 
     public function feeSchedule(Student $student)
     {
-
         return view('students.fee-schedule', compact('student'));
     }
 
@@ -78,7 +77,7 @@ class FeeScheduleController extends Controller implements HasMiddleware
                 $check_income_type = 'debit';
             }
 
-            $payment_date = now();
+            $payment_date = $request->payment_date;
             $day_pass_overdue = 0;
             $issue_date = $feeSchedule->issue_date;
             $due_date = $feeSchedule->due_date;
@@ -104,7 +103,7 @@ class FeeScheduleController extends Controller implements HasMiddleware
             $feeSchedule->teacher_id = $request->teacher_id;
             $feeSchedule->payment_amount = $payment_amount;
             $feeSchedule->day_pass_overdue = $day_pass_overdue;
-            $feeSchedule->fee_collected_by_id = \Auth::user()->id;
+            $feeSchedule->fee_collected_by_id = auth()->user()->id;
             $feeSchedule->payment_scanned_path = $request->payment_scanned_path;
             $feeSchedule->status = 'Paid';
             $feeSchedule->save();
@@ -130,7 +129,7 @@ class FeeScheduleController extends Controller implements HasMiddleware
                 'branch_id' => $feeSchedule->branch_id,
                 'student_id' => $student->id,
                 'fee_schedule_id' => $feeSchedule->id,
-                'transaction_date' => now(),
+                'transaction_date' => $payment_date,
                 'description' => $request->comments,
                 'instrument_number' => $request->instrument_number,
                 'amount' => $payment_amount,

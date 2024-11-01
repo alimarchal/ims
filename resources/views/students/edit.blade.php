@@ -205,7 +205,7 @@
                                     <x-label for="status_id" value="{{ __('Status') }}" :required="true"/>
                                     <select name="status_id" id="status_id" class="select2 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm block mt-1 w-full">
                                         <option value="">Select student status</option>
-                                        @foreach(\App\Models\Status::all() as $st)
+                                        @foreach(\App\Models\Status::whereIN('id',[1,2,3,9,11,14,18])->get() as $st)
                                             <option value="{{ $st->id }}" {{ old('status_id', $student->latestStatus->status_id ?? '') == $st->id ? 'selected' : '' }}>{{ $st->name }}</option>
                                         @endforeach
                                     </select>

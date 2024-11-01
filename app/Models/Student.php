@@ -91,6 +91,18 @@ class Student extends Model
         ]);
     }
 
+    //However, since I already have the relationship properly defined in this model
+    public function scopeCertificateIssued(Builder $query, $value): Builder
+    {
+        if ($value === 'Yes') {
+            // calling this model funcation
+            return $query->has('certificate_issued');
+        } else if ($value === 'No') {
+            return $query->doesntHave('certificate_issued');
+        }
+
+        return $query;
+    }
 
     public function applied_for_certificates(): HasMany
     {
@@ -170,6 +182,12 @@ class Student extends Model
     public function teacherStudents()
     {
         return $this->hasMany(TeacherStudent::class);
+    }
+
+
+    public function certificate_issued(): HasMany
+    {
+        return $this->hasMany(IssuedCertificate::class, 'student_id');
     }
 
 

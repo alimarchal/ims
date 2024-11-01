@@ -19,6 +19,54 @@ class DashboardController extends Controller
 {
     public function dashboard()
     {
+
+        $districts = [
+            'MUZAFFARABAD'     => 0,
+            'JHELUM VALLEY'    => 0,
+            'NEELUM'           => 0,
+            'MIRPUR'           => 0,
+            'BHIMBER'          => 0,
+            'KOTLI'            => 0,
+            'POONCH'           => 0,
+            'BAGH'             => 0,
+            'HAVELI'           => 0,
+            'SUDHNATI'         => 0,
+            'OTHER/PAKISTAN'   => 0,
+        ];
+
+        // Define the active status name
+        $activeStatusName = 'Active';
+
+        // Perform the optimized query
+        $activeStudents = DB::table('students as s')
+            // Join to get the latest status time per student
+            ->join(DB::raw('(SELECT student_id, MAX(created_at) as latest_time FROM student_status_histories GROUP BY student_id) as latest_status'), function($join) {
+                $join->on('latest_status.student_id', '=', 's.id');
+            })
+            // Join to get the latest status record
+            ->join('student_status_histories as ssh', function($join) {
+                $join->on('ssh.student_id', '=', 's.id')
+                    ->on('ssh.created_at', '=', 'latest_status.latest_time');
+            })
+            // Join to get the status name
+            ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
+            // Filter where the latest status is 'Active'
+            ->where('sts.name', $activeStatusName)
+            // Select district and count of active students
+            ->select('s.district', DB::raw('COUNT(*) as active_count'))
+            // Group by district to get counts per district
+            ->groupBy('s.district')
+            // Execute the query and get the results
+            ->get();
+
+        foreach ($activeStudents as $student) {
+            // Ensure the district exists in the predefined array
+            if(array_key_exists($student->district, $districts)){
+                $districts[$student->district] = $student->active_count;
+            }
+        }
+
+
         $subQuery = DB::table('student_status_histories')
             ->select('student_id', DB::raw('MAX(id) AS max_id'))
             ->groupBy('student_id');
@@ -37,6 +85,7 @@ class DashboardController extends Controller
         foreach ($results as $result) {
             $status_count[$result->id] = $result->student_count;
         }
+
 
         $startOfMonth = Carbon::now()->startOfMonth();
         $endOfMonth = Carbon::now()->endOfMonth();
@@ -186,8 +235,6 @@ class DashboardController extends Controller
 
 
 
-//        dd($trendsData);
-
         return view('dashboard', compact(
             'startOfMonth',
             'endOfMonth',
@@ -209,6 +256,7 @@ class DashboardController extends Controller
             'categoryWiseStudents',
             'certificatePopularity',
             'trendsData',
+            'districts',
         ));
     }
 

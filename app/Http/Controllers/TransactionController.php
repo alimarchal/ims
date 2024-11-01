@@ -46,10 +46,10 @@ class TransactionController extends Controller implements HasMiddleware
                 AllowedFilter::scope('starts_between'),
 //                'transaction_date',
             ])
-            ->defaultSort('id')
+            ->orderBy('transaction_date', 'DESC')
             ->with([
                 'account_category',
-            ])->get();
+            ])->paginate(50)->withQueryString();
 
 
         return view('transactions.index', compact('transaction'));

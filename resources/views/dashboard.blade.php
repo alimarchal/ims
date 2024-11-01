@@ -57,7 +57,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('students.index',['filter[latestStatus.status_id]='=> 1]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                <a href="{{ route('students.index',['filter[latestStatus.status_id]='=> 9]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">
                         <div class="flex justify-between items-center">
                             <div>
@@ -69,6 +69,41 @@
                                 </div>
                             </div>
                             <img src="{{ url('icons-images/enrolled.png') }}" alt="Enrolled Students" class="h-16 w-16" />
+                        </div>
+                    </div>
+                </a>
+
+
+                <a href="{{ route('students.index',['filter[certificateIssued]='=> 'Yes']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                    <div class="p-5">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-3xl font-bold leading-8">
+{{--                                    {{ $status_count[14] }}--}}
+                                    {{ \App\Models\IssuedCertificate::count() }}
+                                </div>
+                                <div class="mt-1 text-base font-bold">
+                                    Certificate Issued
+                                </div>
+                            </div>
+                            <img src="{{ url('icons-images/certified.png') }}" alt="Enrolled Students" class="h-16 w-16" />
+                        </div>
+                    </div>
+                </a>
+
+
+                <a href="{{ route('students.index',['filter[latestStatus.status_id]='=> 11]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                    <div class="p-5">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-3xl font-bold leading-8">
+                                    {{ $status_count[11] }}
+                                </div>
+                                <div class="mt-1 text-base font-bold">
+                                    Completed Coursework
+                                </div>
+                            </div>
+                            <img src="{{ url('icons-images/certified.png') }}" alt="Enrolled Students" class="h-16 w-16" />
                         </div>
                     </div>
                 </a>
@@ -129,13 +164,17 @@
                     <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
                         <div id="certificatePopularity" class="mx-auto"></div>
                     </div>
-                </div>
 
-                <div class="mt-8">
-                    <div class="w-full max-w-7xl mx-auto bg-white rounded-lg shadow-lg p-6">
+                    <div class="w-full max-w-2xl bg-white rounded-lg shadow-lg p-6">
                         <div id="chart" class="mx-auto"></div>
                     </div>
                 </div>
+
+{{--                <div class="mt-8">--}}
+{{--                    <div class="w-full max-w-7xl mx-auto bg-white rounded-lg shadow-lg p-6">--}}
+{{--                        <div id="chart" class="mx-auto"></div>--}}
+{{--                    </div>--}}
+{{--                </div>--}}
             </div>
         </div>
     </div>
@@ -161,7 +200,7 @@
                         color: '#263238'
                     },
                 },
-                labels: [@foreach($gender_wise_count as $key => $value ) '{{ $key }}', @endforeach],
+                labels: [@foreach($gender_wise_count as $key => $value ) '{{ $key }} ({{$value}})', @endforeach],
                 responsive: [{
                     breakpoint: 480,
                     options: {
@@ -180,7 +219,7 @@
             chart_two.render();
 
             var options = {
-                series: [@foreach($multiBranchSummary as $key => $value)  {{ $value }}, @endforeach],
+                series: [@foreach($districts as $key => $value)  {{ $value }}, @endforeach],
                 chart: {
                     width: '100%',
                     height: '400px',
@@ -190,7 +229,7 @@
                     position: 'right',
                 },
                 title: {
-                    text: 'Certificate Wise Active Students All Branches',
+                    text: 'District Wise Active Students All Branches',
                     align: 'center',
                     style: {
                         fontSize: '14px',
@@ -198,7 +237,7 @@
                         color: '#263238'
                     },
                 },
-                labels: [@foreach($multiBranchSummary as $key => $value) '{{ $key }}', @endforeach],
+                labels: [@foreach($districts as $key => $value) '{{ $key }} ({{$value}})', @endforeach],
                 responsive: [{
                     breakpoint: 480,
                     options: {
@@ -230,7 +269,7 @@
                         offsetY: 10
                     }
                 },
-                labels: [@foreach($orderedAgeDistribution as $key => $value ) '{{ $key }}', @endforeach],
+                labels: [@foreach($orderedAgeDistribution as $key => $value ) '{{ $key }} ({{ $value }})', @endforeach],
                 title: {
                     text: 'Total Student Age Wise All Branches (Active)',
                     align: 'center',
@@ -342,7 +381,7 @@
                     type: 'pie',
                 },
                 legend: {
-                    position: 'bottom',
+                    position: 'right',
                 },
                 title: {
                     text: 'Total Category Wise Students',
@@ -353,7 +392,7 @@
                         color: '#0a0243'
                     },
                 },
-                labels: [@foreach($categoryWiseStudents as $key => $value) '{{ $key }}', @endforeach],
+                labels: [@foreach($categoryWiseStudents as $key => $value) '{{ $key }} ({{$value}})', @endforeach],
                 responsive: [{
                     breakpoint: 480,
                     options: {

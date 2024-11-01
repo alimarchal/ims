@@ -34,6 +34,7 @@ return new class extends Migration
             $table->string('profile_picture')->nullable();
             $table->string('comments')->nullable();
             $table->string('status')->nullable();
+            $table->enum('is_emailed',['Yes','No'])->default('No');
 
 
             $table->timestamps();

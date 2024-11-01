@@ -157,7 +157,7 @@
 
 
     <div class="py-6">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-8xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl print:shadow-none sm:rounded-lg">
                 <x-validation-errors class="mb-4 mt-4"/>
                 <x-status-message class="mb-4"/>
@@ -176,13 +176,11 @@
 {{--                                <th class="py-2 px-2 text-center">Type</th>--}}
                                 <th class="py-2 px-2 text-center">Debit</th>
                                 <th class="py-2 px-2 text-center">Credit</th>
-                                <th class="py-2 px-2 text-right">balance</th>
+{{--                                <th class="py-2 px-2 text-right">balance</th>--}}
                                 <th class="py-2 px-2 text-right">
-
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"></path>
                                         </svg>
-
                                 </th>
                             </tr>
                             </thead>
@@ -214,10 +212,6 @@
                                         {{ \App\Models\AccountCategory::find($trs->account_category_id)->name }} - {{ \App\Models\AccountCategory::find($trs->account_category_id)->category_type }}
                                     </td>
 
-{{--                                    <td class="py-1 px-2 text-center">--}}
-{{--                                        --}}
-{{--                                    </td>--}}
-
                                     <td class="py-1 px-2 text-center">
                                         @if($trs->transaction_type == "debit")
                                             {{ number_format(abs($trs->amount),2) }}
@@ -230,10 +224,10 @@
                                         @endif
                                     </td>
 
-                                    <td class="py-1 px-2 text-right">
-                                        {{ number_format($trs->balance,2) }}
-                                        @php $last_balance = $trs->balance; @endphp
-                                    </td>
+{{--                                    <td class="py-1 px-2 text-right">--}}
+{{--                                        {{ number_format($trs->balance,2) }}--}}
+{{--                                        @php $last_balance = $trs->balance; @endphp--}}
+{{--                                    </td>--}}
 
                                     <td class="py-1 px-2 text-center">
                                         @if(!empty($trs->path_attachment))
@@ -262,6 +256,7 @@
                                 </td>
 
 
+
                                 <td class="py-1 px-2 text-center font-extrabold">
                                     {{ number_format(abs($transaction->where('transaction_type','debit')->sum('amount')),2) }}
                                 </td>
@@ -271,20 +266,19 @@
                                 </td>
 
 
-                                <td class="py-1 px-2 text-right font-extrabold">
-                                    {{ number_format($last_balance,2) }}
-                                </td>
-
-
-                                <td class="py-1 px-2 text-right font-extrabold">
-
-                                </td>
-
+{{--                                <td class="py-1 px-2 text-right font-extrabold">--}}
+{{--                                    {{ number_format($last_balance,2) }}--}}
+{{--                                </td>--}}
 
 
                             </tr>
                             </tfoot>
                         </table>
+
+                        <div class="px-2 py-2">
+                            {{ $transaction->links() }}
+                        </div>
+
                     </div>
                 @endif
             </div>

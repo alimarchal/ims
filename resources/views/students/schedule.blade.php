@@ -207,13 +207,15 @@
 
                                 <div>
                                     <x-label for="issue_date" value="{{ __('Registration Date') }}" :required="true"/>
-                                    <x-input id="issue_date" class="block mt-1 w-full" type="date" name="issue_date" min="{{ date('Y-m-d') }}" value="{{ old('issue_date') }}" required/>
+{{--                                    <x-input id="issue_date" class="block mt-1 w-full" type="date" name="issue_date" min="{{ date('Y-m-d') }}" value="{{ old('issue_date') }}" required/>--}}
+                                    <x-input id="issue_date" class="block mt-1 w-full" type="date" name="issue_date"  value="{{ old('issue_date') }}" required/>
                                 </div>
 
 
                                 <div>
                                     <x-label for="class_joining_date" value="{{ __('Class Joining Date') }}" :required="true"/>
-                                    <x-input id="class_joining_date" class="block mt-1 w-full" type="date" name="class_joining_date" min="{{ date('Y-m-d') }}" value="{{ old('issue_date') }}" required/>
+{{--                                    <x-input id="class_joining_date" class="block mt-1 w-full" type="date" name="class_joining_date" min="{{ date('Y-m-d') }}" value="{{ old('issue_date') }}" required/>--}}
+                                    <x-input id="class_joining_date" class="block mt-1 w-full" type="date" name="class_joining_date" value="{{ old('issue_date') }}" required/>
                                 </div>
 
 

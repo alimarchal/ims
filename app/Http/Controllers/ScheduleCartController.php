@@ -48,8 +48,8 @@ class ScheduleCartController extends Controller implements HasMiddleware
             'issue_date.date' => 'The registration date is not a valid date.',
             'issue_date.after_or_equal' => 'The registration date cannot be in the past.',
             'class_joining_date.required' => 'The class joining date field is required.',
-            'class_joining_date.date' => 'The class joining date is not a valid date.',
-            'class_joining_date.after_or_equal' => 'The class joining date cannot be in the past.',
+//            'class_joining_date.date' => 'The class joining date is not a valid date.',
+//            'class_joining_date.after_or_equal' => 'The class joining date cannot be in the past.',
         ];
 
         $validated = $request->validate([
@@ -60,8 +60,8 @@ class ScheduleCartController extends Controller implements HasMiddleware
             'discounted_number' => 'required|numeric|min:0',
             'institute_class_id' => 'required|exists:institute_classes,id',
             'institute_class_time_id' => 'required|numeric',
-            'issue_date' => 'required|date|after_or_equal:today',
-            'class_joining_date' => 'required|date|after_or_equal:today',
+//            'issue_date' => 'required|date|after_or_equal:today',
+//            'class_joining_date' => 'required|date|after_or_equal:today',
         ], $messages);
 
         try {

@@ -78,6 +78,7 @@ class StudentController extends Controller implements HasMiddleware
                 'exam_marks',
                 'notes',
                 'issued_certificates',
+                'certificateIssued',
             ])
             ->allowedFilters([
 
@@ -107,6 +108,7 @@ class StudentController extends Controller implements HasMiddleware
 //                    });
                 }),
 
+
                 AllowedFilter::exact('id'),
                 AllowedFilter::exact('branch_id'),
                 AllowedFilter::exact('blood_group_id'),
@@ -135,6 +137,7 @@ class StudentController extends Controller implements HasMiddleware
 //                AllowedFilter::exact('bloodGroup.id'),
                 AllowedFilter::exact('latestStatus.status_id'),
                 AllowedFilter::exact('applied_for_certificates.certificate_category_id'),
+                AllowedFilter::scope('certificateIssued'),
                 AllowedFilter::scope('starts_between'),
                 'section.id',
                 'category.id',
@@ -167,7 +170,6 @@ class StudentController extends Controller implements HasMiddleware
         }
         // For SuperAdmin or admin, no additional filtering is needed
         $students = $query->paginate(15)->withQueryString();
-
 
         return view('students.index', compact('students'));
     }
