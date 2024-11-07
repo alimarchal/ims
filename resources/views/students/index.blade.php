@@ -238,7 +238,7 @@
 
 
     <div class="py-6">
-        <div class="max-w-8xl mx-auto sm:px-6 lg:px-8  print:shadow-none">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8  print:shadow-none">
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xl sm:rounded-lg print:shadow-none">
                 <x-status-message class="ml-4 mt-4"/>
                 <x-validation-errors class="ml-4 mt-4"/>
@@ -295,6 +295,8 @@
                                     <td class="py-1 px-2 text-center">
 
 
+                                        
+
                                         @php
                                             // Get schedules that fall within the current month
                                             $schedules = $student->fee_schedules?->whereBetween('course_start_date', [
@@ -318,7 +320,6 @@
 {{--                                            @endforeach--}}
                                             <hr>
                                         @endforeach
-
                                     </td>
 
                                     <td class="py-1 px-2 text-center">

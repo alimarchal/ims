@@ -333,7 +333,7 @@ class ScheduleCartController extends Controller implements HasMiddleware
                             'user_id' => $user->id,
                             'student_id' => $student->id,
                             'session_year_id' => $request->input('session_year_id'),
-                            'branch_id' => $user->branch_id,
+                            'branch_id' => $request->input('filter.branch_id'),
                             'institute_class_id' => $request->input('institute_class_id'),
                             'institute_class_time_id' => $request->input('institute_class_time_id'),
                             'course_id' => $course->id ?? null,

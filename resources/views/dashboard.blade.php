@@ -72,6 +72,22 @@
                         </div>
                     </div>
                 </a>
+                
+                <a href="{{ route('students.index',['filter[latestStatus.status_id]='=> 19]) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
+                    <div class="p-5">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-3xl font-bold leading-8">
+                                    {{ $status_count[19] }}
+                                </div>
+                                <div class="mt-1 text-base font-bold">
+                                    Freez Students
+                                </div>
+                            </div>
+                            <img src="{{ url('icons-images/freez.png') }}" alt="Enrolled Students" class="h-16 w-16" />
+                        </div>
+                    </div>
+                </a>
 
 
                 <a href="{{ route('students.index',['filter[certificateIssued]='=> 'Yes']) }}" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
@@ -100,13 +116,15 @@
                                     {{ $status_count[11] }}
                                 </div>
                                 <div class="mt-1 text-base font-bold">
-                                    Completed Coursework
+                                    Completed Course
                                 </div>
                             </div>
-                            <img src="{{ url('icons-images/certified.png') }}" alt="Enrolled Students" class="h-16 w-16" />
+                            <img src="{{ url('icons-images/coursework.png') }}" alt="Enrolled Students" class="h-16 w-16" />
                         </div>
                     </div>
                 </a>
+                
+
 
                 <a href="javascript:;" class="transform hover:scale-105 transition duration-300 shadow-xl rounded-lg bg-white">
                     <div class="p-5">

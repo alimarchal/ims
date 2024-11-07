@@ -57,7 +57,7 @@
 
     <p class="text-content">
         Today's report includes all certificates generated and issued as of
-        <span class="timestamp">{{ Carbon::now()->format('d-m-Y H:i:s') }}</span>.
+        <span class="timestamp">{{ Carbon::now()->format('d-m-Y') }}</span>.
         You can find the complete list of today's issued certificates in the table below:
     </p>
     <table>
@@ -84,7 +84,7 @@
                     {{  $item->student?->guardian_is }} {{ $item->student?->guardian_name }}
                 </td>
                 <td>{{ $item->id }}</td>
-                <td>{{ Carbon::parse($item->created_at)->format('D, d M Y H:i:s') }}</td>
+                <td>{{ Carbon::parse($item->date_of_issue)->format('d/M/y') }}</td>
                 <td>{{ $item->cell_no }}</td>
                 <td>{{ $item->certificate_name }}</td>
             </tr>

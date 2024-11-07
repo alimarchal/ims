@@ -489,7 +489,7 @@
 
                                                                                 </select>
                                                                             </div>
-
+                                                                            
                                                                             <div class="mt-2">
                                                                                 <input type="date" required id="payment_date" name="payment_date"  class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="payment_date">
                                                                             </div>

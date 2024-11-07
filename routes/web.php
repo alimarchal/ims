@@ -33,6 +33,8 @@ use App\Http\Controllers\StudentMarksController;
 use App\Http\Controllers\UserController;
 
 Route::get('/', function () {
+
+//    return view('welcome');
     return to_route('login');
 });
 

@@ -66,10 +66,6 @@ class SendWeeklyFeeSchedule extends Command
             ->get();
 
 
-//        Mail::to('fareehapervaiz130@gmail.com')
-//            ->cc('kh.marchal@gmail.com') // Add the BCC recipient here
-//            ->send(new WeeklyFeeSchedule($students_data));
-
         Mail::to('salahuddin_shah@hotmail.com')
             ->cc('mooncreations@gmail.com') // Add the CC recipient here
             ->cc('fareehapervaiz130@gmail.com') // Add the CC recipient here
