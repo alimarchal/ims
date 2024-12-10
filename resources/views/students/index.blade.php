@@ -28,6 +28,15 @@
                 Search
             </button>
 
+
+                <a href="{{ route('reports.download_student_information_excel', request()->query()) }}"
+                   class="flex items-center px-4 py-2 hover:text-white text-black bg-white border rounded-lg focus:outline-none hover:bg-gray-700 transition-colors duration-200 transform ml-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                </a>
+
+
         </div>
     </x-slot>
 
@@ -300,9 +309,9 @@
                                         @php
                                             // Get schedules that fall within the current month
                                             $schedules = $student->fee_schedules?->whereBetween('course_start_date', [
-                                                \Carbon\Carbon::now()->startOfMonth()->format('Y-m-d'),
+                                                \Carbon\Carbon::now()->subMonth(1)->startOfMonth()->format('Y-m-d'),
                                                 \Carbon\Carbon::now()->endOfMonth()->format('Y-m-d')
-                                            ]);
+                                            ])->sortBy('course_start_time');
 
                                             // Group schedules by their start and end time
                                             $groupedSchedules = $schedules->groupBy(function($item) {
@@ -312,14 +321,12 @@
 
                                         @foreach($groupedSchedules as $timeRange => $group)
                                             <strong>{{ $timeRange }}</strong><br>
-{{--                                            @foreach($group as $item)--}}
-{{--                                                Student: {{ $item->student_name }}<br>--}}
-{{--                                                Course: {{ $item->course_name }}<br>--}}
-{{--                                                Start Date: {{ \Carbon\Carbon::parse($item->course_start_date)->format('d-m-y') }}<br>--}}
-{{--                                                End Date: {{ \Carbon\Carbon::parse($item->course_end_date)->format('d-m-y') }}<br>--}}
-{{--                                            @endforeach--}}
                                             <hr>
                                         @endforeach
+
+
+
+
                                     </td>
 
                                     <td class="py-1 px-2 text-center">

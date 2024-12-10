@@ -14,14 +14,15 @@ class WeeklyFeeSchedule extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public $students_data; // Variable to hold any data you want to pass to the view
+    public $students_data;
+    public $total_fee_amount;
+    public $total_fee_amount_after_due;
 
-    /**
-     * Create a new message instance.
-     */
-    public function __construct($students_data)
+    public function __construct($students_data, $total_fee_amount, $total_fee_amount_after_due)
     {
         $this->students_data = $students_data;
+        $this->total_fee_amount = $total_fee_amount;
+        $this->total_fee_amount_after_due = $total_fee_amount_after_due;
     }
 
     /**

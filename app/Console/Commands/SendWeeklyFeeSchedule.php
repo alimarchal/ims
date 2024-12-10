@@ -31,10 +31,8 @@ class SendWeeklyFeeSchedule extends Command
     {
         $statusTypes = [2];
 
-        $start_date = Carbon::parse('2024-09-01');
-        $end_date = now()->addWeeks(2);
-        $statusList = "'" . implode("', '", $statusTypes) . "'";
-
+        $start_date = Carbon::now();
+        $end_date = now()->addWeeks(1);
 
         $latestStatusSubquery = DB::table('student_status_histories as ssh_latest')
             ->select('ssh_latest.student_id', DB::raw('MAX(ssh_latest.created_at) as latest_time'))
@@ -50,6 +48,8 @@ class SendWeeklyFeeSchedule extends Command
             })
             ->join('statuses as sts', 'sts.id', '=', 'ssh.status_id')
             ->join('fee_schedules as fs', 'fs.student_id', '=', 's.id')
+            ->leftJoin('courses as c', 'c.id', '=', 'fs.course_id')
+            ->leftJoin('users as u', 'u.id', '=', 'fs.teacher_id')
             ->whereBetween('fs.course_start_date', [$start_date->format('Y-m-d'), $end_date->format('Y-m-d')])
             ->where('fs.status', "Un-Paid")
             ->whereNull('fs.deleted_at')
@@ -60,16 +60,55 @@ class SendWeeklyFeeSchedule extends Command
                 's.gender',
                 'ssh.status_id',
                 'sts.name AS student_status',
-                'fs.*'
+                'fs.course_start_time',
+                'fs.course_end_time',
+                'fs.issue_date',
+                'fs.due_date',
+                'fs.fee_amount',
+                'fs.fee_amount_after_due_date',
+                'fs.status',
+                'c.name as course_name',
+                'u.name as teacher_name'
             )
-            ->orderBy('issue_date', 'asc')
+            ->orderBy('fs.issue_date', 'asc')
             ->get();
 
+        $processed_data = [];
+        $total_fee_amount = 0;
+        $total_fee_amount_after_due = 0;
 
-        Mail::to('salahuddin_shah@hotmail.com')
-            ->cc('mooncreations@gmail.com') // Add the CC recipient here
-            ->cc('fareehapervaiz130@gmail.com') // Add the CC recipient here
-            ->bcc('kh.marchal@gmail.com') // Add the BCC recipient here
-            ->send(new WeeklyFeeSchedule($students_data));
+        foreach ($students_data as $item) {
+            $fee_amount = $item->fee_amount;
+            $fee_amount_after_due = $item->fee_amount_after_due_date;
+
+            $total_fee_amount += $fee_amount;
+            $total_fee_amount_after_due += $fee_amount_after_due;
+
+            $processed_data[] = [
+                'student_id' => $item->id,
+                'name' => $item->name,
+                'time' => Carbon::parse($item->course_start_time)->format('h-') . Carbon::parse($item->course_end_time)->format('ha'),
+                'course_name' => $item->course_name,
+                'teacher_name' => !empty($item->teacher_name) ? $item->teacher_name : 'Office',
+                'issue_date' => Carbon::parse($item->issue_date)->format('d/M/y'),
+                'due_date' => Carbon::parse($item->due_date)->format('d/M/y'),
+                'fee_amount' => number_format($fee_amount, 2),
+                'fee_amount_after_due_date' => number_format($fee_amount_after_due, 2),
+                'status' => $item->status,
+                'student_status' => $item->student_status,
+                'issue_date_highlight' => Carbon::parse($item->issue_date)->lt(Carbon::now()),
+            ];
+        }
+
+        // Format totals
+        $total_fee_amount_formatted = number_format($total_fee_amount, 2);
+        $total_fee_amount_after_due_formatted = number_format($total_fee_amount_after_due, 2);
+
+
+        Mail::to('kh.marchal@gmail.com')
+//            ->cc('mooncreations@gmail.com') // Add the CC recipient here
+//            ->cc('fareehapervaiz130@gmail.com') // Add the CC recipient here
+//            ->bcc('kh.marchal@gmail.com') // Add the BCC recipient here
+            ->send(new WeeklyFeeSchedule($processed_data, $total_fee_amount_formatted, $total_fee_amount_after_due_formatted));
     }
 }

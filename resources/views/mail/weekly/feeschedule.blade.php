@@ -32,12 +32,7 @@
 
 <div style="padding: 30px;">
 
-    <h2 style="color: black;">Hello,</h2>
-    <p style="color: black;text-align: justify;">I wanted to share the fortnightly fee schedule for our students currently registered in the Institute Management System (IMS).
-        This reflects all active registrations as of {{ \Carbon\Carbon::now()->format('d-m-Y H:i:s') }}. As part of my role with the system,
-        I’ll be sending you reminders about any pending fees each day at 17:30. Don’t worry—I’ll give you a heads-up in advance about any outstanding payments.
-        Today, I’m sending you the fee schedule for the period from <span style="font-weight: bold; color: red;">{{ \Carbon\Carbon::parse('2024-09-01')->format('d-M-Y') }} to {{ \Carbon\Carbon::now()->addWeek(2)->format('d-M-Y') }}</span>. You can expect to receive this every day at 17:30, so you’ll always have the latest information at your fingertips.
-        Please take a look at the table below for fortnightly fee schedule:
+    <p style="color: black;text-align: justify;">Institute Management System (IMS) Fee Schedule From <span style="font-weight: bold; color: red;">{{ \Carbon\Carbon::now()->format('d-M-Y') }} to {{ \Carbon\Carbon::now()->addWeek(2)->format('d-M-Y') }}</span>.
     </p>
 
     <table>
@@ -58,33 +53,34 @@
         </tr>
         </thead>
         <tbody>
-        @foreach ($students_data as $item)
+        @foreach ($students_data as $index => $item)
             <tr>
-                <td style="text-align: center;">{{ $loop->iteration }}</td>
-                <td style="text-align: center;">{{ $item->student_id }}</td>
-                <td>{{ $item->name }}</td>
-                <td>{{ \Carbon\Carbon::parse($item->course_start_time)->format('h-') . \Carbon\Carbon::parse($item->course_end_time)->format('ha') }}</td>
-                <td>{{ \App\Models\Course::find($item->course_id)->name }}</td>
-                <td>
-                    @if(!empty($item->teacher_id))
-                        {{ \App\Models\User::find($item->teacher_id)->name }}
-                    @else
-                        Office
-                    @endif
+                <td style="text-align: center;">{{ $index + 1 }}</td>
+                <td style="text-align: center;">{{ $item['student_id'] }}</td>
+                <td>{{ $item['name'] }}</td>
+                <td>{{ $item['time'] }}</td>
+                <td>{{ $item['course_name'] }}</td>
+                <td>{{ $item['teacher_name'] }}</td>
+                <td style="text-align: center; @if($item['issue_date_highlight']) background-color: orangered; color: white; @endif">
+                    {{ $item['issue_date'] }}
                 </td>
-                <td style="text-align: center;  @if(\Carbon\Carbon::parse($item->issue_date) < \Carbon\Carbon::now()) background-color: orangered; color: white; @endif">{{ \Carbon\Carbon::parse($item->issue_date)->format('d/M/y') }}</td>
-                <td style="text-align: center;">{{ \Carbon\Carbon::parse($item->due_date)->format('d/M/y') }}</td>
-                <td style="text-align: center;">{{ number_format($item->fee_amount,2) }}</td>
-                <td style="text-align: center;">{{ number_format($item->fee_amount_after_due_date,2) }}</td>
-                <td style="text-align: center;">{{ $item->status }}</td>
-                <td style="text-align: center;">{{ $item->student_status }}</td>
+                <td style="text-align: center;">{{ $item['due_date'] }}</td>
+                <td style="text-align: center;">{{ $item['fee_amount'] }}</td>
+                <td style="text-align: center;">{{ $item['fee_amount_after_due_date'] }}</td>
+                <td style="text-align: center;">{{ $item['status'] }}</td>
+                <td style="text-align: center;">{{ $item['student_status'] }}</td>
             </tr>
         @endforeach
+        <!-- Total Row -->
+        <tr>
+            <td colspan="8" style="text-align: right; font-weight: bold;">Total</td>
+            <td style="text-align: center; font-weight: bold;">{{ $total_fee_amount }}</td>
+            <td style="text-align: center; font-weight: bold;">{{ $total_fee_amount_after_due }}</td>
+            <td colspan="2"></td>
+        </tr>
         </tbody>
     </table>
     <p style="color: black;">
-        <strong>This message has been sent automatically.</strong>
-        If you have any questions, please feel free to contact us at UAN: +92.335.999.1441.<br>
         Thanks,
         <br>{{ config('app.name') }}
     </p>

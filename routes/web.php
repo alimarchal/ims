@@ -110,6 +110,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
         Route::get('mcsit-ledger-account', [ReportsController::class, 'mcsit_ledger_account'])->name('mcsit_ledger_account');
         Route::get('final-students-summary-all-teachers', [ReportsController::class, 'student_summary_all_teacher'])->name('student_summary_all_teacher');
         Route::get('teacher-wise-student-timing', [ReportsController::class, 'teacher_wise_student_timing'])->name('teacher_wise_student_timing');
+        Route::get('download-student-information-excel', [ReportsController::class, 'download_student_information_excel'])->name('download_student_information_excel');
     });
 
     // Administration

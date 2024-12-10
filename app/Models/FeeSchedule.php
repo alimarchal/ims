@@ -46,6 +46,8 @@ class FeeSchedule extends Model
         'is_return_voucher',
         'is_certificate_issued',
         'is_course_completed',
+        'is_return_voucher',
+        'send_mail_student',
         'status',
     ];
 

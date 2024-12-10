@@ -10,5 +10,6 @@ use Illuminate\Support\Facades\Schedule;
 
 //Schedule::command('app:update-fee-schedules')->twiceDaily(2, 17)->name('update-fee-schedules');
 Schedule::command('app:send-weekly-fee-schedule')->dailyAt('17:30')->timezone('Asia/Karachi')->name('send-weekly-fee-schedule');
-Schedule::command('app:update-fee-schedules')->everyFifteenMinutes()->name('update-fee-schedules');
+Schedule::command('app:update-fee-schedules')->everyTwoHours()->name('update-fee-schedules');
+Schedule::command('app:send-pending-fee-notifications')->everyFifteenMinutes()->name('send-pending-fee-notifications');
 Schedule::command('mail:send-certificate')->dailyAt('16:30')->timezone('Asia/Karachi')->name('send-certificate');

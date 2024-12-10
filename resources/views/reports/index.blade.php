@@ -49,6 +49,8 @@
                         imageAlt="Users"
                 />
 
+
+
 {{--                <x-card--}}
 {{--                        link="{{ route('reports.new_admissions_date_wise') }}"--}}
 {{--                        number="New"--}}

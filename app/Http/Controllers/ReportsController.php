@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\StudentsExport;
 use App\Models\AccountCategory;
 use App\Models\BankDeposit;
 use App\Models\FeeSchedule;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Maatwebsite\Excel\Facades\Excel;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -405,5 +407,16 @@ class ReportsController extends Controller
         ]);
 
     }
+
+
+
+    public function download_student_information_excel(Request $request)
+    {
+        $filters = $request->query('filter', []);
+        $user = auth()->user();
+
+        return Excel::download(new StudentsExport($filters, $user), 'students.xlsx');
+    }
+
 
 }

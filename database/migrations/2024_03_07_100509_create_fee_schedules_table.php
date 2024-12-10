@@ -56,6 +56,8 @@ return new class extends Migration
             $table->enum('is_certificate_issued',['Yes','No'])->nullable()->default('No');
             $table->enum('is_course_completed',['Yes','No'])->nullable()->default('No');
             $table->enum('is_return_voucher',['Yes','No'])->default('No')->nullable();
+            // 0 for no 1 for yes send mail daily cron jobs
+            $table->boolean('send_mail_student',)->default('0')->nullable();
             $table->enum('status', ['Paid', 'Un-Paid', 'Canceled'])->default('Un-Paid');
             $table->softDeletes();
             $table->timestamps();

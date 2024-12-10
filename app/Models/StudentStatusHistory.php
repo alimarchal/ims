@@ -20,4 +20,10 @@ class StudentStatusHistory extends Model
     {
         return $this->belongsTo(Status::class,'status_id');
     }
+
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
 }

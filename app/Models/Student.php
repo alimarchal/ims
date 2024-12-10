@@ -114,6 +114,12 @@ class Student extends Model
         return $this->hasOne(StudentStatusHistory::class)->latestOfMany();
     }
 
+    // Define a relationship to get the latest status history
+    public function latestStatusHistory(): HasOne
+    {
+        return $this->hasOne(StudentStatusHistory::class)->latestOfMany();
+    }
+
     public function sessionYear(): HasOne
     {
         return $this->hasOne(StudentSessionHistory::class)->latestOfMany();
