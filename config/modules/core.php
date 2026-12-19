@@ -54,7 +54,7 @@ return [
      | on the dashboard, else on their first menu item (NavBuilder::landing).
      */
     'landing' => [
-        'teacher' => '/attendance',
+        'teacher' => '/teaching',
         'certificate_officer' => '/certificates/eligible',
         'receptionist' => '/collections',
         'accountant' => '/collections',

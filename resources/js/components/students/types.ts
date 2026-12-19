@@ -141,6 +141,10 @@ export interface DuplicateMatch {
     branch: string | null;
     match: 'cnic' | 'phone';
     openable: boolean;
+    /** Student status code (completed, dropped, inactive…). */
+    status?: string | null;
+    /** Left or finished before: suggest re-admission (a new enrolment on the same record). */
+    returning?: boolean;
 }
 
 export type { PageMeta };

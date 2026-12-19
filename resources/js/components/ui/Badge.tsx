@@ -38,7 +38,7 @@ export const STATUS_TONES: Record<string, Tone> = {
     active: 'success', running: 'accent', paid: 'success', posted: 'success', sent: 'success', completed: 'info', done: 'info', issued: 'accent',
     valid: 'success', applicant: 'info', planned: 'neutral', scheduled: 'neutral', queued: 'neutral', draft: 'neutral', partial: 'warning',
     overdue: 'danger', frozen: 'warning', pending: 'warning', transferred: 'info', skipped: 'neutral', dropped: 'danger', expelled: 'danger',
-    void: 'danger', failed: 'danger', revoked: 'danger', inactive: 'neutral',
+    void: 'danger', failed: 'danger', revoked: 'danger', inactive: 'warning', paused: 'warning',
 };
 
 export function StatusPill({ status, label, tone }: { status: string; label?: string; tone?: Tone }) {

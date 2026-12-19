@@ -19,6 +19,7 @@ use App\Services\Students\StudentAccess;
 use App\Services\Students\StudentListQuery;
 use App\Services\Students\StudentPresenter;
 use App\Services\Students\StudentService;
+use App\Services\Teaching\TeacherWorkload;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -135,9 +136,26 @@ class StudentController extends Controller
         $model->load(StudentPresenter::relations());
         $notes = $model->notes()->with('author:id,name')->orderByDesc('created_at')->limit(100)->get();
 
+        // teacher portal switches: a teacher sees contacts / fee figures of their students only when allowed
+        $detail = StudentPresenter::detail($model, $user);
+        $enrolments = StudentPresenter::enrolments($model);
+        $seeContacts = TeacherWorkload::canSee($user, 'contacts');
+        $seeFees = TeacherWorkload::canSee($user, 'fees');
+        if (! $seeContacts) {
+            $detail['contacts'] = [];
+            foreach ($detail['guardians'] as &$g) {
+                $g['contacts'] = [];
+            }
+            unset($g);
+        }
+        if (! $seeFees) {
+            $enrolments['totals'] = array_map(fn () => '0', $enrolments['totals']);
+            $enrolments['statement_href'] = null;
+        }
+
         return Inertia::render('Students/Show', [
-            'student' => StudentPresenter::detail($model, $user),
-            'enrolments' => StudentPresenter::enrolments($model),
+            'student' => $detail,
+            'enrolments' => $enrolments,
             'notes' => $notes->map(fn (StudentNote $n) => [
                 'id' => $n->id, 'body' => $n->body, 'author' => $n->author?->name, 'created_at' => $n->created_at?->toIso8601String(),
                 'updated_at' => $n->updated_at?->toIso8601String(), 'mine' => $n->created_by === $user->id,
@@ -157,6 +175,9 @@ class StudentController extends Controller
                 'documents' => $user->can('students.documents'),
                 'notes' => $user->can('students.notes'),
                 'enrol' => Route::has('enrollments.create') && $user->can('enrollments.create'),
+                'lifecycle' => $user->can('lifecycle.manage'),
+                'fees' => $seeFees,
+                'contacts' => $seeContacts,
             ],
         ]);
     }

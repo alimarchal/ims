@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
-    ArchiveRestore, ArrowLeftRight, BadgeCheck, CalendarClock, ChevronDown, CreditCard, FileText, GraduationCap, IdCard, MessageCircle,
+    ArchiveRestore, ArrowLeftRight, BadgeCheck, ChevronDown, CreditCard, FileText, GraduationCap, IdCard, MessageCircle,
     MoreHorizontal, Pencil, Ticket, Phone, Printer, Star, StickyNote, Trash2, Upload, UserRound, Users,
 } from 'lucide-react';
 import {
@@ -17,6 +17,8 @@ import { useT, type MessageKey } from '@/lib/i18n';
 import { CardPreview } from '@/components/students/CardPreview';
 import { ContactsSheet, GuardiansSheet, ShareModal, StatusModal } from '@/components/students/ProfileDialogs';
 import type { ContactRow, DocumentRow, StudentDetail, StudentOptions } from '@/components/students/types';
+import { StudentTimeline } from '@/components/lifecycle/StudentTimeline';
+import { StudentProgress } from '@/components/lifecycle/StudentProgress';
 
 interface Enrolment {
     id: string;
@@ -40,24 +42,18 @@ interface Note {
     mine: boolean;
 }
 
-type TimelineEvent =
-    | { type: 'status'; at: string | null; by: string | null; reason: string | null; status: { code: string; en: string; ur: string } | null }
-    | { type: 'transfer'; at: string | null; by: string | null; reason: string; from: string | null; to: string | null; effective_on: string }
-    | { type: 'document'; at: string | null; kind: DocumentRow['kind'] };
-
 interface Props {
     student: StudentDetail;
     enrolments: { items: Enrolment[]; totals: { billed: string; paid: string; due: string; overdue: string; scheduled: string }; statement_href: string | null };
     notes: Note[];
-    timeline: TimelineEvent[];
     options: StudentOptions;
     links: { profile_pdf: string; card_pdf: string; enrol: string | null; card_verify: string };
-    can: { update: boolean; archive: boolean; transfer: boolean; documents: boolean; notes: boolean; enrol: boolean };
+    can: { update: boolean; archive: boolean; transfer: boolean; documents: boolean; notes: boolean; enrol: boolean; lifecycle: boolean; fees: boolean; contacts: boolean };
 }
 
-type Tab = 'overview' | 'contacts' | 'enrolments' | 'documents' | 'notes' | 'history';
+type Tab = 'overview' | 'contacts' | 'enrolments' | 'progress' | 'documents' | 'notes' | 'history';
 
-export default function StudentsShow({ student, enrolments, notes, timeline, options, links, can }: Props) {
+export default function StudentsShow({ student, enrolments, notes, options, links, can }: Props) {
     const { t, pick } = useT();
     const perm = usePermission();
     const dialog = useDialog();
@@ -120,9 +116,10 @@ export default function StudentsShow({ student, enrolments, notes, timeline, opt
         { key: 'overview' as const, label: t('students.tab.overview') },
         { key: 'contacts' as const, label: t('students.tab.contacts'), count: student.contacts.length },
         { key: 'enrolments' as const, label: t('students.tab.enrolments'), count: enrolments.items.length },
+        { key: 'progress' as const, label: t('life.tab.progress') },
         { key: 'documents' as const, label: t('students.tab.documents'), count: student.documents.length },
         { key: 'notes' as const, label: t('students.tab.notes'), count: notes.length },
-        { key: 'history' as const, label: t('students.tab.history') },
+        { key: 'history' as const, label: t('life.tab.timeline') },
     ];
 
     return (
@@ -143,10 +140,12 @@ export default function StudentsShow({ student, enrolments, notes, timeline, opt
                             {` · ${t('students.admittedOn', { date: formatDate(student.admitted_on) })}`}
                         </p>
                     </div>
-                    <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-72">
-                        <Stat label={t('students.fees.due')} value={<Money v={enrolments.totals.due} />} tone={Number(enrolments.totals.due) > 0 ? 'danger' : undefined} />
-                        <Stat label={t('students.fees.paid')} value={<Money v={enrolments.totals.paid} />} />
-                    </div>
+                    {can.fees ? (
+                        <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-72">
+                            <Stat label={t('students.fees.due')} value={<Money v={enrolments.totals.due} />} tone={Number(enrolments.totals.due) > 0 ? 'danger' : undefined} />
+                            <Stat label={t('students.fees.paid')} value={<Money v={enrolments.totals.paid} />} />
+                        </div>
+                    ) : null}
                 </div>
             </Card>
 
@@ -154,10 +153,11 @@ export default function StudentsShow({ student, enrolments, notes, timeline, opt
 
             {tab === 'overview' ? <Overview student={student} can={can} onGuardians={() => setModal('guardians')} /> : null}
             {tab === 'contacts' ? <Contacts contacts={student.contacts} can={can.update && !archived} onEdit={() => setModal('contacts')} /> : null}
-            {tab === 'enrolments' ? <Enrolments data={enrolments} enrol={can.enrol && !archived ? links.enrol : null} /> : null}
+            {tab === 'enrolments' ? <Enrolments data={enrolments} fees={can.fees} enrol={can.enrol && !archived ? links.enrol : null} /> : null}
+            {tab === 'progress' ? <StudentProgress studentId={student.uuid} /> : null}
             {tab === 'documents' ? <Documents student={student} can={can.documents && !archived} /> : null}
             {tab === 'notes' ? <Notes student={student} notes={notes} can={can.notes && !archived} canDelete={can.archive} /> : null}
-            {tab === 'history' ? <History events={timeline} /> : null}
+            {tab === 'history' ? <StudentTimeline studentId={student.uuid} enrolments={enrolments.items.map((e) => ({ id: e.id, program: e.program?.name ?? null }))} fees={can.fees} pdfHref={`/students/${student.uuid}/history.pdf`} /> : null}
 
             <StatusModal open={modal === 'status'} onClose={close} student={student} options={options} />
             <ContactsSheet open={modal === 'contacts'} onClose={close} student={student} options={options} />
@@ -261,16 +261,16 @@ function Contacts({ contacts, can, onEdit }: { contacts: ContactRow[]; can: bool
     );
 }
 
-function Enrolments({ data, enrol }: { data: Props['enrolments']; enrol: string | null }) {
+function Enrolments({ data, enrol, fees }: { data: Props['enrolments']; enrol: string | null; fees: boolean }) {
     const { t } = useT();
     return (
         <div className="flex flex-col gap-5">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {fees ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Stat label={t('students.fees.billed')} value={<Money v={data.totals.billed} />} />
                 <Stat label={t('students.fees.paid')} value={<Money v={data.totals.paid} />} tone="success" />
                 <Stat label={t('students.fees.due')} value={<Money v={data.totals.due} />} tone={Number(data.totals.due) > 0 ? 'warning' : undefined} />
                 <Stat label={t('students.fees.overdue')} value={<Money v={data.totals.overdue} />} tone={Number(data.totals.overdue) > 0 ? 'danger' : undefined} />
-            </div>
+            </div> : null}
             <Card flush>
                 <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
                     <h2 className="flex-1 text-[15px] font-semibold">{t('students.tab.enrolments')}</h2>
@@ -418,38 +418,6 @@ function Notes({ student, notes, can, canDelete }: { student: StudentDetail; not
                 )}
             </Card>
         </div>
-    );
-}
-
-function History({ events }: { events: TimelineEvent[] }) {
-    const { t, pick } = useT();
-    if (events.length === 0) return <Card><EmptyState icon={CalendarClock} title={t('students.history.none')} compact /></Card>;
-    const line = (e: TimelineEvent): { icon: ReactNode; title: ReactNode; detail: ReactNode } => {
-        switch (e.type) {
-            case 'status':
-                return { icon: <BadgeCheck className="size-4" aria-hidden />, title: <>{t('students.history.status')} {e.status ? <StatusPill status={e.status.code} label={pick(e.status)} /> : null}</>, detail: [e.reason, e.by].filter(Boolean).join(' · ') };
-            case 'transfer':
-                return { icon: <ArrowLeftRight className="size-4" aria-hidden />, title: t('students.history.transfer', { from: e.from ?? '', to: e.to ?? '' }), detail: [t('students.history.effective', { date: formatDate(e.effective_on) }), e.reason, e.by].filter(Boolean).join(' · ') };
-            default:
-                return { icon: <Upload className="size-4" aria-hidden />, title: t('students.history.document', { kind: t(`students.doc.${e.kind}` as MessageKey) }), detail: '' };
-        }
-    };
-    return (
-        <Card>
-            <ol className="relative flex flex-col gap-5 border-s border-line ps-6">
-                {events.map((e, i) => {
-                    const l = line(e);
-                    return (
-                        <li key={i} className="relative">
-                            <span className="absolute -start-[37px] top-0 grid size-7 place-items-center rounded-full bg-accent-soft text-accent ring-4 ring-surface">{l.icon}</span>
-                            <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium text-ink">{l.title}</p>
-                            {l.detail ? <p className="text-[13px] text-ink-2">{l.detail}</p> : null}
-                            <p className="text-[12px] text-ink-3">{e.at ? formatDate(e.at, e.at.length > 10) : ''}</p>
-                        </li>
-                    );
-                })}
-            </ol>
-        </Card>
     );
 }
 

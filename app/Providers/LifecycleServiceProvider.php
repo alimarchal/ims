@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\EnrollmentItemTeacher;
+use App\Models\Student\Student;
 use App\Models\Student\StudentStatusHistory;
 use App\Services\Lifecycle\LifecycleRecorder;
 use App\Services\Teaching\TeacherNotifier;
@@ -25,10 +26,19 @@ class LifecycleServiceProvider extends ServiceProvider
     public function boot(): void
     {
         StudentStatusHistory::created(fn (StudentStatusHistory $h) => app(LifecycleRecorder::class)->mirror($h));
+        // remember the status a student had before a manual change, so the mirrored history row knows "from"
+        Student::updated(function (Student $s) {
+            if ($s->wasChanged('status_id')) {
+                $old = $s->getOriginal('status_id');
+                LifecycleRecorder::$previous[$s->id] = $old ? DB::table('student_statuses')->where('id', $old)->value('code') : null;
+            }
+        });
 
         Enrollment::created(function (Enrollment $e): void {
             $r = app(LifecycleRecorder::class);
-            $r->enrollmentEvent($e, 'enrolled', null, $e->status->value, $e->enrolled_on->toDateString(), null,
+            // status may be left to the column default on insert
+            $status = $e->status?->value ?? (string) DB::table('enrollments')->where('id', $e->id)->value('status');
+            $r->enrollmentEvent($e, 'enrolled', null, $status, $e->enrolled_on->toDateString(), null,
                 ['program_id' => $e->program_id]);
             $r->syncStudent($e->student_id, __('New enrolment'));
         });

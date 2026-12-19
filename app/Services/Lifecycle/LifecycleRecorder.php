@@ -35,6 +35,9 @@ final class LifecycleRecorder
     /** True while LifecycleService writes an enrolment status itself (the model hook must not log it a second time). */
     public static bool $quiet = false;
 
+    /** @var array<string, ?string> student id => status code before its last status_id update (set by the model hook) */
+    public static array $previous = [];
+
     public function __construct(private readonly CurrentTenant $tenant) {}
 
     /** Enrolment-level row. */
@@ -116,6 +119,8 @@ final class LifecycleRecorder
 
         if (self::$hinted) {
             $from = self::$fromHint;
+        } elseif (array_key_exists($h->student_id, self::$previous)) {
+            $from = self::$previous[$h->student_id];
         } else {
             $prev = DB::table('student_status_history as h')->join('student_statuses as s', 's.id', '=', 'h.status_id')
                 ->where('h.student_id', $h->student_id)->where('h.id', '<>', $h->id)
@@ -137,6 +142,7 @@ final class LifecycleRecorder
         $row->branch_id = DB::table('students')->where('id', $h->student_id)->value('branch_id');
         $row->created_by = $h->changed_by;
         $row->save();
+        unset(self::$previous[$h->student_id]);
     }
 
     public static function studentEvent(?string $from, ?string $to): string

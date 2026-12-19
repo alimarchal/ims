@@ -24,7 +24,7 @@ test('reference seeders are idempotent', function () {
     $this->assertSame(31, $first['districts']);
     $this->assertSame(10, $first['time_slots']);
     $this->assertSame(10, DB::table('districts')->where('company_id', $c)->where('region', 'ajk')->count());
-    $this->assertSame(7, DB::table('student_statuses')->where('company_id', $c)->where('is_system', true)->count());
+    $this->assertSame(8, DB::table('student_statuses')->where('company_id', $c)->where('is_system', true)->count()); // incl. inactive (lifecycle)
     // Eid ul Adha 2026 estimate shares 28 May with Youm-e-Takbeer: one row, both names
     $this->assertStringContainsString('Youm-e-Takbeer / Eid ul Adha', DB::table('holidays')->where('company_id', $c)->where('date', '2026-05-28')->value('name'));
     $this->assertGreaterThan(0, DB::table('holidays')->where('company_id', $c)->where('kind', 'religious')->count());

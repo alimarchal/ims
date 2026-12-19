@@ -33,10 +33,10 @@ class ReportController extends Controller
             ->map(fn ($r) => ['code' => $r->code, 'en' => $r->label_en, 'ur' => $r->label_ur ?: $r->label_en, 'n' => (int) $r->n])->all();
 
         $enrolments = DB::table('enrollments')->where('company_id', $company)->whereIn('branch_id', $branches)
-            ->groupBy('status')->pluck(DB::raw('count(*)'), 'status')->map(fn ($n) => (int) $n)->all();
+            ->groupBy('status')->selectRaw('status, count(*) as n')->pluck('n', 'status')->map(fn ($n) => (int) $n)->all();
 
         $moves = DB::table('lifecycle_events')->where('company_id', $company)->whereIn('branch_id', $branches)
-            ->whereBetween('effective_on', [$from, $to])->groupBy('event')->pluck(DB::raw('count(*)'), 'event')->map(fn ($n) => (int) $n)->all();
+            ->whereBetween('effective_on', [$from, $to])->groupBy('event')->selectRaw('event, count(*) as n')->pluck('n', 'event')->map(fn ($n) => (int) $n)->all();
 
         $recent = DB::table('lifecycle_events as l')->join('students as s', 's.id', '=', 'l.student_id')
             ->leftJoin('enrollments as e', 'e.id', '=', 'l.enrollment_id')->leftJoin('programs as p', 'p.id', '=', 'e.program_id')
