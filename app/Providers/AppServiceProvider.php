@@ -26,7 +26,6 @@ class AppServiceProvider extends ServiceProvider
         RawQueryScope::register();
 
         Model::preventLazyLoading(! $this->app->isProduction());
-        Model::preventAccessingMissingAttributes(! $this->app->isProduction());
 
         Password::defaults(fn () => Password::min((int) config('ims.security.password_min_length', 8))->letters()->numbers());
 

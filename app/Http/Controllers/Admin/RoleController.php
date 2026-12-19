@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\User;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -15,8 +16,8 @@ class RoleController extends AdminController
     {
         $companyId = $this->companyId();
         $counts = DB::table('model_has_roles as mr')->join('users as u', 'u.id', '=', 'mr.model_id')
-            ->where('mr.model_type', (new \App\Models\User)->getMorphClass())->where('u.company_id', $companyId)->whereNull('u.deleted_at')
-            ->groupBy('mr.role_id')->pluck(DB::raw('count(*)'), 'mr.role_id');
+            ->where('mr.model_type', (new User)->getMorphClass())->where('u.company_id', $companyId)->whereNull('u.deleted_at')
+            ->groupBy('mr.role_id')->selectRaw('mr.role_id, count(*) as n')->pluck('n', 'role_id');
 
         $roles = Role::query()->withCount('permissions')->where('name', '!=', 'super_admin')->get()
             ->sortBy(fn (Role $r) => array_search($r->name, PermissionCatalog::ROLES, true))

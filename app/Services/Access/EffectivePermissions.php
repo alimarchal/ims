@@ -27,9 +27,10 @@ class EffectivePermissions
             return [];
         }
 
-        return $this->cache[$user->id] ??= DB::table('user_permission_overrides')
-            ->where('user_id', $user->id)
-            ->pluck('effect', 'permission')
+        return $this->cache[$user->id] ??= DB::table('user_permission_overrides as o')
+            ->join('permissions as p', 'p.id', '=', 'o.permission_id')
+            ->where('o.user_id', $user->id)
+            ->pluck('o.effect', 'p.name')
             ->all();
     }
 

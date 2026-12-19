@@ -6,7 +6,6 @@ use App\Models\Branch;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Resolves "who is the tenant right now": company from the authenticated user (or an explicit

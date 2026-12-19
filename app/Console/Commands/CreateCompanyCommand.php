@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Actions\CreateCompanyWithDefaults;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 use function Laravel\Prompts\password;
@@ -43,7 +44,7 @@ class CreateCompanyCommand extends Command
 
         $password = $this->option('owner-password') ?: ($interactive ? password('Owner password (min 8)', required: true) : null);
         $temporary = $password === null;
-        $data['owner_password'] = $password ?? \Illuminate\Support\Str::password(12, symbols: false);
+        $data['owner_password'] = $password ?? Str::password(12, symbols: false);
         $data['owner_password_is_temporary'] = $temporary;
 
         foreach (['name', 'owner_name', 'owner_email'] as $required) {

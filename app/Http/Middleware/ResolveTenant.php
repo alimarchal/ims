@@ -32,7 +32,7 @@ class ResolveTenant
         $companyActive = $user->company_id === null
             || Company::query()->whereKey($user->company_id)->where('is_active', true)->exists();
 
-        if (! $user->is_active || $user->trashed() || ! $companyActive) {
+        if (! $user->is_active || ! $companyActive) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
