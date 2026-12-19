@@ -200,6 +200,11 @@ trait RouteMatrixTestHelpers
             return true;
         }
 
+        // a class page with an empty roster (not taught by the user / nobody enrolled) is deliberately indistinguishable from a missing one
+        if ($status === 404 && $route->uri() === 'teaching/classes/{course}') {
+            return true;
+        }
+
         // a report has its own permission on top of reports.view (the admissions report needs students.view)
         if (str_starts_with($route->uri(), 'reports/')) {
             return ! in_array(ReportRegistry::find('admissions')->permission(), PermissionCatalog::grantsFor($role), true);

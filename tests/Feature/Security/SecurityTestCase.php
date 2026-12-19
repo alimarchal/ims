@@ -210,7 +210,7 @@ abstract class SecurityTestCase extends CoreTestCase
             // a dummy must still satisfy the route's where() constraint, or the router 404s before auth/permission run
             $pattern = $route->wheres[$name] ?? null;
             if ($pattern !== null && ! preg_match('#^(?:'.$pattern.')$#', (string) $value)) {
-                $value = collect(['pdf', 'png', 'csv', 'invoice', 'receipt', 'view1', '1', (string) Str::uuid(), Str::lower(Str::random(40)), 'S1.'.Str::random(22).'.'.Str::random(16)])
+                $value = collect(['pdf', 'png', 'csv', 'freeze', 'invoice', 'receipt', 'view1', '1', (string) Str::uuid(), Str::lower(Str::random(40)), 'S1.'.Str::random(22).'.'.Str::random(16)])
                     ->first(fn ($candidate) => preg_match('#^(?:'.$pattern.')$#', $candidate) === 1, $value);
                 if (! in_array($name, $unresolved, true)) {
                     $unresolved[] = $name;

@@ -30,6 +30,8 @@ Scheduled tasks (`php artisan schedule:list` shows the live list; files `routes/
 | `ims:messages:schedule-reminders` | hourly | fee due / overdue / class start / birthday reminders per rules |
 | `ims:messages:weekly-summary` | hourly (sends at the configured hour) | weekly summary e-mail per branch |
 | `ims:notifications:scan` | hourly | in-app alerts (overdue fees, full slots, ...) |
+| `ims:teachers:remind` | weekdays 15:40 Asia/Karachi | reminds teachers of pending attendance / marks and upcoming due dates (teacher portal) |
+| `ims:teachers:class-soon` | every 5 minutes | notifies a teacher shortly before a class starts |
 | `ims:enrollments:progress` | daily 00:20 | starts / completes course runs by date |
 | `ims:invoices:issue-due` | daily 00:30 | scheduled instalments become issued invoices |
 | `ims:invoices:apply-late-fees` | daily 01:10 | late fines per the late-fee rules |

@@ -54,7 +54,7 @@ test('receptionist menu is short and has no admin', function () {
     $nav = $this->navFor(['receptionist']);
 
     $this->assertSame(['overview', 'students', 'academics', 'fees', 'messages'], array_keys($nav));
-    $this->assertSame(['students', 'admission', 'crm-inquiries', 'enrollments', 'online-inbox', 'crm-appointments', 'cert-issued', 'cert-verify'], $nav['students']);
+    $this->assertSame(['students', 'admission', 'crm-inquiries', 'enrollments', 'lifecycle', 'online-inbox', 'crm-appointments', 'cert-issued', 'cert-verify'], $nav['students']);
     $this->assertNotContains('setup', $nav['academics']);
     $this->assertNotContains('programs', $nav['academics']);
     $this->assertSame('today_desk', $nav['fees'][0], 'the Today desk comes first');
@@ -62,8 +62,8 @@ test('receptionist menu is short and has no admin', function () {
     $this->assertNotContains('fee-revisions', $nav['fees']);
     $this->assertNotContains('discounts', $nav['fees']);
     $this->assertNotContains('messages-settings', $nav['messages']);
-    // 5 collapsible groups; raised from 25 when reporting/online/CRM landed. UX follow-up: merge rates + price list, verify into Ctrl+K
-    $this->assertLessThanOrEqual(28, count(array_merge(...array_values($nav))));
+    // 5 collapsible groups; raised from 25 when reporting/online/CRM landed, to 29 with the lifecycle page. UX follow-up: merge rates + price list, verify into Ctrl+K
+    $this->assertLessThanOrEqual(29, count(array_merge(...array_values($nav))));
 });
 
 test('accountant menu', function () {
@@ -78,11 +78,11 @@ test('accountant menu', function () {
     }
 });
 
-test('teacher menu is attendance and marks', function () {
+test('teacher menu is my classes, attendance and marks', function () {
     $nav = $this->navFor(['teacher']);
 
     $this->assertSame(['overview', 'students', 'academics', 'accounts'], array_keys($nav));
-    $this->assertSame(['attendance', 'marks', 'calendar', 'courses'], $nav['academics']);
+    $this->assertSame(['my-classes', 'attendance', 'marks', 'calendar', 'courses'], $nav['academics']);
     $this->assertSame(['my-payslips'], $nav['accounts'], 'a teacher only sees own payslips under accounts');
 });
 
@@ -91,11 +91,11 @@ test('role based landing after sign in', function () {
     $teacher = $this->staff($i['company'], ['teacher'], [$i['branch']], 'teacher.land@example.test');
     $clerk = $this->staff($i['company'], ['receptionist'], [$i['branch']], 'clerk.land@example.test');
 
-    $this->post('/login', ['email' => 'teacher.land@example.test', 'password' => 'secret-123'])->assertRedirect('/attendance');
+    $this->post('/login', ['email' => 'teacher.land@example.test', 'password' => 'secret-123'])->assertRedirect('/teaching');
     $this->post('/logout');
     $this->post('/login', ['email' => 'clerk.land@example.test', 'password' => 'secret-123'])->assertRedirect('/collections');
     $this->assertSame('/dashboard', NavBuilder::landing($i['owner']));
-    $this->assertSame('/attendance', NavBuilder::landing($teacher));
+    $this->assertSame('/teaching', NavBuilder::landing($teacher));
     $this->assertSame('/collections', NavBuilder::landing($clerk));
 });
 
