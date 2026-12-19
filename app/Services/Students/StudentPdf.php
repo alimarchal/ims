@@ -30,9 +30,10 @@ final class StudentPdf
         return class_exists(PdfFactory::class) ? app(PdfFactory::class) : new StudentPdfFactory;
     }
 
-    public function profile(Student $student, bool $bw = true): string
+    /** @param bool $remarks also print the official remarks (internal notes); off by default */
+    public function profile(Student $student, bool $bw = true, bool $remarks = false): string
     {
-        $data = $this->data($student);
+        $data = $this->data($student) + ['assessments' => $this->assessments($student), 'remarks' => $remarks ? $this->remarks($student) : null];
 
         return $this->factory()->fromView('students.pdf.profile', $data, 'A4', $bw, 'Admission profile '.$student->admission_no);
     }
@@ -91,6 +92,27 @@ final class StudentPdf
         $list = is_array($v) ? array_values(array_filter(array_map(fn ($x) => trim((string) $x), $v))) : [];
 
         return $list ?: self::DEFAULT_TERMS;
+    }
+
+    /** Legacy "Student assessment": one row per course run with marks. @return list<array<string, mixed>> */
+    private function assessments(Student $student): array
+    {
+        return DB::table('enrollment_marks as m')->join('enrollment_items as ei', 'ei.id', '=', 'm.enrollment_item_id')
+            ->join('enrollments as e', 'e.id', '=', 'ei.enrollment_id')->join('courses as c', 'c.id', '=', 'ei.course_id')
+            ->leftJoin('users as t', 't.id', '=', DB::raw('coalesce(ei.teacher_id, e.teacher_id)'))->leftJoin('users as x', 'x.id', '=', 'm.entered_by')
+            ->where('e.company_id', $student->company_id)->where('e.student_id', $student->id)
+            ->groupBy('ei.id', 'c.name', 't.name', 'ei.ends_on')->orderBy('ei.ends_on')->limit(40)
+            ->get(['c.name as course', 't.name as tutor', 'ei.ends_on', DB::raw('max(x.name) as examiner'), DB::raw('sum(m.obtained) as obtained'), DB::raw('sum(m.max_marks) as max')])
+            ->map(fn ($r) => ['course' => $r->course, 'tutor' => $r->tutor, 'examiner' => $r->examiner, 'date' => $r->ends_on, 'obtained' => (float) $r->obtained,
+                'max' => (float) $r->max, 'percent' => (float) $r->max > 0 ? round(100 * $r->obtained / $r->max, 1) : null])->all();
+    }
+
+    /** Legacy "Official remarks" (student notes). @return list<array<string, mixed>> */
+    private function remarks(Student $student): array
+    {
+        return DB::table('student_notes as n')->leftJoin('users as u', 'u.id', '=', 'n.created_by')->where('n.company_id', $student->company_id)
+            ->where('n.student_id', $student->id)->orderBy('n.created_at')->limit(30)->get(['n.body', 'n.created_at', 'u.name'])
+            ->map(fn ($n) => ['body' => $n->body, 'at' => $n->created_at, 'by' => $n->name])->all();
     }
 
     /** @return list<array{label: string, on: bool}> */

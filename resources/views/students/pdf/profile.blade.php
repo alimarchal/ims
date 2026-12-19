@@ -38,6 +38,7 @@
     table.t th { font-size: 7.4pt; text-align: left; font-weight: bold; border-bottom: 0.8pt solid #000; padding: 2pt 3pt; }
     table.t td { border-bottom: 0.5pt solid #777; padding: 2.2pt 3pt; font-size: 8.6pt; vertical-align: top; }
     table.t td.n, table.t th.n { text-align: right; }
+    table.fee td, table.fee th { font-size: 7.8pt; padding: 2pt 2.4pt; }
     table.t tr.tot td { border-top: 0.8pt solid #000; border-bottom: 0; font-weight: bold; }
     table.ticks td { padding: 1pt 2pt 1pt 0; font-size: 8.4pt; vertical-align: top; }
     .sig td.l { height: 24pt; }
@@ -169,24 +170,46 @@
 </table>
 
 <h3>Fee schedule</h3>
-<table class="t">
-    <tr><th width="15%">Voucher</th><th width="9%">Time</th><th>Course / fee</th><th>Fee date</th><th>Due date</th><th class="n">Amount</th><th class="n">Discount</th><th class="n">Late fine</th><th class="n">Paid</th><th class="n">Balance</th><th>Status</th></tr>
+<table class="t fee">
+    <tr><th>Voucher</th><th>Time</th><th>Course / fee</th><th>Fee date</th><th>Due date</th><th class="n">Amount</th><th class="n">Late fine</th><th class="n">Paid</th><th class="n">Balance</th><th>Status</th></tr>
     @forelse ($fees as $f)
         <tr>
-            <td>{{ $f['number'] ?: '—' }}</td><td style="white-space: nowrap;">{{ $f['time'] }}</td><td>{{ $f['what'] }}</td>
-            <td style="white-space: nowrap;">{{ \Carbon\CarbonImmutable::parse($f['issue'])->format('d-M-y') }}</td>
-            <td style="white-space: nowrap;">{{ \Carbon\CarbonImmutable::parse($f['due'])->format('d-M-y') }}</td>
-            <td class="n">{{ $money($f['amount']) }}</td><td class="n">{{ $f['discount'] > 0 ? $money($f['discount']) : '' }}</td><td class="n">{{ $f['fine'] > 0 ? $money($f['fine']) : '' }}</td>
+            <td>{{ $f['number'] ?: '—' }}</td><td>{{ $f['time'] }}</td><td>{{ $f['what'] }}</td>
+            <td>{{ \Carbon\CarbonImmutable::parse($f['issue'])->format('d-M-y') }}</td>
+            <td>{{ \Carbon\CarbonImmutable::parse($f['due'])->format('d-M-y') }}</td>
+            <td class="n">{{ $money($f['amount'] - $f['discount']) }}@if ($f['discount'] > 0)<br /><span style="font-size: 6.8pt;">* less {{ $money($f['discount']) }} discount</span>@endif</td>
+            <td class="n">{{ $f['fine'] > 0 ? $money($f['fine']) : '' }}</td>
             <td class="n">{{ $f['paid'] > 0 ? $money($f['paid']) : '' }}</td><td class="n">{{ $money($f['balance']) }}</td><td>{{ ucfirst($f['status']) }}</td>
         </tr>
     @empty
-        <tr><td colspan="11">No fee scheduled yet.</td></tr>
+        <tr><td colspan="10">No fee scheduled yet.</td></tr>
     @endforelse
     @if ($fs->isNotEmpty())
-        <tr class="tot"><td colspan="5">Total ({{ $fs->count() }})</td><td class="n">{{ $money($fs->sum('amount')) }}</td><td class="n">{{ $money($fs->sum('discount')) }}</td><td class="n">{{ $money($fs->sum('fine')) }}</td><td class="n">{{ $money($fs->sum('paid')) }}</td><td class="n">{{ $money($fs->sum('balance')) }}</td><td></td></tr>
+        <tr class="tot"><td colspan="5">Total ({{ $fs->count() }}){{ $fs->sum('discount') > 0 ? ' · discount '.$money($fs->sum('discount')) : '' }}</td><td class="n">{{ $money($fs->sum('amount') - $fs->sum('discount')) }}</td><td class="n">{{ $money($fs->sum('fine')) }}</td><td class="n">{{ $money($fs->sum('paid')) }}</td><td class="n">{{ $money($fs->sum('balance')) }}</td><td></td></tr>
     @endif
 </table>
 <div class="sub" style="margin-top: 2pt;">Amounts in {{ $company?->currency ?? 'PKR' }}. Scheduled vouchers are issued before their fee date; a late fine may apply after the due date.</div>
+
+@if (! empty($assessments))
+<h3>Student assessment</h3>
+<table class="t">
+    <tr><th width="4%">#</th><th>Date</th><th>Course</th><th>Tutor</th><th>Examiner</th><th class="n">Obtained</th><th class="n">%</th></tr>
+    @foreach ($assessments as $i => $a)
+        <tr><td>{{ $i + 1 }}</td><td style="white-space: nowrap;">{{ \Carbon\CarbonImmutable::parse($a['date'])->format('d-M-y') }}</td><td>{{ $a['course'] }}</td><td>{{ $a['tutor'] }}</td><td>{{ $a['examiner'] }}</td>
+            <td class="n">{{ rtrim(rtrim(number_format($a['obtained'], 2), '0'), '.') }} / {{ rtrim(rtrim(number_format($a['max'], 2), '0'), '.') }}</td><td class="n">{{ $a['percent'] !== null ? $a['percent'].'%' : '' }}</td></tr>
+    @endforeach
+</table>
+@endif
+
+@if (! empty($remarks))
+<h3>Official remarks</h3>
+<table class="t">
+    <tr><th width="16%">Date</th><th>Remark</th><th width="18%">By</th></tr>
+    @foreach ($remarks as $r)
+        <tr><td>{{ \Carbon\CarbonImmutable::parse($r['at'])->format('d-M-Y') }}</td><td>{{ $r['body'] }}</td><td>{{ $r['by'] }}</td></tr>
+    @endforeach
+</table>
+@endif
 
 <h3>Terms and conditions</h3>
 <ol class="terms">

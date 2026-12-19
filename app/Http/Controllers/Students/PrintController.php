@@ -25,7 +25,7 @@ class PrintController extends Controller
     public function profile(Request $request, string $student, StudentPdf $pdf): Response
     {
         $model = StudentAccess::find($student, $request->user());
-        $bytes = $pdf->profile($model, ! $request->boolean('color'));
+        $bytes = $pdf->profile($model, ! $request->boolean('color'), $request->boolean('remarks') && $request->user()->can('students.notes'));
 
         return $this->inline($bytes, 'admission-profile-'.$model->admission_no.'.pdf', $request->boolean('download'));
     }
