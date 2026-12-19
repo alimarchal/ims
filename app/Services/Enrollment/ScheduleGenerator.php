@@ -1,0 +1,479 @@
+<?php
+
+namespace App\Services\Enrollment;
+
+use App\Services\Billing\Money;
+use App\Enums\EnrollmentItemStatus;
+use App\Enums\EnrollmentStatus;
+use App\Enums\FeeKind;
+use App\Exceptions\RuleViolation;
+use App\Models\Academic\Course;
+use App\Models\Academic\Enrollment;
+use App\Models\Academic\EnrollmentItem;
+use App\Models\Academic\PacePlan;
+use App\Models\Academic\Program;
+use App\Models\Academic\Room;
+use App\Models\Academic\TimeSlot;
+use App\Models\Billing\Invoice;
+use App\Models\Billing\InvoiceLine;
+use App\Models\Fee\DiscountScheme;
+use App\Models\Fee\EnrollmentDiscount;
+use App\Models\Fee\FeeType;
+use App\Models\Student\Student;
+use App\Models\User;
+use App\Services\Audit\AuditLogger;
+use App\Services\Billing\BillingSettings;
+use App\Services\Billing\DbRules;
+use App\Services\Billing\InvoiceService;
+use App\Services\Calendar\WorkingCalendar;
+use App\Services\Fees\FeeRateResolver;
+use App\Support\Tenancy\CurrentTenant;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Builds an enrolment's whole plan from program + pace + joining date + seat (room, first slot) + teacher:
+ *
+ * COURSE RUNS (enrollment_items), one per program course in program order, back to back on WORKING days only
+ * (WorkingCalendar: weekly off days and closed holidays are skipped). A run lasts ceil(credit_hours / hours_per_day) working
+ * days and books ceil(hours_per_day / slot length) consecutive slots per day. So the same rule gives Regular (1 h/day: one slot,
+ * ~26 days per course), Fast Track (2 h/day: two slots, half the days) and Crash (4 h/day: four slots, a quarter) -
+ * no special cases, any custom pace works.
+ *
+ * FEE EVENTS (invoices, status `scheduled` until their issue date):
+ *  - opening: registration-kind fees (+ chosen material) issued on the enrolment day, due after `billing.opening_due_days`;
+ *  - one tuition invoice per course run: due on the run's first day, issued `billing.invoice_lead_days` before;
+ *  - closing: diploma-kind fees priced for this program (+ chosen exam / board / other charges), due on the last day.
+ * Amounts come from FeeRateResolver AS OF THE INVOICE'S ISSUE DATE (a future dated rate change applies to later invoices),
+ * or as of the enrolment day when the price is locked (grandfathering). Discounts: per line the most favourable eligible
+ * scheme applies (schemes do not stack); fines are never discounted.
+ *
+ * preview() returns the plan without writing; create() writes everything in ONE transaction after locking the rooms.
+ */
+class ScheduleGenerator
+{
+    public function __construct(
+        private readonly FeeRateResolver $rates,
+        private readonly CapacityService $capacity,
+        private readonly InvoiceService $invoices,
+        private readonly AuditLogger $audit,
+        private readonly CurrentTenant $tenant,
+    ) {}
+
+    /**
+     * @param  array{program_id: string, pace_plan_id: string, joining_date: string, enrolled_on?: ?string, room_id?: ?string, slot_id?: ?string,
+     *     teacher_id?: ?int, discount_scheme_ids?: list<string>, coupon_code?: ?string, extra_fee_type_ids?: list<string>, price_lock?: bool,
+     *     course_ids?: ?list<string>, charge_registration?: bool, charge_closing?: bool, branch_id?: ?string, exclude_enrollment_id?: ?string,
+     *     price_locked_as_of?: ?string, skip_discount_checks?: bool}  $input
+     */
+    public function preview(array $input): SchedulePlan
+    {
+        return $this->plan($input);
+    }
+
+    /**
+     * Writes the enrolment, its course runs, discounts and fee schedule (one transaction). Invoices already due for issue are
+     * issued at once (they get their number). Refuses when a seat is not free (with a suggestion in the context).
+     *
+     * @param  array<string, mixed>  $input  same keys as preview(), plus concession_reason_id / discount_note
+     */
+    public function create(Student $student, array $input, ?User $actor = null): Enrollment
+    {
+        $actor ??= $this->tenant->user();
+
+        return DbRules::guard(fn () => DB::transaction(function () use ($student, $input, $actor) {
+            // lock the room first: concurrent bookings of the same room queue here, then the plan sees committed seats
+            if (! empty($input['room_id'])) {
+                $this->capacity->lockRoom($input['room_id']);
+            }
+
+            $plan = $this->plan($input, lockSchemes: true);
+
+            if (! empty($input['room_id'])) {
+                foreach ($plan->items as $item) {
+                    $this->capacity->assertAvailable($input['room_id'], $input['slot_id'], $item['starts_on'], $item['ends_on'], $plan->slotCount,
+                        $input['exclude_enrollment_id'] ?? null, ['course' => $item['course']]);
+                }
+            }
+
+            foreach ($plan->discounts as $d) {
+                if ($d['requires_approval'] && empty($input['skip_discount_checks']) && ! ($actor?->can('enrollments.approve_discount') ?? false)) {
+                    throw new RuleViolation('discount_needs_approval', __('":name" needs approval: ask a manager to enrol with this discount.', ['name' => $d['name']]));
+                }
+            }
+
+            $enrollment = new Enrollment([
+                'student_id' => $student->id,
+                'program_id' => $plan->program['id'],
+                'pace_plan_id' => $plan->pace['id'],
+                'enrolled_on' => $plan->enrolledOn,
+                'joining_date' => $plan->joiningDate,
+                'status' => EnrollmentStatus::Active->value,
+                'teacher_id' => $input['teacher_id'] ?? null,
+                'price_locked_as_of' => $plan->priceLockedAsOf,
+            ]);
+            if (! empty($input['branch_id'])) {
+                $enrollment->branch_id = $input['branch_id'];
+            }
+            $enrollment->created_by = $actor?->id;
+            $enrollment->save();
+
+            $itemIds = [];
+            foreach ($plan->items as $item) {
+                $row = EnrollmentItem::query()->create([
+                    'enrollment_id' => $enrollment->id, 'course_id' => $item['course_id'], 'sequence' => $item['sequence'],
+                    'room_id' => $item['room_id'], 'slot_id' => $item['slot_id'], 'slot_count' => $plan->slotCount,
+                    'teacher_id' => $input['teacher_id'] ?? null, 'starts_on' => $item['starts_on'], 'ends_on' => $item['ends_on'],
+                    'status' => EnrollmentItemStatus::Planned->value,
+                ]);
+                $itemIds[$item['sequence']] = $row->id;
+            }
+
+            $discountIds = [];
+            foreach ($plan->discounts as $d) {
+                $ed = new EnrollmentDiscount([
+                    'enrollment_id' => $enrollment->id, 'discount_scheme_id' => $d['scheme_id'], 'type' => $d['type'], 'value' => $d['value'],
+                    'concession_reason_id' => $input['concession_reason_id'] ?? null, 'note' => $input['discount_note'] ?? null,
+                ]);
+                $ed->requested_by = $actor?->id;
+                $ed->approved_by = $actor?->id;
+                $ed->approved_at = $actor ? now() : null;
+                $ed->save();
+                $discountIds[$d['scheme_id']] = $ed->id;
+            }
+
+            $today = CarbonImmutable::today();
+            foreach ($plan->invoices as $inv) {
+                $invoice = new Invoice(['student_id' => $student->id, 'enrollment_id' => $enrollment->id, 'issue_date' => $inv['issue_date'], 'due_date' => $inv['due_date']]);
+                $invoice->branch_id = $enrollment->branch_id;
+                $invoice->created_by = $actor?->id;
+                $invoice->save();
+
+                foreach ($inv['lines'] as $i => $line) {
+                    $l = new InvoiceLine([
+                        'fee_type_id' => $line['fee_type_id'], 'enrollment_item_id' => $line['item_sequence'] ? $itemIds[$line['item_sequence']] : null,
+                        'enrollment_discount_id' => $line['discount_scheme_id'] ? $discountIds[$line['discount_scheme_id']] : null,
+                        'fee_rate_id' => $line['fee_rate_id'], 'description' => $line['description'], 'qty' => $line['qty'],
+                        'unit_amount' => $line['unit_amount'], 'discount_amount' => $line['discount_amount'], 'sort' => $i + 1,
+                    ]);
+                    $l->invoice_id = $invoice->id;
+                    $l->save();
+                }
+
+                if (CarbonImmutable::parse($inv['issue_date'])->lte($today)) {
+                    $this->invoices->issue($invoice);
+                }
+            }
+
+            $this->audit->log('enrollment.created', $enrollment, [
+                'student' => $student->admission_no, 'program' => $plan->program['code'], 'pace' => $plan->pace['code'],
+                'joining_date' => $plan->joiningDate, 'net' => $plan->net, 'discounts' => array_column($plan->discounts, 'code'),
+            ]);
+
+            return $enrollment;
+        }));
+    }
+
+    /** @param array<string, mixed> $in */
+    private function plan(array $in, bool $lockSchemes = false): SchedulePlan
+    {
+        $branchId = $in['branch_id'] ?? $this->tenant->branchId()
+            ?? throw new RuleViolation('branch_required', __('Pick a branch first (top bar): an enrolment belongs to one branch.'));
+        $companyId = $this->tenant->companyId() ?? throw new RuleViolation('tenant_missing', __('No institute in context.'));
+
+        /** @var Program $program */
+        $program = Program::query()->findOrFail($in['program_id']);
+        /** @var PacePlan $pace */
+        $pace = PacePlan::query()->findOrFail($in['pace_plan_id']);
+        $settings = BillingSettings::for($companyId, $branchId);
+        $calendar = WorkingCalendar::for($companyId, $branchId);
+
+        $enrolledOn = CarbonImmutable::parse($in['enrolled_on'] ?? CarbonImmutable::today())->startOfDay();
+        $joining = CarbonImmutable::parse($in['joining_date'])->startOfDay();
+        if ($joining->lt($enrolledOn->subDays(31))) {
+            throw new RuleViolation('joining_too_early', __('The joining date is too far before the enrolment date.'));
+        }
+
+        $lockedAsOf = $in['price_locked_as_of'] ?? (! empty($in['price_lock']) ? $enrolledOn->toDateString() : null);
+
+        // ---- courses in program order (optionally a subset, e.g. the remaining courses after a transfer)
+        /** @var Collection<int, Course> $courses */
+        $courses = $program->courses()->get();
+        if (! empty($in['course_ids'])) {
+            $wanted = array_flip($in['course_ids']);
+            $courses = $courses->filter(fn (Course $c) => isset($wanted[$c->id]))->values();
+        }
+        if ($courses->isEmpty()) {
+            throw new RuleViolation('program_empty', __('This program has no courses yet. Add courses to it in the catalogue first.'));
+        }
+
+        // ---- seat
+        $roomId = $in['room_id'] ?? null;
+        $slotId = $in['slot_id'] ?? null;
+        if (($roomId === null) !== ($slotId === null)) {
+            throw new RuleViolation('seat_incomplete', __('Pick both a room and a time slot, or neither.'));
+        }
+
+        $slotCount = 1;
+        $slotLabel = null;
+        if ($slotId !== null) {
+            $room = Room::allBranches()->where('branch_id', $branchId)->findOrFail($roomId);
+            $slot = TimeSlot::allBranches()->where('branch_id', $branchId)->findOrFail($slotId);
+            $slotCount = $this->capacity->slotCountFor($pace, $slot);
+            $covered = $this->capacity->coveredSlotIds($branchId, $slot->id, $slotCount);
+            $last = $this->capacity->branchSlots($branchId)->firstWhere('id', end($covered));
+            $slotLabel = substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $last->ends_at, 0, 5);
+            unset($room);
+        }
+
+        // ---- course runs on working days
+        $items = [];
+        $cursor = $calendar->firstWorkingDayFrom($joining);
+        $full = false;
+        $suggestion = null;
+
+        foreach ($courses->values() as $i => $course) {
+            $days = $course->runDays($pace);
+            $start = $cursor;
+            $end = $calendar->runEnd($start, $days);
+            $free = null;
+
+            if ($slotId !== null) {
+                $free = $this->capacity->freeSeats($roomId, $slotId, $start, $end, $slotCount, $in['exclude_enrollment_id'] ?? null);
+                if ($free === 0 && ! $full) {
+                    $full = true;
+                    $suggestion = $this->capacity->suggest($branchId, $roomId, $slotId, $start, $end, $slotCount, $in['exclude_enrollment_id'] ?? null);
+                }
+            }
+
+            $items[] = [
+                'sequence' => $i + 1, 'course_id' => $course->id, 'course_code' => $course->code, 'course' => $course->name, 'course_ur' => $course->name_ur,
+                'credit_hours' => $course->credit_hours, 'days' => $days, 'starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString(),
+                'room_id' => $roomId, 'slot_id' => $slotId, 'time' => $slotLabel, 'free_seats' => $free,
+            ];
+            $cursor = $calendar->nextWorkingDay($end);
+        }
+
+        // ---- discounts
+        $schemes = $this->schemes($in, $enrolledOn, $lockSchemes);
+
+        // ---- fee types
+        $types = FeeType::query()->where('is_active', true)->orderBy('sort')->get();
+        $extraIds = array_flip($in['extra_fee_type_ids'] ?? []);
+        $rateDate = fn (CarbonImmutable $issue) => $lockedAsOf ?? $issue->toDateString();
+
+        $line = function (FeeType $type, $rate, string $description, ?int $itemSeq) use ($schemes): array {
+            $gross = number_format((float) $rate->amount, 2, '.', '');
+            [$disc, $schemeId] = ['0.00', null];
+            if ($type->kind !== FeeKind::Fine) {
+                foreach ($schemes as $s) {
+                    $d = self::discountFor($s, $gross, $type->kind);
+                    if (Money::cmp($d, $disc) > 0) {
+                        [$disc, $schemeId] = [$d, $s->id];
+                    }
+                }
+            }
+
+            return ['fee_type_id' => $type->id, 'fee_type' => $type->name, 'fee_kind' => $type->kind->value, 'description' => mb_substr($description, 0, 160),
+                'qty' => 1, 'unit_amount' => $gross, 'discount_amount' => $disc, 'amount' => Money::sub($gross, $disc),
+                'fee_rate_id' => $rate->id, 'discount_scheme_id' => $schemeId, 'item_sequence' => $itemSeq];
+        };
+
+        $invoices = [];
+        $warnings = [];
+        $optional = [];
+
+        // opening invoice
+        $openIssue = $enrolledOn;
+        $openLines = [];
+        foreach ($types as $type) {
+            $isReg = $type->kind === FeeKind::Registration;
+            $isExtra = $type->kind === FeeKind::Material && isset($extraIds[$type->id]);
+            if (($isReg && ($in['charge_registration'] ?? true)) || $isExtra) {
+                $rate = $this->rates->resolve($type, null, $program, $pace, $branchId, $rateDate($openIssue));
+                if ($rate !== null && (float) $rate->amount > 0) {
+                    $openLines[] = $line($type, $rate, $type->name, null);
+                }
+            }
+        }
+        if ($openLines !== []) {
+            $invoices[] = $this->invoiceRow('opening', 'opening', __('Admission'), $openIssue, $openIssue->addDays($settings->openingDueDays()), null, $openLines);
+        }
+
+        // one tuition invoice per course run
+        $tuitionTypes = $types->filter(fn (FeeType $t) => $t->kind === FeeKind::Tuition);
+        foreach ($items as $item) {
+            $start = CarbonImmutable::parse($item['starts_on']);
+            $issue = $start->subDays($settings->invoiceLeadDays());
+            $issue = $issue->lt($enrolledOn) ? $enrolledOn : $issue;
+            $course = $courses->firstWhere('id', $item['course_id']);
+            $lines = [];
+            foreach ($tuitionTypes as $type) {
+                $rate = $this->rates->resolve($type, $course, $program, $pace, $branchId, $rateDate($issue));
+                if ($rate !== null) {
+                    $lines[] = $line($type, $rate, __('Tuition: :course', ['course' => $course->name]), $item['sequence']);
+                }
+            }
+            if ($lines === []) {
+                throw new RuleViolation('fee_rate_missing', __('No tuition fee rate is defined for :course on :date. Add one in Fees > Rates.', [
+                    'course' => $course->name, 'date' => $issue->format('d-M-Y')]));
+            }
+            $due = $start->lt($issue) ? $issue : $start;
+            $invoices[] = $this->invoiceRow('item:'.$item['sequence'], 'tuition', $course->name, $issue, $due, $item['sequence'], $lines);
+        }
+
+        // closing invoice (certificate / diploma / exam ...)
+        $lastEnd = CarbonImmutable::parse(end($items)['ends_on']);
+        $closeIssue = $lastEnd->subDays($settings->closingLeadDays());
+        $closeIssue = $closeIssue->lt($enrolledOn) ? $enrolledOn : $closeIssue;
+        $closeLines = [];
+        foreach ($types as $type) {
+            if (! in_array($type->kind, [FeeKind::Diploma, FeeKind::Exam, FeeKind::Other, FeeKind::Material], true)) {
+                continue;
+            }
+            $rate = $this->rates->resolve($type, null, $program, $pace, $branchId, $rateDate($closeIssue));
+            if ($rate === null || (float) $rate->amount <= 0) {
+                continue;
+            }
+            $auto = $type->kind === FeeKind::Diploma && $rate->program_id === $program->id;
+            if (! $auto) {
+                $optional[] = ['fee_type_id' => $type->id, 'name' => $type->name, 'name_ur' => $type->name_ur, 'kind' => $type->kind->value,
+                    'amount' => number_format((float) $rate->amount, 2, '.', ''), 'selected' => isset($extraIds[$type->id])];
+            }
+            if (($auto || isset($extraIds[$type->id])) && $type->kind !== FeeKind::Material && ($in['charge_closing'] ?? true)) {
+                $closeLines[] = $line($type, $rate, $type->name, null);
+            }
+        }
+        if ($closeLines !== []) {
+            $invoices[] = $this->invoiceRow('closing', 'closing', __('Certificate'), $closeIssue, $lastEnd, null, $closeLines);
+        }
+
+        // running balance like an amortization table (ordered by due date)
+        usort($invoices, fn ($a, $b) => [$a['due_date'], $a['issue_date']] <=> [$b['due_date'], $b['issue_date']]);
+        $gross = $disc = '0.00';
+        foreach ($invoices as $inv) {
+            $gross = Money::add($gross, $inv['subtotal']);
+            $disc = Money::add($disc, $inv['discount']);
+        }
+        $remaining = Money::sub($gross, $disc);
+        foreach ($invoices as &$inv) {
+            $remaining = Money::sub($remaining, $inv['total']);
+            $inv['balance_after'] = $remaining;
+        }
+        unset($inv);
+
+        $discountRows = $schemes->map(function (DiscountScheme $s) use ($invoices) {
+            $total = '0.00';
+            foreach ($invoices as $inv) {
+                foreach ($inv['lines'] as $l) {
+                    if ($l['discount_scheme_id'] === $s->id) {
+                        $total = Money::add($total, $l['discount_amount']);
+                    }
+                }
+            }
+
+            return ['scheme_id' => $s->id, 'code' => $s->code, 'name' => $s->name, 'type' => $s->type->value, 'value' => (string) $s->value,
+                'coupon_code' => $s->coupon_code, 'requires_approval' => (bool) $s->requires_approval, 'total' => $total];
+        })->values()->all();
+
+        foreach ($discountRows as $d) {
+            if ($d['total'] === '0.00') {
+                $warnings[] = __('":name" does not reduce any fee of this program.', ['name' => $d['name']]);
+            }
+        }
+
+        return new SchedulePlan(
+            program: ['id' => $program->id, 'code' => $program->code, 'name' => $program->name, 'name_ur' => $program->name_ur],
+            pace: ['id' => $pace->id, 'code' => $pace->code, 'name' => $pace->name, 'name_ur' => $pace->name_ur, 'hours_per_day' => (string) $pace->hours_per_day],
+            slotCount: $slotCount,
+            enrolledOn: $enrolledOn->toDateString(),
+            joiningDate: $items[0]['starts_on'],
+            priceLockedAsOf: $lockedAsOf,
+            items: $items,
+            invoices: $invoices,
+            discounts: $discountRows,
+            optionalFees: $optional,
+            gross: $gross,
+            discount: $disc,
+            net: Money::sub($gross, $disc),
+            full: $full,
+            suggestion: $suggestion,
+            warnings: $warnings,
+        );
+    }
+
+    /**
+     * Discount of one line (DiscountScheme::discountFor needs bcmath, which is not guaranteed): percent of the line or the flat
+     * value, never more than the line; schemes limited to fee kinds only apply to those kinds.
+     */
+    public static function discountFor(DiscountScheme $s, string $gross, FeeKind $kind): string
+    {
+        if ($s->feeKinds->isNotEmpty() && ! $s->feeKinds->contains(fn ($k) => ($k->fee_kind instanceof FeeKind ? $k->fee_kind : FeeKind::tryFrom((string) $k->fee_kind)) === $kind)) {
+            return '0.00';
+        }
+        $value = $s->type === \App\Enums\DiscountType::Percent ? Money::percent($gross, (string) $s->value) : Money::norm((string) $s->value);
+
+        return Money::min($value, $gross);
+    }
+
+    /** @param list<array<string, mixed>> $lines */
+    private function invoiceRow(string $key, string $kind, string $title, CarbonImmutable $issue, CarbonImmutable $due, ?int $seq, array $lines): array
+    {
+        $sub = $disc = '0.00';
+        foreach ($lines as $l) {
+            $sub = Money::add($sub, Money::mul($l['unit_amount'], (int) $l['qty']));
+            $disc = Money::add($disc, $l['discount_amount']);
+        }
+
+        return ['key' => $key, 'kind' => $kind, 'title' => $title, 'issue_date' => $issue->toDateString(), 'due_date' => $due->toDateString(),
+            'item_sequence' => $seq, 'lines' => $lines, 'subtotal' => $sub, 'discount' => $disc, 'total' => Money::sub($sub, $disc), 'balance_after' => '0.00'];
+    }
+
+    /**
+     * Chosen schemes + coupon, validated (active, in period, redemptions left). With $lock the scheme rows are locked so two
+     * enrolments cannot both take the last redemption of a coupon.
+     *
+     * @param  array<string, mixed>  $in
+     * @return Collection<int, DiscountScheme>
+     */
+    private function schemes(array $in, CarbonImmutable $on, bool $lock): Collection
+    {
+        $ids = array_values(array_unique(array_filter($in['discount_scheme_ids'] ?? [])));
+        $coupon = strtoupper(trim((string) ($in['coupon_code'] ?? '')));
+        $date = $on->toDateString();
+
+        $query = DiscountScheme::query()->with('feeKinds')->where(function ($q) use ($ids, $coupon) {
+            $q->whereIn('id', $ids ?: ['00000000-0000-0000-0000-000000000000']);
+            if ($coupon !== '') {
+                $q->orWhere('coupon_code', $coupon);
+            }
+        });
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $schemes = $query->get();
+
+        if ($coupon !== '' && ! $schemes->contains('coupon_code', $coupon)) {
+            throw new RuleViolation('coupon_invalid', __('Coupon ":code" does not exist.', ['code' => $coupon]));
+        }
+        if (count($ids) > $schemes->whereIn('id', $ids)->count()) {
+            throw new RuleViolation('discount_invalid', __('A chosen discount no longer exists.'));
+        }
+
+        foreach ($schemes as $s) {
+            if (! $s->is_active || ($s->valid_from && $s->valid_from->toDateString() > $date) || ($s->valid_to && $s->valid_to->toDateString() < $date)) {
+                throw new RuleViolation('discount_expired', __('":name" is not valid on :date.', ['name' => $s->name, 'date' => $on->format('d-M-Y')]));
+            }
+            if ($s->max_redemptions !== null && empty($in['skip_discount_checks'])) {
+                $used = EnrollmentDiscount::query()->where('discount_scheme_id', $s->id)
+                    ->when($in['exclude_enrollment_id'] ?? null, fn ($q, $id) => $q->where('enrollment_id', '<>', $id))->count();
+                if ($used >= $s->max_redemptions) {
+                    throw new RuleViolation('discount_exhausted', __('":name" has been used the maximum :n times.', ['name' => $s->name, 'n' => $s->max_redemptions]));
+                }
+            }
+        }
+
+        return $schemes->values();
+    }
+}

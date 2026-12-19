@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Http\Controllers\Billing;
+
+use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
+use App\Models\Billing\Invoice;
+use App\Models\Billing\Payment;
+use App\Models\Student\ContactPoint;
+use App\Models\Student\Student;
+use App\Services\Billing\BillingDocuments;
+use App\Services\Billing\PaymentService;
+use App\Services\Pdf\PdfFactory;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
+/** Cashier screen ("Collect fee"), receipts list / detail, void, refund, receipt print (A4 / 80 mm). */
+class PaymentController extends BillingController
+{
+    public function index(Request $request): Response
+    {
+        $split = fn ($v) => is_string($v) ? explode(',', $v) : (array) $v;
+        $rows = QueryBuilder::for(Payment::query()->with(['student:id,admission_no,first_name,last_name', 'receiver:id,name']))
+            ->allowedFilters([
+                AllowedFilter::callback('q', function ($q, $v) {
+                    $v = trim((string) $v);
+                    $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
+                        ->orWhereIn('student_id', Student::query()->select('id')->search($v)));
+                }),
+                AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect($split($v), PaymentMethod::values()))),
+                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect($split($v), ['posted', 'void']))),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('received_on', '>=', $v)),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('received_on', '<=', $v)),
+                AllowedFilter::callback('student', fn ($q, $v) => Str::isUuid((string) $v) ? $q->where('student_id', $v) : $q),
+            ])
+            ->allowedSorts(['received_on', 'amount', 'number'])
+            ->defaultSort('-received_on')
+            ->paginate($this->perPage($request))->withQueryString();
+
+        return Inertia::render('Billing/Payments/Index', [
+            'payments' => $this->page($rows, fn (Payment $p) => [
+                'id' => $p->id, 'number' => $p->number, 'student' => self::student($p->student), 'received_on' => $p->received_on->toDateString(),
+                'method' => $p->method->value, 'amount' => (string) $p->amount, 'status' => $p->status->value, 'cashier' => $p->receiver?->name,
+                'reference' => $p->reference,
+            ]),
+            'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
+            'can' => ['collect' => $request->user()->can('payments.collect')],
+        ]);
+    }
+
+    public function collect(Request $request, PaymentService $payments): Response
+    {
+        $student = null;
+        if ($request->filled('student') && Str::isUuid((string) $request->query('student'))) {
+            $s = Student::query()->find($request->query('student'));
+            $student = $s ? $this->dues($s, $payments) : null;
+        }
+
+        return Inertia::render('Billing/Payments/Collect', [
+            'initial' => $student,
+            'branch_ready' => $this->tenant()->branchId() !== null,
+            'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
+            'today' => CarbonImmutable::today()->toDateString(),
+        ]);
+    }
+
+    /** JSON: what the student owes (issued + upcoming) and their credit. */
+    public function duesJson(Student $student, PaymentService $payments): JsonResponse
+    {
+        return response()->json($this->dues($student, $payments));
+    }
+
+    public function store(Request $request, PaymentService $payments): JsonResponse
+    {
+        $data = $request->validate([
+            'student_id' => ['required', 'uuid'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'method' => ['required', Rule::in(PaymentMethod::values())],
+            'reference' => ['nullable', 'string', 'max:60', 'required_if:method,cheque,bank'],
+            'received_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'mode' => ['required', Rule::in(['auto', 'manual'])],
+            'invoice_ids' => ['nullable', 'array', 'max:60'],
+            'invoice_ids.*' => ['uuid'],
+            'allocations' => ['nullable', 'array', 'max:60', 'required_if:mode,manual'],
+            'allocations.*.invoice_id' => ['required', 'uuid'],
+            'allocations.*.amount' => ['required', 'numeric', 'min:0'],
+            'include_scheduled' => ['nullable', 'boolean'],
+            'use_credit' => ['nullable', 'boolean'],
+        ]);
+        $this->branchId();
+        $student = Student::query()->findOrFail($data['student_id']);
+        $payment = $payments->collect($student, $data, $request->user());
+
+        return response()->json(['payment_id' => $payment->id, 'number' => $payment->number, 'redirect' => route('payments.show', $payment->id)], 201);
+    }
+
+    public function applyCredit(Student $student, PaymentService $payments): RedirectResponse
+    {
+        $this->branchId();
+        $applied = $payments->applyCredit($student);
+
+        return back()->with('success', __('Rs :n of credit applied.', ['n' => number_format((float) $applied, 2)]));
+    }
+
+    public function show(Request $request, Payment $payment, PaymentService $payments): Response
+    {
+        $payment->load(['student:id,admission_no,first_name,last_name', 'receiver:id,name', 'voider:id,name',
+            'allocations.invoice:id,number,due_date,total,balance,status', 'refunds.creator:id,name']);
+        $user = $request->user();
+        $unallocated = $payments->unallocated($payment);
+
+        return Inertia::render('Billing/Payments/Show', [
+            'payment' => [
+                'id' => $payment->id, 'number' => $payment->number, 'student' => self::student($payment->student),
+                'received_on' => $payment->received_on->toDateString(), 'method' => $payment->method->value, 'amount' => (string) $payment->amount,
+                'reference' => $payment->reference, 'status' => $payment->status->value, 'cashier' => $payment->receiver?->name,
+                'created_at' => $payment->created_at?->toIso8601String(), 'void_reason' => $payment->void_reason, 'voided_by' => $payment->voider?->name,
+                'unallocated' => $unallocated,
+                'allocations' => $payment->allocations->map(fn ($a) => ['invoice_id' => $a->invoice_id, 'number' => $a->invoice?->number,
+                    'due_date' => $a->invoice?->due_date->toDateString(), 'status' => $a->invoice?->status->value, 'amount' => (string) $a->amount])->all(),
+                'refunds' => $payment->refunds->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'date' => $r->refunded_on->toDateString(),
+                    'method' => $r->method->value, 'amount' => (string) $r->amount, 'reason' => $r->reason, 'status' => $r->status->value, 'by' => $r->creator?->name])->all(),
+            ],
+            'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
+            'can' => [
+                'void' => $payment->status->value === 'posted' && $user->can('payments.void') && $payment->refunds->where('status.value', 'posted')->isEmpty(),
+                'refund' => $payment->status->value === 'posted' && $user->can('payments.refund') && (float) $unallocated > 0,
+            ],
+        ]);
+    }
+
+    public function void(Request $request, Payment $payment, PaymentService $payments): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $payments->void($payment, $data['reason'], $request->user());
+
+        return back()->with('success', __('Receipt voided.'));
+    }
+
+    public function refund(Request $request, Payment $payment, PaymentService $payments): RedirectResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'method' => ['required', Rule::in(PaymentMethod::values())],
+            'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ]);
+        $refund = $payments->refund($payment, $data['amount'], $data['method'], $data['reason'], $request->user());
+
+        return back()->with('success', __('Refund :n recorded.', ['n' => $refund->number]));
+    }
+
+    public function pdf(Request $request, Payment $payment, BillingDocuments $docs): HttpResponse
+    {
+        $format = $request->query('format') === '80mm' ? PdfFactory::RECEIPT_80MM : PdfFactory::A4;
+
+        return PdfFactory::inline($docs->receipt($payment, $format, $request->boolean('bw')), 'receipt-'.$payment->number.'.pdf');
+    }
+
+    /** @return array<string, mixed> */
+    private function dues(Student $s, PaymentService $payments): array
+    {
+        $today = CarbonImmutable::today();
+        $invoices = Invoice::query()->where('student_id', $s->id)
+            ->whereIn('status', [InvoiceStatus::Issued->value, InvoiceStatus::Partial->value, InvoiceStatus::Scheduled->value])
+            ->where('balance', '>', 0)
+            ->with('lines:id,invoice_id,description,sort')
+            ->orderBy('due_date')->orderBy('issue_date')->limit(60)->get();
+
+        return [
+            'student' => self::student($s) + ['phone' => ContactPoint::query()->where('student_id', $s->id)->where('kind', 'mobile')->orderByDesc('is_primary')->value('value')],
+            'credit' => $payments->credit($s),
+            'invoices' => $invoices->map(fn (Invoice $i) => [
+                'id' => $i->id, 'number' => $i->number, 'status' => $i->status->value, 'issue_date' => $i->issue_date->toDateString(),
+                'due_date' => $i->due_date->toDateString(), 'for' => $i->lines->pluck('description')->implode(', '),
+                'total' => (string) $i->total, 'paid' => (string) $i->paid_amount, 'balance' => (string) $i->balance,
+                'overdue' => $i->status !== InvoiceStatus::Scheduled && $i->due_date->lt($today),
+            ])->all(),
+            'totals' => [
+                'due' => number_format($invoices->where('status', '!=', InvoiceStatus::Scheduled)->sum(fn ($i) => (float) $i->balance), 2, '.', ''),
+                'overdue' => number_format($invoices->filter(fn ($i) => $i->status !== InvoiceStatus::Scheduled && $i->due_date->lt($today))->sum(fn ($i) => (float) $i->balance), 2, '.', ''),
+                'upcoming' => number_format($invoices->where('status', InvoiceStatus::Scheduled)->sum(fn ($i) => (float) $i->balance), 2, '.', ''),
+            ],
+        ];
+    }
+}
