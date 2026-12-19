@@ -86,6 +86,16 @@ test('permissions and branch isolation', function () {
         ->getJson('/reporting/matrix/cell?view=rooms&filter[date]=2027-03-01&row='.$this->room->id.'&slot='.$this->slotKey(0))->json('students'))->toBe([]);
 });
 
+test('place a student here opens the booking wizard on that day and seat', function () {
+    $q = http_build_query(['joining' => '2027-03-02', 'room' => $this->room->id, 'slot' => $this->slots[3]->id]);
+    $prefill = $this->actingAs($this->owner)->get('/enrollments/create?'.$q)->assertOk()->viewData('page')['props']['prefill'];
+    expect($prefill['joining'])->toBe('2027-03-02')->and($prefill['room'])->toBe($this->room->id)->and($prefill['slot'])->toBe($this->slots[3]->id);
+
+    // a past day or garbage is ignored
+    $bad = $this->actingAs($this->owner)->get('/enrollments/create?joining=2020-01-01&room=x&slot=1')->viewData('page')['props']['prefill'];
+    expect($bad['joining'])->toBeNull()->and($bad['room'])->toBeNull()->and($bad['slot'])->toBeNull();
+});
+
 test('pdf fits A4 in both orientations and csv has the matrix', function () {
     foreach (['teachers', 'teacher_capacity', 'rooms', 'courses'] as $view) {
         foreach (['auto', 'portrait', 'landscape'] as $o) {

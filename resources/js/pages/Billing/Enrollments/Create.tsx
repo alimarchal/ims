@@ -31,7 +31,7 @@ interface Props {
     reasons: { value: string; label: I18nLabel }[];
     methods: Option[];
     today: string;
-    prefill?: { coupon: string | null; program: string | null };
+    prefill?: { coupon: string | null; program: string | null; joining?: string | null; room?: string | null; slot?: string | null };
     can: { approve_discount: boolean; collect: boolean };
 }
 
@@ -45,8 +45,8 @@ export default function EnrollmentCreate(props: Props) {
     const [student, setStudent] = useState<StudentRef | null>(initial);
     const [programId, setProgramId] = useState(programs.find((p) => p.id === props.prefill?.program)?.id ?? (programs.length === 1 ? programs[0]!.id : ''));
     const [paceId, setPaceId] = useState(paces.find((p) => p.code === 'regular')?.id ?? paces[0]?.id ?? '');
-    const [joining, setJoining] = useState(today);
-    const [seat, setSeat] = useState<{ room_id: string; slot_id: string } | null>(null);
+    const [joining, setJoining] = useState(props.prefill?.joining ?? today);
+    const [seat, setSeat] = useState<{ room_id: string; slot_id: string } | null>(props.prefill?.room && props.prefill.slot ? { room_id: props.prefill.room, slot_id: props.prefill.slot } : null);
     const [noSeat, setNoSeat] = useState(false);
     const [teacher, setTeacher] = useState('');
     const [electives, setElectives] = useState<string[]>([]);

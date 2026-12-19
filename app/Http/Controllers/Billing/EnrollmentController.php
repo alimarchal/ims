@@ -105,6 +105,10 @@ class EnrollmentController extends BillingController
             'prefill' => [
                 'coupon' => preg_match('/^[A-Za-z0-9-]{1,40}$/', (string) $request->query('coupon')) ? strtoupper((string) $request->query('coupon')) : null,
                 'program' => Str::isUuid((string) $request->query('program')) ? (string) $request->query('program') : null,
+                // from Overview > Timetable & capacity ("place a student here"): joining day + free seat, re-checked by the planner
+                'joining' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('joining')) && (string) $request->query('joining') >= $today ? (string) $request->query('joining') : null,
+                'room' => Str::isUuid((string) $request->query('room')) ? (string) $request->query('room') : null,
+                'slot' => Str::isUuid((string) $request->query('slot')) ? (string) $request->query('slot') : null,
             ],
             'can' => ['approve_discount' => $request->user()->can('enrollments.approve_discount'), 'collect' => $request->user()->can('payments.collect')],
         ]);
