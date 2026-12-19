@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $tone[2] }} - {{ $appName ?? 'Certificate verification' }}</title>
-    <style>
+    <style @if(!empty($nonce)) nonce="{{ $nonce }}" @endif>
         *{box-sizing:border-box}
         body{margin:0;min-height:100vh;background:#f5f5f7;color:#1d1d1f;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
         .card{width:100%;max-width:460px;background:#fff;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.08);overflow:hidden}
@@ -51,14 +51,15 @@
             <p class="warn" style="margin-top:16px;">This certificate was revoked{{ $result->revokedAt ? ' on '.$fmt($result->revokedAt) : '' }}.@if($result->revokedReason) Reason: {{ $result->revokedReason }}@endif Do not accept it as proof of qualification.</p>
         @endif
         <dl>
-            <div class="row"><dt>Holder</dt><dd>{{ $result->maskedHolder() }}</dd></div>
+            @php($holder = ($nameMode ?? 'masked') === 'full' ? (string) $result->holderName : (($nameMode ?? 'masked') === 'hidden' ? '' : $result->maskedHolder()))
+            @if($holder !== '')<div class="row"><dt>Holder</dt><dd>{{ $holder }}</dd></div>@endif
             <div class="row"><dt>Programme</dt><dd>{{ $result->programName }}</dd></div>
             <div class="row"><dt>Issued</dt><dd>{{ $fmt($result->issuedOn) }}</dd></div>
             @if($result->branchName)<div class="row"><dt>Campus</dt><dd>{{ $result->branchName }}</dd></div>@endif
             @if($result->instituteName)<div class="row"><dt>Issued by</dt><dd>{{ $result->instituteName }}</dd></div>@endif
             <div class="row"><dt>Serial no.</dt><dd>{{ $result->serialNo }}</dd></div>
         </dl>
-        <p class="note">Verification code {{ $result->code }}. Name is partly hidden to protect the holder's privacy; compare it with the printed certificate and the holder's identity card.</p>
+        <p class="note">Verification code {{ $result->code }}. @if(($nameMode ?? 'masked') !== 'full')Name is partly hidden to protect the holder's privacy. @endifCompare it with the printed certificate and the holder's identity card.</p>
     @endif
 </main>
 </body>
