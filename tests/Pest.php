@@ -22,6 +22,7 @@ $modules = [
     'Dashboard' => Tests\Feature\Dashboard\DashboardTestCase::class,
     'Messaging' => Tests\Feature\Messaging\MessagingTestCase::class,
     'Notifications' => Tests\Feature\Core\CoreTestCase::class,
+    'Online' => Tests\Feature\Crm\CrmTestCase::class,
     'Ops' => Tests\Feature\Core\CoreTestCase::class,
     'Payroll' => Tests\Feature\Payroll\PayrollTestCase::class,
     'Promotions' => Tests\Feature\Promotions\PromotionsTestCase::class,
