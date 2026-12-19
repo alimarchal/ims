@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useForm } from '@inertiajs/react';
 import { BadgeCheck, Camera, Lock, TicketPercent, X } from 'lucide-react';
 import { Button, Checkbox, Field, Input, SegmentedControl, Select } from '@/components/ui';
@@ -33,6 +33,8 @@ export default function Register({ code, institute, branches, pages, lang, field
         cnic: '', email: '', city: '', program_id: '', slot_id: '', coupon_code: coupon ?? '',
         photo: null as File | null, answer: '', consent: false as boolean, website: '', form_token, locale: locale as string, utm,
     });
+    // every page load (also the reload after a validation error) brings a fresh token, and with it a fresh sum: keep the form in step
+    useEffect(() => { form.setData('form_token', form_token); }, [form_token]); // eslint-disable-line react-hooks/exhaustive-deps
     const [couponState, setCouponState] = useState<CouponState>({ status: 'idle' });
     const [preview, setPreview] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);

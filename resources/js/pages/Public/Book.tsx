@@ -26,6 +26,8 @@ export default function Book({ code, institute, branches, pages, lang, purposes,
         branch_id: branches.length === 1 ? (branches[0]?.id ?? '') : '', purpose: purposes.length === 1 ? purposes[0] : '', date: '', time: '',
         name: '', mobile: '', whatsapp_opt_in: false as boolean, answer: '', website: '', form_token, locale: locale as string, utm,
     });
+    // every page load (also the reload after a validation error) brings a fresh token, and with it a fresh sum: keep the form in step
+    useEffect(() => { form.setData('form_token', form_token); }, [form_token]); // eslint-disable-line react-hooks/exhaustive-deps
     const [days, setDays] = useState<DayOption[] | null>(null);
     const [slots, setSlots] = useState<SlotOption[] | null>(null);
     const e = form.errors as Record<string, string | undefined>;
