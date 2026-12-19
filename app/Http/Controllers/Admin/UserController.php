@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Audit\AuditLogger;
 use App\Support\Rbac\PermissionCatalog;
+use App\Support\Rbac\RoleManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -123,6 +125,7 @@ class UserController extends AdminController
                 'two_factor' => $model->hasTwoFactorEnabled(),
                 'overrides' => $overrides,
                 'effective_permissions' => app(EffectivePermissions::class)->names($model),
+                'explain' => $this->explain($model),
             ],
             'options' => $this->options($request),
             'temporary_password' => session('temporary_password'),
@@ -245,6 +248,37 @@ class UserController extends AdminController
         return $query;
     }
 
+    /**
+     * Why the user has (or lacks) each permission: the roles that grant it and the per-user override. Feeds the
+     * "effective permissions" drawer. @return list<array{permission:string, module:string, roles:list<string>, override:?string, effective:bool}>
+     */
+    private function explain(User $user): array
+    {
+        $viaRoles = [];
+        foreach ($user->roles()->with('permissions:id,name')->get() as $role) {
+            foreach ($role->permissions as $p) {
+                $viaRoles[$p->name][] = $role->name;
+            }
+        }
+        $direct = $user->getDirectPermissions()->pluck('name')->flip();
+        $overrides = app(EffectivePermissions::class)->overrides($user);
+        $effective = array_flip(app(EffectivePermissions::class)->names($user));
+
+        $out = [];
+        foreach (PermissionCatalog::permissions() as $name => $meta) {
+            $out[] = [
+                'permission' => $name,
+                'module' => $meta['module'],
+                'roles' => $viaRoles[$name] ?? [],
+                'direct' => isset($direct[$name]),
+                'override' => $overrides[$name] ?? null,
+                'effective' => isset($effective[$name]),
+            ];
+        }
+
+        return $out;
+    }
+
     private function ownerCount(): int
     {
         return User::query()->forCompany($this->companyId())->where('is_active', true)->role('owner')->count();
@@ -270,7 +304,10 @@ class UserController extends AdminController
         $ids = $this->tenant()->accessibleBranchIds($actor);
 
         return [
-            'roles' => collect($this->assignableRoles($actor))->map(fn ($r) => ['value' => $r, 'label' => PermissionCatalog::ROLE_LABELS[$r] ?? ['en' => $r, 'ur' => $r]])->values(),
+            'roles' => RoleManager::visibleQuery($this->tenant()->companyId())->whereIn('name', $this->assignableRoles($actor))->get()
+                ->map(fn (Role $r) => ['value' => $r->name, 'label' => RoleManager::label($r), 'description' => $r->getAttribute('description')])->values(),
+            'modules' => collect(PermissionCatalog::modules())->map(fn ($m, $k) => (array) ($m['label'] ?? ['en' => ucfirst($k), 'ur' => ucfirst($k)])),
+            'role_labels' => RoleManager::visibleQuery($this->tenant()->companyId())->get()->mapWithKeys(fn (Role $r) => [$r->name => RoleManager::label($r)]),
             'branches' => Branch::query()->whereIn('id', $ids)->orderByDesc('is_main')->orderBy('name')->get(['id', 'name', 'code']),
             'permissions' => collect(PermissionCatalog::permissions())->map(fn ($m, $n) => ['name' => $n, 'module' => $m['module'], 'label' => $m['label']])->values(),
         ];

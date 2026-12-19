@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\AccountSettingsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -25,6 +26,16 @@ Route::middleware('auth')->group(function () {
     Route::put('/account/password', [PasswordController::class, 'update'])->middleware('throttle:login')->name('password.change.update');
 
     Route::middleware('password.current')->group(function () {
+        // "My settings" (starter-kit style sub-navigation): /settings/profile|password|two-factor|appearance|notifications
+        Route::redirect('/settings', '/settings/profile')->name('settings.home');
+        Route::get('/settings/profile', [AccountSettingsController::class, 'profile'])->name('settings.profile');
+        Route::put('/settings/profile', [AccountSettingsController::class, 'updateProfile'])->name('settings.profile.update');
+        Route::get('/settings/password', [PasswordController::class, 'edit'])->name('settings.password');
+        Route::get('/settings/two-factor', [TwoFactorController::class, 'show'])->name('settings.two-factor');
+        Route::get('/settings/appearance', [AccountSettingsController::class, 'appearance'])->name('settings.appearance');
+        Route::get('/settings/notifications', [AccountSettingsController::class, 'notifications'])->name('settings.notifications');
+        Route::redirect('/profile', '/settings/profile');
+
         Route::get('/account/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.show');
         Route::post('/account/two-factor', [TwoFactorController::class, 'enable'])->name('two-factor.enable');
         Route::post('/account/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:login')->name('two-factor.confirm');

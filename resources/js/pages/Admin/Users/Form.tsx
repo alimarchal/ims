@@ -1,7 +1,8 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
-import { KeyRound, Plus, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, Checkbox, IconButton, Input, Select, Switch, useConfirm } from '@/components/ui';
+import { KeyRound, ListChecks, Plus, Trash2 } from 'lucide-react';
+import { EffectivePermissionsSheet } from '@/pages/Admin/Users/EffectivePermissions';
+import { Button, Card, CardHeader, Checkbox, IconButton, Input, Select, Switch, useConfirm } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
 import type { UserOptions, UserRow } from '@/pages/Admin/Users/Index';
@@ -12,6 +13,15 @@ interface Override {
     reason: string | null;
 }
 
+export interface Explain {
+    permission: string;
+    module: string;
+    roles: string[];
+    direct: boolean;
+    override: 'grant' | 'deny' | null;
+    effective: boolean;
+}
+
 interface EditUser extends UserRow {
     default_branch_id: string | null;
     account_type: string;
@@ -19,6 +29,7 @@ interface EditUser extends UserRow {
     two_factor: boolean;
     overrides: Override[];
     effective_permissions: string[];
+    explain: Explain[];
 }
 
 interface Props {
@@ -35,6 +46,7 @@ export default function UserForm({ user, options, temporary_password }: Props) {
     const { t, pick } = useT();
     const confirm = useConfirm();
     const isNew = user === null;
+    const [explain, setExplain] = useState(false);
 
     const profile = useForm({
         name: user?.name ?? '',
@@ -162,10 +174,11 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                         </div>
                         <Button type="submit" variant="primary" loading={access.processing}>{t('core.users.saveAccess')}</Button>
                     </form>
-                    <details className="mt-4">
-                        <summary className="cursor-pointer text-[13px] text-ink-2">{t('core.users.effective')} ({user.effective_permissions.length})</summary>
-                        <div className="mt-2 flex flex-wrap gap-1">{user.effective_permissions.map((p) => <Badge key={p}>{p}</Badge>)}</div>
-                    </details>
+                    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                        <span className="text-[13px] text-ink-2">{t('core.users.effective')}: <span className="ltr-iso font-semibold text-ink">{user.effective_permissions.length}</span></span>
+                        <Button variant="tinted" size="sm" icon={<ListChecks className="size-4" aria-hidden />} onClick={() => setExplain(true)} data-testid="explain-open">{t('access.explain.open')}</Button>
+                    </div>
+                    <EffectivePermissionsSheet open={explain} onClose={() => setExplain(false)} rows={user.explain} options={options} />
                 </Card>
             ) : null}
         </AppLayout>

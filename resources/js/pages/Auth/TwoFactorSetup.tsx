@@ -2,7 +2,7 @@ import type { FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, Input } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/settings/SettingsLayout';
 import { useT } from '@/lib/i18n';
 
 interface Props {
@@ -19,7 +19,7 @@ export default function TwoFactorSetup({ enabled, pending, secret, qr_svg, recov
     const disable = useForm({ password: '' });
 
     return (
-        <AppLayout title={t('core.twofaSetup.title')} narrow>
+        <SettingsLayout>
             <Card>
                 <CardHeader icon={<ShieldCheck className="size-5" aria-hidden />} title={t('core.twofaSetup.title')} description={enabled ? t('core.twofaSetup.on') : t('core.twofaSetup.off')} actions={enabled ? <Badge tone="success">{t('core.common.active')}</Badge> : null} />
 
@@ -64,6 +64,6 @@ export default function TwoFactorSetup({ enabled, pending, secret, qr_svg, recov
                     </form>
                 ) : null}
             </Card>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

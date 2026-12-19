@@ -24,8 +24,8 @@ return [
     'nav' => [
         ['group' => 'messages', 'key' => 'messages', 'label' => ['en' => 'Messages', 'ur' => 'پیغامات'], 'href' => '/messages', 'icon' => 'messages', 'permission' => 'messages.view', 'order' => 10],
         ['group' => 'messages', 'key' => 'messages-compose', 'label' => ['en' => 'New message', 'ur' => 'نیا پیغام'], 'href' => '/messages/compose', 'icon' => 'mail', 'permission' => 'messages.send', 'order' => 20],
-        ['group' => 'messages', 'key' => 'messages-templates', 'label' => ['en' => 'Templates', 'ur' => 'سانچے'], 'href' => '/messages/templates', 'icon' => 'tasks', 'permission' => 'messages.templates', 'order' => 30],
-        ['group' => 'messages', 'key' => 'messages-rules', 'label' => ['en' => 'Reminder rules', 'ur' => 'یاد دہانی کے اصول'], 'href' => '/messages/rules', 'icon' => 'notifications', 'permission' => 'messages.rules', 'order' => 40],
-        ['group' => 'messages', 'key' => 'messages-settings', 'label' => ['en' => 'Providers', 'ur' => 'فراہم کنندگان'], 'href' => '/messages/settings', 'icon' => 'settings', 'permission' => 'messages.settings', 'order' => 50],
+        ['group' => 'messages', 'key' => 'messages-templates', 'label' => ['en' => 'Templates', 'ur' => 'سانچے'], 'href' => '/messages/templates', 'icon' => 'templates', 'permission' => 'messages.templates', 'order' => 30],
+        ['group' => 'messages', 'key' => 'messages-rules', 'label' => ['en' => 'Reminder rules', 'ur' => 'یاد دہانی کے اصول'], 'href' => '/messages/rules', 'icon' => 'reminders', 'permission' => 'messages.rules', 'order' => 40],
+        ['group' => 'messages', 'key' => 'messages-settings', 'label' => ['en' => 'Providers', 'ur' => 'فراہم کنندگان'], 'href' => '/messages/settings', 'icon' => 'config', 'permission' => 'messages.settings', 'order' => 50],
     ],
 ];

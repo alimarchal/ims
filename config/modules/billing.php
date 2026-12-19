@@ -39,7 +39,7 @@ return [
         ['group' => 'fees', 'key' => 'collect', 'label' => ['en' => 'Collect fee', 'ur' => 'فیس وصولی'], 'href' => '/payments/collect', 'icon' => 'payments', 'permission' => 'payments.collect', 'order' => 1],
         ['group' => 'fees', 'key' => 'invoices', 'label' => ['en' => 'Invoices', 'ur' => 'انوائسز'], 'href' => '/invoices', 'icon' => 'invoices', 'permission' => 'invoices.view', 'order' => 2],
         ['group' => 'fees', 'key' => 'receipts', 'label' => ['en' => 'Receipts', 'ur' => 'رسیدیں'], 'href' => '/payments', 'icon' => 'receipts', 'permission' => 'payments.view', 'order' => 3],
-        ['group' => 'fees', 'key' => 'defaulters', 'label' => ['en' => 'Defaulters', 'ur' => 'نادہندگان'], 'href' => '/billing/defaulters', 'icon' => 'notifications', 'permission' => 'invoices.view', 'order' => 4],
+        ['group' => 'fees', 'key' => 'defaulters', 'label' => ['en' => 'Defaulters', 'ur' => 'نادہندگان'], 'href' => '/billing/defaulters', 'icon' => 'defaulters', 'permission' => 'invoices.view', 'order' => 4],
         ['group' => 'fees', 'key' => 'daybook', 'label' => ['en' => 'Day book', 'ur' => 'روزنامچہ'], 'href' => '/cashbook', 'icon' => 'books', 'permission' => 'cashbook.view', 'order' => 5],
     ],
 ];

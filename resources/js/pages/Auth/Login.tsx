@@ -14,6 +14,7 @@ export default function Login({ can_reset_password, status }: { can_reset_passwo
 
     return (
         <GuestLayout
+            variant="split"
             title={t('core.login.title')}
             subtitle={t('core.login.subtitle')}
             footer={can_reset_password ? <Link href="/forgot-password" className="text-accent hover:underline">{t('core.login.forgot')}</Link> : null}

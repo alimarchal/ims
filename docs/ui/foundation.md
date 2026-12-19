@@ -56,15 +56,24 @@ Theme is stored in localStorage `ims.theme` (`light|dark|system`). It is applied
 
 How the shell adapts by width:
 
+The shell follows the Laravel React starter kit's sidebar layout (AppShell / AppSidebar / AppSidebarHeader / NavMain / NavUser), on our UI kit:
+
 | Width | Navigation |
 |---|---|
-| ≥1024 px | full sidebar (256px) |
-| 768-1023 px | 76px icon rail |
-| <768 px | brand header, **bottom tab bar** (first 4 nav items + "More" drawer) |
+| ≥1024 px | sidebar 256px, collapsible to a 64px icon rail (Ctrl/⌘+B or the header trigger; remembered in `ims.sidebar`) |
+| 768-1023 px | icon rail; expanding floats over the page |
+| <768 px | brand header, **bottom tab bar** (the 4 most used screens + "More" = menu sheet) |
 
-The header holds the global search, which is a command palette opened with `/` or `Ctrl/⌘+K`. It lists permitted nav items plus registered commands (`registerCommands()`). The header also holds the branch switcher (`POST /branch/switch {branch_id}`), the language toggle (`POST /locale`), the theme toggle, a notifications placeholder and the user menu (theme, language, Urdu numerals, profile, `POST /logout`).
+* Sidebar header: institute logo + name with the current branch (it is the branch switcher when the user has several branches).
+* Main nav: at most 7 collapsible groups from the server (`overview, students, academics, fees, accounts, messages, settings`), a group only appears
+  when the user holds a permission inside it; open state remembered (`ims.nav.open`); collapsed rail = one icon per group with a flyout.
+* Sidebar footer: account menu (theme, language, digits, Profile / Password & security / Appearance, keyboard shortcuts, sign out).
+* Content: an inset card with a sticky header (trigger, breadcrumbs from `crumbs` or derived from the menu, search / command palette, optional
+  `headerActions`, language, theme, notifications), then the page title, `subtitle` and `actions`.
+* "My settings": `layouts/settings/SettingsLayout.tsx` (Profile, Password, Two-factor, Appearance, Notifications under `/settings/*`).
 
-`layouts/GuestLayout.tsx` is a frosted card on a soft gradient, used for login and reset pages.
+`layouts/GuestLayout.tsx` picks one of the starter kit's three auth layouts (`layouts/auth/AuthLayouts.tsx`): `variant="split"` (login),
+`"card"` (default: forgot / reset password), `"simple"` (two-factor challenge).
 
 Nav comes from the shared `nav` prop and is filtered by `permission`. Icons are resolved by key in `lib/icons.ts`; add new lucide icons there.
 

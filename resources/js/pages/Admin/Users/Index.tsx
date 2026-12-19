@@ -19,7 +19,9 @@ export interface UserRow {
 }
 
 export interface UserOptions {
-    roles: { value: string; label: I18nLabel }[];
+    roles: { value: string; label: I18nLabel; description?: string | null }[];
+    role_labels?: Record<string, I18nLabel>;
+    modules?: Record<string, I18nLabel>;
     branches: { id: string; name: string; code: string }[];
     permissions: { name: string; module: string; label: I18nLabel }[];
 }
@@ -34,7 +36,7 @@ interface Props {
 export default function UsersIndex({ users, filters, options, can }: Props) {
     const { t, pick } = useT();
     const [q, setQ] = useState(filters.q ?? '');
-    const roleLabel = (r: string) => pick(options.roles.find((o) => o.value === r)?.label) || r;
+    const roleLabel = (r: string) => pick(options.role_labels?.[r] ?? options.roles.find((o) => o.value === r)?.label) || r;
 
     const apply = (next: Partial<Props['filters']>, page?: number) => {
         const f = { ...filters, q, ...next };
@@ -75,7 +77,7 @@ export default function UsersIndex({ users, filters, options, can }: Props) {
                                     </div>
                                     <div className="flex flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="accent">{roleLabel(r)}</Badge>)}</div>
                                     <div className="hidden flex-wrap gap-1 md:flex">{u.branches.map((b) => <Badge key={b.id}>{b.code}</Badge>)}</div>
-                                    <p className="w-32 text-[12px] text-ink-3 max-sm:hidden">{u.last_login_at ? formatDate(u.last_login_at, true) : t('core.common.never')}</p>
+                                    <p className="w-32 text-[12px] text-ink-3 max-sm:hidden">{u.last_login_at ? <span className="ltr-iso">{formatDate(u.last_login_at, true)}</span> : t('core.common.never')}</p>
                                     {!u.is_active ? <Badge tone="danger">{t('core.common.inactive')}</Badge> : null}
                                 </Link>
                             </li>

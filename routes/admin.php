@@ -23,7 +23,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::put('/users/{user}/access', [UserController::class, 'updateAccess'])->middleware('permission:users.manage_access')->whereUuid('user')->name('users.access');
 
     Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.view')->name('roles.index');
-    Route::get('/roles/{role}', [RoleController::class, 'show'])->middleware('permission:roles.view')->where('role', '[a-z_]+')->name('roles.show');
+    Route::post('/roles', [RoleController::class, 'store'])->middleware('permission:roles.manage')->name('roles.store');
+    Route::get('/roles/{role}', [RoleController::class, 'show'])->middleware('permission:roles.view')->where('role', '[a-z0-9_]+')->name('roles.show');
+    Route::put('/roles/{role}', [RoleController::class, 'update'])->middleware('permission:roles.manage')->where('role', '[a-z0-9_]+')->name('roles.update');
+    Route::put('/roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->middleware('permission:roles.manage')->where('role', '[a-z0-9_]+')->name('roles.permissions');
+    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->middleware('permission:roles.manage')->where('role', '[a-z0-9_]+')->name('roles.destroy');
 
     Route::get('/branches', [BranchController::class, 'index'])->middleware('permission:branches.view')->name('branches.index');
     Route::get('/branches/create', [BranchController::class, 'create'])->middleware('permission:branches.create')->name('branches.create');

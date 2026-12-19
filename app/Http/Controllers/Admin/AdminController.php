@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Access\EffectivePermissions;
+use App\Support\Rbac\RoleManager;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
@@ -33,7 +34,7 @@ abstract class AdminController extends Controller
     }
 
     /**
-     * Roles the actor may hand out: never super_admin; only roles whose whole grant set the actor already holds (no escalation).
+     * Roles the actor may hand out: global + own institute's custom roles, never super_admin; only roles whose whole grant set the actor already holds (no escalation).
      *
      * @return list<string>
      */
@@ -41,7 +42,7 @@ abstract class AdminController extends Controller
     {
         $mine = array_flip(app(EffectivePermissions::class)->names($actor));
 
-        return Role::query()->with('permissions:id,name')->where('name', '!=', 'super_admin')->get()
+        return RoleManager::visibleQuery($this->tenant()->companyId())->with('permissions:id,name')->get()
             ->filter(fn (Role $r) => $r->permissions->every(fn ($p) => isset($mine[$p->name])))
             ->pluck('name')->values()->all();
     }

@@ -17,6 +17,7 @@ return [
         'users.update' => ['en' => 'Edit users, reset passwords, activate/deactivate', 'ur' => 'صارف میں ترمیم'],
         'users.manage_access' => ['en' => 'Assign roles, branches and per-user permissions', 'ur' => 'صارف کے اختیارات'],
         'roles.view' => ['en' => 'View roles and permissions', 'ur' => 'کردار دیکھیں'],
+        'roles.manage' => ['en' => 'Create custom roles and change role permissions', 'ur' => 'کردار بنائیں اور ان کے اختیارات بدلیں'],
         'branches.view' => ['en' => 'View branches', 'ur' => 'برانچیں دیکھیں'],
         'branches.create' => ['en' => 'Create branches', 'ur' => 'برانچ بنائیں'],
         'branches.update' => ['en' => 'Edit branches', 'ur' => 'برانچ میں ترمیم'],
@@ -40,10 +41,22 @@ return [
 
     'nav' => [
         ['group' => 'settings', 'key' => 'users', 'label' => ['en' => 'Users', 'ur' => 'صارفین'], 'href' => '/admin/users', 'icon' => 'users', 'permission' => 'users.view', 'order' => 10],
-        ['group' => 'settings', 'key' => 'roles', 'label' => ['en' => 'Roles', 'ur' => 'کردار'], 'href' => '/admin/roles', 'icon' => 'roles', 'permission' => 'roles.view', 'order' => 20],
-        ['group' => 'settings', 'key' => 'branches', 'label' => ['en' => 'Branches', 'ur' => 'برانچیں'], 'href' => '/admin/branches', 'icon' => 'branches', 'permission' => 'branches.view', 'order' => 30],
-        ['group' => 'settings', 'key' => 'company', 'label' => ['en' => 'Institute', 'ur' => 'ادارہ'], 'href' => '/admin/company', 'icon' => 'accounts', 'permission' => 'company.manage', 'order' => 40],
+        ['group' => 'settings', 'key' => 'roles', 'label' => ['en' => 'Roles & permissions', 'ur' => 'کردار اور اختیارات'], 'href' => '/admin/roles', 'icon' => 'roles', 'permission' => 'roles.view', 'order' => 20],
+        // a branch list is only useful to people who manage branches (the branch switcher already shows the user's branches)
+        ['group' => 'settings', 'key' => 'branches', 'label' => ['en' => 'Branches', 'ur' => 'برانچیں'], 'href' => '/admin/branches', 'icon' => 'branches', 'permission' => ['branches.create', 'branches.update'], 'order' => 30],
+        ['group' => 'settings', 'key' => 'company', 'label' => ['en' => 'Institute', 'ur' => 'ادارہ'], 'href' => '/admin/company', 'icon' => 'institute', 'permission' => 'company.manage', 'order' => 40],
         ['group' => 'settings', 'key' => 'settings', 'label' => ['en' => 'Settings', 'ur' => 'ترتیبات'], 'href' => '/admin/settings', 'icon' => 'settings', 'permission' => 'settings.manage', 'order' => 50],
-        ['group' => 'settings', 'key' => 'audit', 'label' => ['en' => 'Audit log', 'ur' => 'آڈٹ لاگ'], 'href' => '/admin/audit', 'icon' => 'tasks', 'permission' => 'audit.view', 'order' => 60],
+        ['group' => 'settings', 'key' => 'audit', 'label' => ['en' => 'Audit log', 'ur' => 'آڈٹ لاگ'], 'href' => '/admin/audit', 'icon' => 'audit', 'permission' => 'audit.view', 'order' => 90],
+    ],
+
+    /*
+     | Landing page after sign-in, per role (first role of the user that is listed wins). A user without access to that page lands
+     | on the dashboard, else on their first menu item (NavBuilder::landing).
+     */
+    'landing' => [
+        'teacher' => '/attendance',
+        'certificate_officer' => '/certificates/eligible',
+        'receptionist' => '/dashboard',
+        'accountant' => '/dashboard',
     ],
 ];

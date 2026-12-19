@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\Access\NavBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -61,7 +62,7 @@ class LoginController extends Controller
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
         app(AuditLogger::class)->log('auth.login', $user, [], 'Signed in', $user->company_id);
 
-        return redirect()->intended(config('ims.home', '/dashboard'));
+        return redirect()->intended(NavBuilder::landing($user));
     }
 
     public function destroy(Request $request): RedirectResponse

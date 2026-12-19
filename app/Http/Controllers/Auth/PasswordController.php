@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Services\Audit\AuditLogger;
+use App\Support\Access\NavBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -29,10 +30,11 @@ class PasswordController extends Controller
         ]);
 
         $user = $request->user();
+        $wasForced = EnsurePasswordIsCurrent::mustChange($user);
         $user->forceFill(['password' => Hash::make($data['password']), 'password_changed_at' => now()])->save();
         $request->session()->regenerate();
         app(AuditLogger::class)->log('auth.password_changed', $user);
 
-        return redirect(config('ims.home', '/dashboard'))->with('success', __('Password changed.'));
+        return ($wasForced ? redirect(NavBuilder::landing($user)) : redirect()->route('settings.password'))->with('success', __('Password changed.'));
     }
 }

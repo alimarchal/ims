@@ -1,32 +1,31 @@
-import { Link, usePage } from '@inertiajs/react';
+import { useEffect, useRef } from 'react';
 import { GraduationCap } from 'lucide-react';
+import { Modal } from '@/components/ui';
+import { NavMain } from '@/components/shell/NavMain';
+import { NavUser } from '@/components/shell/NavUser';
+import { SidebarBrand } from '@/components/shell/SidebarBrand';
+import { useSidebar } from '@/components/shell/SidebarContext';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
-import { iconFor } from '@/lib/icons';
-import { activeItem } from '@/lib/nav';
-import type { Company, NavGroup } from '@/types/core';
+import type { AuthUser, BranchState, Company, NavGroup } from '@/types/core';
 
-interface Props {
-    nav: ReadonlyArray<NavGroup>;
-    company: Company | null;
-    appName: string;
-    /** Icon rail (tablet): icons only, labels as tooltips. */
-    rail?: boolean;
-    onNavigate?: () => void;
+/** Institute logo (same-origin URL) or a neutral icon tile. */
+export function BrandMark({ company, size = 'md' }: { company: Company | null; size?: 'md' | 'lg' }) {
+    const box = size === 'lg' ? 'size-11 rounded-[13px]' : 'size-9 rounded-[10px]';
+    return company?.logo_url ? (
+        <img src={company.logo_url} alt="" className={cn(box, 'shrink-0 bg-white object-contain')} />
+    ) : (
+        <span className={cn(box, 'grid shrink-0 place-items-center bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_2px_8px_rgb(10_132_255/0.35)]')}>
+            <GraduationCap className={size === 'lg' ? 'size-6' : 'size-5'} aria-hidden />
+        </span>
+    );
 }
 
-/** Brand mark: institute logo (same-origin URL) or a neutral icon tile. */
-/** `dense` (phone header): short name only, one line. */
+/** Brand mark + name. `dense` (phone header): short name only, one line. `compact`: mark only. */
 export function Brand({ company, appName, compact, dense }: { company: Company | null; appName: string; compact?: boolean; dense?: boolean }) {
     return (
         <div className={cn('flex min-w-0 items-center gap-2.5', compact && 'justify-center')}>
-            {company?.logo_url ? (
-                <img src={company.logo_url} alt="" className="size-9 shrink-0 rounded-[10px] object-contain" />
-            ) : (
-                <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_2px_8px_rgb(10_132_255/0.35)]">
-                    <GraduationCap className="size-5" aria-hidden />
-                </span>
-            )}
+            <BrandMark company={company} />
             {compact ? null : (
                 <span className="min-w-0">
                     <span dir="auto" className="block truncate text-[14px] leading-tight font-semibold text-ink">{company?.short_name || company?.name || appName}</span>
@@ -41,59 +40,92 @@ export function Brand({ company, appName, compact, dense }: { company: Company |
     );
 }
 
-/** Sidebar body: grouped nav from the server (`nav` prop). Full labels on desktop, icon rail on tablet, inside the drawer on phones. */
-export function SidebarNav({ nav, company, appName, rail, onNavigate }: Props) {
-    const { url } = usePage();
-    const { pick } = useT();
-    const current = activeItem(nav, url);
+interface SidebarProps {
+    nav: ReadonlyArray<NavGroup>;
+    company: Company | null;
+    branch: BranchState;
+    user: AuthUser | null;
+    appName: string;
+    home: string;
+}
+
+const SCROLL_KEY = 'ims.sidebar.scroll';
+
+/** Header (brand + branch switcher) / scrollable groups / footer (account). Shared by the desktop sidebar and the phone sheet. */
+function SidebarBody({ nav, company, branch, user, appName, home, collapsed, onNavigate }: SidebarProps & { collapsed?: boolean; onNavigate?: () => void }) {
+    const scroller = useRef<HTMLDivElement>(null);
+
+    // pages re-mount the layout: keep the menu where the user left it
+    useEffect(() => {
+        const el = scroller.current;
+        if (!el) return;
+        try {
+            el.scrollTop = Number(sessionStorage.getItem(SCROLL_KEY) ?? 0);
+        } catch {
+            /* storage unavailable */
+        }
+        const active = el.querySelector<HTMLElement>('[aria-current="page"]');
+        if (active && (active.offsetTop < el.scrollTop || active.offsetTop > el.scrollTop + el.clientHeight - 40)) active.scrollIntoView({ block: 'center' });
+        const save = () => {
+            try {
+                sessionStorage.setItem(SCROLL_KEY, String(el.scrollTop));
+            } catch {
+                /* storage unavailable */
+            }
+        };
+        el.addEventListener('scroll', save, { passive: true });
+        return () => el.removeEventListener('scroll', save);
+    }, [collapsed]);
+
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className={cn('mb-4 shrink-0', rail ? 'px-0' : 'px-2')}>
-                <Brand company={company} appName={appName} compact={rail} />
+            <div className={cn('shrink-0 pb-2', collapsed ? 'flex justify-center px-0' : 'px-2')}>
+                <SidebarBrand company={company} appName={appName} branch={branch} collapsed={collapsed} home={home} />
             </div>
-            <nav aria-label={pick({ en: 'Main', ur: 'مرکزی' })} className="scrollbar-none -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-4">
-                {nav.map((g) => (
-                    <div key={g.key} className="mb-4">
-                        {rail ? <div className="mx-auto mb-2 h-px w-6 bg-line" aria-hidden /> : <p className="mb-1 px-2.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{pick(g.label)}</p>}
-                        <ul className="flex flex-col gap-0.5">
-                            {g.items.map((item) => {
-                                const Icon = iconFor(item.icon);
-                                const on = current?.key === item.key;
-                                const label = pick(item.label);
-                                return (
-                                    <li key={item.key}>
-                                        <Link
-                                            href={item.href}
-                                            onClick={onNavigate}
-                                            aria-current={on ? 'page' : undefined}
-                                            title={rail ? label : undefined}
-                                            className={cn(
-                                                'group relative flex items-center gap-3 rounded-[10px] font-medium transition duration-150',
-                                                rail ? 'mx-auto size-11 justify-center' : 'h-10 px-2.5 text-[14px] lg:h-9 lg:text-[13.5px]',
-                                                on ? 'bg-accent-solid text-white shadow-[0_1px_3px_rgb(0_113_227/0.35)]' : 'text-ink-2 hover:bg-hover hover:text-ink',
-                                            )}
-                                        >
-                                            <Icon className={cn('size-[18px] shrink-0', !on && 'text-ink-3 group-hover:text-ink-2')} aria-hidden />
-                                            {rail ? <span className="sr-only">{label}</span> : <span className="min-w-0 flex-1 truncate">{label}</span>}
-                                            {item.badge !== null && item.badge !== 0 ? (
-                                                <span
-                                                    className={cn(
-                                                        'grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] leading-none font-semibold',
-                                                        on ? 'bg-white/25 text-white' : 'bg-danger-solid text-white',
-                                                        rail && 'absolute -end-0.5 -top-0.5 h-4 min-w-4 px-1 text-[10px]',
-                                                    )}
-                                                >
-                                                    {item.badge}
-                                                </span>
-                                            ) : null}
-                                        </Link>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
-                ))}
-            </nav>
+            <div ref={scroller} className={cn('scrollbar-none min-h-0 flex-1 overflow-y-auto py-2', collapsed ? 'px-0' : 'px-2')} data-testid="sidebar-content">
+                <NavMain nav={nav} collapsed={collapsed} onNavigate={onNavigate} />
+            </div>
+            <div className={cn('shrink-0 border-t border-line pt-2', collapsed ? 'flex justify-center' : 'px-2')}>
+                <NavUser user={user} collapsed={collapsed} />
+            </div>
         </div>
+    );
+}
+
+/**
+ * App sidebar (starter kit `AppSidebar`, collapsible="icon", variant="inset"): transparent panel beside the inset content card.
+ * Phone: the same body inside a start-edge sheet.
+ */
+export function AppSidebar(props: SidebarProps) {
+    const sidebar = useSidebar();
+    const { t } = useT();
+
+    if (sidebar.viewport === 'phone') {
+        return (
+            <Modal open={sidebar.openMobile} onClose={() => sidebar.setOpenMobile(false)} placement="start" title={t('shell.menu')} hideClose={false} className="!p-3" data-testid="sidebar-sheet">
+                <div className="h-[calc(100dvh-6rem)]">
+                    <SidebarBody {...props} onNavigate={() => sidebar.setOpenMobile(false)} />
+                </div>
+            </Modal>
+        );
+    }
+
+    const collapsed = sidebar.state === 'collapsed';
+    return (
+        <>
+            {sidebar.floating ? <button type="button" aria-label={t('access.sidebar.collapse')} className="no-print fixed inset-0 z-30 cursor-default bg-transparent" onClick={() => sidebar.setState('collapsed')} /> : null}
+            <aside
+                className={cn(
+                    'no-print fixed inset-y-0 start-0 z-40 flex flex-col py-3 transition-[width] duration-200 ease-[var(--ease-out)]',
+                    collapsed ? 'w-16 px-2' : 'w-64 px-1',
+                    sidebar.floating && 'glass rounded-e-[20px] shadow-[var(--shadow-lg)]',
+                )}
+                data-testid="sidebar"
+                data-state={sidebar.state}
+                data-mode={collapsed ? 'rail' : 'full'}
+            >
+                <SidebarBody {...props} collapsed={collapsed} />
+            </aside>
+        </>
     );
 }

@@ -101,10 +101,8 @@ class PermissionTest extends CoreTestCase
             ->where('branch.current.code', 'HO')
             ->has('branch.accessible', 1)
             ->where('branch.can_view_all', true)
-            ->has('nav', 1)
-            ->where('nav.0.key', 'settings')
-            ->where('nav.0.items.0.key', 'users')
-            ->where('nav.0.items.0.label.ur', 'صارفین')
+            ->where('nav', fn ($nav) => count($nav) <= 7 && collect($nav)->last()['key'] === 'settings'
+                && collect($nav)->last()['items'][0]['key'] === 'users' && collect($nav)->last()['items'][0]['label']['ur'] === 'صارفین')
             ->where('flash.rule', null)
             ->where('locale', 'en')
             ->has('csp_nonce')
@@ -117,10 +115,10 @@ class PermissionTest extends CoreTestCase
         $i = $this->institute();
         $receptionist = $this->staff($i['company'], ['receptionist'], [$i['branch']]);
 
+        // admin screens are not in a receptionist's menu (the full per-role menu is covered by Access\NavPerRoleTest)
         $this->actingAs($receptionist)->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page
-            ->component('Admin/Home')
-            ->has('nav.0.items', 1)
-            ->where('nav.0.items.0.key', 'branches')
+            ->where('nav', fn ($nav) => collect($nav)->doesntContain('key', 'settings')
+                && collect($nav)->flatMap(fn ($g) => $g['items'])->every(fn ($item) => $item['permission'] === null || $receptionist->can($item['permission'])))
             ->where('branch.can_view_all', false));
     }
 
@@ -133,7 +131,9 @@ class PermissionTest extends CoreTestCase
             '/admin/roles' => 'Admin/Roles/Index', '/admin/roles/receptionist' => 'Admin/Roles/Show', '/admin/branches' => 'Admin/Branches/Index',
             '/admin/branches/create' => 'Admin/Branches/Form', '/admin/branches/'.$i['branch']->id.'/edit' => 'Admin/Branches/Form',
             '/admin/company' => 'Admin/Company/Edit', '/admin/settings' => 'Admin/Settings/Edit', '/admin/settings?branch_id='.$i['branch']->id => 'Admin/Settings/Edit',
-            '/admin/audit' => 'Admin/Audit/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => 'Admin/Home',
+            '/admin/audit' => 'Admin/Audit/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => config('modules.dashboard') ? 'Dashboard/Index' : 'Admin/Home',
+            '/settings/profile' => 'Settings/Profile', '/settings/password' => 'Auth/ChangePassword', '/settings/two-factor' => 'Auth/TwoFactorSetup',
+            '/settings/appearance' => 'Settings/Appearance', '/settings/notifications' => 'Settings/Notifications',
         ];
 
         foreach ($pages as $url => $component) {

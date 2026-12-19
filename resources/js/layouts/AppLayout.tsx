@@ -1,32 +1,29 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Head, Link } from '@inertiajs/react';
-import { ChevronLeft, Moon, Search, Sun } from 'lucide-react';
-import { IconButton, Modal } from '@/components/ui';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ChevronLeft } from 'lucide-react';
+import { AppSidebarHeader } from '@/components/shell/AppSidebarHeader';
 import { BottomTabs } from '@/components/shell/BottomTabs';
-import { BranchSwitcher } from '@/components/shell/BranchSwitcher';
 import { Breadcrumbs, type Crumb } from '@/components/shell/Breadcrumbs';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { FlashBridge } from '@/components/shell/FlashBridge';
-import { NotificationBell } from '@/components/shell/NotificationBell';
 import { OfflineBanner } from '@/components/shell/OfflineBanner';
-import { Brand, SidebarNav } from '@/components/shell/Sidebar';
-import { LanguageToggle, UserMenu } from '@/components/shell/UserMenu';
+import { AppSidebar } from '@/components/shell/Sidebar';
+import { SidebarProvider, useSidebar } from '@/components/shell/SidebarContext';
 import { useHotkey } from '@/hooks/useHotkey';
-import { useViewport } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
-import { visibleNav } from '@/lib/nav';
+import { activeItem, groupOf, recordUsage, visibleNav } from '@/lib/nav';
 import { usePermission } from '@/lib/permissions';
 import { useShared } from '@/lib/shared';
-import { useTheme } from '@/lib/theme';
 
 export interface AppLayoutProps {
-    /** Page title: <title>, header h1 and (by convention) the nav label. */
+    /** Page title: <title>, header h1 and the last breadcrumb. */
     title: string;
     /** One line under the title. */
     subtitle?: ReactNode;
     /** Page actions (primary action last). On phones they move under the title, full width. */
     actions?: ReactNode;
+    /** Breadcrumb trail before the current page; without it the trail comes from the menu (group / screen / title). */
     crumbs?: Crumb[];
     /** Back link shown before the title on detail pages (phones especially). */
     backHref?: string;
@@ -34,123 +31,107 @@ export interface AppLayoutProps {
     wide?: boolean;
     /** Narrow centred column (forms, wizards). */
     narrow?: boolean;
+    /** Extra tools in the top bar (beside search), e.g. a page-level toggle. Keep it to one or two icon buttons. */
+    headerActions?: ReactNode;
     children: ReactNode;
 }
 
 /**
- * Application shell (Inertia page wrapper; pages render `<AppLayout title=...>`).
- * Sidebar from the shared `nav` prop: >= 1024 px full sidebar, 768-1023 icon rail, < 768 bottom tab bar + drawer.
- * Header: global search / command palette (Ctrl/Cmd+K or "/"), branch switcher, language, theme, notifications, user menu.
+ * Application shell, ported from the Laravel React starter kit's sidebar layout (AppShell > AppSidebar + AppContent > AppSidebarHeader)
+ * onto our UI kit: collapsible sidebar (icons, Ctrl/Cmd+B, remembered), inset content card, breadcrumbs header, phone sheet + tab bar.
+ * Pages keep using `<AppLayout title actions crumbs wide>`.
  */
-export default function AppLayout({ title, subtitle, actions, crumbs, backHref, wide, narrow, children }: AppLayoutProps) {
+export default function AppLayout(props: AppLayoutProps) {
+    return (
+        <SidebarProvider>
+            <Shell {...props} />
+        </SidebarProvider>
+    );
+}
+
+function Shell({ title, subtitle, actions, crumbs, backHref, wide, narrow, headerActions, children }: AppLayoutProps) {
     const shared = useShared();
-    const { t } = useT();
-    const theme = useTheme();
+    const { url } = usePage();
+    const { t, pick } = useT();
     const { can } = usePermission();
-    const viewport = useViewport();
+    const sidebar = useSidebar();
     const [palette, setPalette] = useState(false);
-    const [drawer, setDrawer] = useState(false);
     const nav = useMemo(() => visibleNav(shared.nav, can), [shared.nav, can]);
     const closePalette = useCallback(() => setPalette(false), []);
-    const closeDrawer = useCallback(() => setDrawer(false), []);
+    const current = activeItem(nav, url);
+    const home = nav[0]?.items[0]?.href ?? '/dashboard';
 
     useHotkey('mod+k', () => setPalette((o) => !o));
     useHotkey('/', () => setPalette(true));
-    useEffect(() => {
-        if (viewport !== 'phone') setDrawer(false);
-    }, [viewport]);
 
-    const rail = viewport === 'tablet';
-    const appName = shared.app.name;
+    useEffect(() => {
+        if (current) recordUsage(current.key);
+    }, [current?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const trail = useMemo<Crumb[]>(() => {
+        if (crumbs?.length) {
+            const last = crumbs[crumbs.length - 1];
+            return last?.label === title ? crumbs : [...crumbs, { label: title }];
+        }
+        const group = groupOf(nav, current?.key);
+        const out: Crumb[] = [];
+        if (group && nav.length > 1) out.push({ label: pick(group.label) });
+        if (current) out.push({ label: pick(current.label), href: current.href });
+        if (!current || pick(current.label) !== title) out.push({ label: title });
+        return out;
+    }, [crumbs, title, nav, current, pick]);
+
+    const phone = sidebar.viewport === 'phone';
+    const collapsed = sidebar.state === 'collapsed' || sidebar.floating;
+    const sidebarProps = { nav, company: shared.company, branch: shared.branch, user: shared.auth.user, appName: shared.app.name, home };
 
     return (
-        <div className="min-h-dvh">
+        <div className={cn('min-h-dvh', !phone && 'bg-[color-mix(in_srgb,var(--surface-3)_55%,var(--bg))]')} data-sidebar={sidebar.state}>
             <Head title={title} />
             <FlashBridge />
             <a href="#main" className="no-print sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[80] focus:rounded-xl focus:bg-surface focus:px-4 focus:py-2.5 focus:text-sm focus:shadow-[var(--shadow-md)]">
                 {t('shell.skip')}
             </a>
 
-            {viewport !== 'phone' ? (
-                <aside
-                    className={cn('glass no-print fixed inset-y-0 start-0 z-30 flex flex-col border-e border-line px-3 pt-4 pb-3', rail ? 'w-[76px]' : 'w-64')}
-                    style={{ background: 'var(--sidebar)' }}
-                    data-testid="sidebar"
-                    data-mode={rail ? 'rail' : 'full'}
-                >
-                    <SidebarNav nav={nav} company={shared.company} appName={appName} rail={rail} />
-                </aside>
-            ) : (
-                <>
-                    <Modal open={drawer} onClose={closeDrawer} placement="start" title={t('shell.menu')} hideClose={false}>
-                        <SidebarNav nav={nav} company={shared.company} appName={appName} onNavigate={closeDrawer} />
-                    </Modal>
-                    <BottomTabs nav={nav} onMore={() => setDrawer(true)} />
-                </>
-            )}
+            <AppSidebar {...sidebarProps} />
+            {phone ? <BottomTabs nav={nav} onMore={() => sidebar.setOpenMobile(true)} /> : null}
 
-            <div className={cn('print-shell-reset', viewport === 'desktop' ? 'ps-64' : viewport === 'tablet' ? 'ps-[76px]' : '')}>
-                <OfflineBanner />
-                <header className="glass no-print sticky top-0 z-20 border-b border-line">
-                    <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-2 sm:px-6 lg:px-8">
-                        {viewport === 'phone' ? (
-                            <div className="min-w-0 flex-1">
-                                <Brand company={shared.company} appName={appName} dense />
-                            </div>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => setPalette(true)}
-                                aria-keyshortcuts="Control+K Meta+K /"
-                                data-testid="global-search"
-                                className="flex h-9 w-full max-w-md items-center gap-2.5 rounded-[11px] bg-active px-3 text-[14px] text-ink-3 transition hover:bg-[var(--border-strong)]"
-                            >
-                                <Search className="size-4 shrink-0" aria-hidden />
-                                <span className="flex-1 truncate text-start">{t('palette.placeholder')}</span>
-                                <kbd className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-3 shadow-[var(--shadow-xs)]">Ctrl K</kbd>
-                            </button>
-                        )}
-                        <div className="hidden flex-1 md:block" />
-                        {viewport === 'phone' ? <IconButton label={t('palette.open')} icon={<Search className="size-5" aria-hidden />} onClick={() => setPalette(true)} data-testid="global-search" /> : null}
-                        <BranchSwitcher branch={shared.branch} compact={viewport === 'phone'} />
-                        <LanguageToggle />
-                        <IconButton
-                            label={theme.resolved === 'dark' ? t('theme.light') : t('theme.dark')}
-                            icon={theme.resolved === 'dark' ? <Sun className="size-[18px]" aria-hidden /> : <Moon className="size-[18px]" aria-hidden />}
-                            onClick={theme.toggle}
-                            className="max-sm:hidden"
-                            data-testid="theme-toggle"
-                        />
-                        <NotificationBell />
-                        <UserMenu user={shared.auth.user} />
-                    </div>
-                </header>
-
-                <main
-                    id="main"
-                    tabIndex={-1}
+            {/* AppContent variant="sidebar": the inset card */}
+            <div className={cn('print-shell-reset transition-[padding] duration-200 ease-[var(--ease-out)]', phone ? '' : collapsed ? 'ps-16' : 'ps-64')}>
+                <div
                     className={cn(
-                        'print-shell-reset mx-auto px-4 pt-5 pb-28 outline-none sm:px-6 sm:pt-7 md:pb-12 lg:px-8',
-                        wide ? 'max-w-none' : narrow ? 'max-w-3xl' : 'max-w-[1280px] 3xl:max-w-[1560px]',
+                        'print-shell-reset flex min-h-dvh min-w-0 flex-col bg-bg',
+                        !phone && 'm-2 ms-0 min-h-[calc(100dvh-1rem)] rounded-[18px] shadow-[var(--shadow-sm)] [overflow-x:clip]',
                     )}
                 >
-                    {crumbs ? <Breadcrumbs crumbs={crumbs} /> : null}
-                    <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
-                        <div className="flex min-w-0 items-start gap-2">
-                            {backHref ? (
-                                <Link href={backHref} aria-label={t('common.back')} className="-ms-2 mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-accent hover:bg-hover">
-                                    <ChevronLeft className="size-6 rtl:rotate-180" aria-hidden />
-                                </Link>
-                            ) : null}
-                            <div className="min-w-0">
-                                <h1 className="text-[26px] leading-tight font-bold tracking-tight text-ink sm:text-[30px]">{title}</h1>
-                                {subtitle ? <div className="mt-1 text-[14px] text-ink-3">{subtitle}</div> : null}
+                    <AppSidebarHeader crumbs={trail} onSearch={() => setPalette(true)} actions={headerActions} />
+                    <OfflineBanner />
+                    <main
+                        id="main"
+                        tabIndex={-1}
+                        className={cn(
+                            'print-shell-reset mx-auto w-full flex-1 px-4 pt-5 pb-28 outline-none sm:px-6 sm:pt-6 md:pb-12 lg:px-8',
+                            wide ? 'max-w-none' : narrow ? 'max-w-3xl' : 'max-w-[1280px] 3xl:max-w-[1560px]',
+                        )}
+                    >
+                        {phone && crumbs ? <Breadcrumbs crumbs={crumbs} /> : null}
+                        <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
+                            <div className="flex min-w-0 items-start gap-2">
+                                {backHref ? (
+                                    <Link href={backHref} aria-label={t('common.back')} className="-ms-2 mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-accent hover:bg-hover">
+                                        <ChevronLeft className="size-6 rtl:rotate-180" aria-hidden />
+                                    </Link>
+                                ) : null}
+                                <div className="min-w-0">
+                                    <h1 className="text-[26px] leading-tight font-bold tracking-tight text-ink sm:text-[30px]">{title}</h1>
+                                    {subtitle ? <div className="mt-1 text-[14px] text-ink-3">{subtitle}</div> : null}
+                                </div>
                             </div>
+                            {actions ? <div className="no-print flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 sm:shrink-0 sm:flex-nowrap">{actions}</div> : null}
                         </div>
-                        {actions ? <div className="no-print flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 sm:shrink-0 sm:flex-nowrap">{actions}</div> : null}
-                    </div>
-                    {children}
-                </main>
+                        {children}
+                    </main>
+                </div>
             </div>
             <CommandPalette open={palette} onClose={closePalette} nav={nav} />
         </div>

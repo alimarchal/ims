@@ -77,7 +77,7 @@ export function UserMenu({ user }: { user: AuthUser | null }) {
                         </div>
                     ) : null}
                     <MenuSeparator />
-                    <MenuItem icon={<UserRound className="size-4" aria-hidden />} onClick={() => { close(); router.visit('/profile'); }}>
+                    <MenuItem icon={<UserRound className="size-4" aria-hidden />} onClick={() => { close(); router.visit('/settings/profile'); }}>
                         {t('user.profile')}
                     </MenuItem>
                     <MenuItem icon={<LogOut className="size-4" aria-hidden />} danger onClick={() => { close(); router.post('/logout'); }}>

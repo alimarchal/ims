@@ -17,7 +17,10 @@ Owner: backend core. Binding together with `IMS_SPEC.md`. Everything below exist
    Nav groups (max 7, fixed order): `overview, students, academics, fees, accounts, messages, settings`. Unknown group -> `settings`.
    `owner` and `super_admin` get every permission automatically (`'*'` in `core.php`).
 2. Run `php artisan db:seed --class=RolesAndPermissionsSeeder` (or `ims:install`, idempotent) after adding permissions.
-   `App\Support\Rbac\DefaultRoles::sync()` sets every global role's grants to the manifests (roles are not edited in the UI).
+   `App\Support\Rbac\DefaultRoles::sync()` sets every untouched default role's grants to the manifests. Roles edited in the UI
+   (Admin > Roles & permissions, `roles.is_customized`) only RECEIVE manifest grants they were never offered before (tracked in
+   `role_default_grants`); an admin's removals are never undone. Institutes can also create custom roles (`roles.company_id`).
+   Every permission needs an English AND Urdu label: it is shown in the role matrix.
 3. `routes/<module>.php` is auto-loaded inside `web + auth + password.current` (tenant resolved). EVERY route declares
    `->middleware('permission:x.y')` and binds models by uuid (`->whereUuid('student')`). Public pages: `routes/public/<module>.php`
    (web group, `throttle:public`). JSON API: `routes/api/<module>.php` (prefix `/api`, `api` group; add `auth:sanctum` yourself).

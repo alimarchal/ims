@@ -1,7 +1,8 @@
 import {
     Award, BadgeCheck, BarChart3, Bell, BookOpen, Building2, Calendar, CalendarClock, CircleDollarSign, ClipboardList, Cog, CreditCard,
     FileText, FolderKanban, GraduationCap, HandCoins, Home, Inbox, Landmark, LayoutDashboard, Layers, LibraryBig, ListChecks, Mail,
-    MessageSquare, Percent, Printer, Receipt, School, Settings, ShieldCheck, Tags, UserCog, UserPlus, Users, Wallet, type LucideIcon,
+    MessageSquare, Percent, Printer, Receipt, School, Settings, ShieldCheck, Tags, UserCog, UserPlus, Users, Wallet,
+    BellRing, Building, CalendarCheck, FileClock, FileStack, NotebookPen, RefreshCcw, ScrollText, UserX, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -45,6 +46,15 @@ export const ICONS: Record<string, LucideIcon> = {
     config: Cog,
     billing: CreditCard,
     projects: FolderKanban,
+    institute: Building,
+    audit: FileClock,
+    attendance: CalendarCheck,
+    marks: NotebookPen,
+    templates: FileStack,
+    reminders: BellRing,
+    defaulters: UserX,
+    revisions: RefreshCcw,
+    ledger: ScrollText,
 };
 
 export function iconFor(key: string | null | undefined): LucideIcon {

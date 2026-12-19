@@ -16,10 +16,10 @@ final class NavBuilder
         'overview' => ['label' => ['en' => 'Overview', 'ur' => 'جائزہ'], 'order' => 10],
         'students' => ['label' => ['en' => 'Students', 'ur' => 'طلبہ'], 'order' => 20],
         'academics' => ['label' => ['en' => 'Academics', 'ur' => 'تعلیم'], 'order' => 30],
-        'fees' => ['label' => ['en' => 'Fees', 'ur' => 'فیس'], 'order' => 40],
+        'fees' => ['label' => ['en' => 'Fees & Billing', 'ur' => 'فیس اور بلنگ'], 'order' => 40],
         'accounts' => ['label' => ['en' => 'Accounts', 'ur' => 'حسابات'], 'order' => 50],
         'messages' => ['label' => ['en' => 'Messages', 'ur' => 'پیغامات'], 'order' => 60],
-        'settings' => ['label' => ['en' => 'Administration', 'ur' => 'انتظامیہ'], 'order' => 70],
+        'settings' => ['label' => ['en' => 'Settings & Admin', 'ur' => 'ترتیبات اور انتظامیہ'], 'order' => 70],
     ];
 
     public const MAX_GROUPS = 7;
@@ -47,8 +47,12 @@ final class NavBuilder
                 continue;
             }
 
-            if (is_array($permission) && $permission !== [] && ! collect($permission)->contains(fn ($p) => $user->can($p))) {
-                continue;
+            if (is_array($permission) && $permission !== []) {
+                // any-of: publish the one the user holds, so the client-side filter keeps the item too
+                $permission = collect($permission)->first(fn ($p) => $user->can($p));
+                if ($permission === null) {
+                    continue;
+                }
             }
 
             $group = isset($groups[$entry['group'] ?? '']) ? $entry['group'] : 'settings';
@@ -57,7 +61,7 @@ final class NavBuilder
                 'label' => ['en' => (string) ($entry['label']['en'] ?? $entry['key']), 'ur' => (string) ($entry['label']['ur'] ?? $entry['label']['en'] ?? $entry['key'])],
                 'href' => (string) $entry['href'],
                 'icon' => (string) ($entry['icon'] ?? 'circle'),
-                'permission' => is_array($permission) ? ($permission[0] ?? null) : $permission,
+                'permission' => $permission ?: null,
                 'badge' => $entry['badge'] ?? null,
                 '_order' => (int) ($entry['order'] ?? 100),
             ];
@@ -80,5 +84,33 @@ final class NavBuilder
         }
 
         return array_slice($out, 0, self::MAX_GROUPS);
+    }
+
+    /**
+     * Where a user lands after sign-in: the first of their roles listed in `modules.core.landing` whose page is in their menu,
+     * else the dashboard when they may see it, else their first menu item.
+     */
+    public static function landing(?User $user): string
+    {
+        $fallback = (string) config('ims.home', '/dashboard');
+
+        if ($user === null) {
+            return $fallback;
+        }
+
+        $hrefs = collect(self::build($user))->flatMap(fn ($g) => array_column($g['items'], 'href'))->values();
+        $map = (array) config('modules.core.landing', []);
+
+        foreach ($user->getRoleNames() as $role) {
+            if (isset($map[$role]) && $hrefs->contains($map[$role])) {
+                return (string) $map[$role];
+            }
+        }
+
+        if ($hrefs->contains($fallback) || $hrefs->isEmpty()) {
+            return $fallback;
+        }
+
+        return (string) $hrefs->first();
     }
 }

@@ -34,7 +34,7 @@ class TwoFactorController extends Controller
     {
         $request->session()->put(self::PENDING, Totp::generateSecret());
 
-        return redirect()->route('two-factor.show');
+        return redirect()->route('settings.two-factor');
     }
 
     public function confirm(Request $request): RedirectResponse
@@ -55,7 +55,7 @@ class TwoFactorController extends Controller
         $request->session()->forget(self::PENDING);
         app(AuditLogger::class)->log('auth.two_factor_enabled', $request->user());
 
-        return redirect()->route('two-factor.show')->with('recovery_codes', $codes)->with('success', __('Two-factor sign-in is on.'));
+        return redirect()->route('settings.two-factor')->with('recovery_codes', $codes)->with('success', __('Two-factor sign-in is on.'));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -65,6 +65,6 @@ class TwoFactorController extends Controller
         $request->user()->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
         app(AuditLogger::class)->log('auth.two_factor_disabled', $request->user());
 
-        return redirect()->route('two-factor.show')->with('success', __('Two-factor sign-in is off.'));
+        return redirect()->route('settings.two-factor')->with('success', __('Two-factor sign-in is off.'));
     }
 }

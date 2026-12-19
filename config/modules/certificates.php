@@ -30,11 +30,11 @@ return [
     ],
 
     'nav' => [
-        ['group' => 'academics', 'key' => 'marks', 'label' => ['en' => 'Marks', 'ur' => 'نمبر'], 'href' => '/marks', 'icon' => 'tasks', 'permission' => 'marks.view', 'order' => 60],
-        ['group' => 'academics', 'key' => 'attendance', 'label' => ['en' => 'Attendance', 'ur' => 'حاضری'], 'href' => '/attendance', 'icon' => 'calendar', 'permission' => 'attendance.mark', 'order' => 61],
-        ['group' => 'academics', 'key' => 'cert-eligible', 'label' => ['en' => 'Ready for certificate', 'ur' => 'سند کے اہل'], 'href' => '/certificates/eligible', 'icon' => 'certificates', 'permission' => 'certificates.issue', 'order' => 70],
-        ['group' => 'academics', 'key' => 'cert-issued', 'label' => ['en' => 'Issued certificates', 'ur' => 'جاری شدہ اسناد'], 'href' => '/certificates', 'icon' => 'certificates', 'permission' => 'certificates.view', 'order' => 71],
-        ['group' => 'academics', 'key' => 'cert-verify', 'label' => ['en' => 'Verify certificate', 'ur' => 'سند کی تصدیق'], 'href' => '/certificates/verify', 'icon' => 'verify', 'permission' => 'certificates.verify', 'order' => 72],
+        ['group' => 'academics', 'key' => 'marks', 'label' => ['en' => 'Marks', 'ur' => 'نمبر'], 'href' => '/marks', 'icon' => 'marks', 'permission' => 'marks.view', 'order' => 15],
+        ['group' => 'academics', 'key' => 'attendance', 'label' => ['en' => 'Attendance', 'ur' => 'حاضری'], 'href' => '/attendance', 'icon' => 'attendance', 'permission' => 'attendance.mark', 'order' => 10],
+        ['group' => 'students', 'key' => 'cert-eligible', 'label' => ['en' => 'Ready for certificate', 'ur' => 'سند کے اہل'], 'href' => '/certificates/eligible', 'icon' => 'certificates', 'permission' => 'certificates.issue', 'order' => 40],
+        ['group' => 'students', 'key' => 'cert-issued', 'label' => ['en' => 'Issued certificates', 'ur' => 'جاری شدہ اسناد'], 'href' => '/certificates', 'icon' => 'certificates', 'permission' => 'certificates.view', 'order' => 50],
+        ['group' => 'students', 'key' => 'cert-verify', 'label' => ['en' => 'Verify certificate', 'ur' => 'سند کی تصدیق'], 'href' => '/certificates/verify', 'icon' => 'verify', 'permission' => 'certificates.verify', 'order' => 60],
         ['group' => 'settings', 'key' => 'cert-settings', 'label' => ['en' => 'Certificate settings', 'ur' => 'سند کی ترتیبات'], 'href' => '/certificates/settings', 'icon' => 'config', 'permission' => 'certificates.settings', 'order' => 70],
     ],
 ];

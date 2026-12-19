@@ -14,7 +14,7 @@ export default function TwoFactorChallenge() {
     };
 
     return (
-        <GuestLayout title={t('core.twofa.title')} subtitle={t('core.twofa.subtitle')}>
+        <GuestLayout variant="simple" title={t('core.twofa.title')} subtitle={t('core.twofa.subtitle')}>
             <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
                 {recovery ? (
                     <Input key="r" label={t('core.twofa.recovery')} dir="ltr" autoFocus autoComplete="one-time-code" value={form.data.recovery_code} onChange={(e) => form.setData('recovery_code', e.target.value)} error={form.errors.recovery_code} />
