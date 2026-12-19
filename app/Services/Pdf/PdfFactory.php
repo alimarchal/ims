@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Services\Pdf;
+
+use Illuminate\Support\Facades\View;
+use Mpdf\Config\ConfigVariables;
+use Mpdf\Config\FontVariables;
+use Mpdf\Mpdf;
+
+/**
+ * The one place that builds mPDF instances for printed documents (invoices, receipts, schedules, statements, lists).
+ * Offline: bundled fonts only (resources/fonts/certificates, shared with the certificate engine), never remote URLs.
+ * Urdu: use `font-family: urdu` (Lateef) or `naskh` (Amiri) with dir="rtl" on the element.
+ *
+ * Formats: 'A4' (portrait, default), 'A4-L' (landscape), '80mm' (thermal receipt roll, auto height), 'A5'.
+ * $blackAndWhite = true adds the `bw` class on <body> and a grey-only stylesheet hook, templates read `$bw`.
+ */
+class PdfFactory
+{
+    public const FONT_SANS = 'imssans';
+
+    public const FONT_SERIF = 'imsserif';
+
+    public const FONT_URDU = 'urdu';
+
+    public const FONT_NASKH = 'naskh';
+
+    public const A4 = 'A4';
+
+    public const A4_LANDSCAPE = 'A4-L';
+
+    public const A5 = 'A5';
+
+    public const RECEIPT_80MM = '80mm';
+
+    /** @var array<string, true> */
+    private static array $warmed = [];
+
+    public static function fontDir(): string
+    {
+        return resource_path('fonts/certificates');
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public static function fontData(): array
+    {
+        return [
+            self::FONT_SANS => ['R' => 'NotoSans-Regular.ttf', 'B' => 'NotoSans-Bold.ttf', 'I' => 'NotoSans-Italic.ttf', 'BI' => 'NotoSans-BoldItalic.ttf'],
+            self::FONT_SERIF => ['R' => 'LiberationSerif-Regular.ttf', 'B' => 'LiberationSerif-Bold.ttf', 'I' => 'LiberationSerif-Italic.ttf', 'BI' => 'LiberationSerif-BoldItalic.ttf'],
+            self::FONT_URDU => ['R' => 'lateef-regular.ttf', 'B' => 'lateef-bold.ttf', 'useOTL' => 0xFF, 'useKashida' => 0],
+            self::FONT_NASKH => ['R' => 'amiri-regular.ttf', 'B' => 'amiri-bold.ttf', 'useOTL' => 0xFF, 'useKashida' => 0],
+        ];
+    }
+
+    public static function tempDir(): string
+    {
+        return storage_path('app/mpdf');
+    }
+
+    /**
+     * @param  array<string, mixed>  $config  any mPDF constructor option, overrides the format defaults
+     */
+    public function make(string $format = self::A4, array $config = []): Mpdf
+    {
+        $tmp = self::tempDir();
+
+        if (! is_dir($tmp)) {
+            @mkdir($tmp, 0775, true);
+        }
+
+        $this->warm($tmp);
+
+        $mpdf = $this->mute(fn () => new Mpdf($config + $this->formatConfig($format) + [
+            'mode' => 'utf-8',
+            'tempDir' => $tmp,
+            'fontDir' => array_merge((new ConfigVariables)->getDefaults()['fontDir'], [self::fontDir()]),
+            'fontdata' => (new FontVariables)->getDefaults()['fontdata'] + self::fontData(),
+            'default_font' => self::FONT_SANS,
+            'useSubstitutions' => true,
+            'backupSubsFont' => ['dejavusans'],
+            'autoScriptToLang' => false,
+            'autoLangToFont' => false,
+            'simpleTables' => false,
+            'packTableData' => false,
+            'shrink_tables_to_fit' => 1,
+            'allow_charset_conversion' => false,
+        ]));
+
+        $mpdf->SetCreator((string) config('app.name', 'IMS'));
+        $mpdf->SetCompression(true);
+        // never fetch remote resources (offline + no SSRF): only data: URIs and local files
+        $mpdf->curlAllowUnsafeSslRequests = false;
+        $mpdf->whitelistStreamWrappers = [];
+        $mpdf->showImageErrors = false;
+
+        return $mpdf;
+    }
+
+    /** Render HTML to PDF bytes. */
+    public function fromHtml(string $html, string $format = self::A4, array $config = [], ?string $title = null): string
+    {
+        return $this->mute(function () use ($html, $format, $config, $title) {
+            $mpdf = $this->make($format, $config);
+
+            if ($title !== null) {
+                $mpdf->SetTitle($title);
+            }
+
+            $mpdf->WriteHTML($html);
+
+            return $mpdf->Output('', 'S');
+        });
+    }
+
+    /**
+     * Render a Blade view (resources/views) to PDF bytes. The view receives `$bw` (bool), `$format` and `$fonts` (FONT_* names).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function fromView(string $view, array $data = [], string $format = self::A4, bool $blackAndWhite = false, ?string $title = null, array $config = []): string
+    {
+        $html = View::make($view, $data + [
+            'bw' => $blackAndWhite,
+            'format' => $format,
+            'fonts' => ['sans' => self::FONT_SANS, 'serif' => self::FONT_SERIF, 'urdu' => self::FONT_URDU, 'naskh' => self::FONT_NASKH],
+        ])->render();
+
+        return $this->fromHtml($html, $format, $config, $title);
+    }
+
+    /** Inline PDF HTTP response (opens in the browser's viewer, prints from there). */
+    public static function inline(string $bytes, string $filename): \Symfony\Component\HttpFoundation\Response
+    {
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.str_replace('"', '', $filename).'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function formatConfig(string $format): array
+    {
+        return match ($format) {
+            self::RECEIPT_80MM => [
+                // thermal roll: 80mm paper, ~72mm printable; tall page, the receipt is short
+                'format' => [80, 297], 'orientation' => 'P', 'default_font_size' => 8,
+                'margin_left' => 4, 'margin_right' => 4, 'margin_top' => 4, 'margin_bottom' => 4, 'margin_header' => 0, 'margin_footer' => 0,
+            ],
+            self::A4_LANDSCAPE => ['format' => 'A4', 'orientation' => 'L', 'default_font_size' => 9, 'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 12],
+            self::A5 => ['format' => 'A5', 'orientation' => 'P', 'default_font_size' => 9, 'margin_left' => 8, 'margin_right' => 8, 'margin_top' => 8, 'margin_bottom' => 10],
+            default => ['format' => 'A4', 'orientation' => 'P', 'default_font_size' => 10, 'margin_left' => 12, 'margin_right' => 12, 'margin_top' => 12, 'margin_bottom' => 14],
+        };
+    }
+
+    /** mPDF's OpenType parser emits harmless notices on some glyph tables; Laravel would turn them into exceptions. */
+    private function mute(callable $fn): mixed
+    {
+        set_error_handler(
+            fn (int $no, string $str, string $file) => str_contains(str_replace('\\', '/', $file), '/mpdf/mpdf/src/') || str_contains(str_replace('\\', '/', $file), '/bacon/'),
+            E_WARNING | E_NOTICE | E_DEPRECATED | E_USER_DEPRECATED,
+        );
+
+        try {
+            return $fn();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /** Build mPDF's per-font cache once (with warnings muted) so the first real document is not slow or noisy. */
+    private function warm(string $tmp): void
+    {
+        if (isset(self::$warmed[$tmp])) {
+            return;
+        }
+
+        self::$warmed[$tmp] = true;
+
+        if (is_file($tmp.'/ttfontdata/'.self::FONT_URDU.'.GSUBGPOStables.dat')) {
+            return;
+        }
+
+        $this->mute(function () use ($tmp) {
+            $m = new Mpdf(['mode' => 'utf-8', 'tempDir' => $tmp,
+                'fontDir' => array_merge((new ConfigVariables)->getDefaults()['fontDir'], [self::fontDir()]),
+                'fontdata' => (new FontVariables)->getDefaults()['fontdata'] + self::fontData(),
+                'default_font' => self::FONT_SANS, 'autoScriptToLang' => false, 'autoLangToFont' => false]);
+            $m->WriteHTML('<p>Warm</p><p dir="rtl" style="font-family:'.self::FONT_URDU.'"><b>رسید</b> فیس</p><p dir="rtl" style="font-family:'.self::FONT_NASKH.'">رسید</p>');
+            $m->Output('', 'S');
+        });
+    }
+}
