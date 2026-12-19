@@ -1,0 +1,81 @@
+# Marks, attendance and certificates
+
+For receptionists, teachers and the certificate officer. Everything works offline on the institute network; PDFs are made on the server.
+
+## Who can do what
+
+| Role | Marks | Attendance | Certificates |
+|---|---|---|---|
+| Certificate officer | view + enter | mark | everything (issue, revoke, settings, verify) |
+| Branch manager | view + enter | mark | everything, own branch only |
+| Teacher | enter, own course runs only | mark, own runs | view |
+| Receptionist | view + enter (any teacher) | mark | view + verify |
+| Viewer | no | no | view |
+
+`marks.any_teacher` is the extra permission that lets a non-teacher edit another teacher's marks.
+
+## 1. Attendance (one tap)
+
+Open **Attendance**, pick the date, room and time slot. The students running in that room right now are listed. Tap **Present**, **Absent**, **Leave** or **Late** per student, or **Mark the rest present**. Future dates and students not in that run are refused.
+
+![Attendance](../screenshots/certificates/02-attendance-d.png)
+
+## 2. Marks
+
+Open **Marks**, use search or Filters, then **Enter marks** on a course run. Components are theory, practical, viva, assignment and attendance, each with a maximum. Total, percentage and grade update as you type. Clearing a box removes that mark. Pass percentage and grade bands come from **Certificate settings > Rules and grades**.
+
+Marks lock once a valid certificate exists for the enrolment. Revoke the certificate first if a mark must change.
+
+![Marks](../screenshots/certificates/01-marks-d.png)
+
+Course result = total obtained / total maximum. Programme result = course results weighted by credit hours.
+
+## 3. Ready for certificate
+
+**Ready for certificate** lists students whose every course run is done. A student is held back (reason shown) when: the enrolment is not active, a course is unfinished, a certificate is already valid, fees are outstanding (if *Fee clearance* is on), the result is below the pass mark (if *Result must pass* is on) or marks are missing (if *Marks required* is on).
+
+![Ready](../screenshots/certificates/03-eligible-d.png)
+
+## 4. Issue certificates
+
+Select students and choose **Issue certificates** (up to 50 at once). Wizard steps:
+
+1. Students and who is ready.
+2. Design: a gallery of 12 designs with live thumbnails. The default follows the programme's default design.
+3. Language (English, Urdu, bilingual) and black and white print.
+4. Preview any PDF, then **Issue**.
+
+![Design step](../screenshots/certificates/10-wizard-design-d.png)
+![Preview](../screenshots/certificates/12-wizard-preview-d.png)
+
+Each certificate gets a serial such as `DEMO-26-000001` (institute short code, year, gapless number) and an 8-character verification code without confusing letters (no I, L, O, 0, 1). The legal data is frozen at issue time, so later edits to a student do not change an issued certificate.
+
+## 5. Issued certificates
+
+**Issued certificates** lets you search, re-print (PDF), **Revoke** (a reason is required, needs `certificates.revoke`) and **Reissue** (revokes the old one with your reason and issues a new serial and code).
+
+![Issued](../screenshots/certificates/05-issued-d.png)
+
+## 6. Verification
+
+- Public: anyone scanning the QR opens `https://<your site>/c/<code>`. It shows VALID, REVOKED or NOT FOUND. The holder name is partly hidden by default; CNIC, phone, address and the revocation reason are never shown. Unknown codes all look the same and repeated misses are rate limited.
+- JSON: `GET /api/v1/certificates/verify/<code>` returns only non-sensitive fields.
+- Staff: **Verify certificate** accepts a code, serial or scanned link (camera scanning where the browser supports it).
+
+![Public page](../screenshots/certificates/13-public-valid-m.png)
+
+## 7. Settings (certificate officer / owner)
+
+**Certificate settings**: logo, up to three signers (name, title, signature image), registration line, pass mark and grade bands, the three eligibility switches, the holder-name display (masked, hidden, full), the verification base URL (use a short domain for smaller QR codes) and the daily digest recipients.
+
+Uploads are PNG, JPG or WebP up to 1 MB and are stored privately. **Certificate designs** sets the institute default and a default per programme.
+
+![Settings](../screenshots/certificates/07-settings-m.png)
+
+## Daily digest
+
+`php artisan ims:certificates:daily-digest` e-mails the certificates issued today to the recipients set in settings (nothing is sent if none are set). It is scheduled for 17:30 Asia/Karachi. Options: `--date=YYYY-MM-DD`, `--dry-run`, `--even-if-empty`.
+
+## Not included
+
+The engine has no seal image slot, so a seal upload is not offered. Issuing a certificate does not change the enrolment status.
