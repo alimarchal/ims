@@ -5,12 +5,15 @@ namespace Tests\Feature\Security;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
-use App\Support\Tenancy\CurrentTenant;
 use Database\Seeders\DemoSeeder;
+use Database\Seeders\LookupSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Core\CoreTestCase;
@@ -65,7 +68,7 @@ abstract class SecurityTestCase extends CoreTestCase
         $other = $this->institute('Other Institute', 'OTHER');
         $this->otherCompany = $other['company'];
         $this->otherOwner = $other['owner'];
-        \Database\Seeders\LookupSeeder::seedFor($this->otherCompany->id);
+        LookupSeeder::seedFor($this->otherCompany->id);
 
         $this->params = $this->resolveParams();
     }
@@ -110,7 +113,7 @@ abstract class SecurityTestCase extends CoreTestCase
         $owner = User::query()->where('email', 'owner@demo.test')->firstOrFail();
         $this->actingAs($owner)->post("/students/{$student}/notes", ['body' => 'Matrix note'])->assertSessionHasNoErrors();
         $p['note'] = $first('student_notes', ['student_id' => $student]);
-        $this->actingAs($owner)->post("/students/{$student}/documents", ['kind' => 'other', 'file' => \Illuminate\Http\UploadedFile::fake()->image('doc.jpg', 300, 300)]);
+        $this->actingAs($owner)->post("/students/{$student}/documents", ['kind' => 'other', 'file' => UploadedFile::fake()->image('doc.jpg', 300, 300)]);
         $p['document'] = $first('student_documents', ['student_id' => $student]);
         $this->forgetAuth();
 
@@ -124,7 +127,7 @@ abstract class SecurityTestCase extends CoreTestCase
     protected function resetLimits(): void
     {
         $store = app('cache')->store()->getStore();
-        if (! $store instanceof \Illuminate\Cache\ArrayStore) {
+        if (! $store instanceof ArrayStore) {
             return;
         }
         $storage = (fn () => $this->storage)->call($store);
@@ -215,7 +218,7 @@ abstract class SecurityTestCase extends CoreTestCase
 
         // signed routes (printable PDFs): a fresh valid signature, as the UI hands out
         if (in_array('signed', $route->gatherMiddleware(), true) && $route->getName() !== null) {
-            $url = \Illuminate\Support\Facades\URL::temporarySignedRoute($route->getName(), now()->addMinutes(5), $values);
+            $url = URL::temporarySignedRoute($route->getName(), now()->addMinutes(5), $values);
         }
 
         return $url;

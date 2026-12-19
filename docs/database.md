@@ -227,6 +227,57 @@ Expected volume for one institute with 5 branches: ~5k students/year, ~40k invoi
 * PG18 temporal keys (`WITHOUT OVERLAPS`) could replace the fee-rate exclusion constraint later; the GiST EXCLUDE is portable to 16.
 * After a major upgrade run `ANALYZE`; GIN trigram and GiST indexes are rebuilt by `pg_upgrade --link` without changes.
 
+### 8.1 Version matrix (scan of every migration, December 2026)
+
+| Feature used | Minimum PostgreSQL | Where |
+|---|---|---|
+| `GENERATED ALWAYS AS (...) STORED` | 12 | invoices.total/balance, invoice_lines.amount, cash_closings.difference, payroll net |
+| `CREATE INDEX ... INCLUDE (...)` (covering indexes) | 11 | list indexes on students, invoices, payments |
+| `ON DELETE SET NULL (column)` | 15 | composite FKs that must keep `company_id` |
+| `EXCLUDE USING gist` with `daterange` on uuid keys | 9.x + `btree_gist` | fee_rates, late_fee_rules, room/slot occupancy |
+| `gin_trgm_ops` trigram indexes | 9.x + `pg_trgm` | typo-tolerant student / global search |
+| `pg_advisory_xact_lock(hashtextextended(...))` | 11 | gapless numbering, ledger posting per source document |
+| `gen_random_uuid()` without pgcrypto | 13 | default of `users.uuid` |
+| `CREATE OR REPLACE FUNCTION` + `CREATE TRIGGER` (PL/pgSQL) | 11 | invariant triggers (append-only history, invoice caches) |
+
+Nothing needs 17, 18 or 19, and nothing removed in 17..19 is used (no `abstime`, no `WITH OIDS`, no `pg_stat_*` columns renamed in 17).
+**Supported: PostgreSQL 16, 17, 18, 19** (the installer refuses < 16: the supported window and the test matrix start there).
+CI/tests ran on 16.15. On 19 the only expected difference is planner statistics: run `ANALYZE` after restore/upgrade.
+
+### 8.2 Required extensions (trusted: no superuser needed)
+
+`btree_gist` and `pg_trgm` are *trusted* extensions (PostgreSQL 13+): the database OWNER can create them, so the migration
+`CREATE EXTENSION IF NOT EXISTS ...` works with an ordinary role that owns the database. On managed services (RDS, Cloud SQL,
+Azure) both are on the allow-list. If your DBA prefers, create them once beforehand:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+```
+
+### 8.3 Database roles and permissions (least privilege)
+
+```sql
+-- one owner role for migrations, one runtime role for the application (optional but recommended)
+CREATE ROLE ims_owner LOGIN PASSWORD '...';
+CREATE ROLE ims_app   LOGIN PASSWORD '...';
+CREATE DATABASE ims OWNER ims_owner ENCODING 'UTF8' TEMPLATE template0;
+\c ims
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO ims_app;
+-- after `php artisan migrate` (run as ims_owner):
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ims_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ims_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE ims_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ims_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE ims_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ims_app;
+-- the runtime role can never empty or restructure a table
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM ims_app;
+```
+
+Run `php artisan migrate` / `ims:install` with `DB_USERNAME=ims_owner`, the web/queue processes with `DB_USERNAME=ims_app`.
+`ims:backup` (pg_dump) works with either role (read access is enough). A single role that owns the database is also fine for
+small installs (the default of `bin/install.sh`).
+
 ## 9. Models, enums, seeders
 
 * Models (all `HasUuids` + `BelongsToCompany`; branch documents also `BelongsToBranch`; no `$with`; explicit `$fillable` without

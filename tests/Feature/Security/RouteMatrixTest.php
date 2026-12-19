@@ -3,8 +3,10 @@
 namespace Tests\Feature\Security;
 
 use App\Models\User;
+use App\Services\Reports\ReportRegistry;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Every route of `route:list`, programmatically: guest, user without permissions, every default role (expected access computed
@@ -204,7 +206,7 @@ class RouteMatrixTest extends SecurityTestCase
 
         // a report has its own permission on top of reports.view (the admissions report needs students.view)
         if (str_starts_with($route->uri(), 'reports/')) {
-            return ! in_array(\App\Services\Reports\ReportRegistry::find('admissions')->permission(), PermissionCatalog::grantsFor($role), true);
+            return ! in_array(ReportRegistry::find('admissions')->permission(), PermissionCatalog::grantsFor($role), true);
         }
 
         return str_contains($route->uri(), '/documents/{document}') && ! in_array('students.documents', PermissionCatalog::grantsFor($role), true);
@@ -217,7 +219,7 @@ class RouteMatrixTest extends SecurityTestCase
         foreach (['students', 'student_notes', 'student_documents', 'contact_points', 'student_guardians', 'student_transfers', 'invoices', 'payments',
             'refunds', 'enrollments', 'enrollment_items', 'enrollment_marks', 'attendance', 'certificate_issues', 'message_outbox', 'courses', 'programs',
             'rooms', 'time_slots', 'holidays', 'fee_rates', 'fee_types', 'discount_schemes', 'users', 'branches', 'accounting_journal_entries'] as $t) {
-            $out[$t] = md5(json_encode(\Illuminate\Support\Facades\DB::table($t)->orderBy('id')->get()->map(fn ($r) => collect((array) $r)->except(['updated_at', 'last_login_at', 'remember_token', 'accounting_branch_id'])->all())->all()));
+            $out[$t] = md5(json_encode(DB::table($t)->orderBy('id')->get()->map(fn ($r) => collect((array) $r)->except(['updated_at', 'last_login_at', 'remember_token', 'accounting_branch_id'])->all())->all()));
         }
 
         return $out;

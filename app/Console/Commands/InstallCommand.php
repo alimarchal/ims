@@ -185,7 +185,8 @@ class InstallCommand extends Command
     {
         $path = base_path('.env');
 
-        if ($set === [] || ! is_writable(dirname($path))) {
+        // tests exercise the installer against the developer's own .env: never rewrite it there
+        if ($set === [] || ! is_writable(dirname($path)) || app()->runningUnitTests()) {
             return;
         }
 

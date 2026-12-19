@@ -11,6 +11,15 @@ return [
 
     // Provision the accounting books right after an institute / branch is created (queued, after commit). The scheduled
     // `ims:accounting:provision --only-missing` heals anything missed. Tests switch it off for speed (phpunit.xml).
+    // ims:backup (scheduled daily in routes/console/ops.php). Key for --encrypt: IMS_BACKUP_KEY, else APP_KEY.
+    'backup' => [
+        'pg_dump' => env('IMS_PG_DUMP', 'pg_dump'),
+        'keep' => (int) env('IMS_BACKUP_KEEP', 14),
+        'encrypt' => (bool) env('IMS_BACKUP_ENCRYPT', false),
+        'key' => env('IMS_BACKUP_KEY'),
+        'at' => env('IMS_BACKUP_AT', '02:10'),
+    ],
+
     'accounting' => [
         'auto_provision' => (bool) env('IMS_ACCOUNTING_AUTO_PROVISION', true),
     ],

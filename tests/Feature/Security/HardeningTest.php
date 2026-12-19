@@ -2,10 +2,11 @@
 
 namespace Tests\Feature\Security;
 
+use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Messaging\Messenger;
 use App\Services\Pdf\PdfFactory;
-use App\Models\Student\Student;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
@@ -60,7 +61,7 @@ class HardeningTest extends SecurityTestCase
 
     public function test_filter_sort_and_search_parameters_resist_injection_and_wildcards(): void
     {
-        $probes = ["' OR 1=1--", '%', '_', '%%%_', "\\", "'; DROP TABLE students;--", '<script>alert(1)</script>', str_repeat('a', 3000)];
+        $probes = ["' OR 1=1--", '%', '_', '%%%_', '\\', "'; DROP TABLE students;--", '<script>alert(1)</script>', str_repeat('a', 3000)];
         $bad = [];
 
         foreach ($this->appRoutes() as $route) {
@@ -234,8 +235,8 @@ class HardeningTest extends SecurityTestCase
         ]))->assertCreated()->json('uuid');
 
         DB::table('message_outbox')->delete();
-        $student = app(\App\Support\Tenancy\CurrentTenant::class)->runAs($this->company->id, $this->main->id, fn () => Student::query()->findOrFail($id));
-        app(\App\Support\Tenancy\CurrentTenant::class)->runAs($this->company->id, $this->main->id,
+        $student = app(CurrentTenant::class)->runAs($this->company->id, $this->main->id, fn () => Student::query()->findOrFail($id));
+        app(CurrentTenant::class)->runAs($this->company->id, $this->main->id,
             fn () => app(Messenger::class)->queue('fee_due', $student, ['amount' => '100'], ['sms', 'whatsapp', 'email']));
 
         $this->assertSame(0, DB::table('message_outbox')->whereIn('status', ['queued', 'sent'])->whereIn('channel', ['sms', 'whatsapp', 'email'])->count(),
