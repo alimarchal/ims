@@ -57,8 +57,8 @@ final class TemplateDefaults
                 'ur' => ['ادائیگی موصول - {receipt_no}', "{institute}: محترم {student_name}، آپ کی {amount} کی ادائیگی موصول ہوئی۔ رسید نمبر {receipt_no}۔ باقی رقم: {balance}۔ {receipt_link}"],
             ],
             'admission_welcome' => [
-                'en' => ['Welcome to {institute}', "Welcome to {institute}, {student_name}! Your admission in {course} at {branch} is confirmed. We wish you every success."],
-                'ur' => ['{institute} میں خوش آمدید', "{institute} میں خوش آمدید {student_name}! {branch} میں {course} میں آپ کا داخلہ مکمل ہو گیا ہے۔ ہم آپ کی کامیابی کے لیے دعاگو ہیں۔"],
+                'en' => ['Welcome to {institute}', "Welcome to {institute}, {student_name}! Your admission at {branch} is confirmed. We wish you every success."],
+                'ur' => ['{institute} میں خوش آمدید', "{institute} میں خوش آمدید {student_name}! {branch} میں آپ کا داخلہ مکمل ہو گیا ہے۔ ہم آپ کی کامیابی کے لیے دعاگو ہیں۔"],
             ],
             'class_start' => [
                 'en' => ['Your class starts on {start_date}', "{institute}: Dear {student_name}, your {course} class starts on {start_date} at {branch}. Please be on time."],

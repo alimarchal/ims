@@ -80,7 +80,7 @@ class Messenger
 
     private function findTemplate(string $companyId, string $key, string $channel, string $locale): ?MessageTemplate
     {
-        TemplateDefaults::ensure($companyId);
+        RuleDefaults::ensure($companyId);
 
         $rows = MessageTemplate::query()->where('key', $key)->where('channel', $channel)->where('is_active', true)->get()->keyBy('locale');
 
