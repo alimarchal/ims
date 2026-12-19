@@ -41,12 +41,15 @@ final class PayrollCalculator
         $rules = new RuleBook($companyId, $profiles->keys()->all());
 
         // ---- fee share deltas
+        // late-entered money (received before share_from, keyed in after it) is caught only once an earlier payroll exists:
+        // the first payroll of a branch starts clean from its own month
+        $hasEarlier = DB::table('payroll_runs')->where('company_id', $companyId)->where('branch_id', $branchId)->where('period', '<', $s)->exists();
         $basis = (new ShareCalculator)->compute($companyId, $branchId, $run->share_from->toDateString(), $e, $run->basis, PayrollSettings::feeKinds($companyId),
             function (string $profileId, string $branch, ?string $course, ?string $program, string $date) use ($rules): ?array {
                 $r = $rules->scoped($profileId, 'fee_share', $branch, $course, $program, $date);
 
                 return $r === null ? null : [(string) $r->id, Paisa::pct($r->percent)];
-            });
+            }, $hasEarlier);
 
         // ---- who is paid in this run
         $home = $profiles->filter(fn ($p) => $p->branch_id === $branchId && $p->joined_on <= $e && ($p->left_on === null || $p->left_on >= $s)

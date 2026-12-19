@@ -49,6 +49,20 @@ class PayrollCalculationTest extends PayrollTestCase
         $this->assertSame(0, DB::table('payroll_share_basis')->where('run_id', $april->id)->where('fee_amount', '<=', 0)->count());
     }
 
+    public function test_every_invoice_line_is_classified_even_after_an_ineligible_one(): void
+    {
+        // regression: an arrow fn returning false inside each() stopped the loop at the first ineligible line
+        $t = $this->teacher($this->branchA);
+        $this->enrolTaught($this->branchA, $t);
+        $invoiceIds = DB::table('invoice_lines')->distinct()->pluck('invoice_id')->all();
+        $this->assertGreaterThan(1, DB::table('invoice_lines')->count(), 'the fixture has several invoice lines');
+        $m = new \ReflectionMethod(\App\Services\Payroll\ShareCalculator::class, 'eligibleLines');
+        foreach ([[], ['tuition'], ['registration']] as $kinds) {
+            $lines = $m->invoke(new \App\Services\Payroll\ShareCalculator, $this->company->id, $invoiceIds, $kinds)->flatten(1);
+            $this->assertTrue($lines->every(fn ($l) => property_exists($l, 'eligible')), 'kinds: '.implode(',', $kinds));
+        }
+    }
+
     public function test_voided_invoice_and_refund_claw_back_the_share_already_paid(): void
     {
         $t = $this->teacher($this->branchA);

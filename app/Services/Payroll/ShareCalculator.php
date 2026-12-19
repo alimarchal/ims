@@ -26,15 +26,15 @@ final class ShareCalculator
      * @param  list<string>  $feeKinds
      * @return list<array<string, mixed>> basis rows (cents and hundredths as ints), keyed by profile_id inside each row
      */
-    public function compute(string $companyId, string $branchId, string $from, string $to, string $mode, array $feeKinds, callable $rules): array
+    public function compute(string $companyId, string $branchId, string $from, string $to, string $mode, array $feeKinds, callable $rules, bool $catchLate = true): array
     {
         return $mode === 'invoiced'
             ? $this->invoiced($companyId, $branchId, $from, $to, $feeKinds, $rules)
-            : $this->collected($companyId, $branchId, $from, $to, $feeKinds, $rules);
+            : $this->collected($companyId, $branchId, $from, $to, $feeKinds, $rules, $catchLate);
     }
 
     /** @param list<string> $feeKinds */
-    private function collected(string $companyId, string $branchId, string $from, string $to, array $feeKinds, callable $rules): array
+    private function collected(string $companyId, string $branchId, string $from, string $to, array $feeKinds, callable $rules, bool $catchLate = true): array
     {
         $fresh = DB::table('payment_allocations as pa')
             ->join('payments as p', 'p.id', '=', 'pa.payment_id')
@@ -42,7 +42,7 @@ final class ShareCalculator
             ->where('pa.company_id', $companyId)->where('i.company_id', $companyId)->where('i.branch_id', $branchId)
             ->where('p.status', 'posted')->where('i.status', '<>', 'void')
             ->where('p.received_on', '<=', $to)
-            ->where(fn ($q) => $q->where('p.received_on', '>=', $from)->orWhere('pa.created_at', '>=', $from.' 00:00:00'))
+            ->where(fn ($q) => $catchLate ? $q->where('p.received_on', '>=', $from)->orWhere('pa.created_at', '>=', $from.' 00:00:00') : $q->where('p.received_on', '>=', $from))
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('invoice_lines as il')->join('fee_types as ft', 'ft.id', '=', 'il.fee_type_id')
                 ->whereColumn('il.invoice_id', 'i.id')->whereNotNull('il.enrollment_item_id')->whereIn('ft.kind', $feeKinds))
             ->get(['pa.id as allocation_id', 'pa.amount', 'pa.invoice_id', 'p.id as payment_id', 'p.received_on', 'i.student_id', 'i.total']);
@@ -201,7 +201,10 @@ final class ShareCalculator
             ->where('il.company_id', $companyId)->whereIn('il.invoice_id', $invoiceIds)
             ->orderBy('il.sort')->orderBy('il.id')
             ->get(['il.id', 'il.invoice_id', 'il.amount', 'il.enrollment_item_id', 'ft.kind', 'ei.course_id', 'e.program_id'])
-            ->each(fn ($l) => $l->eligible = $l->enrollment_item_id !== null && in_array($l->kind, $feeKinds, true))
+            ->each(function ($l) use ($feeKinds): void {
+                // (a block closure: an arrow fn returning false would stop each() early)
+                $l->eligible = $l->enrollment_item_id !== null && in_array($l->kind, $feeKinds, true);
+            })
             ->groupBy('invoice_id');
     }
 
