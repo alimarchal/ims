@@ -9,6 +9,7 @@ use App\Services\Reports\Definitions\DefaultersReport;
 use App\Services\Reports\Definitions\DiscountsReport;
 use App\Services\Reports\Definitions\FeeCollectionReport;
 use App\Services\Reports\Definitions\FeeRevisionImpactReport;
+use App\Services\Reports\Definitions\PromotionsReport;
 use App\Services\Reports\Definitions\SlotOccupancyReport;
 use App\Services\Reports\Definitions\StrengthReport;
 
@@ -19,7 +20,7 @@ final class ReportRegistry
     {
         $reports = [
             new FeeCollectionReport, new DefaultersReport, new AdmissionsReport, new StrengthReport,
-            new SlotOccupancyReport, new DiscountsReport, new FeeRevisionImpactReport, new BranchComparisonReport,
+            new SlotOccupancyReport, new DiscountsReport, new FeeRevisionImpactReport, new BranchComparisonReport, new PromotionsReport,
         ];
 
         return collect($reports)->keyBy(fn (Report $r) => $r->key())->all();

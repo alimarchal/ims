@@ -129,6 +129,9 @@ final class OfferService
      */
     private function limitBranches(array $ids): array
     {
+        if ($this->tenant->user() === null) {
+            return array_values($ids); // system / console context: nobody to limit
+        }
         $mine = $this->tenant->accessibleBranchIds();
         $companyBranches = DB::table('branches')->where('company_id', $this->tenant->companyId())->count();
         if ($ids === []) {

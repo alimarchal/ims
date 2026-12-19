@@ -24,7 +24,8 @@ final class CouponGuard
     /** @var array{coupon: string, offer: string, scheme: string, student: string, branch: string}|null */
     private static ?array $pending = null;
 
-    private static bool $hooked = false;
+    /** The event dispatcher the model listener was registered on (a new application instance, e.g. in tests, needs it again). */
+    private static ?\WeakReference $hookedOn = null;
 
     /** @param array<string, mixed> $in ScheduleGenerator input @return ?string discount scheme id to add, null = not a promotions coupon */
     public static function resolve(array $in, CarbonImmutable $on, bool $lock): ?string
@@ -142,10 +143,11 @@ final class CouponGuard
     /** Writes the redemption when billing stores the enrolment discount of the coupon's scheme (same transaction). */
     private static function hook(): void
     {
-        if (self::$hooked) {
+        $dispatcher = EnrollmentDiscount::getEventDispatcher();
+        if (self::$hookedOn?->get() === $dispatcher && $dispatcher !== null) {
             return;
         }
-        self::$hooked = true;
+        self::$hookedOn = $dispatcher !== null ? \WeakReference::create($dispatcher) : null;
         EnrollmentDiscount::created(function (EnrollmentDiscount $ed): void {
             $p = self::$pending;
             if ($p === null || $p['scheme'] !== $ed->discount_scheme_id) {

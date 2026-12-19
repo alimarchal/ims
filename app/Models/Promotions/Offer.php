@@ -39,6 +39,15 @@ class Offer extends Model
         return $this->hasMany(Coupon::class);
     }
 
+    /** Offers the signed-in user may see: for everywhere, or for at least one of the branches they can access. */
+    public function scopeVisible(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        $mine = app(\App\Support\Tenancy\CurrentTenant::class)->accessibleBranchIds();
+
+        return $q->where(fn ($w) => $w->whereNotExists(fn ($s) => $s->from('offer_branches as ob')->whereColumn('ob.offer_id', 'offers.id'))
+            ->orWhereExists(fn ($s) => $s->from('offer_branches as ob')->whereColumn('ob.offer_id', 'offers.id')->whereIn('ob.branch_id', $mine ?: ['00000000-0000-0000-0000-000000000000'])));
+    }
+
     /** @return list<string> */
     public function scopeIds(string $table, string $column): array
     {
