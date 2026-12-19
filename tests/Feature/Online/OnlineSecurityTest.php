@@ -69,6 +69,7 @@ test('rate limits per IP (with a sum to answer) and per mobile', function () {
         $this->post("/j/{$code}/register", []);
     }
     $this->post("/j/{$code}/register", [])->assertStatus(429); // the per-minute route throttle answers first
+    $this->get("/j/{$code}")->assertOk(); // ...but only for posts: page views keep their own counter
     $this->travel(2)->minutes();
     $this->register($code, ['mobile' => '03005556667'])->assertSessionHasErrors('form');
 });
@@ -159,4 +160,12 @@ test('public routes are exactly the campaign pages and nothing else', function (
     foreach ($staff as $r) {
         expect(collect($r->gatherMiddleware())->contains(fn ($m) => is_string($m) && str_starts_with($m, 'permission:online.')))->toBeTrue($r->uri());
     }
+});
+
+test('browsing the pages does not use up the allowance for sending the form', function () {
+    ['link' => $code] = $this->onlineInstitute();
+    foreach (range(1, 12) as $i) {
+        $this->get("/j/{$code}")->assertOk();
+    }
+    $this->register($code)->assertRedirect()->assertSessionDoesntHaveErrors();
 });
