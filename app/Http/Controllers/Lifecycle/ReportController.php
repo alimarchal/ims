@@ -35,14 +35,20 @@ class ReportController extends Controller
         $enrolments = DB::table('enrollments')->where('company_id', $company)->whereIn('branch_id', $branches)
             ->groupBy('status')->selectRaw('status, count(*) as n')->pluck('n', 'status')->map(fn ($n) => (int) $n)->all();
 
+        // each change is logged twice (enrolment row + mirrored student row): enrolment moves are counted on the
+        // enrolment rows, admissions / re-admissions / graduations on the student rows
+        $counted = function ($q, string $prefix = '') {
+            $q->where(fn ($w) => $w->whereNotNull($prefix.'enrollment_id')->whereIn($prefix.'event', ['frozen', 'inactive', 'rejoined', 'dropped', 'completed', 'transferred']))
+                ->orWhere(fn ($w) => $w->whereNull($prefix.'enrollment_id')->whereIn($prefix.'event', ['admitted', 'readmitted', 'graduated']));
+        };
         $moves = DB::table('lifecycle_events')->where('company_id', $company)->whereIn('branch_id', $branches)
-            ->whereBetween('effective_on', [$from, $to])->groupBy('event')->selectRaw('event, count(*) as n')->pluck('n', 'event')->map(fn ($n) => (int) $n)->all();
+            ->whereBetween('effective_on', [$from, $to])->where(fn ($q) => $counted($q))->groupBy('event')->selectRaw('event, count(*) as n')->pluck('n', 'event')->map(fn ($n) => (int) $n)->all();
 
         $recent = DB::table('lifecycle_events as l')->join('students as s', 's.id', '=', 'l.student_id')
             ->leftJoin('enrollments as e', 'e.id', '=', 'l.enrollment_id')->leftJoin('programs as p', 'p.id', '=', 'e.program_id')
             ->leftJoin('users as u', 'u.id', '=', 'l.created_by')
             ->where('l.company_id', $company)->whereIn('l.branch_id', $branches)->whereBetween('l.effective_on', [$from, $to])
-            ->whereIn('l.event', ['frozen', 'inactive', 'dropped', 'rejoined', 'readmitted', 'completed', 'graduated'])
+            ->where(fn ($q) => $counted($q, 'l.'))->where('l.event', '<>', 'admitted')
             ->orderByDesc('l.effective_on')->orderByDesc('l.created_at')->limit(100)
             ->get(['l.event', 'l.effective_on', 'l.reason', 's.id as student_id', 's.first_name', 's.last_name', 's.admission_no', 'p.name as program', 'u.name as by'])
             ->map(fn ($r) => ['event' => $r->event, 'date' => $r->effective_on, 'reason' => $r->reason, 'student_id' => $r->student_id,

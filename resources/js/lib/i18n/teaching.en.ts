@@ -11,7 +11,7 @@ const en = {
     'teach.stat.pending': 'Pending work',
     'teach.todayClasses': 'Today',
     'teach.noClassToday': 'No class today',
-    'teach.studentsN': '{n} students',
+    'teach.studentsN': 'Students: {n}',
     'teach.attendance': 'Attendance',
     'teach.marks': 'Marks',
     'teach.pending': 'Pending',

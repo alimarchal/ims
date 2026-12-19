@@ -102,6 +102,9 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
     }, [preview, voids]);
 
     if (!action || !enrollment) return null;
+    // settled rows that nothing touches are summarised, the rest is listed
+    const relevant = preview ? preview.invoices.filter((i) => !(i.forced && i.default === 'keep')) : [];
+    const untouched = preview ? preview.invoices.length - relevant.length : 0;
     const Icon = ACTION_ICONS[action];
     const danger = action === 'drop';
     const canSave = reason.trim().length >= 3 && preview !== null && !preview.blocked && !loading;
@@ -181,7 +184,7 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
                                 {preview.seats_released > 0 ? <Badge tone="info">{t('life.seatsReleased', { n: preview.seats_released })}</Badge> : null}
                             </h3>
                             <ul className="divide-y divide-line rounded-xl border border-line">
-                                {preview.items.map((i) => {
+                                {preview.items.filter((i) => i.new_status !== null).map((i) => {
                                     const moved = preview.rebooked.find((r) => r.id === i.id);
                                     return (
                                         <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]">
@@ -192,14 +195,18 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
                                         </li>
                                     );
                                 })}
+                                {preview.items.every((i) => i.new_status === null) ? <li className="px-3 py-2 text-[13px] text-ink-3">{t('life.runsNone')}</li> : null}
                             </ul>
+                            {preview.items.some((i) => i.new_status === null) ? (
+                                <p className="mt-1 text-[12px] text-ink-3">{t('life.runsUnchanged', { n: preview.items.filter((i) => i.new_status === null).length })}</p>
+                            ) : null}
                         </section>
 
                         <section aria-label={t('life.invoices')}>
                             <h3 className="mb-1.5 text-[13px] font-semibold text-ink-2">{t('life.invoices')}</h3>
-                            {preview.invoices.length === 0 ? <p className="text-[13px] text-ink-3">{t('life.noInvoices')}</p> : (
+                            {relevant.length === 0 ? <p className="text-[13px] text-ink-3">{t('life.noInvoices')}</p> : (
                                 <ul className="divide-y divide-line rounded-xl border border-line">
-                                    {preview.invoices.map((i) => {
+                                    {relevant.map((i) => {
                                         const tr = treatment(i);
                                         return (
                                             <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]" data-testid="lifecycle-invoice">
@@ -222,6 +229,7 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
                                     })}
                                 </ul>
                             )}
+                            {untouched > 0 ? <p className="mt-1 text-[12px] text-ink-3">{t('life.invUnchanged', { n: untouched })}</p> : null}
                             <p className="mt-1.5 text-[12px] text-ink-3">{t('life.invHint')}</p>
                         </section>
 

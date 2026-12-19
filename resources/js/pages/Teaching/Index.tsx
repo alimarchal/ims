@@ -63,6 +63,7 @@ const time = (v: string | null) => (v ? v.slice(0, 5) : '');
 export default function TeachingIndex({ today, classes, pending, can }: Props) {
     const { t } = useT();
     const todays = classes.filter((c) => c.today > 0).sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''));
+    const sorted = [...classes].sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? '') || a.course.localeCompare(b.course));
     const students = classes.reduce((n, c) => n + c.running + c.planned, 0);
     const attendanceHref = (r: { room_id: string | null; slot_id: string | null }) => `/attendance?${new URLSearchParams({ date: today, ...(r.room_id ? { room: r.room_id } : {}), ...(r.slot_id ? { slot: r.slot_id } : {}) }).toString()}`;
 
@@ -86,17 +87,17 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
                 <Stat label={t('teach.stat.pending')} value={pendingTotal} tone={pendingTotal > 0 ? 'warning' : 'success'} icon={<ClipboardList className="size-4" aria-hidden />} />
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&>*]:min-w-0">
                 <Card flush>
                     <div className="border-b border-line px-5 py-3"><h2 className="text-[15px] font-semibold">{t('teach.todayClasses')}</h2></div>
                     {todays.length === 0 ? <EmptyState icon={CalendarDays} title={t('teach.noClassToday')} compact /> : (
                         <ul className="divide-y divide-line">
                             {todays.map((c) => (
                                 <li key={c.key} className="flex flex-wrap items-center gap-3 px-5 py-3" data-testid="today-class">
-                                    <span className="ltr-iso w-24 shrink-0 text-[13px] font-semibold tabular-nums text-ink-2">{time(c.starts_at)}{c.ends_at ? `–${time(c.ends_at)}` : ''}</span>
+                                    <span className="ltr-iso w-20 shrink-0 text-[13px] sm:w-24 font-semibold tabular-nums text-ink-2">{time(c.starts_at)}{c.ends_at ? `–${time(c.ends_at)}` : ''}</span>
                                     <Link href={classHref(c)} className="min-w-0 flex-1 hover:underline">
-                                        <span className="block truncate font-medium text-ink">{c.course}</span>
-                                        <span className="block text-[12px] text-ink-3">{[c.room, c.slot, t('teach.studentsN', { n: c.today })].filter(Boolean).join(' · ')}</span>
+                                        <span className="block font-medium text-ink sm:truncate">{c.course}</span>
+                                        <span className="block text-[12px] text-ink-3">{[c.room, t('teach.studentsN', { n: c.today })].filter(Boolean).join(' · ')}</span>
                                     </Link>
                                     {can.attendance ? <LinkButton size="sm" variant="tinted" href={attendanceHref(c)} icon={<CalendarCheck className="size-3.5" aria-hidden />}>{t('teach.attendance')}</LinkButton> : null}
                                 </li>
@@ -144,7 +145,22 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
             <Card flush className="mt-5">
                 <div className="border-b border-line px-5 py-3"><h2 className="text-[15px] font-semibold">{t('teach.timetable')}</h2><p className="text-[12px] text-ink-3">{t('teach.timetableHint')}</p></div>
                 {classes.length === 0 ? <EmptyState icon={GraduationCap} title={t('teach.noClasses')} description={t('teach.noClassesHint')} compact /> : (
-                    <div className="overflow-x-auto">
+                    <>
+                    {/* phones: one line per class */}
+                    <ul className="divide-y divide-line sm:hidden">
+                        {sorted.map((c) => (
+                            <li key={c.key} className="px-4 py-2.5 text-[13px]" data-testid="class-item">
+                                <Link href={classHref(c)} className="flex items-baseline gap-3">
+                                    <span className="ltr-iso w-20 shrink-0 font-semibold tabular-nums text-ink-2">{time(c.starts_at)}{c.ends_at ? `–${time(c.ends_at)}` : ''}</span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block font-medium text-accent">{c.course}</span>
+                                        <span className="block text-[12px] text-ink-3">{[c.room, c.first_day ? `${formatDate(c.first_day)} – ${formatDate(c.last_day)}` : null, t('teach.studentsN', { n: c.running + c.planned })].filter(Boolean).join(' · ')}</span>
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="hidden overflow-x-auto sm:block">
                         <table className="w-full text-[13px]">
                             <thead className="text-[12px] text-ink-3">
                                 <tr className="border-b border-line">
@@ -156,7 +172,7 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-line">
-                                {[...classes].sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? '')).map((c) => (
+                                {sorted.map((c) => (
                                     <tr key={c.key} className="hover:bg-hover" data-testid="class-row">
                                         <td className="ltr-iso px-5 py-2.5 whitespace-nowrap tabular-nums">{time(c.starts_at)}{c.ends_at ? `–${time(c.ends_at)}` : ''}</td>
                                         <td className="px-3 py-2.5"><Link href={classHref(c)} className="font-medium text-accent hover:underline">{c.course}</Link>{c.slot ? <span className="block text-[12px] text-ink-3">{c.slot}</span> : null}</td>
@@ -168,6 +184,7 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
             </Card>
         </AppLayout>

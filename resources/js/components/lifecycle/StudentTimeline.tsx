@@ -40,6 +40,7 @@ export interface TimelineRow {
     subject?: string | null;
     kind?: string;
     href?: string;
+    enrollment_id?: string | null;
 }
 
 const ICONS: Record<TimelineType, typeof BadgeCheck> = {
@@ -107,13 +108,16 @@ function Row({ r }: { r: TimelineRow }) {
     let detail: ReactNode = null;
     switch (r.type) {
         case 'lifecycle':
-            title = <>{t(`life.ev.${r.event}` as MessageKey)} {r.from ? <>{st(r.from)} →</> : null} {st(r.to)}</>;
+            // student-level rows mirror the student's overall status; enrolment rows name the course
+            title = r.enrollment_id
+                ? <>{t(`life.ev.${r.event}` as MessageKey)} {r.from ? <>{st(r.from)} →</> : null} {st(r.to)}</>
+                : <>{t('life.tl.studentStatus', { event: t(`life.ev.${r.event}` as MessageKey) })} {r.from ? <>{st(r.from)} →</> : null} {st(r.to)}</>;
             detail = [r.program, r.reason, r.return_on ? t('life.tl.returnOn', { date: formatDate(r.return_on) }) : null,
                 r.counts && r.counts.voided ? t('life.tl.voided', { n: r.counts.voided }) : null,
                 r.counts && r.counts.held ? t('life.tl.held', { n: r.counts.held }) : null].filter(Boolean).join(' · ');
             break;
         case 'enrolment':
-            title = <>{t('life.ev.enrolled')} <b>{r.program}</b> {st(r.status)}</>;
+            title = <>{t('life.ev.enrolled')} <b>{r.program}</b></>;
             break;
         case 'marks':
             title = r.event === 'attempt'

@@ -44,7 +44,7 @@ export default function LifecycleReport({ filters, students, enrolments, moves, 
                 {students.map((s) => <Stat key={s.code} label={pick(s)} value={s.n} tone={TONE[s.code] ?? (s.code === 'active' ? 'success' : 'neutral')} icon={<Users className="size-4" aria-hidden />} />)}
             </div>
 
-            <div className="mb-5 grid gap-5 lg:grid-cols-2">
+            <div className="mb-5 grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
                 <Card>
                     <h2 className="mb-3 text-[15px] font-semibold">{t('life.report.enrolments')}</h2>
                     <ul className="flex flex-col gap-2" data-testid="enrolment-counts">
@@ -67,7 +67,7 @@ export default function LifecycleReport({ filters, students, enrolments, moves, 
                 </Card>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
                 <Card flush>
                     <div className="flex items-center gap-2 border-b border-line px-5 py-3"><Activity className="size-4 text-ink-3" aria-hidden /><h2 className="text-[15px] font-semibold">{t('life.report.recent')}</h2></div>
                     {recent.length === 0 ? <EmptyState icon={UserRoundCheck} title={t('life.report.none')} compact /> : (

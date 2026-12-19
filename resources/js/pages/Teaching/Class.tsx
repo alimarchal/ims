@@ -35,7 +35,7 @@ export default function TeachingClass({ today, class: c, students, can }: Props)
     const time = [c.starts_at?.slice(0, 5), c.ends_at?.slice(0, 5)].filter(Boolean).join('–');
 
     return (
-        <AppLayout title={c.course} subtitle={[c.room, c.slot, time].filter(Boolean).join(' · ')} backHref="/teaching"
+        <AppLayout title={c.course} subtitle={[c.room, c.slot ?? time].filter(Boolean).join(' · ')} backHref="/teaching"
             crumbs={[{ label: t('teach.title'), href: '/teaching' }, { label: c.course }]}
             actions={can.attendance ? <LinkButton href={`/attendance?${q}`} variant="primary" icon={<CalendarCheck className="size-4" aria-hidden />}>{t('teach.attendance')}</LinkButton> : null}>
             <Card flush>
@@ -48,7 +48,7 @@ export default function TeachingClass({ today, class: c, students, can }: Props)
                     <ul className="divide-y divide-line">
                         {students.map((s) => (
                             <li key={s.item_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3" data-testid="roster-row">
-                                <div className="min-w-0 flex-1">
+                                <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                                     <Link href={`/students/${s.student_id}`} className="font-medium text-ink hover:underline">{s.student}</Link>
                                     <p className="text-[12px] text-ink-3"><span className="ltr-iso">{s.admission_no}</span> · {formatDate(s.starts_on)} – {formatDate(s.ends_on)}</p>
                                 </div>
