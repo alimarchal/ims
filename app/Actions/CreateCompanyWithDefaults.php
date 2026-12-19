@@ -12,6 +12,7 @@ use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Database\Seeders\TechnicalCatalogSeeder;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -21,7 +22,8 @@ use Illuminate\Validation\ValidationException;
  *
  * @param array{name:string, short_name?:?string, slug?:?string, phone?:?string, email?:?string, address?:?string, city?:?string,
  *   branch_name?:?string, branch_code?:?string, owner_name:string, owner_email:string, owner_password:string,
- *   owner_password_is_temporary?:bool} $data
+ *   owner_password_is_temporary?:bool, with_catalog?:bool} $data
+ *   with_catalog: also load the DEMO technical course catalogue (Database\Seeders\TechnicalCatalogSeeder), off by default
  * @return array{company: Company, branch: Branch, owner: User}
  */
 class CreateCompanyWithDefaults
@@ -44,7 +46,7 @@ class CreateCompanyWithDefaults
         DefaultRoles::sync();
         $defaults = config('ims.defaults');
 
-        return DB::transaction(fn () => $this->tenant->withoutTenancy(function () use ($data, $email, $slug, $defaults) {
+        $created = DB::transaction(fn () => $this->tenant->withoutTenancy(function () use ($data, $email, $slug, $defaults) {
             $company = new Company;
             $company->forceFill([
                 'name' => $data['name'],
@@ -95,5 +97,11 @@ class CreateCompanyWithDefaults
 
             return ['company' => $company, 'branch' => $branch, 'owner' => $owner];
         }));
+
+        if ($data['with_catalog'] ?? false) {
+            TechnicalCatalogSeeder::seedFor($created['company']->id);
+        }
+
+        return $created;
     }
 }

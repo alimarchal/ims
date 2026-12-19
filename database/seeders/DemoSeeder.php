@@ -73,6 +73,7 @@ class DemoSeeder extends Seeder
         LookupSeeder::seedFor($companyId);
         HolidaySeeder::seedFor($companyId);
         CatalogSeeder::seedFor($companyId);
+        TechnicalCatalogSeeder::seedFor($companyId); // demo default ON: real technical / vocational course names, sample PKR fees
         $this->seedBranchOverride($companyId, $branches[1]);
 
         if (DB::table('students')->where('company_id', $companyId)->exists()) {

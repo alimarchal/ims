@@ -25,15 +25,25 @@ class RoomController extends CatalogController
         $slots = TimeSlot::query()->with('branch:id,name,code')->orderBy('branch_id')->orderBy('starts_at')->get();
 
         return Inertia::render('Catalog/Rooms/Index', [
-            'rooms' => $rooms->map(fn (Room $r) => ['id' => $r->id, 'name' => $r->name, 'kind' => $r->kind->value, 'capacity' => $r->capacity, 'is_active' => $r->is_active,
+            'rooms' => $rooms->map(fn (Room $r) => ['id' => $r->id, 'name' => $r->name, 'kind' => $r->kind->value, 'capacity' => $r->capacity, 'equipment_notes' => $r->equipment_notes, 'is_active' => $r->is_active,
                 'branch' => $r->branch?->only(['id', 'name', 'code'])]),
             'slots' => $slots->map(fn (TimeSlot $s) => ['id' => $s->id, 'label' => $s->label, 'starts_at' => substr((string) $s->starts_at, 0, 5), 'ends_at' => substr((string) $s->ends_at, 0, 5),
                 'sort' => $s->sort, 'is_active' => $s->is_active, 'branch' => $s->branch?->only(['id', 'name', 'code'])]),
             'kinds' => RoomKind::values(),
+            'categories' => \App\Enums\CourseCategory::values(),
+            'rules' => (object) app(\App\Services\Catalog\RoomRules::class)->all(),
             'branch_ready' => $this->tenant()->branchId() !== null,
             'tab' => $request->query('tab') === 'slots' ? 'slots' : 'rooms',
             'can' => ['manage' => $request->user()->can('catalog.manage')],
         ]);
+    }
+
+    public function saveRules(\App\Http\Requests\Catalog\RoomRulesRequest $request, \App\Services\Catalog\RoomRules $rules, AuditLogger $audit): RedirectResponse
+    {
+        $rules->replace($request->rulesByCategory());
+        $audit->log('room_rules.saved', null, ['rules' => $request->rulesByCategory()]);
+
+        return back()->with('success', __('Room rules saved.'));
     }
 
     public function storeRoom(RoomRequest $request, AuditLogger $audit): RedirectResponse
@@ -48,7 +58,7 @@ class RoomController extends CatalogController
 
     public function updateRoom(RoomRequest $request, Room $room, AuditLogger $audit): RedirectResponse
     {
-        $old = $room->only(['name', 'kind', 'capacity', 'is_active']);
+        $old = $room->only(['name', 'kind', 'capacity', 'equipment_notes', 'is_active']);
         $room->fill($request->validated())->save();
         $audit->log('room.updated', $room, ['old' => $old, 'new' => $request->validated()]);
 

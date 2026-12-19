@@ -26,6 +26,7 @@ class Room extends Model
         'name',
         'kind',
         'capacity',
+        'equipment_notes',
         'is_active',
     ];
 

@@ -22,6 +22,7 @@ class CreateCompanyCommand extends Command
         {--branch-code=HO}
         {--owner-name=}
         {--owner-email=}
+        {--with-catalog : Also load the DEMO technical course catalogue (courses, programmes, sample fees, typed rooms)}
         {--owner-password= : Leave empty to be asked (or a random temporary password with --no-interaction)}';
 
     protected $description = 'Create an institute with its head-office branch, owner user and default settings';
@@ -40,6 +41,7 @@ class CreateCompanyCommand extends Command
             'branch_code' => $this->option('branch-code'),
             'owner_name' => $ask('owner-name', 'Owner full name'),
             'owner_email' => $ask('owner-email', 'Owner e-mail'),
+            'with_catalog' => (bool) $this->option('with-catalog'),
         ];
 
         $password = $this->option('owner-password') ?: ($interactive ? password('Owner password (min 8)', required: true) : null);

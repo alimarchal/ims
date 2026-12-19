@@ -13,6 +13,7 @@ class RoomRequest extends CatalogRequest
             'name' => ['required', 'string', 'max:60'],
             'kind' => ['required', Rule::in(RoomKind::values())],
             'capacity' => ['required', 'integer', 'between:1,500'],
+            'equipment_notes' => ['nullable', 'string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

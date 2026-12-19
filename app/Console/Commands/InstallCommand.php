@@ -35,6 +35,7 @@ class InstallCommand extends Command
         {--branch-name=Head Office}
         {--branch-code=HO}
         {--owner-name=} {--owner-email=} {--owner-password=}
+        {--with-catalog : Also load the DEMO technical course catalogue (courses, programmes, sample fees, typed rooms)}
         {--skip-company : Do not create the first institute}';
 
     protected $description = 'Install or repair IMS: requirements, .env, migrations, roles, first institute';
@@ -110,6 +111,7 @@ class InstallCommand extends Command
             'branch_code' => $this->option('branch-code'),
             'owner_name' => $value('owner-name', 'Owner full name'),
             'owner_email' => $value('owner-email', 'Owner e-mail'),
+            'with_catalog' => (bool) $this->option('with-catalog'),
         ];
         $password = $this->option('owner-password') ?: ($interactive ? password('Owner password (min 8)', required: true) : null);
 

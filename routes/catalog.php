@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Catalog\AcademicsController;
 use App\Http\Controllers\Catalog\CalendarController;
+use App\Http\Controllers\Catalog\CatalogImportController;
 use App\Http\Controllers\Catalog\CourseController;
 use App\Http\Controllers\Catalog\DiscountSchemeController;
 use App\Http\Controllers\Catalog\FeeRateController;
@@ -28,6 +29,7 @@ Route::prefix('academics')->name('catalog.')->group(function () {
     Route::post('/programs', [ProgramController::class, 'store'])->middleware('permission:catalog.manage')->name('programs.store');
     Route::get('/programs/{program}', [ProgramController::class, 'show'])->middleware('permission:catalog.view')->whereUuid('program')->name('programs.show');
     Route::put('/programs/{program}', [ProgramController::class, 'update'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.update');
+    Route::put('/programs/{program}/composition', [ProgramController::class, 'composition'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.composition');
     Route::put('/programs/{program}/courses', [ProgramController::class, 'courses'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.courses');
     Route::delete('/programs/{program}', [ProgramController::class, 'destroy'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.destroy');
 
@@ -36,6 +38,15 @@ Route::prefix('academics')->name('catalog.')->group(function () {
     Route::put('/pace-plans/{pacePlan}', [PacePlanController::class, 'update'])->middleware('permission:catalog.manage')->whereUuid('pacePlan')->name('pace-plans.update');
     Route::delete('/pace-plans/{pacePlan}', [PacePlanController::class, 'destroy'])->middleware('permission:catalog.manage')->whereUuid('pacePlan')->name('pace-plans.destroy');
 
+    Route::get('/import', [CatalogImportController::class, 'index'])->middleware('permission:catalog.manage')->name('import');
+    Route::get('/import/template', [CatalogImportController::class, 'download'])->middleware('permission:catalog.manage')->name('import.template');
+    Route::post('/import/preview', [CatalogImportController::class, 'preview'])->middleware('permission:catalog.manage')->name('import.preview');
+    Route::get('/import/{token}', [CatalogImportController::class, 'show'])->middleware('permission:catalog.manage')->where('token', '[a-z0-9]{40}')->name('import.show');
+    Route::post('/import/{token}/apply', [CatalogImportController::class, 'apply'])->middleware('permission:catalog.manage')->where('token', '[a-z0-9]{40}')->name('import.apply');
+    Route::delete('/import/{token}', [CatalogImportController::class, 'cancel'])->middleware('permission:catalog.manage')->where('token', '[a-z0-9]{40}')->name('import.cancel');
+    Route::get('/export', [CatalogImportController::class, 'download'])->middleware('permission:catalog.view')->name('export');
+
+    Route::put('/rooms/rules', [RoomController::class, 'saveRules'])->middleware('permission:catalog.manage')->name('rooms.rules');
     Route::get('/rooms', [RoomController::class, 'index'])->middleware('permission:catalog.view')->name('rooms.index');
     Route::post('/rooms', [RoomController::class, 'storeRoom'])->middleware('permission:catalog.manage')->name('rooms.store');
     Route::put('/rooms/{room}', [RoomController::class, 'updateRoom'])->middleware('permission:catalog.manage')->whereUuid('room')->name('rooms.update');
