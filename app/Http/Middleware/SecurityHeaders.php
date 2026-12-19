@@ -23,6 +23,12 @@ class SecurityHeaders
         $response = $next($request);
         $h = $response->headers;
 
+        // no server/version banner (PHP adds X-Powered-By unless expose_php=Off; the web server's Server header is set there)
+        $h->remove('X-Powered-By');
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
+
         $h->set('X-Content-Type-Options', 'nosniff');
         $h->set('X-Frame-Options', 'SAMEORIGIN');
         $h->set('Referrer-Policy', 'strict-origin-when-cross-origin');
