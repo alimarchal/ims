@@ -26,7 +26,8 @@ Demo log-ins use the password `password`. The QA run also needs these users:
 
 ## Results
 
-**Journeys: 54/54 steps pass** (final run, after the fixes below).
+**Journeys: 54/54 steps pass, and the console gate is clean**: zero console errors and warnings, zero failed or external requests (final run, after the fixes below).
+The Pest suite passes in full: **645 tests, 7,747 assertions**.
 
 | Journey | Steps | What is proven |
 |---|---|---|
