@@ -25,11 +25,11 @@ abstract class SchemaTestCase extends TestCase
     /** Domain tables owned by the schema migrations 2026_12_21..29. */
     public const DOMAIN_TABLES = [
         'districts', 'qualifications', 'phone_networks', 'blood_groups', 'student_statuses', 'lookups',
-        'students', 'guardians', 'student_guardians', 'contact_points', 'student_documents', 'student_notes', 'student_status_history', 'student_transfers',
-        'courses', 'programs', 'program_courses', 'pace_plans', 'rooms', 'time_slots', 'holidays', 'assessment_components',
-        'enrollments', 'enrollment_items', 'enrollment_marks', 'attendance',
+        'students', 'guardians', 'student_guardians', 'contact_points', 'student_documents', 'student_notes', 'student_status_history', 'student_transfers', 'student_applied_programs',
+        'courses', 'programs', 'program_courses', 'pace_plans', 'rooms', 'time_slots', 'holidays', 'assessment_components', 'course_teachers',
+        'enrollments', 'enrollment_items', 'enrollment_marks', 'attendance', 'enrollment_item_teachers',
         'fee_types', 'fee_rates', 'discount_schemes', 'discount_scheme_fee_kinds', 'enrollment_discounts', 'late_fee_rules',
-        'invoices', 'invoice_lines', 'payments', 'payment_allocations', 'refunds',
+        'invoices', 'invoice_lines', 'payments', 'payment_allocations', 'refunds', 'cash_closings',
         'fee_revisions', 'fee_revision_rates', 'fee_revision_items',
         'certificate_templates', 'certificate_issues',
         'message_templates', 'message_outbox', 'reminder_rules', 'reminder_rule_channels',

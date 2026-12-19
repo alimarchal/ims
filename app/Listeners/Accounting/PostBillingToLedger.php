@@ -11,6 +11,8 @@ use App\Events\Billing\PaymentVoided;
 use App\Events\Billing\RefundIssued;
 use App\Services\Accounting\AccountingBridge;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Billing events -> ledger (auto-discovered listener; queued on the database queue, after the billing transaction commits).
@@ -31,37 +33,47 @@ class PostBillingToLedger implements ShouldQueue
 
     public function handleInvoiceIssued(InvoiceIssued $event): void
     {
-        $this->bridge->syncInvoice($event->companyId, $event->invoiceId);
+        $this->sync(fn () => $this->bridge->syncInvoice($event->companyId, $event->invoiceId));
     }
 
     public function handleInvoiceRepriced(InvoiceRepriced $event): void
     {
-        $this->bridge->syncInvoice($event->companyId, $event->invoiceId);
+        $this->sync(fn () => $this->bridge->syncInvoice($event->companyId, $event->invoiceId));
     }
 
     public function handleInvoiceVoided(InvoiceVoided $event): void
     {
-        $this->bridge->syncInvoice($event->companyId, $event->invoiceId);
+        $this->sync(fn () => $this->bridge->syncInvoice($event->companyId, $event->invoiceId));
     }
 
     public function handlePaymentPosted(PaymentPosted $event): void
     {
-        $this->bridge->syncPayment($event->companyId, $event->paymentId);
+        $this->sync(fn () => $this->bridge->syncPayment($event->companyId, $event->paymentId));
     }
 
     public function handlePaymentVoided(PaymentVoided $event): void
     {
-        $this->bridge->syncPayment($event->companyId, $event->paymentId);
+        $this->sync(fn () => $this->bridge->syncPayment($event->companyId, $event->paymentId));
     }
 
     /** An earlier receipt's advance was applied to an invoice: the receipt's allocations are mirrored again. */
     public function handleCreditApplied(CreditApplied $event): void
     {
-        $this->bridge->syncPayment($event->companyId, $event->paymentId);
+        $this->sync(fn () => $this->bridge->syncPayment($event->companyId, $event->paymentId));
     }
 
     public function handleRefundIssued(RefundIssued $event): void
     {
-        $this->bridge->syncRefund($event->companyId, $event->refundId);
+        $this->sync(fn () => $this->bridge->syncRefund($event->companyId, $event->refundId));
+    }
+
+    /** A document that no longer exists (rolled back, unknown id) has nothing to post: skip it instead of retrying forever. */
+    private function sync(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (ModelNotFoundException $e) {
+            Log::warning('accounting: billing document not found, nothing posted', ['model' => $e->getModel(), 'ids' => $e->getIds()]);
+        }
     }
 }

@@ -34,8 +34,11 @@ class StreamController extends Controller
 
         $response = new StreamedResponse(function () use ($user, $cursor, $hold, $interval): void {
             @ini_set('zlib.output_compression', '0');
-            while (ob_get_level() > 0) {
-                @ob_end_flush();
+            // drop the web server's output buffers so events leave at once; tests capture the stream in their own buffer
+            if (! app()->runningUnitTests()) {
+                while (ob_get_level() > 0) {
+                    @ob_end_flush();
+                }
             }
             set_time_limit($hold + 10);
 
@@ -120,6 +123,10 @@ class StreamController extends Controller
 
     private function flush(): void
     {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
         if (ob_get_level() > 0) {
             @ob_flush();
         }

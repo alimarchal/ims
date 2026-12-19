@@ -14,7 +14,8 @@ class ImsDatabaseChannel
 {
     public function send(object $notifiable, ImsNotification $notification): void
     {
-        $now = now();
+        // keep microseconds: the SSE cursor (Last-Event-ID) compares created_at, whole seconds would drop same-second rows
+        $now = now()->format('Y-m-d H:i:s.uP');
 
         DB::table('notifications')->insertOrIgnore([
             'id' => $notification->id ?? (string) Str::uuid(),
