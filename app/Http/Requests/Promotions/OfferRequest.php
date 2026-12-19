@@ -48,7 +48,7 @@ class OfferRequest extends FormRequest
     }
 
     /** @return array<string, mixed> */
-    public function data(): array
+    public function fields(): array
     {
         $v = $this->validated();
         foreach (['headline_en', 'headline_ur', 'terms_en', 'terms_ur'] as $k) {

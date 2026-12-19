@@ -84,7 +84,7 @@ class StudentController extends Controller
         $tenant = app(CurrentTenant::class);
 
         return Inertia::render('Students/Create', [
-            'options' => StudentPresenter::options(),
+            'options' => StudentPresenter::options(true),
             'branch_required' => $tenant->branchId() === null,
             'today' => now()->toDateString(),
         ]);
@@ -168,7 +168,7 @@ class StudentController extends Controller
 
         return Inertia::render('Students/Edit', [
             'student' => StudentPresenter::detail($model, $request->user()),
-            'options' => StudentPresenter::options(),
+            'options' => StudentPresenter::options(true),
             'today' => now()->toDateString(),
         ]);
     }

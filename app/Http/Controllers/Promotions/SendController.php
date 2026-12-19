@@ -93,7 +93,7 @@ class SendController extends PromotionsController
         $text = $sender->render($offer, $v['body'], $v['locale'], $first['name'], $code, ($coupon ?? $personal)?->expires_on?->toDateString());
 
         return response()->json([
-            'message' => $text['body'], 'subject' => $v['subject'] ?: $text['subject'], 'code' => $code, 'new_code' => $code === null,
+            'message' => $text['body'], 'subject' => (['subject'] ?? null) ?: $text['subject'], 'code' => $code, 'new_code' => $code === null,
             'people' => collect($people)->map(fn ($p) => ['type' => $p['type'], 'id' => $p['id'], 'name' => $p['name'], 'channels' => $p['channels']])->all(),
             'card' => ['png' => CardRenderer::pngAvailable(), 'coupon' => ($coupon ?? $personal)?->id],
             'wa_link' => null,

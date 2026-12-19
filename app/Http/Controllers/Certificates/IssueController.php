@@ -67,7 +67,7 @@ class IssueController extends CertificatesController
     public function preview(PreviewCertificateRequest $request): HttpResponse
     {
         $enrollment = Enrollment::query()->whereKey($request->validated('enrollment'))->firstOrFail();
-        $pdf = $this->issuer->preview($enrollment, $request->validated('template'), $request->validated('language'), $request->boolean('bw'));
+        $pdf = $this->issuer->preview($enrollment, $request->validated('template'), $request->validated('language'), $request->boolean('bw'), $request->overrides());
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
@@ -80,7 +80,7 @@ class IssueController extends CertificatesController
     public function store(IssueCertificatesRequest $request): JsonResponse
     {
         $enrollments = Enrollment::query()->whereIn('id', $request->validated('enrollments'))->get();
-        $results = $this->issuer->issueMany($enrollments, $request->validated('template'), $request->validated('language'), $request->boolean('bw'), $this->user($request));
+        $results = $this->issuer->issueMany($enrollments, $request->validated('template'), $request->validated('language'), $request->boolean('bw'), $this->user($request), $request->overrides());
 
         // ids the caller sent that this user cannot see (other branch/company) are reported as not found, never as "exists elsewhere"
         $seen = $enrollments->pluck('id')->all();

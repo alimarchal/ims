@@ -48,7 +48,7 @@ class OfferController extends PromotionsController
 
     public function store(OfferRequest $request, OfferService $offers): RedirectResponse
     {
-        $offer = $offers->create($request->data());
+        $offer = $offers->create($request->fields());
 
         return redirect()->route('promotions.show', $offer)->with('success', __('Offer ":name" is ready. Now make coupons and cards.', ['name' => $offer->name]));
     }
@@ -60,7 +60,7 @@ class OfferController extends PromotionsController
 
     public function update(OfferRequest $request, Offer $offer, OfferService $offers): RedirectResponse
     {
-        $offers->update($this->visible($offer), $request->data());
+        $offers->update($this->visible($offer), $request->fields());
 
         return redirect()->route('promotions.show', $offer)->with('success', __('Offer saved.'));
     }
