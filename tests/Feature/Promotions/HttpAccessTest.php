@@ -80,6 +80,7 @@ class HttpAccessTest extends PromotionsTestCase
         $offer = $this->offer();
         $recept = $this->cashier('receptionist');
         $s = $this->student();
+        $outsider = $this->student($this->branchB, 'Outsider');
         $this->contactFor($s);
         $body = ['offer_id' => $offer->id, 'recipients' => [['type' => 'student', 'id' => $s->id]], 'channels' => ['whatsapp', 'email'], 'locale' => 'en', 'body' => 'Dear {student_name}, use {code} {link}'];
 
@@ -95,7 +96,6 @@ class HttpAccessTest extends PromotionsTestCase
         $this->assertSame(1, DB::table('coupon_sends')->where('status', 'skipped')->count());
 
         // the sender cannot reach people of another branch
-        $outsider = $this->student($this->branchB, 'Outsider');
         $this->actingAs($recept)->postJson('/promotions/send/preview', array_merge($body, ['recipients' => [['type' => 'student', 'id' => $outsider->id]]]))->assertNotFound();
     }
 
