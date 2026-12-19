@@ -90,7 +90,7 @@ export default function MessagingSettings({ providers, values, template_keys, ai
                                     <p className="font-medium">{label}</p>
                                     <p className="text-[13px] text-ink-3">{modeLabel(kind, p)}</p>
                                 </div>
-                                <Badge tone={p.real ? 'success' : 'neutral'}>{p.real ? t('messaging.settings.real') : t('messaging.settings.offline')}</Badge>
+                                <Badge tone={p.real || (kind === 'whatsapp' && p.mode === 'link') ? 'success' : 'neutral'}>{p.real ? t('messaging.settings.real') : kind === 'whatsapp' && p.mode === 'link' ? t('messaging.settings.ready') : t('messaging.settings.offline')}</Badge>
                                 {kind !== 'ai' ? <Button size="sm" variant="tinted" icon={<Send className="size-4" />} onClick={() => setTest({ channel: kind, address: '', busy: false, result: null })}>{t('messaging.settings.test')}</Button> : null}
                             </div>
                             {p.keys && Object.keys(p.keys).length ? (

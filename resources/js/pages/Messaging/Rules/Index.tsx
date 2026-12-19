@@ -60,10 +60,11 @@ export default function RulesIndex({ rules, branches, templates, can_all_branche
 
     const sentence = (r: Pick<Rule, 'event' | 'offset_days'>): string => {
         const n = Math.abs(r.offset_days);
+        const one = n === 1 ? '1' : '';
         switch (r.event) {
-            case 'fee_due': return r.offset_days < 0 ? t('messaging.rules.s.fee_due_before', { n }) : r.offset_days === 0 ? t('messaging.rules.s.fee_due_on') : t('messaging.rules.s.fee_due_after', { n });
-            case 'fee_overdue': return t('messaging.rules.s.fee_overdue', { n });
-            case 'class_start': return r.offset_days < 0 ? t('messaging.rules.s.class_start_before', { n }) : t('messaging.rules.s.class_start_on');
+            case 'fee_due': return r.offset_days < 0 ? t(`messaging.rules.s.fee_due_before${one}` as MessageKey, { n }) : r.offset_days === 0 ? t('messaging.rules.s.fee_due_on') : t(`messaging.rules.s.fee_due_after${one}` as MessageKey, { n });
+            case 'fee_overdue': return t(`messaging.rules.s.fee_overdue${one}` as MessageKey, { n });
+            case 'class_start': return r.offset_days < 0 ? t(`messaging.rules.s.class_start_before${one}` as MessageKey, { n }) : t('messaging.rules.s.class_start_on');
             case 'payment_received': return t('messaging.rules.s.payment_received');
             default: return t('messaging.rules.s.birthday');
         }
