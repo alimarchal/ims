@@ -72,6 +72,8 @@ const en = {
     'online.pub.book': 'Book visit',
     'online.pub.pickTime': 'Pick a time first',
     // courses
+    'online.pub.month1': '1 month',
+    'online.pub.course1': '1 course',
     'online.pub.months': '{n} months',
     'online.pub.coursesCount': '{n} courses',
     'online.pub.fees': 'Fees',

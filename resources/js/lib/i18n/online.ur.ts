@@ -69,6 +69,8 @@ const ur: Dict<typeof en> = {
     'online.pub.yourDetails': 'آپ کی معلومات',
     'online.pub.book': 'وقت بک کریں',
     'online.pub.pickTime': 'پہلے وقت چنیں',
+    'online.pub.month1': '1 مہینہ',
+    'online.pub.course1': '1 کورس',
     'online.pub.months': '{n} مہینے',
     'online.pub.coursesCount': '{n} کورسز',
     'online.pub.fees': 'فیس',

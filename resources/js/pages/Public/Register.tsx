@@ -110,7 +110,7 @@ export default function Register({ code, institute, branches, pages, lang, field
                                 <div role="radiogroup" aria-label={t('online.pub.slot')} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                                     <ChoiceTile selected={form.data.slot_id === ''} onClick={() => form.setData('slot_id', '')} title={t('online.pub.slotAny')} />
                                     {branchSlots.map((s) => (
-                                        <ChoiceTile key={s.id} selected={form.data.slot_id === s.id} onClick={() => form.setData('slot_id', s.id)} title={<span className="ltr-iso">{s.from}–{s.to}</span>} subtitle={<span dir="auto">{s.label}</span>} />
+                                        <ChoiceTile key={s.id} selected={form.data.slot_id === s.id} onClick={() => form.setData('slot_id', s.id)} title={<span className="ltr-iso">{s.from}–{s.to}</span>} subtitle={sameAsTime(s) ? undefined : <span dir="auto">{s.label}</span>} />
                                     ))}
                                 </div>
                             </Field>
@@ -169,4 +169,10 @@ function CouponNote({ state }: { state: CouponState }) {
     const ok = state.status === 'valid';
     const text = ok ? t('online.pub.coupon.valid', { offer: state.text ?? '' }) : t(`online.pub.coupon.${state.status}` as MessageKey);
     return <p role="status" className={ok ? 'px-1 text-[13px] font-medium text-success' : 'px-1 text-[13px] text-warning'}>{text}</p>;
+}
+
+/** A slot whose name is just its time ("09:00 - 10:00") needs no second line. */
+function sameAsTime(s: { from: string; to: string; label: string }): boolean {
+    const norm = (v: string) => v.replace(/[\s\u2013\u2014-]/g, '');
+    return norm(s.label) === norm(`${s.from}${s.to}`);
 }

@@ -23,7 +23,7 @@ final class CouponCheck
         }
 
         if (! DB::table('coupons')->where('code', $code)->where('company_id', $companyId)->exists()) {
-            return $none;
+            return self::schemeCoupon($companyId, $code) ?? $none;
         }
 
         $offer = PublicOffers::find($code);
@@ -32,5 +32,24 @@ final class CouponCheck
         }
 
         return ['status' => (string) $offer['status'], 'code' => $code, 'headline' => (string) ($offer['headline_en'] ?? ''), 'headline_ur' => (string) ($offer['headline_ur'] ?? ''), 'until' => $offer['until'] ?? null];
+    }
+
+    /** A plain fee-discount coupon (`discount_schemes.coupon_code`), which the enrolment wizard also accepts. */
+    private static function schemeCoupon(string $companyId, string $code): ?array
+    {
+        $s = DB::table('discount_schemes')->where('company_id', $companyId)->whereRaw('upper(coupon_code) = ?', [$code])
+            ->first(['name', 'is_active', 'valid_from', 'valid_to']);
+        if ($s === null) {
+            return null;
+        }
+        $today = now()->toDateString();
+        $status = match (true) {
+            ! $s->is_active => 'inactive',
+            $s->valid_from !== null && $s->valid_from > $today => 'upcoming',
+            $s->valid_to !== null && $s->valid_to < $today => 'expired',
+            default => 'valid',
+        };
+
+        return ['status' => $status, 'code' => $code, 'headline' => (string) $s->name, 'headline_ur' => '', 'until' => $s->valid_to];
     }
 }

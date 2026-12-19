@@ -25,8 +25,8 @@ export default function Courses({ code, institute, branches, pages, lang, progra
                             </div>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2">
-                            {p.months ? <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden />{t('online.pub.months', { n: p.months })}</span> : null}
-                            {p.courses > 0 ? <span className="inline-flex items-center gap-1"><Layers className="size-3.5" aria-hidden />{t('online.pub.coursesCount', { n: p.courses })}</span> : null}
+                            {p.months ? <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden />{p.months === 1 ? t('online.pub.month1') : t('online.pub.months', { n: p.months })}</span> : null}
+                            {p.courses > 0 ? <span className="inline-flex items-center gap-1"><Layers className="size-3.5" aria-hidden />{p.courses === 1 ? t('online.pub.course1') : t('online.pub.coursesCount', { n: p.courses })}</span> : null}
                         </div>
                         {show_fees && p.fees.length > 0 ? (
                             <dl className="mt-3 space-y-1 border-t border-line pt-3 text-[13px]">

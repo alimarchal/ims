@@ -15,8 +15,8 @@ Route::prefix('online')->name('online.')->group(function () {
     Route::post('/links', [LinkController::class, 'store'])->middleware('permission:online.settings')->name('links.store');
     Route::prefix('links/{link}')->whereUuid('link')->name('links.')->group(function () {
         Route::put('/', [LinkController::class, 'update'])->middleware('permission:online.settings')->name('update');
-        Route::get('/qr', [LinkController::class, 'qr'])->middleware(['permission:online.settings', 'throttle:60,1'])->name('qr');
-        Route::get('/poster', [LinkController::class, 'poster'])->middleware(['permission:online.settings', 'throttle:30,1'])->name('poster');
+        Route::get('/qr', [LinkController::class, 'qr'])->middleware(['permission:online.settings', 'throttle:60,1,online-qr'])->name('qr');
+        Route::get('/poster', [LinkController::class, 'poster'])->middleware(['permission:online.settings', 'throttle:30,1,online-poster'])->name('poster');
     });
 
     Route::prefix('{registration}')->whereUuid('registration')->group(function () {

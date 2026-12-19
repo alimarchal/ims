@@ -109,4 +109,12 @@ test('coupon live check answers only for codes of the link institute', function 
     $this->postJson("/j/{$code}/coupon", ['coupon' => 'ours-2026'])->assertOk()->assertJsonPath('status', 'valid');
     $this->postJson("/j/{$code}/coupon", ['coupon' => 'THEIRS-2026'])->assertOk()->assertExactJson(['status' => 'invalid', 'code' => 'THEIRS-2026']);
     $this->postJson("/j/{$code}/coupon", ['coupon' => 'NOPE-0000'])->assertOk()->assertExactJson(['status' => 'invalid', 'code' => 'NOPE-0000']);
+
+    // a plain fee-discount coupon (no offer) counts too, as it does at enrolment; another institute's stays unknown
+    foreach ([[$c, 'FEE-OURS'], [$other, 'FEE-THEIRS']] as [$company, $coupon]) {
+        DB::table('discount_schemes')->insert(['id' => (string) Str::uuid7(), 'company_id' => $company->id, 'code' => 'cp_'.substr(md5($coupon), 0, 6), 'name' => 'Fee '.$coupon, 'type' => 'percent', 'value' => 5,
+            'is_active' => true, 'coupon_code' => $coupon, 'created_at' => now(), 'updated_at' => now()]);
+    }
+    $this->postJson("/j/{$code}/coupon", ['coupon' => 'fee-ours'])->assertOk()->assertJsonPath('status', 'valid')->assertJsonPath('headline', 'Fee FEE-OURS');
+    $this->postJson("/j/{$code}/coupon", ['coupon' => 'FEE-THEIRS'])->assertOk()->assertExactJson(['status' => 'invalid', 'code' => 'FEE-THEIRS']);
 });
