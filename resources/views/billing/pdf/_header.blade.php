@@ -1,5 +1,5 @@
 {{-- Institute header: logo | institute + branch address | QR. Expects $company, $branch, $logo, $qr, $title, $number --}}
-<table width="100%" style="border-bottom: 1.4px solid #000; margin-bottom: 3mm;">
+<table width="100%" style="border-bottom: 1.4px solid {{ $bw ? '#000' : ($accent ?? '#000') }}; margin-bottom: 3mm;">
     <tr>
         @if ($logo)
             <td width="18%" style="vertical-align: middle;"><img src="{{ $logo }}" style="max-height: 18mm; max-width: 30mm;"></td>
@@ -8,6 +8,7 @@
             <div style="font-size: 14pt; font-weight: bold;">{{ $company?->name }}</div>
             <div class="small">{{ $branch?->name }}@if ($branch?->code) ({{ $branch->code }})@endif</div>
             <div class="small muted">{{ trim(($branch?->address ?? $company?->address).' '.($branch?->city ?? $company?->city)) }}</div>
+            @if (! empty($registration))<div class="small muted">{{ $registration }}</div>@endif
             <div class="small muted">@if ($branch?->phone ?? $company?->phone) Tel: {{ $branch?->phone ?? $company?->phone }} @endif @if ($company?->email) &nbsp; {{ $company->email }} @endif</div>
         </td>
         <td width="30%" class="right" style="vertical-align: middle;">

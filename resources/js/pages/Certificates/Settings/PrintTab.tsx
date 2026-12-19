@@ -41,6 +41,8 @@ export interface PrintData {
     default_template: string;
     default_language: Language;
     default_bw: boolean;
+    document_footer: string;
+    document_accent: string;
 }
 export interface CatalogItem {
     source: string;
@@ -207,6 +209,12 @@ export default function PrintTab({ data, setData, errors, catalog, templates, pr
                         </div>
                     ) : null}
                     <FileDrop label={t('cert.print.seal')} accept="image/png,image/jpeg,image/webp" maxSizeMb={1} files={data.seal ? [data.seal] : []} onChange={(f) => setData('seal', f[0] ?? null)} error={errors.seal} />
+                </Card>
+
+                <Card className="flex flex-col gap-4">
+                    <CardHeader title={t('doc.title')} description={t('doc.hint')} />
+                    <Input label={t('cert.print.docFooter')} maxLength={160} value={data.document_footer} onChange={(e) => setData('document_footer', e.target.value)} error={errors.document_footer} />
+                    <Input label={t('cert.print.docAccent')} dir="ltr" placeholder="#1f3a5f" fieldClassName="max-w-40" value={data.document_accent} onChange={(e) => setData('document_accent', e.target.value)} error={errors.document_accent} />
                 </Card>
 
                 <Card className="flex flex-col gap-4">

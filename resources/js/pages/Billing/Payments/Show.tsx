@@ -4,6 +4,7 @@ import { Ban, Undo2 } from 'lucide-react';
 import { MoneyInput } from '@/components/form';
 import { Button, Card, DescriptionList, Modal, Select, StatusPill, Textarea, useDialog } from '@/components/ui';
 import { DateText, InvoiceStatus, Money, PrintMenu, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
+import { SendMenu } from '@/components/documents/SendMenu';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -30,6 +31,7 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
     const actions = (
         <div className="flex flex-wrap gap-2">
             <PrintMenu url={`/payments/${p.id}/pdf`} title={p.number} thermal variant="primary" />
+            <SendMenu type="receipt" id={p.id} />
             {can.refund ? <Button variant="secondary" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setRefund(true)}>{t('billing.refund')}</Button> : null}
             {can.void ? <Button variant="danger-ghost" icon={<Ban className="size-4" aria-hidden />} onClick={() => void voidIt()}>{t('billing.void')}</Button> : null}
         </div>

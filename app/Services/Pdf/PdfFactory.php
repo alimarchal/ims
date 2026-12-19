@@ -99,11 +99,26 @@ class PdfFactory
     /** Render HTML to PDF bytes. */
     public function fromHtml(string $html, string $format = self::A4, array $config = [], ?string $title = null): string
     {
-        return $this->mute(function () use ($html, $format, $config, $title) {
+        $meta = (array) ($config['meta'] ?? []);
+        unset($config['meta']);
+
+        return $this->mute(function () use ($html, $format, $config, $title, $meta) {
             $mpdf = $this->make($format, $config);
 
             if ($title !== null) {
                 $mpdf->SetTitle($title);
+            }
+
+            if (! empty($meta['author'])) {
+                $mpdf->SetAuthor((string) $meta['author']);
+            }
+
+            if (! empty($meta['subject'])) {
+                $mpdf->SetSubject((string) $meta['subject']);
+            }
+
+            if (! empty($meta['keywords'])) {
+                $mpdf->SetKeywords((string) $meta['keywords']);
             }
 
             $mpdf->WriteHTML($html);

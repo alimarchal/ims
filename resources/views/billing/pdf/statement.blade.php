@@ -16,5 +16,6 @@
 <p>Balance {{ (float) $statement['totals']['balance'] >= 0 ? 'due' : 'in advance' }}: <b>Rs {{ number_format(abs((float) $statement['totals']['balance']), 2) }}</b>
    &nbsp; Overdue: <b>Rs {{ number_format((float) $statement['totals']['overdue'], 2) }}</b>
    &nbsp; Upcoming (not issued yet): <b>Rs {{ number_format((float) $statement['totals']['upcoming'], 2) }}</b></p>
+@if (isset($words_en) && $words_en !== '')<p><span class="muted">Balance in words:</span> {{ $words_en }}</p><p class="ur" dir="rtl">{{ $words_ur }}</p>@endif
 @include('billing.pdf._footer')
 </body></html>

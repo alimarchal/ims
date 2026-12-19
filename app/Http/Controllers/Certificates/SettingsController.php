@@ -45,6 +45,8 @@ class SettingsController extends CertificatesController
                 'digest_recipients' => implode("\n", $s->digestRecipients()),
                 'logo_url' => $this->brandingUrl((string) Setting::lookup('certificates.logo', '')),
                 'company_logo' => $s->logoRef() !== null && ! Setting::lookup('certificates.logo'),
+                'document_footer' => (string) Setting::lookup('billing.document_footer', ''),
+                'document_accent' => (string) Setting::lookup('billing.document_accent', ''),
                 'seal_url' => $this->brandingUrl($s->sealRef()),
                 'serial_format' => $s->serialFormat(),
                 'serial_padding' => $s->serialPadding(),
@@ -169,6 +171,11 @@ class SettingsController extends CertificatesController
             if ($request->has($field) || ($field === 'extra_fields' && $request->has('photo_default'))) {
                 $values[$key] = $make();
             }
+        }
+
+        if ($request->has('document_footer')) {
+            $values['billing.document_footer'] = trim((string) ($d['document_footer'] ?? ''));
+            $values['billing.document_accent'] = (string) ($d['document_accent'] ?? '');
         }
 
         $programIds = Program::query()->pluck('id')->all();

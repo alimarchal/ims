@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Eye, Printer } from 'lucide-react';
-import { Badge, Button, Card, Modal, SegmentedControl, Switch, Wizard, useDialog, type WizardStep } from '@/components/ui';
+import { Badge, Button, Card, Input, Modal, SegmentedControl, Select, Switch, Wizard, useDialog, type WizardStep } from '@/components/ui';
 import { PdfPreview } from '@/components/print';
 import { Reasons } from '@/components/certificates/Reasons';
 import { TemplatePicker } from '@/components/certificates/TemplatePicker';
@@ -44,17 +44,21 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
     const [template, setTemplate] = useState(defaults.template);
     const [language, setLanguage] = useState<Language>(defaults.language);
     const [bw, setBw] = useState(defaults.bw);
+    const [photo, setPhoto] = useState<'' | '1' | '0'>('');
+    const [resultMode, setResultMode] = useState<'' | 'none' | 'grade' | 'table'>('');
+    const [remarks, setRemarks] = useState('');
+    const extra = { photo: photo === '' ? undefined : photo, result_mode: resultMode || undefined, remarks: remarks.trim() || undefined };
     const [busy, setBusy] = useState(false);
     const [preview, setPreview] = useState<string | null>(null);
     const [done, setDone] = useState<IssueResult | null>(null);
 
-    const previewUrl = (enrollment: string) => buildUrl('/certificates/issue/preview', { enrollment, template, language, bw: bw ? 1 : 0 });
+    const previewUrl = (enrollment: string) => buildUrl('/certificates/issue/preview', { enrollment, template, language, bw: bw ? 1 : 0, ...extra });
     const nameOf = (id: string) => students.find((s) => s.id === id)?.student ?? '';
 
     const finish = async () => {
         setBusy(true);
         try {
-            setDone(await api.post<IssueResult>('/certificates/issue', { enrollments: ready.map((s) => s.id), template, language, bw }));
+            setDone(await api.post<IssueResult>('/certificates/issue', { enrollments: ready.map((s) => s.id), template, language, bw, ...extra }));
         } catch (e) {
             await dialog.error(e);
         } finally {
@@ -116,6 +120,11 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
                         />
                     </div>
                     <Switch checked={bw} onChange={setBw} label={t('cert.issue.bw')} description={t('cert.issue.bwHint')} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <Select label={t('cert.print.photo')} value={photo} options={[{ value: '', label: t('cert.print.inherit') }, { value: '1', label: t('cert.print.on') }, { value: '0', label: t('cert.print.off') }]} onChange={(e) => setPhoto(e.target.value as typeof photo)} />
+                        <Select label={t('cert.print.results')} value={resultMode} options={[{ value: '', label: t('cert.print.inherit') }, { value: 'none', label: t('cert.print.resNone') }, { value: 'grade', label: t('cert.print.resGrade') }, { value: 'table', label: t('cert.print.resTable') }]} onChange={(e) => setResultMode(e.target.value as typeof resultMode)} />
+                    </div>
+                    <Input label={t('cert.issue.remarks')} hint={t('cert.issue.remarksHint')} maxLength={120} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
                     <div className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">
                         <p className="font-medium text-ink">{t('cert.issue.signers')}</p>
                         {signers.length === 0 ? (

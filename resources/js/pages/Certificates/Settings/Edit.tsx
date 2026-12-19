@@ -28,6 +28,8 @@ interface Settings {
     seal_url: string | null;
     serial_format: string;
     serial_padding: number;
+    document_footer: string;
+    document_accent: string;
     verify_fields: string[];
     verified_copy: boolean;
     extra_fields: ExtraField[];
@@ -72,6 +74,8 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
         security_border: s.security_border,
         watermark: s.watermark,
         result_mode: s.result_mode,
+        document_footer: s.document_footer,
+        document_accent: s.document_accent,
         serial_format: s.serial_format,
         serial_padding: String(s.serial_padding),
         verify_fields: s.verify_fields,

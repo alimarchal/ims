@@ -7,6 +7,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Platform\Setting;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Services\Certificates\CertificateQr;
@@ -34,7 +35,7 @@ class BillingDocuments
             'qr' => $this->qr('INV '.($invoice->number ?? 'SCHEDULED').' | '.$invoice->student->admission_no.' | Rs '.$invoice->total.' | due '.$invoice->due_date->toDateString()),
         ];
 
-        return $this->pdf->fromView('billing.pdf.invoice', $data, PdfFactory::A4, $bw, 'Invoice '.($invoice->number ?? ''));
+        return $this->pdf->fromView('billing.pdf.invoice', $data, PdfFactory::A4, $bw, 'Invoice '.($invoice->number ?? ''), $this->docConfig($data, 'invoice '.($invoice->number ?? '')));
     }
 
     public function receipt(Payment $payment, string $format = PdfFactory::A4, bool $bw = false): string
@@ -51,7 +52,7 @@ class BillingDocuments
         ];
         $view = $format === PdfFactory::RECEIPT_80MM ? 'billing.pdf.receipt-80mm' : 'billing.pdf.receipt';
 
-        return $this->pdf->fromView($view, $data, $format, $bw || $format === PdfFactory::RECEIPT_80MM, 'Receipt '.$payment->number);
+        return $this->pdf->fromView($view, $data, $format, $bw || $format === PdfFactory::RECEIPT_80MM, 'Receipt '.$payment->number, $format === PdfFactory::A4 ? $this->docConfig($data, 'receipt '.$payment->number) : []);
     }
 
     public function schedule(Enrollment $enrollment, bool $bw = false): string
@@ -64,7 +65,7 @@ class BillingDocuments
             'qr' => $this->qr('ENR '.$enrollment->student->admission_no.' | '.$enrollment->program->code.' | '.$enrollment->joining_date->toDateString()),
         ];
 
-        return $this->pdf->fromView('billing.pdf.schedule', $data, PdfFactory::A4, $bw, 'Schedule '.$enrollment->student->admission_no);
+        return $this->pdf->fromView('billing.pdf.schedule', $data, PdfFactory::A4, $bw, 'Schedule '.$enrollment->student->admission_no, $this->docConfig($data, 'schedule '.$enrollment->student->admission_no));
     }
 
     public function statement(Student $student, bool $bw = false): string
@@ -73,8 +74,10 @@ class BillingDocuments
             'statement' => $this->ledger->statement($student),
             'qr' => $this->qr('STMT '.$student->admission_no.' | '.now()->toDateString()),
         ];
+        $balance = abs((float) $data['statement']['totals']['balance']);
+        $data += ['words_en' => $balance > 0 ? AmountInWords::english(number_format($balance, 2, '.', '')) : '', 'words_ur' => $balance > 0 ? AmountInWords::urdu(number_format($balance, 2, '.', '')) : ''];
 
-        return $this->pdf->fromView('billing.pdf.statement', $data, PdfFactory::A4, $bw, 'Statement '.$student->admission_no);
+        return $this->pdf->fromView('billing.pdf.statement', $data, PdfFactory::A4, $bw, 'Statement '.$student->admission_no, $this->docConfig($data, 'statement '.$student->admission_no));
     }
 
     /** @param array<string, mixed> $day CashBook::day() */
@@ -102,7 +105,28 @@ class BillingDocuments
             'student' => $student,
             'student_phone' => $phone,
             'printed_at' => now()->format('d-M-Y H:i'),
+            // branding from settings: accent colour (screen/colour prints only), registration line and a footer note
+            'accent' => $this->accent($company),
+            'registration' => trim((string) Setting::lookup('certificates.registration_text', '', $company?->id, $branch?->id)) ?: null,
+            'footer_note' => trim((string) Setting::lookup('billing.document_footer', '', $company?->id, $branch?->id)) ?: null,
         ];
+    }
+
+    /** PDF metadata (title is set by the caller) and the PDF/A-1b flag: archive-grade, fonts embedded. @param array<string, mixed> $data @return array<string, mixed> */
+    private function docConfig(array $data, string $subject): array
+    {
+        return ['PDFA' => true, 'PDFAauto' => true, 'meta' => [
+            'author' => (string) ($data['company']?->name ?? config('app.name')),
+            'subject' => $subject,
+            'keywords' => 'billing, '.$subject,
+        ]];
+    }
+
+    private function accent(?Company $company): string
+    {
+        $c = (string) Setting::lookup('billing.document_accent', '', $company?->id);
+
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $c) === 1 ? $c : '#1f3a5f';
     }
 
     private function logo(?Company $company): ?string

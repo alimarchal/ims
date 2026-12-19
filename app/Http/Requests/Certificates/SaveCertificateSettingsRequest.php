@@ -64,6 +64,8 @@ class SaveCertificateSettingsRequest extends FormRequest
             'signers.*.title' => ['nullable', 'string', 'max:80'],
             'signers.*.image' => $image,
             'signers.*.remove_image' => ['sometimes', 'boolean'],
+            'document_footer' => ['nullable', 'string', 'max:160'],
+            'document_accent' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'seal' => $image,
             'remove_seal' => ['sometimes', 'boolean'],
             'serial_format' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9{}\-_\/. ]*$/'],

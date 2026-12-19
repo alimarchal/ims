@@ -4,6 +4,7 @@ import { Ban, HandCoins, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
 import { Button, Card, DescriptionList, IconButton, Input, LinkButton, Modal, Select, useDialog } from '@/components/ui';
 import { DateText, InvoiceStatus, Money, PrintMenu, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
+import { SendMenu } from '@/components/documents/SendMenu';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -38,6 +39,7 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
         <div className="flex flex-wrap gap-2">
             {can.collect && Number(i.balance) > 0 ? <LinkButton href={`/payments/collect?student=${i.student.id}`} variant="primary" icon={<HandCoins className="size-4" aria-hidden />}>{t('billing.collect')}</LinkButton> : null}
             <PrintMenu url={`/invoices/${i.id}/pdf`} title={i.number ?? t('billing.invoice')} />
+            {i.number ? <SendMenu type="invoice" id={i.id} /> : null}
             {can.edit ? <Button variant="secondary" icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(true)}>{t('common.edit')}</Button> : null}
             {can.issue ? <Button variant="tinted" icon={<Send className="size-4" aria-hidden />} onClick={() => void issue()}>{t('billing.invoice.issue')}</Button> : null}
             {can.void ? <Button variant="danger-ghost" icon={<Ban className="size-4" aria-hidden />} onClick={() => void voidIt()}>{t('billing.void')}</Button> : null}
