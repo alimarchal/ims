@@ -8,16 +8,22 @@ import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
 interface C { id: string; code: string; name: string; name_ur: string | null; credit_hours: number }
+interface Opt { value: string; label: string }
+interface Group { key: string; name: string; min: number; max: number }
+type PC = C & { is_active: boolean; group?: string | null; duration_value?: number | null; duration_unit?: string | null };
 interface Props {
-    program: { id: string; code: string; name: string; name_ur: string | null; kind: string; duration_months: number | null; is_active: boolean };
-    courses: (C & { is_active: boolean })[];
+    program: { id: string; code: string; name: string; name_ur: string | null; kind: string; duration_months: number | null; is_active: boolean; category: string; billing_mode: string };
+    courses: PC[];
+    groups: Group[];
+    categories: Opt[];
+    billing_modes: Opt[];
     available: C[];
     paces: { id: string; name: string; name_ur: string | null; hours_per_day: string }[];
     kinds: string[];
     can: { manage: boolean };
 }
 
-export default function ProgramShow({ program, courses, available, kinds, can }: Props) {
+export default function ProgramShow({ program, courses, groups, categories, billing_modes, available, kinds, can }: Props) {
     const { t, isRtl } = useT();
     const [order, setOrder] = useState<C[]>(courses);
     const [dragging, setDragging] = useState<number | null>(null);
@@ -25,7 +31,7 @@ export default function ProgramShow({ program, courses, available, kinds, can }:
     const [edit, setEdit] = useState(false);
     useEffect(() => setOrder(courses), [courses]);
     const dirty = order.map((c) => c.id).join() !== courses.map((c) => c.id).join();
-    const form = useForm({ code: program.code, name: program.name, name_ur: program.name_ur ?? '', kind: program.kind, duration_months: program.duration_months ? String(program.duration_months) : '', is_active: program.is_active });
+    const form = useForm({ code: program.code, name: program.name, name_ur: program.name_ur ?? '', kind: program.kind, duration_months: program.duration_months ? String(program.duration_months) : '', is_active: program.is_active, category: program.category, billing_mode: program.billing_mode });
 
     const move = (from: number, to: number) => {
         if (to < 0 || to >= order.length || from === to) return;
@@ -103,6 +109,8 @@ export default function ProgramShow({ program, courses, available, kinds, can }:
                 ) : null}
             </Card>
 
+            {can.manage && courses.length > 0 ? <Choices programId={program.id} courses={courses} groups={groups} isRtl={isRtl} /> : null}
+
             <FormModal open={edit} onClose={() => setEdit(false)} title={t('catalog.program.edit')} onSubmit={() => form.put(`/academics/programs/${program.id}`, { preserveScroll: true, onSuccess: () => setEdit(false) })} busy={form.processing}>
                 <Input label={t('catalog.program.name')} required value={form.data.name} error={form.errors.name} onChange={(e) => form.setData('name', e.target.value)} />
                 <Input label={t('catalog.nameUr')} dir="rtl" lang="ur" value={form.data.name_ur} error={form.errors.name_ur} onChange={(e) => form.setData('name_ur', e.target.value)} />
@@ -110,9 +118,64 @@ export default function ProgramShow({ program, courses, available, kinds, can }:
                     <Input label={t('catalog.code')} required dir="ltr" value={form.data.code} error={form.errors.code} onChange={(e) => form.setData('code', e.target.value.toUpperCase())} />
                     <Input label={t('catalog.program.duration')} type="number" min={1} max={60} value={form.data.duration_months} error={form.errors.duration_months} onChange={(e) => form.setData('duration_months', e.target.value)} />
                 </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <Select label={t('catalog.program.category')} value={form.data.category} options={categories} onChange={(e) => form.setData('category', e.target.value)} />
+                    <Select label={t('catalog.program.billing')} value={form.data.billing_mode} options={billing_modes} onChange={(e) => form.setData('billing_mode', e.target.value)} />
+                </div>
                 <Select label={t('catalog.program.kind')} value={form.data.kind} options={kinds.map((k) => ({ value: k, label: t(kindKey('catalog.kind', k)) }))} onChange={(e) => form.setData('kind', e.target.value)} />
                 <Switch label={t('catalog.active')} checked={form.data.is_active} onChange={(v) => form.setData('is_active', v)} />
             </FormModal>
         </AppLayout>
+    );
+}
+
+const UNITS = ['days', 'weeks', 'months'];
+
+/** Progressive disclosure: elective groups ("choose N of M") and per-programme course lengths, hidden until asked for. */
+function Choices({ programId, courses, groups: initial, isRtl }: { programId: string; courses: PC[]; groups: Group[]; isRtl: boolean }) {
+    const { t } = useT();
+    const [open, setOpen] = useState(initial.length > 0 || courses.some((c) => c.duration_value));
+    const [groups, setGroups] = useState<Group[]>(initial);
+    const [rows, setRows] = useState(() => Object.fromEntries(courses.map((c) => [c.id, { group: c.group ?? '', duration_value: c.duration_value ? String(c.duration_value) : '', duration_unit: c.duration_unit ?? 'days' }])));
+    const [busy, setBusy] = useState(false);
+    const set = (id: string, patch: Partial<(typeof rows)[string]>) => setRows((r) => ({ ...r, [id]: { ...r[id]!, ...patch } }));
+    const save = () => {
+        setBusy(true);
+        router.put(`/academics/programs/${programId}/composition`, {
+            groups: groups.map((g) => ({ key: g.key, name: g.name, min: g.min, max: g.max })) as unknown as Record<string, string | number>[],
+            courses: Object.fromEntries(Object.entries(rows).map(([id, r]) => [id, { group: r.group || null, duration_value: r.duration_value ? Number(r.duration_value) : null, duration_unit: r.duration_value ? r.duration_unit : null }])),
+        }, { preserveScroll: true, onFinish: () => setBusy(false) });
+    };
+    if (!open) {
+        return <Button variant="secondary" className="mt-4 min-h-11" onClick={() => setOpen(true)} data-testid="program-choices-open">{t('catalog.program.choices')}</Button>;
+    }
+
+    return (
+        <Card className="mt-4 flex flex-col gap-4" data-testid="program-choices">
+            <CardHeader title={t('catalog.program.choices')} description={t('catalog.program.choicesHint')} />
+            {groups.map((g, i) => (
+                <div key={g.key} className="grid grid-cols-[1fr_6rem_6rem_auto] items-end gap-2">
+                    <Input label={t('catalog.program.groupName')} value={g.name} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                    <Input label={t('catalog.program.min')} type="number" min={0} value={String(g.min)} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, min: Number(e.target.value) } : x)))} />
+                    <Input label={t('catalog.program.max')} type="number" min={1} value={String(g.max)} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, max: Number(e.target.value) } : x)))} />
+                    <IconButton label={t('common.remove')} onClick={() => setGroups(groups.filter((_, j) => j !== i))} icon={<X className="size-4" aria-hidden />} />
+                </div>
+            ))}
+            <Button variant="ghost" className="self-start min-h-11" icon={<Plus className="size-4" aria-hidden />}
+                onClick={() => setGroups([...groups, { key: `new-${Date.now()}`, name: `Choice ${groups.length + 1}`, min: 1, max: 1 }])}>{t('catalog.program.addGroup')}</Button>
+            <ul className="divide-y divide-line">
+                {courses.map((c) => (
+                    <li key={c.id} className="grid items-end gap-2 py-2 sm:grid-cols-[1fr_11rem_6rem_8rem]">
+                        <span className="self-center font-medium text-ink">{nm(c, isRtl)} <span className="ltr-iso text-[12px] text-ink-3">{c.code}</span></span>
+                        <Select label={t('catalog.program.group')} value={rows[c.id]!.group} onChange={(e) => set(c.id, { group: e.target.value })}
+                            options={[{ value: '', label: t('catalog.program.required') }, ...groups.map((g) => ({ value: g.key, label: g.name }))]} />
+                        <Input label={t('catalog.program.lengthHere')} type="number" min={1} value={rows[c.id]!.duration_value} onChange={(e) => set(c.id, { duration_value: e.target.value })} />
+                        <Select label={t('catalog.course.unit')} value={rows[c.id]!.duration_unit} onChange={(e) => set(c.id, { duration_unit: e.target.value })}
+                            options={UNITS.map((u) => ({ value: u, label: u }))} />
+                    </li>
+                ))}
+            </ul>
+            <Button variant="primary" className="self-end min-h-11" loading={busy} onClick={save} data-testid="save-choices">{t('catalog.program.saveChoices')}</Button>
+        </Card>
     );
 }
