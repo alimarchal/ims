@@ -16,7 +16,7 @@ final class PrintLayout
     {
         $columns = max(1, $columns);
         // usable width (mm) minus a ~42 mm name column, divided by a ~13 mm number column at 8.5 pt
-        $fitsPortrait = (190 - 42) / max(1, $columns - 1) >= 12.5;
+        $fitsPortrait = (190 - 42) / max(1, $columns - 1) >= 14; // keeps at least 8.5 pt in portrait
         $landscape = match ($orient) {
             'portrait' => false,
             'landscape' => true,

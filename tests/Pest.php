@@ -25,6 +25,7 @@ $modules = [
     'Ops' => Tests\Feature\Core\CoreTestCase::class,
     'Payroll' => Tests\Feature\Payroll\PayrollTestCase::class,
     'Promotions' => Tests\Feature\Promotions\PromotionsTestCase::class,
+    'Reporting' => Tests\Feature\Billing\BillingTestCase::class,
     'Schema' => Tests\Feature\Schema\SchemaTestCase::class,
     'Security' => Tests\Feature\Security\SecurityTestCase::class,
     'Students' => Tests\Feature\Students\StudentsTestCase::class,
