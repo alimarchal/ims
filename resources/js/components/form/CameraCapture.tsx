@@ -202,7 +202,7 @@ export function CameraCapture({ label, value, onChange, maxPx = 800, shape = 'po
                         </button>
                     ) : null}
                 </div>
-                <input ref={fileInput} type="file" accept="image/*" capture={facing} className="sr-only" tabIndex={-1} onChange={(e) => void fromFile(e.target.files?.[0])} />
+                <input ref={fileInput} type="file" accept="image/*" capture={facing} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void fromFile(e.target.files?.[0])} />
             </Modal>
         </div>
     );

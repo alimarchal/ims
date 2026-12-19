@@ -81,7 +81,7 @@ export function FileDrop({ label, files, onChange, accept, multiple, maxSizeMb =
                 <span className="text-[14px] font-medium text-ink">{t('file.drop')}</span>
                 <span className="text-[12px] text-ink-3">{t('file.limit', { mb: maxSizeMb })}</span>
             </button>
-            <input ref={input} type="file" className="sr-only" tabIndex={-1} accept={accept} multiple={multiple} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+            <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept={accept} multiple={multiple} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
             {files.length ? (
                 <ul className="flex flex-col gap-1.5">
                     {files.map((f, i) => (

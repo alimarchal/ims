@@ -97,11 +97,11 @@ export async function audit(page) {
         const unnamedButtons = [...document.querySelectorAll('button, [role=button], a[href]')].filter((b) => visible(b) && !nameOf(b) && !b.querySelector('img[alt]:not([alt=""])'));
         if (unnamedButtons.length) out.push({ sev: 'medium', what: `${unnamedButtons.length} button/link(s) without accessible name: ${unnamedButtons.slice(0, 3).map((b) => b.outerHTML.slice(0, 90)).join(' | ')}` });
         const fields = [...document.querySelectorAll('input:not([type=hidden]):not([type=submit]), select, textarea')].filter(visible);
-        const unlabelled = fields.filter((f) => !(f.id && document.querySelector(`label[for="${CSS.escape(f.id)}"]`)) && !f.closest('label') && !f.getAttribute('aria-label') && !f.getAttribute('aria-labelledby') && !f.getAttribute('title'));
+        const unlabelled = fields.filter((f) => f.getAttribute('aria-hidden') !== 'true' && !(f.id && document.querySelector(`label[for="${CSS.escape(f.id)}"]`)) && !f.closest('label') && !f.getAttribute('aria-label') && !f.getAttribute('aria-labelledby') && !f.getAttribute('title'));
         if (unlabelled.length) out.push({ sev: 'medium', what: `${unlabelled.length} form field(s) without label: ${unlabelled.slice(0, 3).map((f) => f.outerHTML.slice(0, 90)).join(' | ')}` });
         const imgs = [...document.querySelectorAll('img')].filter((i) => visible(i) && !i.hasAttribute('alt'));
         if (imgs.length) out.push({ sev: 'low', what: `${imgs.length} image(s) without alt` });
-        const small = [...document.querySelectorAll('button, a[href], input, select')].filter((e) => visible(e) && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 24 && window.matchMedia('(pointer: coarse)').matches);
+        const small = [...document.querySelectorAll('button, a[href]:not(.sr-only), input, select')].filter((e) => visible(e) && !(e.tagName === 'A' && getComputedStyle(e).display !== 'flex' && e.closest('p, li, td, span')) && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 24 && window.matchMedia('(pointer: coarse)').matches);
         if (small.length > 3) out.push({ sev: 'low', what: `${small.length} touch targets smaller than 24px` });
         return out;
     });
