@@ -87,7 +87,7 @@ class NavPerRoleTest extends CoreTestCase
         $nav = $this->navFor(['receptionist']);
 
         $this->assertSame(['overview', 'students', 'academics', 'fees', 'messages'], array_keys($nav));
-        $this->assertSame(['students', 'admission', 'enrollments', 'cert-issued', 'cert-verify'], $nav['students']);
+        $this->assertSame(['students', 'admission', 'crm-inquiries', 'enrollments', 'crm-appointments', 'cert-issued', 'cert-verify'], $nav['students']);
         $this->assertNotContains('setup', $nav['academics']);
         $this->assertNotContains('programs', $nav['academics']);
         $this->assertSame('today_desk', $nav['fees'][0], 'the Today desk comes first');
@@ -115,8 +115,9 @@ class NavPerRoleTest extends CoreTestCase
     {
         $nav = $this->navFor(['teacher']);
 
-        $this->assertSame(['overview', 'students', 'academics'], array_keys($nav));
+        $this->assertSame(['overview', 'students', 'academics', 'accounts'], array_keys($nav));
         $this->assertSame(['attendance', 'marks', 'calendar', 'courses'], $nav['academics']);
+        $this->assertSame(['my-payslips'], $nav['accounts'], 'a teacher only sees own payslips under accounts');
     }
 
     public function test_role_based_landing_after_sign_in(): void

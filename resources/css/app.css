@@ -295,3 +295,8 @@ html[lang='ur'] .ltr-iso, html[lang='ur'] [dir='ltr'] { font-family: var(--font-
     html.print-bw * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
     html.print-bw .print-table th { background: transparent !important; border-bottom-width: 1pt; }
 }
+
+/* touch screens (tablet entry at the counter): checkboxes/radios get a 24px hit target (WCAG 2.5.8) */
+@media (pointer: coarse) {
+    input[type='checkbox'], input[type='radio'] { min-width: 24px; min-height: 24px; }
+}

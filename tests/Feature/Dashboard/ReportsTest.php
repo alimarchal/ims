@@ -3,8 +3,10 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Services\Reports\ReportRegistry;
+use App\Services\Reports\ReportRunner;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\PermissionRegistrar;
 
 class ReportsTest extends DashboardTestCase
 {
@@ -76,7 +78,7 @@ class ReportsTest extends DashboardTestCase
         // a head-office user pinned to ONE branch (no view_all) only gets that branch
         $pinned = $this->user(['accountant'], [$this->main]);
         $pinned->givePermissionTo('reports.branch_comparison');
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $props = $this->actingAs($pinned->fresh())->get('/reports/branch-comparison?filter[from]=2025-01-01&filter[to]=2027-12-31')->assertOk()->viewData('page')['props'];
         $this->assertCount(1, $props['rows']);
         $this->assertSame($this->main->code, $props['rows'][0]['code']);
@@ -104,10 +106,10 @@ class ReportsTest extends DashboardTestCase
 
     public function test_csv_neutralises_spreadsheet_formulas(): void
     {
-        $this->assertSame("'=SUM(A1)", \App\Services\Reports\ReportRunner::csvCell('=SUM(A1)', 'text'));
-        $this->assertSame("'@cmd", \App\Services\Reports\ReportRunner::csvCell('@cmd', 'text'));
-        $this->assertSame('-120.00', \App\Services\Reports\ReportRunner::csvCell('-120.00', 'money'));
-        $this->assertSame('Ali', \App\Services\Reports\ReportRunner::csvCell('Ali', 'text'));
+        $this->assertSame("'=SUM(A1)", ReportRunner::csvCell('=SUM(A1)', 'text'));
+        $this->assertSame("'@cmd", ReportRunner::csvCell('@cmd', 'text'));
+        $this->assertSame('-120.00', ReportRunner::csvCell('-120.00', 'money'));
+        $this->assertSame('Ali', ReportRunner::csvCell('Ali', 'text'));
     }
 
     public function test_saved_views_are_private_to_their_owner(): void
@@ -143,6 +145,9 @@ class ReportsTest extends DashboardTestCase
 
         $this->assertContains('branch-comparison', $names($this->user(['head_office_admin'], [$this->main, $this->second])));
         $this->assertNotContains('branch-comparison', $names($this->user(['accountant'], [$this->main])));
-        $this->assertCount(7, $names($this->user(['branch_manager'], [$this->main])));
+        $manager = $names($this->user(['branch_manager'], [$this->main]));
+        $this->assertCount(8, $manager);
+        $this->assertContains('promotions', $manager);
+        $this->assertNotContains('branch-comparison', $manager);
     }
 }

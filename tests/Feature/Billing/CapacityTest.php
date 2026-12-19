@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\RoomKind;
 use App\Exceptions\RuleViolation;
 use App\Models\Academic\EnrollmentItem;
+use App\Services\Catalog\RoomRules;
 use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ScheduleGenerator;
+use Illuminate\Support\Facades\DB;
 
 class CapacityTest extends BillingTestCase
 {
@@ -37,6 +40,28 @@ class CapacityTest extends BillingTestCase
         $plan = $this->as($this->branchA, fn () => app(ScheduleGenerator::class)->preview($this->input()))->toArray();
         $this->assertTrue($plan['full']);
         $this->assertSame(0, $plan['items'][0]['free_seats']);
+    }
+
+    public function test_category_room_rules_are_enforced_when_booking(): void
+    {
+        $this->as($this->branchA, function () {
+            $category = (string) DB::table('courses')->where('code', 'T1')->value('category');
+            $other = collect(RoomKind::cases())->map->value->first(fn ($k) => $k !== $this->room->kind->value);
+            app(RoomRules::class)->replace([$category => [$other]]);
+        });
+
+        try {
+            $this->enrol([], 'Ruled');
+            $this->fail('a room kind the category does not allow must be refused');
+        } catch (RuleViolation $e) {
+            $this->assertSame('room_kind_not_allowed', $e->reason);
+        }
+        $this->assertSame(0, $this->as($this->branchA, fn () => EnrollmentItem::query()->count()));
+
+        // allowing the room's kind (or removing the rule) books normally
+        $this->as($this->branchA, fn () => app(RoomRules::class)->replace([]));
+        $this->enrol([], 'Free');
+        $this->assertSame(2, $this->as($this->branchA, fn () => EnrollmentItem::query()->count()));
     }
 
     public function test_seats_free_again_after_the_runs_end_and_peaks_are_counted_per_day(): void

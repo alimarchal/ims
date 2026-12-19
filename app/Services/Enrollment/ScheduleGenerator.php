@@ -2,18 +2,20 @@
 
 namespace App\Services\Enrollment;
 
-use App\Services\Billing\Money;
 use App\Enums\BillingMode;
+use App\Enums\DiscountType;
 use App\Enums\EnrollmentItemStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\FeeKind;
 use App\Exceptions\RuleViolation;
 use App\Models\Academic\Course;
+use App\Models\Academic\CourseTeacher;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\EnrollmentItemTeacher;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
+use App\Models\Academic\ProgramElectiveGroup;
 use App\Models\Academic\Room;
 use App\Models\Academic\TimeSlot;
 use App\Models\Billing\Invoice;
@@ -27,8 +29,11 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Billing\BillingSettings;
 use App\Services\Billing\DbRules;
 use App\Services\Billing\InvoiceService;
+use App\Services\Billing\Money;
 use App\Services\Calendar\WorkingCalendar;
+use App\Services\Catalog\RoomRules;
 use App\Services\Fees\FeeRateResolver;
+use App\Services\Promotions\CouponGuard;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -62,6 +67,7 @@ class ScheduleGenerator
         private readonly AuditLogger $audit,
         private readonly CurrentTenant $tenant,
         private readonly StudentTimetable $timetable,
+        private readonly RoomRules $roomRules,
     ) {}
 
     /**
@@ -256,7 +262,7 @@ class ScheduleGenerator
 
         // ---- teachers: an explicit choice leads every run; otherwise each course's default teachers (sort 1 leads)
         $explicitTeacher = $in['teacher_id'] ?? null;
-        $defaults = \App\Models\Academic\CourseTeacher::query()->whereIn('course_id', $courses->pluck('id'))
+        $defaults = CourseTeacher::query()->whereIn('course_id', $courses->pluck('id'))
             ->join('users', 'users.id', '=', 'course_teachers.teacher_id')->where('users.is_active', true)
             ->orderBy('course_teachers.sort')->get(['course_teachers.course_id', 'course_teachers.teacher_id', 'course_teachers.role', 'users.name'])
             ->groupBy('course_id');
@@ -280,6 +286,11 @@ class ScheduleGenerator
             if ($room !== null && $course->room_kind !== null && $room->kind !== $course->room_kind) {
                 throw new RuleViolation('room_kind_mismatch', __(':course needs a :kind; :room is a :actual. Pick another room.', [
                     'course' => $course->name, 'kind' => $course->room_kind->value, 'room' => $room->name, 'actual' => $room->kind->value ?? (string) $room->kind]));
+            }
+
+            // institute rule "courses of category X only in room kinds ..." (catalog setting; no rule = unrestricted)
+            if ($room !== null && $course->category !== null && $room->kind !== null) {
+                $this->roomRules->assertAllowed($course->category->value, $room->kind->value);
             }
 
             if ($slotId !== null) {
@@ -435,7 +446,9 @@ class ScheduleGenerator
         }
         unset($inv);
 
-        $rank = fn (array $i) => match (true) { $i['key'] === 'opening' => 0, $i['key'] === 'closing' => 2, default => 1 };
+        $rank = fn (array $i) => match (true) {
+            $i['key'] === 'opening' => 0, $i['key'] === 'closing' => 2, default => 1
+        };
         usort($invoices, fn ($a, $b) => [$rank($a), $a['due_date'], $a['issue_date']] <=> [$rank($b), $b['due_date'], $b['issue_date']]);
         $gross = $disc = '0.00';
         foreach ($invoices as $inv) {
@@ -504,7 +517,7 @@ class ScheduleGenerator
         if (! $courses->contains(fn (Course $c) => $c->pivot->elective_group_id !== null)) {
             return $courses->values();
         }
-        $groups = \App\Models\Academic\ProgramElectiveGroup::query()->where('program_id', $program->id)->orderBy('sort')->get();
+        $groups = ProgramElectiveGroup::query()->where('program_id', $program->id)->orderBy('sort')->get();
         if ($chosen === null && $strict) {
             throw new RuleViolation('electives_required', __('This programme has optional courses: choose them first.'));
         }
@@ -533,7 +546,7 @@ class ScheduleGenerator
         if ($s->feeKinds->isNotEmpty() && ! $s->feeKinds->contains(fn ($k) => ($k->fee_kind instanceof FeeKind ? $k->fee_kind : FeeKind::tryFrom((string) $k->fee_kind)) === $kind)) {
             return '0.00';
         }
-        $value = $s->type === \App\Enums\DiscountType::Percent ? Money::percent($gross, (string) $s->value) : Money::norm((string) $s->value);
+        $value = $s->type === DiscountType::Percent ? Money::percent($gross, (string) $s->value) : Money::norm((string) $s->value);
 
         return Money::min($value, $gross);
     }
@@ -565,7 +578,7 @@ class ScheduleGenerator
         $date = $on->toDateString();
 
         // promotions hook (offers & coupons module): an offer's coupon code becomes that offer's scheme after its own rules pass
-        if (($promoScheme = \App\Services\Promotions\CouponGuard::resolve($in, $on, $lock)) !== null) {
+        if (($promoScheme = CouponGuard::resolve($in, $on, $lock)) !== null) {
             $ids[] = $promoScheme;
             $coupon = '';
         }

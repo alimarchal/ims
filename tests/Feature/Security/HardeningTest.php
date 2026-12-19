@@ -15,6 +15,7 @@ use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 /** Mass assignment, injection probes, stored XSS, CSRF, throttles, headers, cookies, uploads, signed URLs, consent, N+1. */
 class HardeningTest extends SecurityTestCase
@@ -176,6 +177,13 @@ class HardeningTest extends SecurityTestCase
         $this->assertTrue(config('session.http_only'));
         $this->assertContains(config('session.same_site'), ['lax', 'strict']);
         $this->assertNotSame('none', config('session.same_site'));
+
+        // error pages (404 for refused cross-branch URLs) must be styled under the enforced CSP: their <style> carries the nonce
+        $missing = $this->get('/no-such-page-'.uniqid())->assertNotFound();
+        preg_match("/style-src 'self' 'nonce-([^']+)'/", (string) $missing->headers->get('Content-Security-Policy'), $m);
+        $this->assertNotEmpty($m[1] ?? null, 'error responses carry the CSP');
+        $this->assertStringContainsString('<style nonce="'.$m[1].'">', $missing->getContent());
+        $this->assertStringNotContainsString('<style>', $missing->getContent());
     }
 
     public function test_document_uploads_are_validated_private_and_not_traversable(): void
@@ -223,6 +231,16 @@ class HardeningTest extends SecurityTestCase
         $this->forgetAuth();
         $this->get($valid)->assertRedirect('/login');
         $this->actingAs($this->member('receptionist', $this->gd))->get($valid)->assertNotFound();
+
+        // public share links (WhatsApp/e-mail "Send" of a receipt): the signature is the only key; no listing, no guessing
+        $payment = $this->params['payment'];
+        $this->forgetAuth();
+        $share = URL::temporarySignedRoute('documents.download', now()->addDays(7), ['type' => 'receipt', 'id' => $payment]);
+        $this->get($share)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get(route('documents.download', ['type' => 'receipt', 'id' => $payment]))->assertForbidden();
+        $this->get(str_replace('receipt', 'invoice', $share))->assertForbidden();
+        $this->get(URL::temporarySignedRoute('documents.download', now()->subMinute(), ['type' => 'receipt', 'id' => $payment]))->assertForbidden();
+        $this->get(URL::temporarySignedRoute('documents.download', now()->addDay(), ['type' => 'receipt', 'id' => (string) Str::uuid()]))->assertNotFound();
     }
 
     public function test_messages_respect_contact_consent(): void

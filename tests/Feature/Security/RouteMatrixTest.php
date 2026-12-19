@@ -200,7 +200,7 @@ class RouteMatrixTest extends SecurityTestCase
         if (! in_array($status, [403, 404], true)) {
             return false;
         }
-        if ($role === 'teacher' && preg_match('#^(students/|enrollments/|marks/items/)#', $route->uri())) {
+        if ($role === 'teacher' && preg_match('#^(students/|enrollments/|marks/items/|marks/result-card/)#', $route->uri())) {
             return true;
         }
 
