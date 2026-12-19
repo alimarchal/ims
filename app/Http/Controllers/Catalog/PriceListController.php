@@ -16,7 +16,6 @@ class PriceListController extends CatalogController
 
         return Inertia::render('Catalog/Fees/PriceList', [
             'list' => $list->build($date, $this->tenant()->branchId()),
-            'branch' => $this->tenant()->branchId() === null ? null : $request->attributes->get('branch_name'),
         ]);
     }
 }

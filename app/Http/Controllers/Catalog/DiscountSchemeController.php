@@ -8,7 +8,6 @@ use App\Http\Requests\Catalog\DiscountSchemeRequest;
 use App\Models\Fee\DiscountScheme;
 use App\Models\Fee\DiscountSchemeFeeKind;
 use App\Services\Audit\AuditLogger;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -72,14 +71,7 @@ class DiscountSchemeController extends CatalogController
 
     public function destroy(DiscountScheme $scheme, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $scheme->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('discount_in_use', __('Students already received this discount. Deactivate it instead.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($scheme, 'discount_in_use', __('Students already received this discount. Deactivate it instead.'));
         $audit->log('discount_scheme.deleted', $scheme, ['code' => $scheme->code]);
 
         return back()->with('success', __('Discount deleted.'));

@@ -7,6 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /** Shared helpers of the catalog / calendar / fees controllers. */
 abstract class CatalogController extends Controller
@@ -55,9 +58,16 @@ abstract class CatalogController extends Controller
         ];
     }
 
-    /** Foreign-key violation on delete -> the "in use" modal. */
-    protected function inUse(string $reason, string $message): never
+    /** Delete a row; a foreign-key violation (row still referenced) becomes the "in use" modal instead of a 500. */
+    protected function deleteOrExplain(Model $model, string $reason, string $message): void
     {
-        throw new RuleViolation($reason, $message);
+        try {
+            DB::transaction(fn () => $model->delete()); // own (savepoint) transaction: a failed statement must not poison an outer one
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23503') {
+                throw new RuleViolation($reason, $message);
+            }
+            throw $e;
+        }
     }
 }

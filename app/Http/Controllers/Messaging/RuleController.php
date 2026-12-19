@@ -35,7 +35,7 @@ class RuleController extends Controller
 
         return Inertia::render('Messaging/Rules/Index', [
             'rules' => $rules->map(fn (ReminderRule $r) => [
-                'id' => $r->id, 'event' => $r->event->value, 'offset_days' => $r->offset_days, 'template_key' => $r->template_key,
+                'id' => $r->id, 'editable' => $r->branch_id === null ? $viewAll : true, 'event' => $r->event->value, 'offset_days' => $r->offset_days, 'template_key' => $r->template_key,
                 'send_time' => substr((string) $r->getRawOriginal('send_time'), 0, 5), 'is_active' => $r->is_active,
                 'branch' => $r->branch ? ['id' => $r->branch->id, 'name' => $r->branch->name, 'code' => $r->branch->code] : null,
                 'channels' => $r->channels->map(fn ($c) => $c->channel->value)->sort()->values()->all(),

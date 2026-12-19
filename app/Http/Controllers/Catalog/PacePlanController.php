@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Catalog;
 use App\Http\Requests\Catalog\PacePlanRequest;
 use App\Models\Academic\PacePlan;
 use App\Services\Audit\AuditLogger;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -44,14 +43,7 @@ class PacePlanController extends CatalogController
 
     public function destroy(PacePlan $pacePlan, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $pacePlan->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('pace_plan_in_use', __('This pace plan is used by enrolments or fee rates. Deactivate it instead.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($pacePlan, 'pace_plan_in_use', __('This pace plan is used by enrolments or fee rates. Deactivate it instead.'));
         $audit->log('pace_plan.deleted', $pacePlan, ['code' => $pacePlan->code]);
 
         return back()->with('success', __('Pace plan deleted.'));

@@ -12,6 +12,7 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -56,14 +57,7 @@ class RoomController extends CatalogController
 
     public function destroyRoom(Room $room, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $room->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('room_in_use', __('This room has seats booked. Deactivate it instead.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($room, 'room_in_use', __('This room has seats booked. Deactivate it instead.'));
         $audit->log('room.deleted', $room, ['name' => $room->name]);
 
         return back()->with('success', __('Room deleted.'));
@@ -90,14 +84,7 @@ class RoomController extends CatalogController
 
     public function destroySlot(TimeSlot $slot, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $slot->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('slot_in_use', __('This time slot has seats booked. Deactivate it instead.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($slot, 'slot_in_use', __('This time slot has seats booked. Deactivate it instead.'));
         $audit->log('time_slot.deleted', $slot, ['label' => $slot->label]);
 
         return back()->with('success', __('Time slot deleted.'));
@@ -106,7 +93,7 @@ class RoomController extends CatalogController
     private function guardOverlap(callable $write): void
     {
         try {
-            $write();
+            DB::transaction($write);
         } catch (QueryException $e) {
             if (($e->errorInfo[0] ?? null) === '23P01') {
                 throw new RuleViolation('slot_overlap', __('This time overlaps another active slot of the branch. Slots of one branch cannot overlap.'));

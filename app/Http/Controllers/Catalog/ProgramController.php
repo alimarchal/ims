@@ -10,7 +10,6 @@ use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\ProgramCourseService;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -85,14 +84,7 @@ class ProgramController extends CatalogController
 
     public function destroy(Program $program, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $program->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('program_in_use', __('This program has enrolments or fee rates. Deactivate it instead.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($program, 'program_in_use', __('This program has enrolments or fee rates. Deactivate it instead.'));
         $audit->log('program.deleted', $program, ['code' => $program->code]);
 
         return redirect()->route('catalog.programs.index')->with('success', __('Program deleted.'));

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Catalog;
 use App\Http\Requests\Catalog\CourseRequest;
 use App\Models\Academic\Course;
 use App\Services\Audit\AuditLogger;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -54,14 +53,7 @@ class CourseController extends CatalogController
 
     public function destroy(Course $course, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $course->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('course_in_use', __('This course is used by programs, fee rates or enrolments. Deactivate it instead so it disappears from new admissions.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($course, 'course_in_use', __('This course is used by programs, fee rates or enrolments. Deactivate it instead so it disappears from new admissions.'));
         $audit->log('course.deleted', $course, ['code' => $course->code]);
 
         return back()->with('success', __('Course deleted.'));

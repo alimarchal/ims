@@ -11,7 +11,6 @@ use App\Models\Fee\FeeType;
 use App\Models\Fee\LateFeeRule;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\FeeRateService;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -61,14 +60,7 @@ class FeeTypeController extends CatalogController
 
     public function destroy(FeeType $feeType, AuditLogger $audit): RedirectResponse
     {
-        try {
-            $feeType->delete();
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                $this->inUse('fee_type_in_use', __('This fee type has rates or invoice lines. Deactivate it instead.'));
-            }
-            throw $e;
-        }
+        $this->deleteOrExplain($feeType, 'fee_type_in_use', __('This fee type has rates or invoice lines. Deactivate it instead.'));
         $audit->log('fee_type.deleted', $feeType, ['code' => $feeType->code]);
 
         return back()->with('success', __('Fee type deleted.'));

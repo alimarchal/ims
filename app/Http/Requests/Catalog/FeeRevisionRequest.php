@@ -24,7 +24,7 @@ class FeeRevisionRequest extends CatalogRequest
             'from_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'mode' => ['required', Rule::in(['amount', 'percent'])],
             'amount' => ['exclude_unless:mode,amount', 'required', 'numeric', 'min:0', 'max:99999999'],
-            'percent' => ['exclude_unless:mode,percent', 'required', 'numeric', 'gt:-100', 'lte:1000'],
+            'percent' => ['exclude_unless:mode,percent', 'required', 'numeric', 'decimal:0,2', 'gt:-100', 'lte:1000'],
             'round_to' => ['nullable', 'integer', Rule::in(FeeRevisionService::ROUND_STEPS)],
             'effective_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'],
             'branch_id' => ['nullable', 'uuid', $this->existsInCompany('branches')],

@@ -10,6 +10,7 @@ import { useT, type MessageKey } from '@/lib/i18n';
 type Event = 'fee_due' | 'fee_overdue' | 'payment_received' | 'class_start' | 'birthday';
 interface Rule {
     id: string;
+    editable: boolean;
     event: Event;
     offset_days: number;
     template_key: string;
@@ -121,9 +122,13 @@ export default function RulesIndex({ rules, branches, templates, can_all_branche
                                                     <Badge tone={r.branch ? 'accent' : 'neutral'}>{r.branch ? r.branch.name : t('messaging.rules.allBranches')}</Badge>
                                                 </p>
                                             </div>
-                                            <Switch hideLabel label={t('messaging.rules.active')} checked={r.is_active} onChange={(v) => toggle(r, v)} />
-                                            <IconButton label={t('messaging.rules.edit')} onClick={() => edit(r)} icon={<Pencil className="size-4" />} />
-                                            <IconButton label={t('common.delete')} variant="danger-ghost" onClick={() => void remove(r)} icon={<Trash2 className="size-4" />} />
+                                            <Switch hideLabel label={t('messaging.rules.active')} checked={r.is_active} disabled={!r.editable} onChange={(v) => toggle(r, v)} />
+                                            {r.editable ? (
+                                                <>
+                                                    <IconButton label={t('messaging.rules.edit')} onClick={() => edit(r)} icon={<Pencil className="size-4" />} />
+                                                    <IconButton label={t('common.delete')} variant="danger-ghost" onClick={() => void remove(r)} icon={<Trash2 className="size-4" />} />
+                                                </>
+                                            ) : null}
                                         </li>
                                     ))}
                                 </ul>
