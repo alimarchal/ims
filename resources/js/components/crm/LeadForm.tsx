@@ -12,7 +12,7 @@ export interface LeadFormData extends Record<string, unknown> {
     program_ids: string[]; assigned_to: string; next_follow_up_on: string; consent_messages: boolean; branch_id: string;
 }
 
-export const emptyLead = (branchId = ''): LeadFormData => ({ name: '', phone: '', phone2: '', email: '', source: 'walk_in', preferred_time: '', notes: '', program_ids: [], assigned_to: '', next_follow_up_on: '', consent_messages: true, branch_id: branchId });
+export const emptyLead = (branchId = ''): LeadFormData => ({ name: '', phone: '', phone2: '', email: '', source: 'walk_in', preferred_time: '', notes: '', program_ids: [], assigned_to: '', next_follow_up_on: '', consent_messages: false, branch_id: branchId });
 
 interface Props {
     options: LeadOptions;

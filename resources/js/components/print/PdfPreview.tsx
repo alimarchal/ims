@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Download, Loader2, Printer } from 'lucide-react';
 import { Button, Modal } from '@/components/ui';
 import { t } from '@/lib/i18n';
@@ -10,10 +10,12 @@ interface Props {
     /** Same-origin PDF URL (signed route from the backend, e.g. /certificates/{uuid}/pdf). Never a third-party viewer. */
     src: string | null;
     downloadName?: string;
+    /** Optional choices above the preview (e.g. card design); changing `src` reloads the frame. */
+    toolbar?: ReactNode;
 }
 
 /** Large frosted modal with the browser's built-in PDF viewer in an iframe, plus Print and Download. Offline-safe. */
-export function PdfPreview({ open, onClose, title, src, downloadName }: Props) {
+export function PdfPreview({ open, onClose, title, src, downloadName, toolbar }: Props) {
     const frame = useRef<HTMLIFrameElement>(null);
     const [loading, setLoading] = useState(true);
     return (
@@ -36,13 +38,14 @@ export function PdfPreview({ open, onClose, title, src, downloadName }: Props) {
                 </>
             }
         >
+            {toolbar ? <div className="mb-3">{toolbar}</div> : null}
             <div className="relative h-[70dvh] overflow-hidden rounded-xl bg-surface-3">
                 {loading ? (
                     <div className="absolute inset-0 grid place-items-center text-ink-3">
                         <Loader2 className="size-6 animate-spin" aria-hidden />
                     </div>
                 ) : null}
-                {src ? <iframe ref={frame} src={src} title={title} onLoad={() => setLoading(false)} className="size-full border-0" /> : null}
+                {src ? <iframe key={src} ref={frame} src={src} title={title} onLoad={() => setLoading(false)} className="size-full border-0" /> : null}
             </div>
         </Modal>
     );

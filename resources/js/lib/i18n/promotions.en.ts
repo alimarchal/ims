@@ -73,7 +73,7 @@ const en = {
     'promotions.card.lang': 'Card language',
     'promotions.card.bw': 'Black and white',
     'promotions.make.shared': 'Shared code',
-    'promotions.make.batch': 'Batch of single-use codes',
+    'promotions.make.batch': 'Batch codes',
     'promotions.make.sharedHint': 'One code anyone can use, e.g. for a poster.',
     'promotions.make.batchHint': 'Each code works once; good for printed cards.',
     'promotions.make.code': 'Code (optional)',
@@ -171,10 +171,10 @@ const en = {
     'promotions.send.previewEmpty': 'Choose an offer, a person and a message to see the preview.',
     'promotions.send.newCode': 'A new personal code is made when you send.',
     'promotions.send.subject': 'Subject',
-    'promotions.send.summary': '{people} people, {queued} messages will be sent, {skipped} skipped (no consent or no contact).',
+    'promotions.send.summary': 'People: {people}. To send: {queued}. Skipped: {skipped} (no consent or no contact).',
     'promotions.send.now': 'Send now',
     'promotions.send.decide': 'Nothing is sent until you press the button.',
-    'promotions.send.confirmTitle': 'Send to {n} people?',
+    'promotions.send.confirmTitle': 'Send to {n} recipient(s)?',
     'promotions.send.confirmBody': '{queued} messages will be queued, {skipped} skipped.',
 } as const;
 

@@ -1,4 +1,4 @@
-import { Download, UserPlus } from 'lucide-react';
+import { Download, IdCard, UserPlus } from 'lucide-react';
 import { Avatar, Badge, buttonClass, LinkButton, StatusPill } from '@/components/ui';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
@@ -77,7 +77,17 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
                     { key: 'open', label: t('common.view'), href: `/students/${s.uuid}` },
                     { key: 'edit', label: t('common.edit'), href: `/students/${s.uuid}/edit`, hidden: s.archived },
                 ]}
-                exports={can.export ? [{ label: t('students.exportCsv'), onClick: (qs) => { window.location.href = `/students/export${qs ? `?${qs}` : ''}`; } }] : []}
+                exports={[
+                    ...(can.export ? [{ label: t('students.exportCsv'), onClick: (qs: string) => { window.location.href = `/students/export${qs ? `?${qs}` : ''}`; } }] : []),
+                    { label: t('students.cards.printList'), onClick: (qs: string) => { window.open(`/students/cards${qs ? `?${qs}` : ''}`, '_blank', 'noopener'); } },
+                ]}
+                bulkActions={(selected) => (
+                    <a href={`/students/cards?${selected.map((s) => `ids[]=${encodeURIComponent(s.uuid)}`).join('&')}`} target="_blank" rel="noopener"
+                        className={buttonClass('secondary', 'md')} data-testid="bulk-cards">
+                        <IdCard className="size-4" aria-hidden />
+                        {t('students.cards.printSelected', { n: selected.length })}
+                    </a>
+                )}
                 emptyTitle={t('students.empty')}
                 emptyDescription={t('students.emptyHint')}
                 emptyAction={can.create ? <LinkButton href="/students/create" variant="primary" icon={<UserPlus className="size-4" aria-hidden />}>{t('students.new')}</LinkButton> : null}

@@ -13,7 +13,7 @@ Today the wizard ignores query parameters.
 
 ## Request (small)
 In `StudentController::create` pass the prefill to the page, e.g. `'prefill' => $request->only(['first_name','last_name','mobile','email','branch_id','referral','programs','lead']) ?: session('crm.prefill')`,
-and in `Students/Create.tsx` use it as the initial form values (`first_name`, `last_name`, primary mobile contact, e-mail, `branch_id`, `applied_programs` from `programs[]` uuids, referral text).
+and in `Students/Create.tsx` use it as the initial form values (`first_name`, `last_name`, primary mobile contact, e-mail, `branch_id`, `applied_programs` from `programs` (comma-separated uuids), referral text).
 Ignore unknown keys; `branch_id` and `programs` must still pass the wizard's normal validation.
 
 ## Until then

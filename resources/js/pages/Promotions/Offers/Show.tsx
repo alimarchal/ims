@@ -80,8 +80,8 @@ export default function OfferShow({ offer, coupons, png, designs, can }: Props) 
                 <Stat label={t('promotions.m.saved')} value={formatMoney(s.discount, { decimals: 0 })} tone="warning" hint={t('promotions.stat.billed', { amount: formatMoney(s.billed, { decimals: 0 }) })} />
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-                <div className="flex flex-col gap-4">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="flex min-w-0 flex-col gap-4">
                     <Card>
                         <DescriptionList columns={2} items={[
                             { label: t('promotions.form.discount'), value: <span><ValueLabel type={offer.type} value={offer.value} /> · {offer.text.applies_en}</span> },

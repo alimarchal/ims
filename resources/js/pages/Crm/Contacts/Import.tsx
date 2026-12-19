@@ -287,7 +287,7 @@ function Progress({ imp }: { imp: Full }) {
                     <Stat tone="text-danger" label={t('crm.import.invalid')} value={imp.invalid} />
                 </div>
                 {imp.error ? <p className="mt-4 rounded-[12px] bg-danger-soft p-3 text-[13px] text-danger">{imp.error}</p> : null}
-                <p className="mt-4 text-[12px] text-ink-3">{imp.consent_confirmed_at ? t('crm.import.consentLog', { date: formatDate(imp.consent_confirmed_at, true), channels: (imp.options.consent_channels ?? []).join(', ') }) : t('crm.import.noConsentLog')}</p>
+                <p className="mt-4 text-[12px] text-ink-3">{imp.consent_confirmed_at ? t('crm.import.consentLog', { date: formatDate(imp.consent_confirmed_at, true), channels: (imp.options.consent_channels ?? []).map((c) => t(`crm.channel.${c}` as MessageKey)).join(', ') }) : t('crm.import.noConsentLog')}</p>
                 {!running ? (
                     <div className="mt-5 flex flex-wrap gap-2">
                         <LinkButton href={`/crm/contacts?filter[import_id]=${imp.id}`} variant="primary">{t('crm.import.viewContacts')}</LinkButton>

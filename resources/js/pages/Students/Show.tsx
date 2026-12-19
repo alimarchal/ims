@@ -14,6 +14,7 @@ import { usePermission } from '@/lib/permissions';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney, formatPhone, relativeTime } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
+import { CardPreview } from '@/components/students/CardPreview';
 import { ContactsSheet, GuardiansSheet, ShareModal, StatusModal } from '@/components/students/ProfileDialogs';
 import type { ContactRow, DocumentRow, StudentDetail, StudentOptions } from '@/components/students/types';
 
@@ -163,7 +164,7 @@ export default function StudentsShow({ student, enrolments, notes, timeline, opt
             <GuardiansSheet open={modal === 'guardians'} onClose={close} student={student} options={options} />
             <ShareModal open={modal === 'share'} onClose={close} student={student} />
             <PdfPreview open={modal === 'profile'} onClose={close} title={t('students.print.profile')} src={modal === 'profile' ? links.profile_pdf : null} downloadName={`admission-profile-${student.admission_no}.pdf`} />
-            <PdfPreview open={modal === 'card'} onClose={close} title={t('students.print.card')} src={modal === 'card' ? links.card_pdf : null} downloadName={`student-card-${student.admission_no}.pdf`} />
+            <CardPreview open={modal === 'card'} onClose={close} studentId={student.uuid} admissionNo={student.admission_no} />
         </AppLayout>
     );
 }

@@ -80,7 +80,7 @@ export function Calendar({ view, from, today, appointments, onView, onNavigate, 
                     <Button variant="secondary" size="sm" onClick={() => onNavigate(today)}>{t('crm.cal.today')}</Button>
                     <IconButton label={t('crm.cal.next')} icon={<ChevronRight className="size-4 rtl:rotate-180" />} onClick={() => onNavigate(addDays(from, step))} />
                 </div>
-                <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold tabular-nums">{title}</h2>
+                <h2 className="order-last w-full text-[15px] font-semibold tabular-nums sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:truncate sm:text-[16px]">{title}</h2>
                 <SegmentedControl<'day' | 'week'> label={t('crm.cal.view')} value={view} onChange={onView} size="sm" options={[{ value: 'day', label: t('crm.cal.day') }, { value: 'week', label: t('crm.cal.week') }]} />
             </div>
 
