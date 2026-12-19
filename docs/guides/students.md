@@ -69,17 +69,114 @@ status, transfer, archive / restore.
 
 ### Printing and sharing
 
-* Admission profile: A4, black-and-white friendly, English with Urdu labels (bundled Noto Nastaliq via
-  `App\Services\Pdf\PdfFactory`).
-* Student ID card: CR80 (85.6 × 54 mm) with photo, name, admission number, programme, branch and a QR code.
-  The QR holds `/students/card/S1.<id>.<signature>`: an HMAC-signed opaque token, no name, CNIC or phone.
-  Scanning it opens the profile for a logged-in user with `students.view`.
-* PDF links are temporary signed URLs (30 minutes) and still require the permission.
+* PDF links on the profile are temporary signed URLs (30 minutes). They still require the permission.
 * *Send profile* queues the PDF through `App\Services\Messaging\Messenger` (template `announcement`) to a contact
-  that opted in to that channel; when no driver is configured a `wa.me` / `mailto:` link is offered instead.
+  that opted in to that channel. When no driver is configured, a `wa.me` or `mailto:` link is offered instead.
 
-![Profile PDF](../screenshots/students/16-profile-pdf.png)
-![ID card](../screenshots/students/17-id-card-pdf.png)
+## Admission form
+
+The printed admission form is `App\Services\Students\StudentPdf::profile()` with the view
+`resources/views/students/pdf/profile.blade.php`.
+
+* **Paper and style.** A4, **English only**, made for laser printers: pure black lines of at least 0.5 pt, no
+  shaded boxes, and tick boxes drawn as vector outlines.
+* **Header.** Letterhead style: logo, institute name, branch address, phones and e-mail, the QR code, one hairline,
+  then the title *ADMISSION FORM* with the admission number, date and branch code.
+* **Footer.** A plain footer with *Page x of y*.
+* **Photo.** Centre-cropped to a 35 × 45 mm frame and converted to grayscale at 300 dpi. With no photo, an empty
+  frame says where to paste one.
+* **Page 1** holds the student, contacts, guardian, *Applied for*, the three tick lists, the declaration and the
+  signatures.
+* **Page 2** holds the programmes, the fee schedule, the assessment, the terms (setting
+  `students.admission_terms`, one line per rule) and signatures.
+* Add `?remarks=1` (needs `students.notes`) to also print the official remarks.
+
+The table lists every field of the legacy *Digital Admission Profile* (`main:resources/views/students/print.blade.php`)
+and admission form (`create.blade.php`), in the legacy order:
+
+| # | Legacy field (old form / print) | New wizard step (`/students/create`) | Profile | Printed form |
+|---|---|---|---|---|
+| 1 | Logo, branch name, address, city | institute and branch settings | header | letterhead |
+| 2 | Office phone and mobile, branch code | branch settings | — | letterhead and title row (branch code) |
+| 3 | Title *DIGITAL ADMISSION PROFILE* | — | — | *ADMISSION FORM* |
+| 4 | Student ID `short/id/session/date` | admission no. (automatic, per branch sequence) | header | title row: admission no. and date |
+| 5 | QR (branch, ID, name, guardian, developer credit) | — | *Card link* | QR: signed token, no personal data |
+| 6 | Full name with Mr./Ms. (first name, last name) | Person: first and last name | header | *Full name* with Mr./Ms. from gender |
+| 7 | `guardian_is` + `guardian_name` | Guardians: relationship + name (primary) | Guardians card | *Father name* (from the relationship) and the guardian table |
+| 8 | Gender | Person: gender | Overview | *Gender* |
+| 9 | Date of birth + age | Person: date of birth | Overview (age) | *Date of birth (n years)* |
+| 10 | Address | Background: address | Overview | *Address* |
+| 11 | Photo 1 × 1 in | Photo & CNIC: camera or file | header avatar, Documents | photo frame 35 × 45 mm |
+| 12 | Education qualification | Background: qualification | Overview | *Qualification* |
+| 13 | CNIC | Person: CNIC / B-Form | Overview | *CNIC / B-Form* |
+| 14 | CNIC front and back images | Photo & CNIC: camera or file | Documents | not printed (kept as documents) |
+| 15 | Student cell no. | Contacts: mobile (any number of numbers) | Contacts | *Contacts* table, every number |
+| 16 | Phone network | Contacts: network per number | Contacts | *Network* column |
+| 17 | Mobile number for SMS alert | Contacts: *SMS* opt-in per number | Contacts | *SMS alerts* tick |
+| 18 | WhatsApp (new) | Contacts: *WhatsApp* opt-in | Contacts | *WhatsApp* tick |
+| 19 | Guardian cell no. / emergency contact | Guardians: numbers + *emergency* flag | Guardians | guardian table *Contact numbers* and *Emergency* |
+| 20 | E-mail | Contacts: e-mail with e-mail opt-in | Contacts | *Contacts* table and *E-mail* tick |
+| 21 | Blood group | Background: blood group | Overview | *Blood group* |
+| 22 | District | Background: district | Overview | *District* |
+| 23 | Branch | Person: branch (head office only) | header | letterhead and title row |
+| 24 | Applied for (certificate categories, ticks) | Background: *Applied for* checkboxes (programmes) | Edit | *Applied for* tick list, 3 columns; when none are ticked, the enrolled programmes are ticked |
+| 25 | Admission type (General, Orphan, Deserving, Widow...) | Background: admission type | Overview | *Admission type* tick list (every option) |
+| 26 | Certification required (AJK-TEVTA, MCSIT, NAVTTC) | Background: certification required | Overview | *Certification required* tick list |
+| 27 | Computer knowledge (Beginner, Satisfactory, Expert) | Background: computer knowledge | Overview | *Computer knowledge* tick list |
+| 28 | Admission date | Person: admitted on | Overview | title row *Date* |
+| 29 | Student signature | — | — | signature lines: student, guardian, admission officer, date |
+| 30 | Developer credit | — | — | not printed; the footer shows the institute name and the page number |
+| 31 | Page 2: fee schedule (time, course, fee date, amount with discount, due, late fine, paid, date, status, totals) | Enrolment wizard (billing) | Fees tab | *Fee schedule*: voucher, time, course / fee, fee date, due date, amount after discount, late fine, paid, balance, status, totals |
+| 32 | Page 2: student assessment (#, date, course, tutor, examiner, obtained, %) | Marks module | Enrolments | *Student assessment* table, shown when marks exist |
+| 33 | Page 2: official remarks | Notes tab | Notes | *Official remarks* only with `?remarks=1` |
+| — | New: heard about us, status, programmes, terms | Background: referral source | Overview | printed |
+
+![Admission form page 1](../screenshots/students/16-profile-pdf.png)
+![Admission form page 2](../screenshots/students/16-profile-pdf-page2.png)
+
+## Student ID cards
+
+The card follows ISO/IEC 7810 ID-1 (85.60 × 53.98 mm) and has a front and a back. It is made by
+`App\Services\Students\Cards\StudentCards` and `CardFace`.
+
+* **Designs.** Four designs: *Classic* (brand band on top), *Modern colour* (side bar, photo on the right), *Minimal
+  black and white*, and *Photo left, compact*.
+  * Each design prints in **colour or black and white**, in **landscape or portrait**.
+  * The photo can be a rectangle, rounded or a circle, cut from the photo with a transparent edge. In black-and-white
+    mode the photo is grayscale.
+* **Front:** logo and institute name, photo, name, admission no., programme(s), branch, blood group, QR,
+  *Issued* and **Valid until**.
+* **Back:** terms (from settings), the emergency contact (the guardian marked *emergency*), *If found, return to*
+  with the branch address and phones, the QR and a signature line.
+* **Valid until** is the last end date of the student's course runs, plus `cards.grace_days`.
+  * All open and completed enrolments count, so a concurrent programme extends the card.
+  * A student with no enrolment gets one year after admission.
+* **Settings** are under *Settings & admin > Student ID cards* (`settings.manage`). They are set for the whole
+  institute, and a branch can override them.
+  * Look: design, colour, orientation, photo shape, brand colour.
+  * Logo: position (left, centre or right), height, and whether to show the institute name.
+  * Grace days, 3 mm bleed for print shops, and the terms on the back.
+* **Printing one card.** On the profile, *Student ID card* opens a preview where you can change the design, colour
+  and orientation for that print. The PDF has two pages at card size: front, then back.
+* **Bulk printing.** Select students in the list and choose **Print n ID cards**. To print a whole programme or
+  batch, filter the list (for example by programme) and choose *Export > Print ID cards (this list)*. The output is
+  A4 sheets with crop marks:
+  * landscape cards fit 10 per sheet (2 × 5);
+  * portrait cards fit 9 per sheet (3 × 3);
+  * the backs follow on the next page, mirrored for long-edge duplex printing;
+  * at most 200 cards per print.
+* **QR code and public check.** The QR opens the public page **`/s/{token}`**. The token is HMAC-signed and has no
+  personal data.
+  * The page shows only the name **initials**, the programme, *valid until* and the status.
+  * The status is *Valid*, or *EXPIRED* when the date has passed or the student was dropped, expelled, transferred
+    or archived.
+  * The page is rate limited and not indexed by search engines.
+  * Staff who are signed in can still use `/students/card/{token}` to open the record.
+
+![Card designs](../screenshots/students/20-id-card-designs.png)
+![Front and back](../screenshots/students/21-id-card-front-back.png)
+![A4 sheet](../screenshots/students/23-id-cards-a4-sheet.png)
+![Public check](../screenshots/students/24-card-public-check.png)
 
 ## Roles
 
