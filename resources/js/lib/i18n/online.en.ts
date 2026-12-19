@@ -291,6 +291,7 @@ const en = {
     'online.links.expired': 'Expired',
     'online.links.default': 'Branch link',
     'online.links.copied': 'Copied to clipboard',
+    'online.links.downloads': 'QR & poster',
     'online.links.allBranchesShort': 'All branches',
 } as const;
 

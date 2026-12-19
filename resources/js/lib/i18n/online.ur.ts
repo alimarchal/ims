@@ -280,6 +280,7 @@ const ur: Dict<typeof en> = {
     'online.links.expired': 'ختم',
     'online.links.default': 'برانچ لنک',
     'online.links.copied': 'کاپی ہو گیا',
+    'online.links.downloads': 'QR اور پوسٹر',
     'online.links.allBranchesShort': 'تمام برانچیں',
 };
 
