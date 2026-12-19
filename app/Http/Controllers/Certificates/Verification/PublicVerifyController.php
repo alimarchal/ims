@@ -45,6 +45,37 @@ class PublicVerifyController extends Controller
         return $this->page($found['result'], $found['name_mode'], 200);
     }
 
+    /** "Download verified copy": only when the institute enabled it, the certificate is valid and its record is intact. */
+    public function pdf(Request $request, string $code): \Symfony\Component\HttpFoundation\Response
+    {
+        $found = $this->verification->find($code);
+
+        abort_if($found === null || $found['result']->status !== VerificationResult::VALID || $found['result']->downloadUrl === null, 404);
+
+        $row = \Illuminate\Support\Facades\DB::table('certificate_issues')->where('verify_code', $found['result']->code)->first();
+        abort_if($row === null, 404);
+
+        $issue = new \App\Models\Certificate\CertificateIssue;
+        $issue->forceFill(['id' => $row->id, 'company_id' => $row->company_id, 'issued_on' => $row->issued_on]);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $bytes = $disk->exists(\App\Services\Certificates\CertificateIssuer::pdfPath($issue)) ? (string) $disk->get(\App\Services\Certificates\CertificateIssuer::pdfPath($issue)) : '';
+
+        if ($bytes === '' || $row->pdf_sha256 === null || ! hash_equals((string) $row->pdf_sha256, hash('sha256', $bytes))) {
+            // stored file missing or altered: rebuild it from the (signed) snapshot, never serve a modified file
+            $snap = json_decode((string) $row->snapshot, true) ?: [];
+            $key = (string) ($snap['template_key'] ?? \App\Services\Certificates\CertificateTemplates::DEFAULT);
+            $bytes = (new \App\Services\Certificates\CertificateRenderer)->pdf(\App\Services\Certificates\CertificateSnapshot::toData($snap), \App\Services\Certificates\CertificateTemplates::exists($key) ? $key : \App\Services\Certificates\CertificateTemplates::DEFAULT, (bool) $row->print_bw);
+        }
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="certificate-'.preg_replace('/[^A-Za-z0-9_-]/', '', (string) $row->serial).'.pdf"',
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex',
+        ]);
+    }
+
     private function page(VerificationResult $result, string $mode, int $status, ?int $retryAfter = null): Response
     {
         $html = view('certificates.verify', [

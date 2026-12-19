@@ -42,14 +42,19 @@ class ProgramController extends CatalogController
 
     public function show(Request $request, Program $program): Response
     {
-        $program->load('programCourses:id,program_id,course_id,sequence');
+        $program->load(['programCourses:id,program_id,course_id,sequence,elective_group_id,duration_value,duration_unit', 'electiveGroups']);
         $inProgram = $program->programCourses->pluck('course_id')->all();
         $courses = Course::query()->whereIn('id', $inProgram)->get(['id', 'code', 'name', 'name_ur', 'credit_hours', 'is_active'])->keyBy('id');
 
         return Inertia::render('Catalog/Programs/Show', [
             'program' => ['id' => $program->id, 'code' => $program->code, 'name' => $program->name, 'name_ur' => $program->name_ur, 'kind' => $program->kind->value,
-                'duration_months' => $program->duration_months, 'is_active' => $program->is_active],
-            'courses' => $program->programCourses->map(fn ($pc) => $courses[$pc->course_id]->only(['id', 'code', 'name', 'name_ur', 'credit_hours', 'is_active']))->values()->all(),
+                'duration_months' => $program->duration_months, 'is_active' => $program->is_active,
+                'category' => $program->category?->value ?? 'computer', 'billing_mode' => $program->billing_mode?->value ?? 'per_course'],
+            'courses' => $program->programCourses->map(fn ($pc) => $courses[$pc->course_id]->only(['id', 'code', 'name', 'name_ur', 'credit_hours', 'is_active'])
+                + ['group' => $pc->elective_group_id, 'duration_value' => $pc->duration_value, 'duration_unit' => $pc->duration_unit?->value])->values()->all(),
+            'groups' => $program->electiveGroups->map(fn ($g) => ['key' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select])->values()->all(),
+            'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\CourseCategory::cases()),
+            'billing_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\BillingMode::cases()),
             'available' => Course::query()->active()->whereNotIn('id', $inProgram)->orderBy('name')->get(['id', 'code', 'name', 'name_ur', 'credit_hours']),
             'paces' => PacePlan::query()->active()->get(['id', 'name', 'name_ur', 'hours_per_day']),
             'kinds' => ProgramKind::values(),
@@ -80,6 +85,25 @@ class ProgramController extends CatalogController
         $service->sync($program, $request->validated('course_ids'));
 
         return back()->with('success', __('Course order saved.'));
+    }
+
+    /** Elective groups ("choose N of M") and per-programme course lengths. */
+    public function composition(Request $request, Program $program, \App\Services\Catalog\CourseDesigner $designer): RedirectResponse
+    {
+        $data = $request->validate([
+            'groups' => ['present', 'array', 'max:10'],
+            'groups.*.key' => ['required', 'string', 'max:64'],
+            'groups.*.name' => ['required', 'string', 'max:80'],
+            'groups.*.min' => ['required', 'integer', 'between:0,20'],
+            'groups.*.max' => ['required', 'integer', 'between:1,20'],
+            'courses' => ['present', 'array', 'max:60'],
+            'courses.*.group' => ['nullable', 'string', 'max:64'],
+            'courses.*.duration_value' => ['nullable', 'integer', 'between:1,400'],
+            'courses.*.duration_unit' => ['nullable', \Illuminate\Validation\Rule::in(\App\Enums\DurationUnit::values())],
+        ]);
+        $designer->syncComposition($program, $data['groups'], $data['courses']);
+
+        return back()->with('success', __('Programme choices saved.'));
     }
 
     public function destroy(Program $program, AuditLogger $audit): RedirectResponse

@@ -35,13 +35,16 @@ class VerifyApiController extends Controller
 
         return $this->json([
             'status' => $r->status,
-            'serial' => $r->serialNo,
+            'serial' => $r->shows('serial') ? $r->serialNo : null,
             'holder' => VerificationService::publicName($r, $found['name_mode']),
-            'programme' => $r->programName,
-            'issued_on' => $r->issuedOn?->toDateString(),
-            'campus' => $r->branchName,
-            'institute' => $r->instituteName,
+            'programme' => $r->shows('program') ? $r->programName : null,
+            'issued_on' => $r->shows('issue_date') ? $r->issuedOn?->toDateString() : null,
+            'campus' => $r->shows('branch') ? $r->branchName : null,
+            'institute' => $r->shows('institute') ? $r->instituteName : null,
+            'grade' => $r->shows('grade') ? $r->grade : null,
             'revoked_on' => $r->revokedAt?->toDateString(),
+            'integrity' => $r->integrity,
+            'fingerprint' => $r->fingerprint,
         ], 200);
     }
 

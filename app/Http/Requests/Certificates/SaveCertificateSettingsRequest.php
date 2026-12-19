@@ -14,6 +14,29 @@ class SaveCertificateSettingsRequest extends FormRequest
         return true; // route middleware `permission:certificates.settings`
     }
 
+    /** Rules for the "fields and print options" tab, shared with the live-preview request. @return array<string, mixed> */
+    public static function printRules(): array
+    {
+        return [
+            'extra_fields' => ['nullable', 'array', 'max:8'],
+            'extra_fields.*.source' => ['required', Rule::in(array_keys(\App\Services\Certificates\ExtraFields::CATALOG))],
+            'extra_fields.*.label_en' => ['nullable', 'string', 'max:40'],
+            'extra_fields.*.label_ur' => ['nullable', 'string', 'max:40'],
+            'extra_fields.*.text' => ['nullable', 'string', 'max:120'],
+            'extra_fields.*.show' => ['required', 'boolean'],
+            'extra_fields.*.templates' => ['nullable', 'array', 'max:12'],
+            'extra_fields.*.templates.*' => ['string', Rule::in(CertificateTemplates::keys())],
+            'photo_default' => ['required', 'boolean'],
+            'photo_shape' => ['required', Rule::in(['rect', 'circle'])],
+            'photo_scale' => ['required', 'numeric', 'between:0.7,1.35'],
+            'qr_on' => ['required', 'boolean'],
+            'verify_line' => ['required', 'boolean'],
+            'security_border' => ['required', 'boolean'],
+            'watermark' => ['nullable', 'string', 'max:40'],
+            'result_mode' => ['required', Rule::in(['none', 'grade', 'table'])],
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -41,6 +64,17 @@ class SaveCertificateSettingsRequest extends FormRequest
             'signers.*.title' => ['nullable', 'string', 'max:80'],
             'signers.*.image' => $image,
             'signers.*.remove_image' => ['sometimes', 'boolean'],
-        ];
+            'seal' => $image,
+            'remove_seal' => ['sometimes', 'boolean'],
+            'serial_format' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9{}\-_\/. ]*$/'],
+            'serial_padding' => ['required', 'integer', 'between:3,9'],
+            'verify_fields' => ['nullable', 'array'],
+            'verify_fields.*' => [Rule::in(['program', 'issue_date', 'branch', 'serial', 'grade', 'institute'])],
+            'verified_copy' => ['required', 'boolean'],
+            'program_photo' => ['nullable', 'array'],
+            'program_photo.*' => [Rule::in(['inherit', 'on', 'off'])],
+            'program_result_mode' => ['nullable', 'array'],
+            'program_result_mode.*' => [Rule::in(['inherit', 'none', 'grade', 'table'])],
+        ] + self::printRules();
     }
 }

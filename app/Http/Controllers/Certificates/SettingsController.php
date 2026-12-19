@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Certificates;
 
+use App\Http\Requests\Certificates\PreviewCertificatePrintRequest;
 use App\Http\Requests\Certificates\SaveCertificateSettingsRequest;
 use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
 use App\Services\Certificates\CertificateData;
 use App\Services\Certificates\CertificateSettings;
 use App\Services\Certificates\CertificateTemplates;
+use App\Services\Certificates\ExtraFields;
+use App\Models\Academic\Program;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -42,6 +45,28 @@ class SettingsController extends CertificatesController
                 'digest_recipients' => implode("\n", $s->digestRecipients()),
                 'logo_url' => $this->brandingUrl((string) Setting::lookup('certificates.logo', '')),
                 'company_logo' => $s->logoRef() !== null && ! Setting::lookup('certificates.logo'),
+                'seal_url' => $this->brandingUrl($s->sealRef()),
+                'serial_format' => $s->serialFormat(),
+                'serial_padding' => $s->serialPadding(),
+                'verify_fields' => $s->publicFields(),
+                'verified_copy' => $s->verifiedCopyEnabled(),
+                'extra_fields' => collect($s->extraFieldDefinitions())->map(fn ($f) => [
+                    'source' => (string) ($f['source'] ?? 'custom'), 'label_en' => (string) ($f['label_en'] ?? ''), 'label_ur' => (string) ($f['label_ur'] ?? ''),
+                    'text' => (string) ($f['text'] ?? ''), 'show' => (bool) ($f['show'] ?? true), 'templates' => array_values((array) ($f['templates'] ?? [])),
+                ])->all(),
+                'photo_default' => $s->photoDefault(),
+                'photo_shape' => $s->photoStyle('x')['shape'],
+                'photo_scale' => $s->photoStyle('x')['scale'],
+                'qr_on' => $s->qrOn(),
+                'verify_line' => $s->verifyLineOn(),
+                'security_border' => $s->securityBorder(),
+                'watermark' => $s->watermark(),
+                'result_mode' => $s->resultMode(),
+                'programs' => Program::query()->orderBy('name')->get(['id', 'name'])->map(fn ($p) => [
+                    'id' => $p->id, 'name' => $p->name,
+                    'photo' => (string) (Setting::lookup('certificates.program_photo.'.$p->id) ?? 'inherit'),
+                    'result_mode' => (string) (Setting::lookup('certificates.program_result_mode.'.$p->id) ?? 'inherit'),
+                ])->all(),
                 'signers' => array_map(fn ($i) => [
                     'name' => $signers[$i]['name'] ?? '',
                     'title' => $signers[$i]['title'] ?? '',
@@ -49,6 +74,7 @@ class SettingsController extends CertificatesController
                 ], [0, 1, 2]),
             ],
             'templates' => collect(CertificateTemplates::all())->map(fn ($t) => ['value' => $t['key'], 'label' => $t['name']])->values()->all(),
+            'extra_catalog' => collect(ExtraFields::CATALOG)->map(fn ($l, $k) => ['source' => $k, 'label_en' => $l[0], 'label_ur' => $l[1]])->values()->all(),
             'languages' => CertificateData::LOCALES,
         ]);
     }
@@ -87,6 +113,19 @@ class SettingsController extends CertificatesController
             $signers[] = ['name' => $name, 'title' => trim((string) ($row['title'] ?? '')), 'image' => $image];
         }
 
+        $seal = (new CertificateSettings)->sealRef();
+        if ($request->boolean('remove_seal')) {
+            $seal = null;
+        }
+        if ($request->file('seal') instanceof UploadedFile) {
+            $seal = $this->store($request->file('seal'), $dir);
+        }
+
+        $extraFields = collect($d['extra_fields'] ?? [])->values()->map(fn ($f, $i) => [
+            'key' => $f['source'].'_'.($i + 1), 'source' => $f['source'], 'label_en' => trim((string) ($f['label_en'] ?? '')), 'label_ur' => trim((string) ($f['label_ur'] ?? '')),
+            'text' => trim((string) ($f['text'] ?? '')), 'show' => (bool) $f['show'], 'templates' => array_values($f['templates'] ?? []),
+        ])->all();
+
         $emails = collect(preg_split('/[\s,;]+/', (string) ($d['digest_recipients'] ?? ''), -1, PREG_SPLIT_NO_EMPTY))->map(fn ($e) => strtolower(trim($e)))->unique()->values();
         if ($emails->contains(fn ($e) => ! filter_var($e, FILTER_VALIDATE_EMAIL))) {
             return back(303)->withErrors(['digest_recipients' => __('One of the e-mail addresses is not valid.')]);
@@ -107,7 +146,33 @@ class SettingsController extends CertificatesController
             'certificates.digest_recipients' => $emails->all(),
             'certificates.signers' => $signers,
             'certificates.logo' => $logo,
+            'certificates.seal' => $seal,
+            'certificates.extra_fields' => $extraFields,
+            'certificates.photo_default' => (bool) $d['photo_default'],
+            'certificates.photo_shape' => $d['photo_shape'],
+            'certificates.photo_scale' => (float) $d['photo_scale'],
+            'certificates.qr_on' => (bool) $d['qr_on'],
+            'certificates.verify_line' => (bool) $d['verify_line'],
+            'certificates.security_border' => (bool) $d['security_border'],
+            'certificates.watermark' => trim((string) ($d['watermark'] ?? '')),
+            'certificates.result_mode' => $d['result_mode'],
+            'certificates.serial_format' => trim((string) ($d['serial_format'] ?? '')) ?: '{prefix}{n}',
+            'certificates.serial_padding' => (int) $d['serial_padding'],
+            'certificates.verify_fields' => array_values($d['verify_fields'] ?? []),
+            'certificates.verified_copy' => (bool) $d['verified_copy'],
         ];
+
+        $programIds = Program::query()->pluck('id')->all();
+        foreach ((array) ($d['program_photo'] ?? []) as $pid => $v) {
+            if (in_array($pid, $programIds, true)) {
+                $values['certificates.program_photo.'.$pid] = $v === 'inherit' ? null : $v;
+            }
+        }
+        foreach ((array) ($d['program_result_mode'] ?? []) as $pid => $v) {
+            if (in_array($pid, $programIds, true)) {
+                $values['certificates.program_result_mode.'.$pid] = $v === 'inherit' ? null : $v;
+            }
+        }
 
         foreach ($values as $key => $value) {
             Setting::put($key, $value, Str::before($key, '.'));
@@ -116,6 +181,35 @@ class SettingsController extends CertificatesController
         app(AuditLogger::class)->log('certificate.settings_changed', null, ['keys' => array_keys($values)]);
 
         return back(303)->with('success', __('Certificate settings saved.'));
+    }
+
+    /** Live preview of the unsaved print options: sample certificate -> PNG (pdftoppm). */
+    public function preview(PreviewCertificatePrintRequest $request): \Symfony\Component\HttpFoundation\Response
+    {
+        $d = $request->validated();
+        $key = $d['template'];
+        $defs = collect($d['extra_fields'] ?? [])->filter(fn ($f) => $f['show'] && (empty($f['templates']) || in_array($key, $f['templates'], true)))->take(8)->map(function ($f) {
+            $src = $f['source'];
+
+            return ['label' => trim((string) ($f['label_en'] ?? '')) ?: ExtraFields::CATALOG[$src][0], 'label_ur' => trim((string) ($f['label_ur'] ?? '')) ?: ExtraFields::CATALOG[$src][1], 'value' => ExtraFields::sampleValue($src, (string) ($f['text'] ?? ''))];
+        })->values()->all();
+
+        $data = CertificateData::sample($d['language'])->with('extras', $defs)->with('photoPath', \App\Services\Certificates\AssetPrep::samplePhoto())->with('opts', [
+            'photo' => (bool) $d['photo_default'], 'photo_shape' => $d['photo_shape'], 'photo_scale' => (float) $d['photo_scale'], 'qr' => (bool) $d['qr_on'],
+            'verify_line' => (bool) $d['verify_line'], 'security' => (bool) $d['security_border'], 'watermark' => trim((string) ($d['watermark'] ?? '')),
+            'result_mode' => $d['result_mode'], 'hmac' => '7F3A-92BC-10DE',
+        ])->with('results', [
+            ['name' => 'Computer Fundamentals', 'hours' => '26', 'obtained' => '88', 'max' => '100', 'percent' => '88.0', 'grade' => 'A', 'result' => 'Pass'],
+            ['name' => 'MS Office Professional', 'hours' => '52', 'obtained' => '91', 'max' => '100', 'percent' => '91.0', 'grade' => 'A+', 'result' => 'Pass'],
+            ['name' => 'Graphic Designing', 'hours' => '52', 'obtained' => '76', 'max' => '100', 'percent' => '76.0', 'grade' => 'B', 'result' => 'Pass'],
+        ]);
+
+        $pdf = (new \App\Services\Certificates\CertificateRenderer)->pdf($data, $key, (bool) $request->boolean('bw'));
+        $png = \App\Services\Certificates\CertificatePreview::pdfToPng($pdf, 70);
+
+        abort_if($png === null, 501, __('PNG preview needs pdftoppm on the server.'));
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /** Branding images are served through this authenticated route (private disk). The file name is a generated uuid: no path input. */
