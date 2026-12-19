@@ -116,7 +116,7 @@ abstract class CatalogTestCase extends TestCase
     }
 
     /** One invoice with one line priced from $rate. @return array{invoice: Invoice, line: InvoiceLine} */
-    protected function billed(Student $s, FeeRate $rate, string $due, string $status = 'issued', ?Enrollment $enrollment = null, string $unit = null, string $discount = '0'): array
+    protected function billed(Student $s, FeeRate $rate, string $due, string $status = 'issued', ?Enrollment $enrollment = null, ?string $unit = null, string $discount = '0'): array
     {
         return $this->as($this->branch, function () use ($s, $rate, $due, $status, $enrollment, $unit, $discount) {
             $inv = new Invoice;

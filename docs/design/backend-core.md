@@ -78,6 +78,6 @@ Until installed every page answers 503 with the instructions (`IMS_INSTALLED=tru
 Queue, cache and session use the `database` driver (set `QUEUE_CONNECTION/CACHE_STORE/SESSION_DRIVER=database` in `.env`).
 
 ## 8. Tests
-Class-style PHPUnit on PostgreSQL. Extend `Tests\Feature\Core\CoreTestCase` for `institute()`, `branch()`, `staff()` helpers.
-Run against your own database: `DB_CONNECTION=pgsql DB_DATABASE=<yours> php artisan test`.
+Pest on PostgreSQL. Each module folder under `tests/Feature` is bound to its base case in `tests/Pest.php` (`Tests\Feature\Core\CoreTestCase` for the Core ones), which gives you the `institute()`, `branch()`, `staff()` helpers via `$this` inside `test()` closures.
+Run against your own database: `DB_CONNECTION=pgsql DB_DATABASE=<yours> vendor/bin/pest`.
 Migrations must be re-runnable on `migrate:fresh`: use `CREATE OR REPLACE FUNCTION` (fresh drops tables, not functions).

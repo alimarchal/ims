@@ -10,7 +10,7 @@ resold to other institutes, so nothing is hard-coded to MCSIT.
 Laravel 13 (PHP 8.3+), Inertia 3 + React 19 + TypeScript + Tailwind 4 + Vite 8, PostgreSQL 16..19 ONLY (target 19),
 spatie/laravel-permission ^6.25 (forced by the COA package), spatie/laravel-query-builder ^6.4, spatie/laravel-activitylog,
 mPDF (PDFs, Urdu capable), dompdf (needed by COA package), bacon-qr-code (server QR), `qrcode` npm (client QR),
-phpunit 12 class style tests on real PostgreSQL (db `ims_test`, role ims/ims), Pint style.
+Pest 4 tests (PHPUnit 12 underneath) on real PostgreSQL (db `ims_test`, role ims/ims), Pint style.
 **OFFLINE FIRST**: no CDN, no remote fonts, no remote scripts/images/icons anywhere (fonts via @fontsource npm packages,
 icons via lucide-react bundled). `vite.config.js` must NOT use the bunny font plugin. A test greps built views for `http(s)://` assets.
 

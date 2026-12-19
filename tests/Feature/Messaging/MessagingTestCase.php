@@ -4,6 +4,7 @@ namespace Tests\Feature\Messaging;
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Platform\Setting;
 use App\Models\Student\Student;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -77,6 +78,6 @@ abstract class MessagingTestCase extends SchemaTestCase
     /** Prevent the lazy default rules (a test that wants its own rules calls this first). */
     protected function noDefaultRules(Company $company): void
     {
-        \App\Models\Platform\Setting::put('messaging.defaults_seeded', true, 'messaging', null, $company->id);
+        Setting::put('messaging.defaults_seeded', true, 'messaging', null, $company->id);
     }
 }

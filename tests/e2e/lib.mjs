@@ -49,7 +49,10 @@ export async function context(browser, kind = 'desktop', extra = {}) {
 
 function watch(page, add) {
     page.on('console', (m) => {
-        if (m.type() === 'error') add(/Content Security Policy/i.test(m.text()) ? 'high' : 'medium', `console: ${m.text()}`, page.url());
+        const text = m.text();
+        const hydration = /hydrat|did not match|server rendered HTML/i.test(text);
+        if (m.type() === 'error') add(/Content Security Policy/i.test(text) || hydration ? 'high' : 'medium', `console: ${text}`, page.url());
+        else if (m.type() === 'warning' || hydration) add(hydration ? 'high' : 'medium', `console warning: ${text}`, page.url());
     });
     page.on('pageerror', (e) => add('high', `page error: ${e.message}`, page.url()));
 }
@@ -114,4 +117,15 @@ export async function shot(page, name, opts = {}) {
 
 export function save(name, data) {
     writeFileSync(join(root, 'storage/app', name), JSON.stringify(data, null, 2));
+}
+
+/** The gate: any recorded console error/warning, failed or external request, or HTTP 5xx fails the run (exit code 1). */
+export function gate(issues, label) {
+    if (!issues.length) {
+        console.log(`${label}: browser console and network clean`);
+        return;
+    }
+    console.log(`${label}: ${issues.length} console/network issue(s):`);
+    for (const i of issues.slice(0, 40)) console.log(`   [${i.sev}] ${i.what} @ ${i.where}`);
+    process.exitCode = 1;
 }

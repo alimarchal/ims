@@ -4,7 +4,7 @@
  *   BASE_URL=http://127.0.0.1:8742 node tests/e2e/journeys.mjs [reception accountant manager owner teacher certificates tablet]
  */
 import { join } from 'node:path';
-import { audit, base, context, inertia, launch, login, root, save, shot } from './lib.mjs';
+import { audit, base, context, gate, inertia, launch, login, root, save, shot } from './lib.mjs';
 
 const only = process.argv.slice(2);
 const photo = join(root, 'tests/e2e/fixtures/photo.jpg');
@@ -35,6 +35,9 @@ async function journey(name, kind, email, fn) {
     } catch (e) {
         steps.push({ label: 'journey', ok: false, error: e.message.split('\n')[0] });
     }
+    // a refusal the journey asserts (403/404 by URL) also logs the document's status in the console: expected, not a defect
+    if (state.expectRefusals) ctx.issues = ctx.issues.filter((i) => !/status of 40[34] \(/.test(i.what));
+    state.expectRefusals = false;
     report.push({ name, kind, email, steps, issues: ctx.issues, audit: await audit(page).catch(() => []) });
     console.log(`${name} [${kind}]: ${steps.filter((s) => s.ok).length}/${steps.length} steps ok, ${ctx.issues.length} issues`);
     for (const s of steps.filter((x) => !x.ok)) console.log('   FAIL', s.label, '-', s.error);
@@ -184,6 +187,7 @@ await journey('manager', 'desktop', 'manager.gd@demo.test', async (page, step) =
     const mainPayment = state.paymentId ?? ((await inertia(hp))?.props?.payments?.data ?? [])[0]?.id;
     await helper.close();
 
+    state.expectRefusals = true;
     await step('own branch dashboard', async () => component(page), { screenshot: '13-manager-gd-dashboard' });
     await step('branch switcher offers only own branch', async () => {
         const b = (await inertia(page))?.props?.branch;
@@ -392,3 +396,5 @@ for (const kind of ['tablet', 'laptop', 'phone']) {
 
 await browser.close();
 save('qa-journeys.json', report);
+const failed = report.flatMap((j) => j.steps.filter((x) => !x.ok).map((x) => ({ sev: 'high', what: `step failed: ${j.name} / ${x.label}: ${x.error}`, where: j.kind })));
+gate([...failed, ...report.flatMap((j) => j.issues)], 'journeys');

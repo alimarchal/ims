@@ -45,7 +45,7 @@ dark-mode aware), shows the holder name masked (`Muhammad A** R*** K***`), progr
 otherwise skipped) to `storage/app/previews`. `CertificatePreview::thumbnail()` caches under `previews/thumbs` keyed by template file mtime.
 
 ## Tests
-`vendor/bin/phpunit tests/Unit/Certificates`: all templates x en/ur/bilingual x colour/BW render one-page PDFs, QR/serial/URL/fingerprint
+`vendor/bin/pest tests/Unit/Certificates`: all templates x en/ur/bilingual x colour/BW render one-page PDFs, QR/serial/URL/fingerprint
 embedded, Urdu present and Lateef embedded, HTML escaping, long names + 40 courses stay on one page (3 locales), missing assets, grey-only BW.
 
 ## Print-quality engine, extra fields, photo and signed fingerprint (v2)

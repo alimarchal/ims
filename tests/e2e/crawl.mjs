@@ -2,7 +2,7 @@
  * Every menu entry of every role, opened in the browser: console errors, CSP violations, external/failed requests, HTTP 5xx,
  * horizontal overflow and basic a11y. Writes storage/app/qa-crawl.json (read by docs/qa-report.md).
  */
-import { audit, base, context, inertia, launch, login, save } from './lib.mjs';
+import { audit, base, context, gate, inertia, launch, login, save } from './lib.mjs';
 
 const ROLES = {
     owner: 'owner@demo.test', head_office_admin: 'hoadmin@demo.test', branch_manager: 'manager.main@demo.test',
@@ -40,4 +40,6 @@ for (const kind of kinds) {
 }
 
 save('qa-crawl.json', result);
+const bad = result.flatMap((r) => r.pages.filter((p) => p.status !== 200).map((p) => ({ sev: 'high', what: `HTTP ${p.status}`, where: `${r.kind} ${r.role} ${p.href}` })));
+gate([...bad, ...result.flatMap((r) => r.issues.map((i) => ({ ...i, where: `${r.kind} ${r.role} ${i.where}` })))], 'crawl');
 await browser.close();
