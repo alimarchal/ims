@@ -19,7 +19,7 @@ class AcademicsController extends CatalogController
         return Inertia::render('Catalog/Home', [
             'steps' => $steps,
             'progress' => ['done' => count(array_filter($required, fn ($s) => $s['done'])), 'total' => count($required)],
-            'branch' => $this->tenant()->branchId(),
+            'branch_id' => $this->tenant()->branchId(),
         ]);
     }
 }

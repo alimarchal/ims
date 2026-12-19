@@ -1,0 +1,185 @@
+import { useMemo, useState } from 'react';
+import { router, useForm } from '@inertiajs/react';
+import { CalendarCheck, ChevronLeft, ChevronRight, Download, Plus, Settings2 } from 'lucide-react';
+import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Input, Modal, Select, Switch, useDialog } from '@/components/ui';
+import { DateInput } from '@/components/form';
+import { FormModal, kindKey, nm, useDeleter } from '@/components/catalog/parts';
+import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/cn';
+import { formatDate } from '@/lib/format';
+import { useT, type MessageKey } from '@/lib/i18n';
+
+interface Br { id: string; name: string; code: string }
+interface Holiday { id: string; date: string; name: string; name_ur: string | null; kind: string; is_closed: boolean; branch: Br | null; estimate: boolean }
+interface Props { year: number; holidays: Holiday[]; weekly_off: number[]; kinds: string[]; branches: Br[]; branch_id: string | null; can: { manage: boolean; all_branches: boolean } }
+
+const kindTone: Record<string, string> = {
+    public: 'bg-accent-solid text-white',
+    religious: 'bg-success-solid text-white',
+    custom: 'bg-warning text-white',
+};
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export default function CalendarIndex({ year, holidays, weekly_off, kinds, branches, branch_id, can }: Props) {
+    const { t, locale, isRtl } = useT();
+    const dialog = useDialog();
+    const del = useDeleter();
+    const [editing, setEditing] = useState<Holiday | { date: string } | null>(null);
+    const [offOpen, setOffOpen] = useState(false);
+    const [off, setOff] = useState<number[]>(weekly_off);
+    const [busy, setBusy] = useState(false);
+    const byDate = useMemo(() => new Map(holidays.map((h) => [h.date, h])), [holidays]);
+    const form = useForm({ date: '', name: '', name_ur: '', kind: 'custom', is_closed: true, branch_id: branch_id ?? '' });
+    const existing = editing && 'id' in editing ? editing : null;
+    const loc = locale === 'ur' ? 'ur-PK' : 'en-GB';
+    const monthName = (m: number) => new Date(year, m, 1).toLocaleDateString(loc, { month: 'long' });
+    const go = (y: number) => router.get('/calendar', { year: y }, { preserveScroll: true, only: ['year', 'holidays', 'weekly_off'] });
+    const today = new Date().toISOString().slice(0, 10);
+
+    const openDay = (date: string) => {
+        const h = byDate.get(date);
+        form.clearErrors();
+        if (h) form.setData({ date: h.date, name: h.name, name_ur: h.name_ur ?? '', kind: h.kind, is_closed: h.is_closed, branch_id: h.branch?.id ?? '' });
+        else form.setData({ date, name: '', name_ur: '', kind: 'custom', is_closed: true, branch_id: branch_id ?? '' });
+        setEditing(h ?? { date });
+    };
+    const save = () => {
+        const o = { preserveScroll: true, onSuccess: () => setEditing(null) };
+        form.transform((d) => ({ ...d, branch_id: d.branch_id || null }));
+        if (existing) form.put(`/calendar/holidays/${existing.id}`, o); else form.post('/calendar/holidays', o);
+    };
+    const loadPk = async () => {
+        const r = await dialog.confirm({ title: t('catalog.cal.loadTitle', { year }), description: t('catalog.cal.loadBody'), confirmLabel: t('catalog.cal.load', { year }) });
+        if (!r.confirmed) return;
+        setBusy(true);
+        router.post('/calendar/load-pakistan', { year, branch_id: branch_id }, { preserveScroll: true, onFinish: () => setBusy(false) });
+    };
+    const saveOff = () => router.put('/calendar/weekly-off', { days: off, branch_id }, { preserveScroll: true, onSuccess: () => setOffOpen(false) });
+    const dayLabels = [0, 1, 2, 3, 4, 5, 6].map((d) => t(`core.day.${d}` as MessageKey));
+
+    const monthGrid = (m: number) => {
+        const first = new Date(year, m, 1).getDay();
+        const days = new Date(year, m + 1, 0).getDate();
+        const cells: (number | null)[] = [...Array<null>(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+        return cells;
+    };
+    const estimates = holidays.filter((h) => h.estimate).length;
+
+    return (
+        <AppLayout
+            title={t('catalog.calendar')} subtitle={t('catalog.cal.hint')} wide
+            actions={
+                <>
+                    <span className="inline-flex items-center rounded-[11px] bg-surface shadow-[var(--shadow-sm)]">
+                        <IconButton label={t('catalog.cal.prev')} onClick={() => go(year - 1)} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} />
+                        <span className="ltr-iso min-w-14 text-center text-[15px] font-semibold tabular-nums" data-testid="cal-year">{year}</span>
+                        <IconButton label={t('catalog.cal.next')} onClick={() => go(year + 1)} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} />
+                    </span>
+                    {can.manage ? (
+                        <>
+                            <Button icon={<Settings2 className="size-4" aria-hidden />} onClick={() => { setOff(weekly_off); setOffOpen(true); }} data-testid="weekly-off">{t('catalog.cal.weeklyOff')}</Button>
+                            <Button icon={<Download className="size-4" aria-hidden />} loading={busy} onClick={() => void loadPk()} data-testid="load-pk">{t('catalog.cal.load', { year })}</Button>
+                            <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openDay(`${year}-${pad(new Date().getMonth() + 1)}-${pad(new Date().getDate())}`)} data-testid="new-holiday">{t('catalog.cal.add')}</Button>
+                        </>
+                    ) : null}
+                </>
+            }
+        >
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-2">
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded bg-accent-solid" aria-hidden />{t('catalog.holiday.public')}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded bg-success-solid" aria-hidden />{t('catalog.holiday.religious')}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded bg-warning" aria-hidden />{t('catalog.holiday.custom')}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded bg-active ring-1 ring-line" aria-hidden />{t('catalog.cal.weeklyOffLegend')}: {weekly_off.map((d) => dayLabels[d]).join(', ') || '—'}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded border-2 border-dashed border-ink-2" aria-hidden />{t('catalog.cal.estimated')}</span>
+            </div>
+            {estimates > 0 ? <p className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning" role="status">{t('catalog.cal.estimateNote', { n: estimates })}</p> : null}
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {Array.from({ length: 12 }, (_, m) => (
+                    <Card key={m} className="!p-3 sm:!p-4">
+                        <h3 className="mb-2 text-[14px] font-semibold text-ink">{monthName(m)}</h3>
+                        <div className="grid grid-cols-7 gap-0.5 text-center" role="grid" aria-label={`${monthName(m)} ${year}`}>
+                            {dayLabels.map((d, i) => <span key={i} className="pb-1 text-[10px] font-medium uppercase text-ink-3">{d.slice(0, isRtl ? 3 : 2)}</span>)}
+                            {monthGrid(m).map((d, i) => {
+                                if (d === null) return <span key={`e${i}`} />;
+                                const iso = `${year}-${pad(m + 1)}-${pad(d)}`;
+                                const h = byDate.get(iso);
+                                const isOff = weekly_off.includes(new Date(year, m, d).getDay());
+                                const cell = (
+                                    <span
+                                        className={cn(
+                                            'grid aspect-square w-full place-items-center rounded-lg text-[12px] tabular-nums',
+                                            h ? kindTone[h.kind] : isOff ? 'bg-active text-ink-3' : 'text-ink',
+                                            h?.estimate && 'border-2 border-dashed border-white/70',
+                                            iso === today && !h && 'font-bold ring-2 ring-accent-solid',
+                                            can.manage && 'transition hover:brightness-95',
+                                        )}
+                                    >
+                                        {d}
+                                    </span>
+                                );
+                                return can.manage ? (
+                                    <button key={d} type="button" onClick={() => openDay(iso)} aria-label={h ? `${formatDate(iso)}: ${nm(h, isRtl)}` : formatDate(iso)} title={h ? nm(h, isRtl) : undefined}>{cell}</button>
+                                ) : (
+                                    <span key={d} title={h ? nm(h, isRtl) : undefined}>{cell}</span>
+                                );
+                            })}
+                        </div>
+                    </Card>
+                ))}
+            </div>
+
+            <Card flush className="mt-6">
+                <div className="px-5 pt-5 sm:px-6"><h2 className="text-[17px] font-semibold text-ink">{t('catalog.cal.listTitle', { year })}</h2></div>
+                {holidays.length === 0 ? (
+                    <EmptyState icon={CalendarCheck} title={t('catalog.cal.empty', { year })} description={t('catalog.cal.emptyHint')} action={can.manage ? <Button variant="primary" onClick={() => void loadPk()}>{t('catalog.cal.load', { year })}</Button> : null} />
+                ) : (
+                    <ul className="mt-2 divide-y divide-line">
+                        {holidays.map((h) => (
+                            <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 sm:px-6" data-testid="holiday-row">
+                                <span className="w-28 shrink-0 text-[14px] font-medium tabular-nums text-ink">{formatDate(h.date)}</span>
+                                <span className="min-w-0 flex-1 basis-40 truncate text-ink">{nm(h, isRtl)}</span>
+                                <span className="flex flex-wrap items-center gap-1.5">
+                                    <Badge tone={h.kind === 'public' ? 'accent' : h.kind === 'religious' ? 'success' : 'warning'}>{t(kindKey('catalog.holiday', h.kind))}</Badge>
+                                    {h.estimate ? <Badge tone="warning">{t('catalog.cal.estimated')}</Badge> : null}
+                                    {h.branch ? <Badge>{h.branch.name}</Badge> : null}
+                                    {!h.is_closed ? <Badge>{t('catalog.cal.open')}</Badge> : null}
+                                </span>
+                                {can.manage ? (
+                                    <span className="flex gap-1">
+                                        {h.estimate ? <Button size="sm" variant="tinted" onClick={() => router.post(`/calendar/holidays/${h.id}/confirm`, {}, { preserveScroll: true })}>{t('catalog.cal.confirm')}</Button> : null}
+                                        <Button size="sm" variant="ghost" onClick={() => openDay(h.date)}>{t('common.edit')}</Button>
+                                    </span>
+                                ) : null}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Card>
+
+            <FormModal
+                open={editing !== null} onClose={() => setEditing(null)} title={existing ? t('catalog.cal.edit') : t('catalog.cal.add')} onSubmit={save} busy={form.processing}
+                description={existing?.estimate ? t('catalog.cal.estimateNote', { n: 1 }) : undefined}
+            >
+                <DateInput label={t('catalog.cal.date')} required value={form.data.date} error={form.errors.date} onChange={(v) => form.setData('date', v)} />
+                <Input label={t('catalog.cal.name')} required data-autofocus value={form.data.name} error={form.errors.name} onChange={(e) => form.setData('name', e.target.value)} />
+                <Input label={t('catalog.nameUr')} dir="rtl" lang="ur" value={form.data.name_ur} error={form.errors.name_ur} onChange={(e) => form.setData('name_ur', e.target.value)} />
+                <Select label={t('catalog.cal.kind')} value={form.data.kind} options={kinds.map((k) => ({ value: k, label: t(kindKey('catalog.holiday', k)) }))} onChange={(e) => form.setData('kind', e.target.value)} />
+                {can.all_branches ? (
+                    <Select label={t('catalog.cal.scope')} value={form.data.branch_id} disabled={!!existing} error={form.errors.branch_id}
+                        options={[{ value: '', label: t('catalog.cal.allBranches') }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} onChange={(e) => form.setData('branch_id', e.target.value)} />
+                ) : null}
+                <Switch label={t('catalog.cal.closed')} description={t('catalog.cal.closedHint')} checked={form.data.is_closed} onChange={(v) => form.setData('is_closed', v)} />
+                {existing ? <Button variant="danger-ghost" onClick={() => { setEditing(null); void del(`/calendar/holidays/${existing.id}`, existing.name, { description: t('catalog.cal.deleteBody') }); }}>{t('common.delete')}</Button> : null}
+            </FormModal>
+
+            <Modal open={offOpen} onClose={() => setOffOpen(false)} title={t('catalog.cal.weeklyOff')} description={t('catalog.cal.weeklyOffHint')} footer={<><Button variant="ghost" onClick={() => setOffOpen(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={saveOff} data-testid="save-off">{t('common.save')}</Button></>}>
+                <div className="grid grid-cols-2 gap-1">
+                    {dayLabels.map((label, d) => (
+                        <Checkbox key={d} label={label} checked={off.includes(d)} onChange={(e) => setOff(e.target.checked ? [...off, d] : off.filter((x) => x !== d))} />
+                    ))}
+                </div>
+            </Modal>
+        </AppLayout>
+    );
+}

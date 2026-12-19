@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import { router, useForm } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input, Select, Switch, Tabs } from '@/components/ui';
+import { TimeInput } from '@/components/form';
+import { FormModal, kindKey, useDeleter } from '@/components/catalog/parts';
+import AppLayout from '@/layouts/AppLayout';
+import { useT } from '@/lib/i18n';
+
+interface Br { id: string; name: string; code: string }
+interface Room { id: string; name: string; kind: string; capacity: number; is_active: boolean; branch: Br | null }
+interface Slot { id: string; label: string; starts_at: string; ends_at: string; sort: number; is_active: boolean; branch: Br | null }
+interface Props { rooms: Room[]; slots: Slot[]; kinds: string[]; branch_ready: boolean; tab: 'rooms' | 'slots'; can: { manage: boolean } }
+const BLANK_ROOM = { name: '', kind: 'classroom', capacity: '20', is_active: true };
+const BLANK_SLOT = { label: '', starts_at: '09:00', ends_at: '10:00', sort: '0', is_active: true };
+
+export default function RoomsIndex({ rooms, slots, kinds, branch_ready, tab: initial, can }: Props) {
+    const { t } = useT();
+    const del = useDeleter();
+    const [tab, setTab] = useState<'rooms' | 'slots'>(initial);
+    const [room, setRoom] = useState<Room | 'new' | null>(null);
+    const [slot, setSlot] = useState<Slot | 'new' | null>(null);
+    const rf = useForm(BLANK_ROOM);
+    const sf = useForm(BLANK_SLOT);
+    const addDisabled = !branch_ready;
+
+    const openRoom = (r: Room | 'new') => { rf.clearErrors(); rf.setData(r === 'new' ? BLANK_ROOM : { name: r.name, kind: r.kind, capacity: String(r.capacity), is_active: r.is_active }); setRoom(r); };
+    const openSlot = (s: Slot | 'new') => { sf.clearErrors(); sf.setData(s === 'new' ? BLANK_SLOT : { label: s.label, starts_at: s.starts_at, ends_at: s.ends_at, sort: String(s.sort), is_active: s.is_active }); setSlot(s); };
+    const saveRoom = () => {
+        const o = { preserveScroll: true, onSuccess: () => setRoom(null) };
+        if (room === 'new') rf.post('/academics/rooms', o); else if (room) rf.put(`/academics/rooms/${room.id}`, o);
+    };
+    const saveSlot = () => {
+        const o = { preserveScroll: true, onSuccess: () => setSlot(null) };
+        if (slot === 'new') sf.post('/academics/slots', o); else if (slot) sf.put(`/academics/slots/${slot.id}`, o);
+    };
+    const switchTab = (k: 'rooms' | 'slots') => { setTab(k); router.get('/academics/rooms', k === 'slots' ? { tab: 'slots' } : {}, { preserveState: true, replace: true, only: [] }); };
+
+    return (
+        <AppLayout
+            title={t('catalog.rooms')} subtitle={t('catalog.rooms.hint')} wide
+            actions={can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={addDisabled} onClick={() => (tab === 'rooms' ? openRoom('new') : openSlot('new'))} data-testid="new-room">{tab === 'rooms' ? t('catalog.room.new') : t('catalog.slot.new')}</Button> : null}
+        >
+            {can.manage && addDisabled ? <p className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning" role="status">{t('catalog.rooms.pickBranch')}</p> : null}
+            <Tabs label={t('catalog.rooms')} value={tab} onChange={switchTab} tabs={[{ key: 'rooms', label: t('catalog.room.tab'), count: rooms.length }, { key: 'slots', label: t('catalog.slot.tab'), count: slots.length }]} className="mb-4" />
+            {tab === 'rooms' ? (
+                rooms.length === 0 ? <Card><EmptyState title={t('catalog.room.empty')} description={t('catalog.room.emptyHint')} /></Card> : (
+                    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {rooms.map((r) => (
+                            <li key={r.id}>
+                                <Card interactive={can.manage} className="h-full">
+                                    <button type="button" disabled={!can.manage} onClick={() => openRoom(r)} className="block w-full text-start disabled:cursor-default">
+                                        <span className="flex items-start justify-between gap-2"><span className="text-[16px] font-semibold text-ink">{r.name}</span><Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('catalog.active') : t('catalog.inactive')}</Badge></span>
+                                        <span className="mt-1 block text-[13px] text-ink-3">{t(kindKey('catalog.roomKind', r.kind))} · {t('catalog.room.seats', { n: r.capacity })}</span>
+                                        {r.branch ? <span className="mt-1 block text-[12px] text-ink-3">{r.branch.name}</span> : null}
+                                    </button>
+                                    {can.manage ? <div className="mt-3 flex justify-end"><Button size="sm" variant="danger-ghost" onClick={() => void del(`/academics/rooms/${r.id}`, r.name)}>{t('common.delete')}</Button></div> : null}
+                                </Card>
+                            </li>
+                        ))}
+                    </ul>
+                )
+            ) : slots.length === 0 ? <Card><EmptyState title={t('catalog.slot.empty')} description={t('catalog.slot.emptyHint')} /></Card> : (
+                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {slots.map((s) => (
+                        <li key={s.id}>
+                            <Card interactive={can.manage} className="h-full">
+                                <button type="button" disabled={!can.manage} onClick={() => openSlot(s)} className="block w-full text-start disabled:cursor-default">
+                                    <span className="flex items-start justify-between gap-2"><span className="text-[16px] font-semibold text-ink">{s.label}</span><Badge tone={s.is_active ? 'success' : 'neutral'}>{s.is_active ? t('catalog.active') : t('catalog.inactive')}</Badge></span>
+                                    <span className="ltr-iso mt-1 block text-[15px] tabular-nums text-ink-2">{s.starts_at} – {s.ends_at}</span>
+                                    {s.branch ? <span className="mt-1 block text-[12px] text-ink-3">{s.branch.name}</span> : null}
+                                </button>
+                                {can.manage ? <div className="mt-3 flex justify-end"><Button size="sm" variant="danger-ghost" onClick={() => void del(`/academics/slots/${s.id}`, s.label)}>{t('common.delete')}</Button></div> : null}
+                            </Card>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            <FormModal open={room !== null} onClose={() => setRoom(null)} title={room === 'new' ? t('catalog.room.new') : t('catalog.room.edit')} onSubmit={saveRoom} busy={rf.processing}>
+                <Input label={t('catalog.room.name')} required data-autofocus value={rf.data.name} error={rf.errors.name} onChange={(e) => rf.setData('name', e.target.value)} />
+                <div className="grid grid-cols-2 gap-3">
+                    <Select label={t('catalog.room.kind')} value={rf.data.kind} options={kinds.map((k) => ({ value: k, label: t(kindKey('catalog.roomKind', k)) }))} onChange={(e) => rf.setData('kind', e.target.value)} />
+                    <Input label={t('catalog.room.capacity')} required type="number" min={1} max={500} value={rf.data.capacity} error={rf.errors.capacity} onChange={(e) => rf.setData('capacity', e.target.value)} />
+                </div>
+                <Switch label={t('catalog.active')} checked={rf.data.is_active} onChange={(v) => rf.setData('is_active', v)} />
+            </FormModal>
+            <FormModal open={slot !== null} onClose={() => setSlot(null)} title={slot === 'new' ? t('catalog.slot.new') : t('catalog.slot.edit')} onSubmit={saveSlot} busy={sf.processing}>
+                <Input label={t('catalog.slot.label')} required data-autofocus value={sf.data.label} error={sf.errors.label} onChange={(e) => sf.setData('label', e.target.value)} />
+                <div className="grid grid-cols-2 gap-3">
+                    <TimeInput label={t('catalog.slot.from')} required value={sf.data.starts_at} error={sf.errors.starts_at} onChange={(v) => sf.setData('starts_at', v)} />
+                    <TimeInput label={t('catalog.slot.to')} required value={sf.data.ends_at} error={sf.errors.ends_at} onChange={(v) => sf.setData('ends_at', v)} />
+                </div>
+                <Switch label={t('catalog.active')} checked={sf.data.is_active} onChange={(v) => sf.setData('is_active', v)} />
+            </FormModal>
+        </AppLayout>
+    );
+}
