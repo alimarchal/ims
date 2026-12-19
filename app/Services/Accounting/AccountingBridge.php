@@ -10,6 +10,7 @@ use Alimarchal\LaravelChartOfAccounts\Support\CurrentCompany;
 use App\Exceptions\RuleViolation;
 use App\Services\Accounting\Concerns\ManagesEntries;
 use App\Services\Accounting\Concerns\PostsBilling;
+use App\Services\Accounting\Concerns\PostsPayroll;
 use App\Services\Accounting\Concerns\ProvisionsBooks;
 use App\Services\Accounting\Concerns\ReadsLedger;
 use App\Services\Accounting\Concerns\VerifiesBooks;
@@ -27,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  */
 class AccountingBridge
 {
-    use ManagesEntries, PostsBilling, ProvisionsBooks, ReadsLedger, VerifiesBooks;
+    use ManagesEntries, PostsBilling, PostsPayroll, ProvisionsBooks, ReadsLedger, VerifiesBooks;
 
     /** @var list<array{0: bool, 1: ?LedgerBranch}> saved CurrentBranch states for nested branch contexts */
     private array $branchStack = [];
