@@ -39,7 +39,7 @@ abstract class SecurityTestCase extends CoreTestCase
 
     /** URIs (prefix match) that are public by design. */
     protected const PUBLIC = [
-        'login', 'forgot-password', 'reset-password', 'two-factor-challenge', 'c/', 'api/v1/certificates/verify',
+        'login', 'forgot-password', 'reset-password', 'two-factor-challenge', 'c/', 's/', 'api/v1/certificates/verify',
         'api/v1/webhooks/whatsapp', 'up', 'locale', 'sanctum/csrf-cookie', '_inertia/devtools', 'ui-kit',
     ];
 

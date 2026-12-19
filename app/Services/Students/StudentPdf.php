@@ -19,14 +19,12 @@ use BaconQrCode\Writer;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Printable A4 admission profile and the small student ID / enrolment card (CR80, 85.6 x 54 mm), both black & white friendly.
+ * Printable A4 admission form (black & white friendly). ID cards: App\Services\Students\Cards\StudentCards.
  * Rendered with the shared App\Services\Pdf\PdfFactory (bundled fonts, Urdu via Lateef); StudentPdfFactory is the module's own
  * fallback with the same API when the shared factory is not installed.
  */
 final class StudentPdf
 {
-    public const CARD_FORMAT = [85.6, 54];
-
     private function factory(): object
     {
         return class_exists(PdfFactory::class) ? app(PdfFactory::class) : new StudentPdfFactory;
@@ -37,17 +35,6 @@ final class StudentPdf
         $data = $this->data($student);
 
         return $this->factory()->fromView('students.pdf.profile', $data, 'A4', $bw, 'Admission profile '.$student->admission_no);
-    }
-
-    public function card(Student $student): string
-    {
-        $data = $this->data($student);
-
-        return $this->factory()->fromView('students.pdf.card', $data, 'A4', true, 'Student card '.$student->admission_no, [
-            'format' => self::CARD_FORMAT, 'orientation' => 'P', 'default_font_size' => 7,
-            'margin_left' => 0, 'margin_right' => 0, 'margin_top' => 0, 'margin_bottom' => 0, 'margin_header' => 0, 'margin_footer' => 0,
-            'autoPageBreak' => false,
-        ]);
     }
 
     /** @return array<string, mixed> */

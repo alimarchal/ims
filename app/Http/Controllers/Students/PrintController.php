@@ -7,6 +7,8 @@ use App\Models\Student\ContactPoint;
 use App\Services\Audit\AuditLogger;
 use App\Services\Messaging\Messenger;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\Cards\CardSettings;
+use App\Services\Students\Cards\StudentCards;
 use App\Services\Students\StudentAccess;
 use App\Services\Students\StudentPdf;
 use App\Services\Students\WhatsAppLink;
@@ -28,11 +30,13 @@ class PrintController extends Controller
         return $this->inline($bytes, 'admission-profile-'.$model->admission_no.'.pdf', $request->boolean('download'));
     }
 
-    public function card(Request $request, string $student, StudentPdf $pdf): Response
+    /** One ID card (front + back at ID-1 size). Query: design, color, orientation, photo_shape, bleed override the card settings. */
+    public function card(Request $request, string $student, StudentCards $cards): Response
     {
         $model = StudentAccess::find($student, $request->user());
+        $set = CardSettings::for($model->company_id, $model->branch_id)->with($request->query());
 
-        return $this->inline($pdf->card($model), 'student-card-'.$model->admission_no.'.pdf', $request->boolean('download'));
+        return $this->inline($cards->single($model, $set), 'student-card-'.$model->admission_no.'.pdf', $request->boolean('download'));
     }
 
     /**

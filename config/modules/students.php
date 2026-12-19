@@ -30,6 +30,7 @@ return [
 
     'nav' => [
         ['group' => 'students', 'key' => 'students', 'label' => ['en' => 'Students', 'ur' => 'طلبہ'], 'href' => '/students', 'icon' => 'students', 'permission' => 'students.view', 'order' => 10],
+        ['group' => 'settings', 'key' => 'student-cards', 'label' => ['en' => 'Student ID cards', 'ur' => 'شناختی کارڈ'], 'href' => '/students/cards/settings', 'icon' => 'students', 'permission' => 'settings.manage', 'order' => 60],
         ['group' => 'students', 'key' => 'admission', 'label' => ['en' => 'New admission', 'ur' => 'نیا داخلہ'], 'href' => '/students/create', 'icon' => 'admission', 'permission' => 'students.create', 'order' => 20],
     ],
 ];
