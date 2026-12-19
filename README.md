@@ -148,6 +148,7 @@ php artisan ims:accounting:backfill --demo-users   # posts demo vouchers, adds a
 
 - [Installation and troubleshooting](docs/installation.md) · [Operations: deploy, workers, backups, health](docs/operations.md) · [Database](docs/database.md)
 - Module guides (English): [docs/guides](docs/guides) — students, billing, today desk, catalog, CRM, messaging, promotions, public pages, accounting, payroll, certificates, reports
+- **English user guide** (illustrated, print-ready A4, 90 pages): [Markdown](docs/guides/user-guide-en.md) · [HTML](docs/guides/user-guide-en.html) · [PDF](docs/guides/user-guide-en.pdf)
 - **Urdu user guide** with annotated screenshots: [Markdown](docs/guides/urdu/user-guide.md) · [HTML](docs/guides/urdu/user-guide.html) · [PDF](docs/guides/urdu/user-guide.pdf)
 - Pitch material (Urdu): [short proposal](docs/pitch/proposal-short.md) · [detailed proposal](docs/pitch/proposal-long.md) · [presentation (HTML)](docs/pitch/presentation.html) · [presentation (PowerPoint)](docs/pitch/presentation.pptx)
 - Marketplace listing material: [docs/envato](docs/envato)
