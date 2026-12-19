@@ -4,6 +4,7 @@ namespace App\Services\Enrollment;
 
 use App\Exceptions\RuleViolation;
 use App\Models\Academic\Course;
+use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\TimeSlot;
 use Carbon\CarbonImmutable;
@@ -29,7 +30,7 @@ class StudentTimetable
         [$start, $end] = $this->clock($branchId, $slotId, $slotCount);
 
         // the student's open enrolments (any branch: student timetables cross branches), then their live runs in the period
-        $enrolments = \App\Models\Academic\Enrollment::allBranches()->where('student_id', $studentId)->whereIn('status', ['active', 'frozen'])
+        $enrolments = Enrollment::allBranches()->where('student_id', $studentId)->whereIn('status', ['active', 'frozen'])
             ->when($excludeEnrollmentId, fn ($q) => $q->whereKeyNot($excludeEnrollmentId))
             ->with('program:id,name')->get(['id', 'branch_id', 'program_id'])->keyBy('id');
         if ($enrolments->isEmpty()) {

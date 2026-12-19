@@ -2,6 +2,7 @@
 
 namespace App\Models\Academic;
 
+use App\Enums\DurationUnit;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,7 +38,7 @@ class ProgramCourse extends Pivot
         return [
             'sequence' => 'integer',
             'duration_value' => 'integer',
-            'duration_unit' => \App\Enums\DurationUnit::class,
+            'duration_unit' => DurationUnit::class,
         ];
     }
 

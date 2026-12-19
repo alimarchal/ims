@@ -3,6 +3,7 @@
 namespace App\Services\Accounting\Concerns;
 
 use Alimarchal\LaravelChartOfAccounts\Exceptions\AccountingException;
+use Alimarchal\LaravelChartOfAccounts\Models\AccountRole;
 use Alimarchal\LaravelChartOfAccounts\Models\AccountType;
 use Alimarchal\LaravelChartOfAccounts\Models\Branch as LedgerBranch;
 use Alimarchal\LaravelChartOfAccounts\Models\ChartOfAccount;
@@ -153,7 +154,7 @@ trait PostsPayroll
         $account = $packageRole !== null ? AccountRoles::account($packageRole) : null;
 
         if ($account === null && $imsRole !== null) {
-            $id = \Alimarchal\LaravelChartOfAccounts\Models\AccountRole::query()->where('role', $imsRole)->orderBy('position')->value('chart_of_account_id');
+            $id = AccountRole::query()->where('role', $imsRole)->orderBy('position')->value('chart_of_account_id');
             $account = $id !== null ? ChartOfAccount::query()->find($id) : null;
         }
 

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Payroll;
 
-use App\Services\Payroll\Paisa;
 use App\Services\Payroll\PayrollReports;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;

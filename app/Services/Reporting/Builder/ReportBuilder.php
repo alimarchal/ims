@@ -137,7 +137,9 @@ final class ReportBuilder
             $sel = [];
             $by = [];
             foreach ($this->def['group'] as $g) {
-                $expr = isset($g['grain']) ? match ($g['grain']) { 'month' => "to_char({$sql($g['field'])}, 'YYYY-MM')", 'year' => "to_char({$sql($g['field'])}, 'YYYY')", default => $sql($g['field']) } : $sql($g['field']);
+                $expr = isset($g['grain']) ? match ($g['grain']) {
+                    'month' => "to_char({$sql($g['field'])}, 'YYYY-MM')", 'year' => "to_char({$sql($g['field'])}, 'YYYY')", default => $sql($g['field'])
+                } : $sql($g['field']);
                 $sel[] = $expr.' as "'.$g['field'].'"';
                 $by[] = $expr;
             }

@@ -8,6 +8,7 @@ use App\Models\Payroll\PayrollRunLine;
 use App\Models\Payroll\PayrollShareBasis;
 use App\Services\Calendar\WorkingCalendar;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -183,7 +184,7 @@ final class PayrollCalculator
         return $out;
     }
 
-    /** @param \Illuminate\Support\Collection<int, object> $absences @return list<array<string, mixed>> */
+    /** @param Collection<int, object> $absences @return list<array<string, mixed>> */
     private function absenceItems(RuleBook $rules, string $profileId, $absences): array
     {
         $out = [];

@@ -11,7 +11,9 @@ use App\Services\Collections\DeskQuery;
 use App\Services\Messaging\Messenger;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Fee reminders from the desk (one student or the ticked ones). The channel is ONE of WhatsApp / SMS / e-mail; Messaging queues it only when the
@@ -32,7 +34,7 @@ class ReminderController extends Controller
         $tenant = app(CurrentTenant::class);
 
         // one aggregate for everybody: what is due now (promised-for-later students are skipped on purpose)
-        $due = \Illuminate\Support\Facades\DB::query()->fromSub($desk->base(null, $desk->today, promises: 'visible'), 'd')
+        $due = DB::query()->fromSub($desk->base(null, $desk->today, promises: 'visible'), 'd')
             ->whereIn('student_id', $students->pluck('id')->all())
             ->selectRaw('student_id, sum(balance) AS amount, min(due_date) AS oldest')->groupBy('student_id')->get()->keyBy('student_id');
 
@@ -50,7 +52,7 @@ class ReminderController extends Controller
             $template = $overdue ? BillingSettings::for($student->company_id, $student->branch_id)->reminderTemplate() : 'fee_due_soon';
             $made = $messenger->queue($template, $student, [
                 'student_name' => $student->full_name, 'admission_no' => $student->admission_no,
-                'amount' => number_format((float) $row->amount, 0), 'due_date' => \Carbon\CarbonImmutable::parse($row->oldest)->format('d-M-Y'),
+                'amount' => number_format((float) $row->amount, 0), 'due_date' => CarbonImmutable::parse($row->oldest)->format('d-M-Y'),
                 '_dedupe' => 'desk:'.$student->id.':'.$desk->today, '_created_by' => $tenant->user()?->id,
             ], [$channel]);
 

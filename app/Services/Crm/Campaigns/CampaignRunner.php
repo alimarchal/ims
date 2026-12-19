@@ -4,7 +4,6 @@ namespace App\Services\Crm\Campaigns;
 
 use App\Models\Crm\Campaign;
 use App\Models\Crm\Lead;
-use App\Models\Crm\MarketingContact;
 use App\Models\Student\Student;
 use App\Models\User;
 use App\Notifications\ImsNotification;

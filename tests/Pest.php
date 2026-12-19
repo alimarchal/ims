@@ -1,5 +1,20 @@
 <?php
 
+use Tests\Feature\Accounting\AccountingTestCase;
+use Tests\Feature\Billing\BillingTestCase;
+use Tests\Feature\Catalog\CatalogTestCase;
+use Tests\Feature\Certificates\CertificatesTestCase;
+use Tests\Feature\Core\CoreTestCase;
+use Tests\Feature\Crm\CrmTestCase;
+use Tests\Feature\Dashboard\DashboardTestCase;
+use Tests\Feature\Messaging\MessagingTestCase;
+use Tests\Feature\Payroll\PayrollTestCase;
+use Tests\Feature\Promotions\PromotionsTestCase;
+use Tests\Feature\Schema\SchemaTestCase;
+use Tests\Feature\Security\SecurityTestCase;
+use Tests\Feature\Students\StudentsTestCase;
+use Tests\TestCase;
+
 /*
 |--------------------------------------------------------------------------
 | Test cases
@@ -12,24 +27,24 @@
 */
 
 $modules = [
-    'Access' => Tests\Feature\Core\CoreTestCase::class,
-    'Accounting' => Tests\Feature\Accounting\AccountingTestCase::class,
-    'Billing' => Tests\Feature\Billing\BillingTestCase::class,
-    'Catalog' => Tests\Feature\Catalog\CatalogTestCase::class,
-    'Certificates' => Tests\Feature\Certificates\CertificatesTestCase::class,
-    'Collections' => Tests\Feature\Billing\BillingTestCase::class,
-    'Crm' => Tests\Feature\Crm\CrmTestCase::class,
-    'Dashboard' => Tests\Feature\Dashboard\DashboardTestCase::class,
-    'Messaging' => Tests\Feature\Messaging\MessagingTestCase::class,
-    'Notifications' => Tests\Feature\Core\CoreTestCase::class,
-    'Online' => Tests\Feature\Crm\CrmTestCase::class,
-    'Ops' => Tests\Feature\Core\CoreTestCase::class,
-    'Payroll' => Tests\Feature\Payroll\PayrollTestCase::class,
-    'Promotions' => Tests\Feature\Promotions\PromotionsTestCase::class,
-    'Reporting' => Tests\Feature\Billing\BillingTestCase::class,
-    'Schema' => Tests\Feature\Schema\SchemaTestCase::class,
-    'Security' => Tests\Feature\Security\SecurityTestCase::class,
-    'Students' => Tests\Feature\Students\StudentsTestCase::class,
+    'Access' => CoreTestCase::class,
+    'Accounting' => AccountingTestCase::class,
+    'Billing' => BillingTestCase::class,
+    'Catalog' => CatalogTestCase::class,
+    'Certificates' => CertificatesTestCase::class,
+    'Collections' => BillingTestCase::class,
+    'Crm' => CrmTestCase::class,
+    'Dashboard' => DashboardTestCase::class,
+    'Messaging' => MessagingTestCase::class,
+    'Notifications' => CoreTestCase::class,
+    'Online' => CrmTestCase::class,
+    'Ops' => CoreTestCase::class,
+    'Payroll' => PayrollTestCase::class,
+    'Promotions' => PromotionsTestCase::class,
+    'Reporting' => BillingTestCase::class,
+    'Schema' => SchemaTestCase::class,
+    'Security' => SecurityTestCase::class,
+    'Students' => StudentsTestCase::class,
 ];
 
 foreach ($modules as $folder => $case) {
@@ -40,11 +55,11 @@ foreach ($modules as $folder => $case) {
 // that migrate their own database).
 foreach (glob(__DIR__.'/Feature/Core/*Test.php') as $file) {
     if (basename($file) === 'NumberSequenceTest.php') {
-        pest()->extend(Tests\TestCase::class)->in('Feature/Core/NumberSequenceTest.php');
+        pest()->extend(TestCase::class)->in('Feature/Core/NumberSequenceTest.php');
 
         continue;
     }
-    pest()->extend(Tests\Feature\Core\CoreTestCase::class)->in('Feature/Core/'.basename($file));
+    pest()->extend(CoreTestCase::class)->in('Feature/Core/'.basename($file));
 }
 
-pest()->extend(Tests\TestCase::class)->in('Feature/ExampleTest.php');
+pest()->extend(TestCase::class)->in('Feature/ExampleTest.php');

@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Certificates;
 
 use App\Http\Requests\Certificates\PreviewCertificatePrintRequest;
 use App\Http\Requests\Certificates\SaveCertificateSettingsRequest;
+use App\Models\Academic\Program;
 use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
+use App\Services\Certificates\AssetPrep;
 use App\Services\Certificates\CertificateData;
+use App\Services\Certificates\CertificatePreview;
+use App\Services\Certificates\CertificateRenderer;
 use App\Services\Certificates\CertificateSettings;
 use App\Services\Certificates\CertificateTemplates;
 use App\Services\Certificates\ExtraFields;
-use App\Models\Academic\Program;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -210,7 +213,7 @@ class SettingsController extends CertificatesController
             return ['label' => trim((string) ($f['label_en'] ?? '')) ?: ExtraFields::CATALOG[$src][0], 'label_ur' => trim((string) ($f['label_ur'] ?? '')) ?: ExtraFields::CATALOG[$src][1], 'value' => ExtraFields::sampleValue($src, (string) ($f['text'] ?? ''))];
         })->values()->all();
 
-        $data = CertificateData::sample($d['language'])->with('extras', $defs)->with('photoPath', \App\Services\Certificates\AssetPrep::samplePhoto())->with('opts', [
+        $data = CertificateData::sample($d['language'])->with('extras', $defs)->with('photoPath', AssetPrep::samplePhoto())->with('opts', [
             'photo' => (bool) $d['photo_default'], 'photo_shape' => $d['photo_shape'], 'photo_scale' => (float) $d['photo_scale'], 'qr' => (bool) $d['qr_on'],
             'verify_line' => (bool) $d['verify_line'], 'security' => (bool) $d['security_border'], 'watermark' => trim((string) ($d['watermark'] ?? '')),
             'result_mode' => $d['result_mode'], 'hmac' => '7F3A-92BC-10DE',
@@ -220,8 +223,8 @@ class SettingsController extends CertificatesController
             ['name' => 'Graphic Designing', 'hours' => '52', 'obtained' => '76', 'max' => '100', 'percent' => '76.0', 'grade' => 'B', 'result' => 'Pass'],
         ]);
 
-        $pdf = (new \App\Services\Certificates\CertificateRenderer)->pdf($data, $key, (bool) $request->boolean('bw'));
-        $png = \App\Services\Certificates\CertificatePreview::pdfToPng($pdf, 70);
+        $pdf = (new CertificateRenderer)->pdf($data, $key, (bool) $request->boolean('bw'));
+        $png = CertificatePreview::pdfToPng($pdf, 70);
 
         abort_if($png === null, 501, __('PNG preview needs pdftoppm on the server.'));
 

@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Catalog;
 
+use App\Enums\BillingMode;
+use App\Enums\CourseCategory;
+use App\Enums\CourseMode;
 use App\Enums\ProgramKind;
 use Illuminate\Validation\Rule;
 
@@ -22,9 +25,9 @@ class ProgramRequest extends CatalogRequest
             'name_ur' => ['nullable', 'string', 'max:120'],
             'kind' => ['required', Rule::in(ProgramKind::values())],
             'duration_months' => ['nullable', 'integer', 'between:1,60'],
-            'category' => ['sometimes', Rule::in(\App\Enums\CourseCategory::values())],
-            'billing_mode' => ['sometimes', Rule::in(\App\Enums\BillingMode::values())],
-            'course_mode' => ['sometimes', Rule::in(\App\Enums\CourseMode::values())],
+            'category' => ['sometimes', Rule::in(CourseCategory::values())],
+            'billing_mode' => ['sometimes', Rule::in(BillingMode::values())],
+            'course_mode' => ['sometimes', Rule::in(CourseMode::values())],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

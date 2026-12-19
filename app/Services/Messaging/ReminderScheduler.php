@@ -40,7 +40,7 @@ final class ReminderScheduler
         $tz = MessagingSettings::timezone($companyId);
         $today = ($today ?? CarbonImmutable::now($tz))->setTimezone($tz)->startOfDay();
 
-        return $this->tenant->runAs($companyId, null, function () use ($today, $tz): int {
+        return $this->tenant->runAs($companyId, null, function () use ($today): int {
             $count = 0;
             $rules = ReminderRule::query()->where('is_active', true)->with('channels')->orderByRaw('branch_id IS NULL')->get();
 

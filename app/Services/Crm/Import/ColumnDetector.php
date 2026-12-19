@@ -41,6 +41,7 @@ final class ColumnDetector
                         if ($exact ? $h === $w : (mb_strlen($w) >= 4 && str_contains($h, $w))) {
                             $map[$field] = $i;
                             $used[$i] = true;
+
                             continue 3;
                         }
                     }

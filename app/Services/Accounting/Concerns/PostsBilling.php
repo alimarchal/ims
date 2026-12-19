@@ -24,6 +24,7 @@ use App\Models\Billing\Refund;
 use App\Services\Accounting\ChartMap;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -251,7 +252,7 @@ trait PostsBilling
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, object>  $postings
+     * @param  Collection<int, object>  $postings
      * @return array<int, int>
      */
     private function bookedInvoiceState($postings): array
@@ -272,7 +273,7 @@ trait PostsBilling
 
     /**
      * @param  array<int, int>  $amounts  account id => cents
-     * @param  \Illuminate\Support\Collection<int, string>  $names
+     * @param  Collection<int, string>  $names
      */
     private function postDocument(string $kind, Party $party, LedgerBranch $branch, CarbonImmutable $issue, CarbonImmutable $due, string $reference, string $notes, array $amounts, $names): PartyDocument
     {
@@ -501,7 +502,7 @@ trait PostsBilling
         }));
     }
 
-    /** @return \Illuminate\Support\Collection<int, object> */
+    /** @return Collection<int, object> */
     protected function postings(string $type, string $sourceId)
     {
         return DB::table('acc_postings')->where('source_type', $type)->where('source_id', $sourceId)->orderBy('created_at')->orderBy('id')->get();

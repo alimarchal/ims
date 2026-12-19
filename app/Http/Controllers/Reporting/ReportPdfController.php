@@ -8,6 +8,7 @@ use App\Models\Company;
 use App\Services\Audit\AuditLogger;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\PrintLayout;
+use App\Services\Reports\ReportContext;
 use App\Services\Reports\ReportRegistry;
 use App\Services\Reports\ReportRunner;
 use App\Support\Tenancy\CurrentTenant;
@@ -40,7 +41,7 @@ class ReportPdfController extends Controller
             'title' => $def->title()['en'], 'subtitle' => $def->description()['en'], 'period' => $def->period($ctx)['en'] ?? null,
             'columns' => array_map(fn ($c) => $c + ['text' => $c['label']['en']], $cols), 'rows' => $rows, 'totals' => $runner->totals($ctx),
             'truncated' => count($rows) >= self::MAX_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($def->filters($ctx), $ctx->filters),
-            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branchId && $branchId !== \App\Services\Reports\ReportContext::NO_BRANCH ? Branch::query()->find($branchId) : null,
+            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branchId && $branchId !== ReportContext::NO_BRANCH ? Branch::query()->find($branchId) : null,
             'printedBy' => $request->user()->name,
         ], $layout['format'], true, $def->title()['en']);
         app(AuditLogger::class)->log('report.printed', null, ['report' => $def->key(), 'filters' => $ctx->filters]);

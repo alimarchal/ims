@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Accounting;
 
+use App\Models\Branch;
 use App\Models\User;
 use App\Services\Accounting\AccountingBridge;
 use App\Support\Tenancy\CurrentTenant;
@@ -79,7 +80,7 @@ class BackfillCommand extends Command
     /** Six months of typical running costs and bank deposits per branch (local demo only; fixed keys = idempotent). */
     private function demoExpenses(AccountingBridge $bridge, string $companyId): void
     {
-        $branches = app(CurrentTenant::class)->withoutTenancy(fn () => \App\Models\Branch::query()->where('company_id', $companyId)->orderByDesc('is_main')->get());
+        $branches = app(CurrentTenant::class)->withoutTenancy(fn () => Branch::query()->where('company_id', $companyId)->orderByDesc('is_main')->get());
         $n = 0;
 
         foreach ($branches as $i => $branch) {

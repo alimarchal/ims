@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Catalog;
 
+use App\Enums\BillingMode;
+use App\Enums\CourseCategory;
+use App\Enums\CourseMode;
+use App\Enums\DurationUnit;
 use App\Enums\ProgramKind;
 use App\Http\Requests\Catalog\ProgramCoursesRequest;
 use App\Http\Requests\Catalog\ProgramRequest;
@@ -9,9 +13,11 @@ use App\Models\Academic\Course;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
 use App\Services\Audit\AuditLogger;
+use App\Services\Catalog\CourseDesigner;
 use App\Services\Catalog\ProgramCourseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -53,9 +59,9 @@ class ProgramController extends CatalogController
             'courses' => $program->programCourses->map(fn ($pc) => $courses[$pc->course_id]->only(['id', 'code', 'name', 'name_ur', 'credit_hours', 'is_active'])
                 + ['group' => $pc->elective_group_id, 'duration_value' => $pc->duration_value, 'duration_unit' => $pc->duration_unit?->value])->values()->all(),
             'groups' => $program->electiveGroups->map(fn ($g) => ['key' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select])->values()->all(),
-            'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\CourseCategory::cases()),
-            'billing_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\BillingMode::cases()),
-            'course_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\CourseMode::cases()),
+            'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseCategory::cases()),
+            'billing_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], BillingMode::cases()),
+            'course_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseMode::cases()),
             'available' => Course::query()->active()->whereNotIn('id', $inProgram)->orderBy('name')->get(['id', 'code', 'name', 'name_ur', 'credit_hours']),
             'paces' => PacePlan::query()->active()->get(['id', 'name', 'name_ur', 'hours_per_day']),
             'kinds' => ProgramKind::values(),
@@ -89,7 +95,7 @@ class ProgramController extends CatalogController
     }
 
     /** Elective groups ("choose N of M") and per-programme course lengths. */
-    public function composition(Request $request, Program $program, \App\Services\Catalog\CourseDesigner $designer): RedirectResponse
+    public function composition(Request $request, Program $program, CourseDesigner $designer): RedirectResponse
     {
         $data = $request->validate([
             'groups' => ['present', 'array', 'max:10'],
@@ -100,7 +106,7 @@ class ProgramController extends CatalogController
             'courses' => ['present', 'array', 'max:60'],
             'courses.*.group' => ['nullable', 'string', 'max:64'],
             'courses.*.duration_value' => ['nullable', 'integer', 'between:1,400'],
-            'courses.*.duration_unit' => ['nullable', \Illuminate\Validation\Rule::in(\App\Enums\DurationUnit::values())],
+            'courses.*.duration_unit' => ['nullable', Rule::in(DurationUnit::values())],
         ]);
         $designer->syncComposition($program, $data['groups'], $data['courses']);
 

@@ -5,6 +5,7 @@ use App\Exceptions\TenantViolationException;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PreventDuplicateSubmissions;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -41,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveTenant::class,
             SetLocale::class,
             HandleInertiaRequests::class,
-            \App\Http\Middleware\PreventDuplicateSubmissions::class,
+            PreventDuplicateSubmissions::class,
         ]);
 
         $middleware->alias([

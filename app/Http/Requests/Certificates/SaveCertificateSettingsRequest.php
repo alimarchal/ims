@@ -4,6 +4,7 @@ namespace App\Http\Requests\Certificates;
 
 use App\Services\Certificates\CertificateData;
 use App\Services\Certificates\CertificateTemplates;
+use App\Services\Certificates\ExtraFields;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +20,7 @@ class SaveCertificateSettingsRequest extends FormRequest
     {
         return [
             'extra_fields' => ['nullable', 'array', 'max:8'],
-            'extra_fields.*.source' => ['sometimes', Rule::in(array_keys(\App\Services\Certificates\ExtraFields::CATALOG))],
+            'extra_fields.*.source' => ['sometimes', Rule::in(array_keys(ExtraFields::CATALOG))],
             'extra_fields.*.label_en' => ['nullable', 'string', 'max:40'],
             'extra_fields.*.label_ur' => ['nullable', 'string', 'max:40'],
             'extra_fields.*.text' => ['nullable', 'string', 'max:120'],

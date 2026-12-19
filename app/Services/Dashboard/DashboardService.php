@@ -3,7 +3,7 @@
 namespace App\Services\Dashboard;
 
 use App\Models\User;
-use Carbon\CarbonImmutable;
+use App\Services\Enrollment\TeacherLinks;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -483,7 +483,7 @@ class DashboardService
             $q->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
         }
         if ($teacher !== null) {
-            $q->whereIn('ei.id', \App\Services\Enrollment\TeacherLinks::itemIds($teacher, $s->companyId));
+            $q->whereIn('ei.id', TeacherLinks::itemIds($teacher, $s->companyId));
         }
 
         return $q->selectRaw(

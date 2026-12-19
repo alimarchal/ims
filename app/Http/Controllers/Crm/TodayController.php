@@ -9,6 +9,7 @@ use App\Models\Crm\Lead;
 use App\Services\Messaging\MessagingSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,7 +45,7 @@ class TodayController extends Controller
             'follow_ups' => $followUps->map(fn (Lead $l) => ['id' => $l->id, 'name' => $l->name, 'phone' => $l->phone, 'due' => $l->next_follow_up_on?->toDateString(), 'status' => $l->status, 'assignee' => $l->assignee?->name])->all(),
             'unassigned' => $unassigned->map(fn ($l) => ['id' => $l->id, 'name' => $l->name, 'phone' => $l->phone, 'created_at' => $l->created_at?->toIso8601String()])->all(),
             'fees' => $fees->map(fn (Invoice $i) => ['id' => $i->id, 'student_id' => $i->student_id, 'student' => trim(($i->student?->first_name ?? '').' '.($i->student?->last_name ?? '')), 'due' => $i->due_date?->toDateString(), 'balance' => (float) $i->balance])->all(),
-            'can' => ['manage' => $user->can('crm.manage'), 'appointments' => $user->can('appointments.manage'), 'invoices' => $user->can('invoices.view') && \Illuminate\Support\Facades\Route::has('invoices.show'), 'students' => $user->can('students.view')],
+            'can' => ['manage' => $user->can('crm.manage'), 'appointments' => $user->can('appointments.manage'), 'invoices' => $user->can('invoices.view') && Route::has('invoices.show'), 'students' => $user->can('students.view')],
         ]);
     }
 }

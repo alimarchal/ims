@@ -4,10 +4,10 @@ namespace App\Services\Catalog;
 
 use App\Events\Billing\InvoiceRepriced;
 use App\Exceptions\RuleViolation;
-use App\Models\Branch;
 use App\Models\Academic\Course;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
+use App\Models\Branch;
 use App\Models\Fee\FeeRate;
 use App\Models\Fee\FeeRevision;
 use App\Models\Fee\FeeRevisionRate;

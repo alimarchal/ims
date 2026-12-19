@@ -45,36 +45,36 @@ final class TemplateDefaults
     {
         return [
             'fee_due_soon' => [
-                'en' => ['Fee due on {due_date}', "{institute}: Dear {student_name}, your fee of {balance} for {course} is due on {due_date}. Please pay at the {branch} office. Thank you."],
-                'ur' => ['فیس کی آخری تاریخ {due_date}', "{institute}: محترم {student_name}، {course} کی {balance} فیس {due_date} تک جمع کرانی ہے۔ براہ کرم {branch} آفس میں ادا کریں۔ شکریہ۔"],
+                'en' => ['Fee due on {due_date}', '{institute}: Dear {student_name}, your fee of {balance} for {course} is due on {due_date}. Please pay at the {branch} office. Thank you.'],
+                'ur' => ['فیس کی آخری تاریخ {due_date}', '{institute}: محترم {student_name}، {course} کی {balance} فیس {due_date} تک جمع کرانی ہے۔ براہ کرم {branch} آفس میں ادا کریں۔ شکریہ۔'],
             ],
             'fee_overdue' => [
-                'en' => ['Fee overdue', "{institute}: Dear {student_name}, your fee of {balance} was due on {due_date} and is still unpaid. Please pay as soon as possible at the {branch} office."],
-                'ur' => ['فیس کی ادائیگی باقی ہے', "{institute}: محترم {student_name}، آپ کی {balance} فیس جس کی آخری تاریخ {due_date} تھی ابھی تک ادا نہیں ہوئی۔ براہ کرم جلد از جلد {branch} آفس میں ادا کریں۔"],
+                'en' => ['Fee overdue', '{institute}: Dear {student_name}, your fee of {balance} was due on {due_date} and is still unpaid. Please pay as soon as possible at the {branch} office.'],
+                'ur' => ['فیس کی ادائیگی باقی ہے', '{institute}: محترم {student_name}، آپ کی {balance} فیس جس کی آخری تاریخ {due_date} تھی ابھی تک ادا نہیں ہوئی۔ براہ کرم جلد از جلد {branch} آفس میں ادا کریں۔'],
             ],
             'payment_received' => [
-                'en' => ['Payment received - {receipt_no}', "{institute}: Dear {student_name}, we received {amount}. Receipt {receipt_no}. Remaining balance: {balance}. {receipt_link}"],
-                'ur' => ['ادائیگی موصول - {receipt_no}', "{institute}: محترم {student_name}، آپ کی {amount} کی ادائیگی موصول ہوئی۔ رسید نمبر {receipt_no}۔ باقی رقم: {balance}۔ {receipt_link}"],
+                'en' => ['Payment received - {receipt_no}', '{institute}: Dear {student_name}, we received {amount}. Receipt {receipt_no}. Remaining balance: {balance}. {receipt_link}'],
+                'ur' => ['ادائیگی موصول - {receipt_no}', '{institute}: محترم {student_name}، آپ کی {amount} کی ادائیگی موصول ہوئی۔ رسید نمبر {receipt_no}۔ باقی رقم: {balance}۔ {receipt_link}'],
             ],
             'admission_welcome' => [
-                'en' => ['Welcome to {institute}', "Welcome to {institute}, {student_name}! Your admission at {branch} is confirmed. We wish you every success."],
-                'ur' => ['{institute} میں خوش آمدید', "{institute} میں خوش آمدید {student_name}! {branch} میں آپ کا داخلہ مکمل ہو گیا ہے۔ ہم آپ کی کامیابی کے لیے دعاگو ہیں۔"],
+                'en' => ['Welcome to {institute}', 'Welcome to {institute}, {student_name}! Your admission at {branch} is confirmed. We wish you every success.'],
+                'ur' => ['{institute} میں خوش آمدید', '{institute} میں خوش آمدید {student_name}! {branch} میں آپ کا داخلہ مکمل ہو گیا ہے۔ ہم آپ کی کامیابی کے لیے دعاگو ہیں۔'],
             ],
             'class_start' => [
-                'en' => ['Your class starts on {start_date}', "{institute}: Dear {student_name}, your {course} class starts on {start_date} at {branch}. Please be on time."],
-                'ur' => ['آپ کی کلاس {start_date} سے شروع', "{institute}: محترم {student_name}، آپ کی {course} کی کلاس {start_date} کو {branch} میں شروع ہو رہی ہے۔ براہ کرم وقت پر پہنچیں۔"],
+                'en' => ['Your class starts on {start_date}', '{institute}: Dear {student_name}, your {course} class starts on {start_date} at {branch}. Please be on time.'],
+                'ur' => ['آپ کی کلاس {start_date} سے شروع', '{institute}: محترم {student_name}، آپ کی {course} کی کلاس {start_date} کو {branch} میں شروع ہو رہی ہے۔ براہ کرم وقت پر پہنچیں۔'],
             ],
             'certificate_ready' => [
-                'en' => ['Your certificate is ready', "{institute}: Congratulations {student_name}! Your certificate for {course} is ready. {certificate_link}"],
-                'ur' => ['آپ کا سرٹیفکیٹ تیار ہے', "{institute}: مبارک ہو {student_name}! {course} کا آپ کا سرٹیفکیٹ تیار ہے۔ {certificate_link}"],
+                'en' => ['Your certificate is ready', '{institute}: Congratulations {student_name}! Your certificate for {course} is ready. {certificate_link}'],
+                'ur' => ['آپ کا سرٹیفکیٹ تیار ہے', '{institute}: مبارک ہو {student_name}! {course} کا آپ کا سرٹیفکیٹ تیار ہے۔ {certificate_link}'],
             ],
             'birthday' => [
-                'en' => ['Happy birthday!', "Happy birthday {student_name}! Best wishes from everyone at {institute}."],
-                'ur' => ['سالگرہ مبارک!', "سالگرہ مبارک {student_name}! {institute} کی طرف سے دلی دعائیں۔"],
+                'en' => ['Happy birthday!', 'Happy birthday {student_name}! Best wishes from everyone at {institute}.'],
+                'ur' => ['سالگرہ مبارک!', 'سالگرہ مبارک {student_name}! {institute} کی طرف سے دلی دعائیں۔'],
             ],
             'announcement' => [
-                'en' => ['Announcement from {institute}', "{institute}: {message}"],
-                'ur' => ['{institute} کی طرف سے اعلان', "{institute}: {message}"],
+                'en' => ['Announcement from {institute}', '{institute}: {message}'],
+                'ur' => ['{institute} کی طرف سے اعلان', '{institute}: {message}'],
             ],
         ];
     }

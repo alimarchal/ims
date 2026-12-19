@@ -115,7 +115,7 @@ final class Sources
                 'classes_now' => self::f('Classes running', 'جاری کلاسز', "(select count(*) from enrollment_item_teacher_links l join enrollment_items x on x.id = l.enrollment_item_id join enrollments y on y.id = x.enrollment_id where l.teacher_id = u.id and x.status = 'running' and y.branch_id in (__BRANCHES__))", 'number'),
                 'classes_planned' => self::f('Classes planned', 'آنے والی کلاسز', "(select count(*) from enrollment_item_teacher_links l join enrollment_items x on x.id = l.enrollment_item_id join enrollments y on y.id = x.enrollment_id where l.teacher_id = u.id and x.status = 'planned' and y.branch_id in (__BRANCHES__))", 'number'),
                 'students_now' => self::f('Students now', 'موجودہ طلبہ', "(select count(distinct y.student_id) from enrollment_item_teacher_links l join enrollment_items x on x.id = l.enrollment_item_id join enrollments y on y.id = x.enrollment_id where l.teacher_id = u.id and x.status = 'running' and y.branch_id in (__BRANCHES__))", 'number'),
-                'courses' => self::f('Courses taught', 'پڑھائے گئے کورس', "(select count(distinct x.course_id) from enrollment_item_teacher_links l join enrollment_items x on x.id = l.enrollment_item_id join enrollments y on y.id = x.enrollment_id where l.teacher_id = u.id and y.branch_id in (__BRANCHES__))", 'number'),
+                'courses' => self::f('Courses taught', 'پڑھائے گئے کورس', '(select count(distinct x.course_id) from enrollment_item_teacher_links l join enrollment_items x on x.id = l.enrollment_item_id join enrollments y on y.id = x.enrollment_id where l.teacher_id = u.id and y.branch_id in (__BRANCHES__))', 'number'),
             ],
             default => [],
         };

@@ -389,7 +389,9 @@ trait ReadsLedger
     {
         $report = app(BalanceSheetReport::class);
         $rows = $report->rows(['as_of_date' => $to]);
-        $section = fn ($r) => match (strtolower((string) $r->account_type)) { 'asset', 'assets' => 'assets', 'liability', 'liabilities' => 'liabilities', default => 'equity' };
+        $section = fn ($r) => match (strtolower((string) $r->account_type)) {
+            'asset', 'assets' => 'assets', 'liability', 'liabilities' => 'liabilities', default => 'equity'
+        };
         $totals = $report->totals(['as_of_date' => $to], $rows);
 
         return [
@@ -478,7 +480,9 @@ trait ReadsLedger
                 $open = Money::toCents((string) $doc->total) - Money::toCents((string) ($allocated[$doc->id] ?? 0));
                 if ($open !== 0) {
                     $days = (int) CarbonImmutable::parse($doc->due_date)->diffInDays($asOfDay, false);
-                    $add((int) $doc->party_id, match (true) { $days <= 0 => 'not_due', $days <= 30 => 'days_1_30', $days <= 60 => 'days_31_60', $days <= 90 => 'days_61_90', default => 'over_90' }, $open);
+                    $add((int) $doc->party_id, match (true) {
+                        $days <= 0 => 'not_due', $days <= 30 => 'days_1_30', $days <= 60 => 'days_31_60', $days <= 90 => 'days_61_90', default => 'over_90'
+                    }, $open);
                 }
             } elseif ($doc->kind === 'credit_note') {
                 $left = Money::toCents((string) $doc->total) - Money::toCents((string) ($creditUsed[$doc->id] ?? 0));

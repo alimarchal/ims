@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Reporting\SavedReport;
 use App\Services\Audit\AuditLogger;
@@ -124,7 +125,7 @@ class BuilderController extends Controller
             'title' => $saved->name, 'columns' => array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols),
             'rows' => $rows, 'totals' => $b->totals(), 'company' => Company::query()->find(app(CurrentTenant::class)->companyId()), 'printedBy' => $request->user()->name,
             'period' => null, 'truncated' => count($rows) >= self::PDF_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($b->def),
-            'branch' => ($bid = app(CurrentTenant::class)->branchId()) ? \App\Models\Branch::query()->find($bid) : null, 'subtitle' => Sources::label($saved->source)[$loc],
+            'branch' => ($bid = app(CurrentTenant::class)->branchId()) ? Branch::query()->find($bid) : null, 'subtitle' => Sources::label($saved->source)[$loc],
         ], $layout['format'], true, $saved->name);
         app(AuditLogger::class)->log('report.printed', $saved, ['report' => 'builder', 'name' => $saved->name]);
 

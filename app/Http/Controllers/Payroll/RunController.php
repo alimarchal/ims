@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -183,7 +184,7 @@ class RunController extends PayrollController
     public function payslips(Request $request, PayrollRun $run, PayrollDocuments $docs): HttpResponse
     {
         $line = $request->query('line');
-        $lines = PayrollRunLine::query()->where('run_id', $run->id)->when(is_string($line) && \Illuminate\Support\Str::isUuid($line), fn ($q) => $q->whereKey($line))->orderBy('name')->get();
+        $lines = PayrollRunLine::query()->where('run_id', $run->id)->when(is_string($line) && Str::isUuid($line), fn ($q) => $q->whereKey($line))->orderBy('name')->get();
         abort_if($lines->isEmpty(), 404);
 
         return PdfFactory::inline($docs->payslips($run, $lines, $request->query('lang') === 'ur', $request->boolean('bw', true)), 'payslips-'.$run->number.'.pdf');

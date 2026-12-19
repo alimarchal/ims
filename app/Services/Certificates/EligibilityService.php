@@ -2,6 +2,7 @@
 
 namespace App\Services\Certificates;
 
+use App\Enums\EnrollmentItemStatus;
 use App\Exceptions\RuleViolation;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
@@ -56,7 +57,7 @@ final class EligibilityService
                 $reasons[] = ['code' => 'status'];
             }
 
-            if ($its->whereIn('status', [\App\Enums\EnrollmentItemStatus::Planned, \App\Enums\EnrollmentItemStatus::Running])->isNotEmpty() || $its->where('status', \App\Enums\EnrollmentItemStatus::Done)->isEmpty()) {
+            if ($its->whereIn('status', [EnrollmentItemStatus::Planned, EnrollmentItemStatus::Running])->isNotEmpty() || $its->where('status', EnrollmentItemStatus::Done)->isEmpty()) {
                 $reasons[] = ['code' => 'not_finished'];
             }
 

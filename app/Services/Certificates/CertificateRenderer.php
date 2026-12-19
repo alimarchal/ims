@@ -8,6 +8,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Engines\CompilerEngine;
 use Illuminate\View\Engines\EngineResolver;
+use Illuminate\View\Engines\PhpEngine;
 use Illuminate\View\Factory;
 use Illuminate\View\FileViewFinder;
 use Mpdf\Config\ConfigVariables;
@@ -171,7 +172,7 @@ final class CertificateRenderer
 
         $resolver = new EngineResolver;
         $resolver->register('blade', fn () => new CompilerEngine(new BladeCompiler($files, $cache), $files));
-        $resolver->register('php', fn () => new \Illuminate\View\Engines\PhpEngine($files));
+        $resolver->register('php', fn () => new PhpEngine($files));
 
         return $this->views = new Factory($resolver, new FileViewFinder($files, [self::viewsDir()]), new Dispatcher(new Container));
     }

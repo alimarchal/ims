@@ -2,15 +2,19 @@
 
 namespace App\Services\Promotions;
 
+use App\Enums\DiscountType;
 use App\Exceptions\RuleViolation;
+use App\Models\Fee\DiscountScheme;
 use App\Models\Promotions\Coupon;
 use App\Models\Promotions\CouponSend;
 use App\Models\Promotions\Offer;
+use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
 use App\Services\Messaging\Messenger;
 use App\Services\Messaging\TemplateRenderer;
 use App\Support\Tenancy\CurrentTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -103,8 +107,8 @@ final class OfferSender
     {
         $scheme = DB::table('discount_schemes')->where('id', $offer->discount_scheme_id)->forCompany()->first(['type', 'value', 'valid_to']);
         $kinds = DB::table('discount_scheme_fee_kinds')->where('discount_scheme_id', $offer->discount_scheme_id)->forCompany()->pluck('fee_kind')->all();
-        $model = new \App\Models\Fee\DiscountScheme(['value' => $scheme->value]);
-        $model->type = \App\Enums\DiscountType::from($scheme->type);
+        $model = new DiscountScheme(['value' => $scheme->value]);
+        $model->type = DiscountType::from($scheme->type);
         $t = OfferText::build($offer, $model, $kinds);
         $end = $expiresOn && $scheme->valid_to ? min($expiresOn, $scheme->valid_to) : ($expiresOn ?? $scheme->valid_to);
         $company = DB::table('companies')->where('id', $offer->company_id)->first(['name', 'short_name']);
@@ -112,7 +116,7 @@ final class OfferSender
 
         return [
             'student_name' => $name, 'institute' => (string) ($company->short_name ?: $company->name), 'offer' => $locale === 'ur' ? $t['headline_ur'] : $t['headline_en'],
-            'code' => $code, 'expiry' => $end ? \Carbon\CarbonImmutable::parse($end)->format('d-M-Y') : ($locale === 'ur' ? 'اگلے اعلان' : 'further notice'),
+            'code' => $code, 'expiry' => $end ? CarbonImmutable::parse($end)->format('d-M-Y') : ($locale === 'ur' ? 'اگلے اعلان' : 'further notice'),
             'link' => PublicOffers::url($code),
         ];
     }
@@ -142,7 +146,7 @@ final class OfferSender
 
                 continue;
             }
-            $address = $channel === 'email' ? mb_strtolower((string) $model->email) : \App\Models\Student\ContactPoint::normalizePhone((string) $model->phone);
+            $address = $channel === 'email' ? mb_strtolower((string) $model->email) : ContactPoint::normalizePhone((string) $model->phone);
             $outbox = $this->messenger->queueRaw((string) $model->company_id, $model->branch_id, $channel, $address, $channel === 'email' ? ($subject ?: $text['subject']) : null, $text['body'],
                 ['kind' => 'offer', 'code' => $text['code'], 'via' => 'self', 'automated' => false], $dedupe.':'.$channel, $userId !== null ? (string) $userId : null, 'offer_coupon');
             if ($outbox === null) {

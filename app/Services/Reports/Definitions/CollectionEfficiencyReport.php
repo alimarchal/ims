@@ -59,7 +59,8 @@ class CollectionEfficiencyReport extends Report
         return [
             ['key' => 'name', 'label' => match ($by) {
                 'branch' => ['en' => 'Branch', 'ur' => 'برانچ'], 'program' => ['en' => 'Programme', 'ur' => 'پروگرام'],
-                'course' => ['en' => 'Course', 'ur' => 'کورس'], default => ['en' => 'Teacher', 'ur' => 'استاد'] }, 'type' => 'text'],
+                'course' => ['en' => 'Course', 'ur' => 'کورس'], default => ['en' => 'Teacher', 'ur' => 'استاد']
+            }, 'type' => 'text'],
             ['key' => 'students', 'label' => ['en' => 'Students', 'ur' => 'طلبہ'], 'type' => 'number', 'align' => 'end'],
             ['key' => 'billed', 'label' => ['en' => 'Fees due', 'ur' => 'واجب فیس'], 'type' => 'money', 'align' => 'end', 'total' => true],
             ['key' => 'collected', 'label' => ['en' => 'Collected', 'ur' => 'وصول'], 'type' => 'money', 'align' => 'end', 'total' => true],

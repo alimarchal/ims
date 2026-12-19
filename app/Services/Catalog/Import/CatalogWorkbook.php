@@ -5,9 +5,10 @@ namespace App\Services\Catalog\Import;
 use App\Models\Academic\Course;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
+use App\Models\Branch;
 use App\Models\Fee\FeeRate;
 use App\Models\Fee\FeeType;
-use App\Models\Branch;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 
 /** Builds the template and the export of the catalogue as an .xlsx workbook (or one CSV sheet). Rows are company-scoped by the models. */
@@ -73,6 +74,6 @@ final class CatalogWorkbook
 
     private function company(): string
     {
-        return app(\App\Support\Tenancy\CurrentTenant::class)->companyId() ?? abort(403);
+        return app(CurrentTenant::class)->companyId() ?? abort(403);
     }
 }

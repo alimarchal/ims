@@ -8,6 +8,7 @@ use App\Http\Requests\Crm\ContactRequest;
 use App\Models\Crm\MarketingContact;
 use App\Models\Crm\MarketingContactTag;
 use App\Services\Crm\DuplicateFinder;
+use App\Services\Crm\Import\RowParser;
 use App\Services\Crm\Phone;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
@@ -197,7 +198,7 @@ class ContactController extends Controller
     /** @param  list<string>  $tags */
     private function syncTags(MarketingContact $c, array $tags): void
     {
-        $clean = collect($tags)->map(fn ($t) => \App\Services\Crm\Import\RowParser::tag((string) $t))->filter()->unique()->values();
+        $clean = collect($tags)->map(fn ($t) => RowParser::tag((string) $t))->filter()->unique()->values();
         MarketingContactTag::query()->where('contact_id', $c->id)->delete();
 
         foreach ($clean as $t) {

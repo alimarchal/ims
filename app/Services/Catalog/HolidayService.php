@@ -74,7 +74,7 @@ class HolidayService
         $days = array_values(array_unique(array_map('intval', $days)));
         sort($days);
 
-        if ($days === [] ) {
+        if ($days === []) {
             Setting::put('calendar.weekly_off_days', [], branchId: $branchId);
         } else {
             Setting::put('calendar.weekly_off_days', $days, branchId: $branchId);

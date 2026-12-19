@@ -4,9 +4,13 @@ namespace App\Listeners\Billing;
 
 use App\Events\Calendar\CalendarChanged;
 use App\Models\Academic\Enrollment;
+use App\Models\Academic\EnrollmentItem;
+use App\Models\Scopes\BranchScope;
+use App\Services\Audit\AuditLogger;
 use App\Services\Enrollment\ScheduleRebuilder;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -24,16 +28,16 @@ class ShiftSchedulesOnCalendarChange
         $branchId = property_exists($event, 'branchId') ? $event->branchId : null;
 
         // the reason shown on the schedule ("moved due to holiday: Kashmir Day")
-        $names = \Illuminate\Support\Facades\DB::table('holidays')->where('company_id', $companyId)->where('date', $from->toDateString())
+        $names = DB::table('holidays')->where('company_id', $companyId)->where('date', $from->toDateString())
             ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->pluck('name')->all();
         $reason = $names !== [] ? 'holiday: '.implode(', ', $names) : 'calendar changed';
         $shifted = 0;
         $runs = 0;
 
         $this->tenant->runAs($companyId, $branchId, function () use ($from, $branchId, $reason, &$shifted, &$runs) {
-            Enrollment::query()->when($branchId === null, fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\BranchScope::class))
+            Enrollment::query()->when($branchId === null, fn ($q) => $q->withoutGlobalScope(BranchScope::class))
                 ->open()
-                ->whereIn('id', \App\Models\Academic\EnrollmentItem::query()->select('enrollment_id')
+                ->whereIn('id', EnrollmentItem::query()->select('enrollment_id')
                     ->whereIn('status', ['planned', 'running'])->where('ends_on', '>=', $from->toDateString()))
                 ->orderBy('id')
                 ->chunkById(200, function ($enrollments) use ($from, $reason, &$shifted, &$runs) {
@@ -49,7 +53,7 @@ class ShiftSchedulesOnCalendarChange
                 });
 
             // one log line for the office: how many enrolments moved
-            app(\App\Services\Audit\AuditLogger::class)->log('calendar.schedules_shifted', null, [
+            app(AuditLogger::class)->log('calendar.schedules_shifted', null, [
                 'from' => $from->toDateString(), 'branch_id' => $branchId, 'reason' => $reason, 'enrollments' => $shifted, 'runs' => $runs,
             ]);
         });

@@ -4,9 +4,9 @@ namespace App\Http\Requests\Catalog;
 
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
-use Illuminate\Validation\Rule;
 
 /** Base of the module's form requests: the route permission middleware authorizes, rules whitelist the fields. */
 abstract class CatalogRequest extends FormRequest

@@ -9,6 +9,7 @@ use App\Models\Academic\EnrollmentMark;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Certificates\CertificateSettings;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -17,7 +18,7 @@ final class MarksService
 {
     public function __construct(private readonly AuditLogger $audit) {}
 
-    /** @return \Illuminate\Support\Collection<int, AssessmentComponent> */
+    /** @return Collection<int, AssessmentComponent> */
     public function components()
     {
         return AssessmentComponent::query()->where('is_active', true)->orderBy('sort')->orderBy('name')->get();

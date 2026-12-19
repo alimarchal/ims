@@ -2,13 +2,17 @@
 
 namespace App\Services\Promotions;
 
+use App\Enums\DiscountType;
 use App\Models\Company;
+use App\Models\Fee\DiscountScheme;
 use App\Models\Promotions\Coupon;
 use App\Models\Promotions\Offer;
 use App\Services\Certificates\CertificateQr;
 use App\Services\Pdf\PdfFactory;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Throwable;
 
@@ -48,7 +52,7 @@ final class CardRenderer
 
     public static function pngAvailable(): bool
     {
-        return (new \Symfony\Component\Process\ExecutableFinder)->find('pdftoppm') !== null;
+        return (new ExecutableFinder)->find('pdftoppm') !== null;
     }
 
     /** PNG bytes of a one-page PDF, or null when the server cannot rasterise. */
@@ -79,8 +83,8 @@ final class CardRenderer
     {
         $scheme = DB::table('discount_schemes')->where('id', $offer->discount_scheme_id)->forCompany()->first(['type', 'value', 'valid_to']);
         $kinds = DB::table('discount_scheme_fee_kinds')->where('discount_scheme_id', $offer->discount_scheme_id)->forCompany()->pluck('fee_kind')->all();
-        $model = new \App\Models\Fee\DiscountScheme(['value' => $scheme->value]);
-        $model->type = \App\Enums\DiscountType::from($scheme->type);
+        $model = new DiscountScheme(['value' => $scheme->value]);
+        $model->type = DiscountType::from($scheme->type);
         $text = OfferText::build($offer, $model, $kinds);
         $company = Company::query()->find($offer->company_id);
 
@@ -92,7 +96,7 @@ final class CardRenderer
             'logo' => $this->logo($company),
             'qr' => $this->qr(PublicOffers::url($code), $bw),
             'accent' => $bw ? '#000000' : $offer->accent,
-            'expires' => $end ? \Carbon\CarbonImmutable::parse($end)->format('d M Y') : null,
+            'expires' => $end ? CarbonImmutable::parse($end)->format('d M Y') : null,
             'lang' => in_array($lang, self::LANGS, true) ? $lang : 'both',
             'design' => $design,
             'bw' => $bw,

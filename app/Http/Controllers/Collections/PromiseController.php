@@ -9,6 +9,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Collections\FeePromise;
 use App\Models\Student\Student;
 use App\Support\Flash;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -37,7 +38,7 @@ class PromiseController extends Controller
             $promise->forceFill(['branch_id' => $student->branch_id, 'status' => 'open', 'created_by' => $request->user()->id])->save();
         });
 
-        return Flash::back('success', __('Saved: :name will pay on :date.', ['name' => $student->full_name, 'date' => \Carbon\CarbonImmutable::parse($data['promised_date'])->format('d-M-Y')]));
+        return Flash::back('success', __('Saved: :name will pay on :date.', ['name' => $student->full_name, 'date' => CarbonImmutable::parse($data['promised_date'])->format('d-M-Y')]));
     }
 
     public function destroy(FeePromise $promise): RedirectResponse

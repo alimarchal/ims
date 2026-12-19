@@ -3,6 +3,7 @@
 namespace App\Services\Certificates\Special;
 
 use App\Models\Platform\Setting;
+use App\Support\Rbac\PermissionCatalog;
 
 /**
  * Catalogue of special (one-off) certificate types: heading, the sentence printed before the event title (English and Urdu),
@@ -83,7 +84,7 @@ final class SpecialTypes
         $out = [];
 
         foreach (self::TYPES as $k => $t) {
-            $cfg = \App\Support\Rbac\PermissionCatalog::numberingTypes()[$t['series']] ?? [];
+            $cfg = PermissionCatalog::numberingTypes()[$t['series']] ?? [];
             $out[] = ['key' => $k, 'title' => $t['title'][0], 'fields' => self::fields($k), 'template' => $t['template'], 'serial_prefix' => preg_replace('/\{.*$/', '', (string) ($cfg['prefix'] ?? ''))];
         }
 

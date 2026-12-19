@@ -9,10 +9,10 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Rbac\DefaultRoles;
 use App\Support\Tenancy\CurrentTenant;
+use Database\Seeders\TechnicalCatalogSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Database\Seeders\TechnicalCatalogSeeder;
 use Illuminate\Validation\ValidationException;
 
 /**

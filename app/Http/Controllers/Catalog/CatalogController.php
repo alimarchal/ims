@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Catalog;
 use App\Exceptions\RuleViolation;
 use App\Http\Controllers\Controller;
 use App\Support\Tenancy\CurrentTenant;
-use Illuminate\Http\Request;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /** Shared helpers of the catalog / calendar / fees controllers. */

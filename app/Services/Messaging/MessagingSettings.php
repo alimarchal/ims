@@ -4,6 +4,8 @@ namespace App\Services\Messaging;
 
 use App\Models\Platform\Setting;
 use App\Support\Tenancy\CurrentTenant;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 
 /** Company-level messaging settings (settings table, keys `messaging.*`) with the defaults of config/messaging.php. */
 final class MessagingSettings
@@ -62,7 +64,7 @@ final class MessagingSettings
             return false;
         }
 
-        $local = \Carbon\CarbonImmutable::instance(\Carbon\Carbon::instance($now))->setTimezone(self::timezone($companyId))->format('H:i');
+        $local = CarbonImmutable::instance(Carbon::instance($now))->setTimezone(self::timezone($companyId))->format('H:i');
 
         return $s < $e ? ($local >= $s && $local < $e) : ($local >= $s || $local < $e);
     }

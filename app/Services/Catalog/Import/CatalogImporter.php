@@ -43,14 +43,23 @@ final class CatalogImporter
         $ctx = new class
         {
             public array $courses = [];
+
             public array $programs = [];
+
             public array $feeTypes = [];
+
             public array $paces = [];
+
             public array $branches = [];
+
             public array $newCourses = [];
+
             public array $newPrograms = [];
+
             public array $accessible = [];
+
             public bool $allBranches = false;
+
             public bool $canFees = false;
         };
         $ctx->courses = Course::query()->get()->keyBy(fn ($c) => strtoupper($c->code))->all();
@@ -452,7 +461,9 @@ final class CatalogImporter
                     'lower' => strtolower(trim((string) $v)),
                     'int' => is_numeric($v) && (float) $v == floor((float) $v) ? (int) $v : (string) $v,
                     'dec' => is_numeric($v) ? (float) $v : (string) $v,
-                    'bool' => match (strtolower(trim((string) $v))) { 'yes', 'y', 'true', '1', 'active' => true, 'no', 'n', 'false', '0', 'inactive' => false, default => (string) $v },
+                    'bool' => match (strtolower(trim((string) $v))) {
+                        'yes', 'y', 'true', '1', 'active' => true, 'no', 'n', 'false', '0', 'inactive' => false, default => (string) $v
+                    },
                     'date' => $this->date((string) $v),
                 };
             }

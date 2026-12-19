@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers\Promotions;
 
+use App\Enums\DiscountType;
 use App\Http\Requests\Promotions\OfferRequest;
+use App\Models\Fee\DiscountScheme;
 use App\Models\Promotions\Offer;
 use App\Services\Promotions\CardRenderer;
-use App\Services\Promotions\CouponService;
 use App\Services\Promotions\OfferService;
 use App\Services\Promotions\OfferStats;
 use App\Services\Promotions\OfferText;
@@ -85,8 +86,8 @@ class OfferController extends PromotionsController
         $scheme = DB::table('discount_schemes')->forCompany()->where('id', $offer->discount_scheme_id)->first();
         $kinds = DB::table('discount_scheme_fee_kinds')->forCompany()->where('discount_scheme_id', $offer->discount_scheme_id)->pluck('fee_kind')->all();
         $stats = OfferStats::for([$offer->id])[$offer->id];
-        $model = new \App\Models\Fee\DiscountScheme(['value' => $scheme->value]);
-        $model->type = \App\Enums\DiscountType::from($scheme->type);
+        $model = new DiscountScheme(['value' => $scheme->value]);
+        $model->type = DiscountType::from($scheme->type);
 
         return Inertia::render('Promotions/Offers/Show', [
             'offer' => $this->offerCard($offer, $scheme, $kinds, $stats) + [

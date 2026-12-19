@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Certificates;
 
 use App\Http\Requests\Certificates\SaveMarksRequest;
 use App\Models\Academic\Course;
+use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Certificate\CertificateIssue;
 use App\Services\Certificates\Assessment\ItemAccess;
 use App\Services\Certificates\Assessment\MarksService;
 use App\Services\Certificates\Assessment\ResultCalculator;
+use App\Services\Certificates\Assessment\TranscriptService;
 use App\Services\Certificates\CertificateSettings;
+use App\Services\Pdf\PdfFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -84,16 +87,16 @@ class MarksController extends CertificatesController
     public function resultCard(Request $request, string $enrollment): \Symfony\Component\HttpFoundation\Response
     {
         $user = $this->user($request);
-        $e = \App\Models\Academic\Enrollment::query()->whereKey($enrollment)->firstOrFail();
+        $e = Enrollment::query()->whereKey($enrollment)->firstOrFail();
 
         if (! $user->can('certificates.view') && ! $user->can('marks.any_teacher')) {
             abort_unless(ItemAccess::query($user)->where('enrollment_items.enrollment_id', $e->id)->exists(), 404);
         }
 
         $lang = in_array($request->query('lang'), ['en', 'ur', 'bilingual'], true) ? $request->query('lang') : 'en';
-        $pdf = app(\App\Services\Certificates\Assessment\TranscriptService::class)->pdf($e, $lang, ! $request->has('bw') || $request->boolean('bw'));
+        $pdf = app(TranscriptService::class)->pdf($e, $lang, ! $request->has('bw') || $request->boolean('bw'));
 
-        return \App\Services\Pdf\PdfFactory::inline($pdf, 'result-card-'.$e->id.'.pdf');
+        return PdfFactory::inline($pdf, 'result-card-'.$e->id.'.pdf');
     }
 
     public function retake(Request $request, string $item): JsonResponse

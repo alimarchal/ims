@@ -5,8 +5,9 @@ namespace App\Services\Students;
 use App\Enums\StudentDocumentKind;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\Program;
-use App\Models\Lookup\Lookup;
 use App\Models\Company;
+use App\Models\Lookup\Lookup;
+use App\Models\Platform\Setting;
 use App\Models\Student\Student;
 use App\Models\Student\StudentDocument;
 use App\Services\Pdf\PdfFactory;
@@ -88,7 +89,7 @@ final class StudentPdf
     /** Terms printed on page 2 (setting `students.admission_terms`, a list of lines; branch overrides institute). @return list<string> */
     public static function terms(?string $companyId, ?string $branchId): array
     {
-        $v = \App\Models\Platform\Setting::lookup('students.admission_terms', null, $companyId, $branchId);
+        $v = Setting::lookup('students.admission_terms', null, $companyId, $branchId);
         $list = is_array($v) ? array_values(array_filter(array_map(fn ($x) => trim((string) $x), $v))) : [];
 
         return $list ?: self::DEFAULT_TERMS;

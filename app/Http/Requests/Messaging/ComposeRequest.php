@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Messaging;
 
+use App\Enums\StudentStatusCode;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,13 +17,13 @@ class ComposeRequest extends FormRequest
 
     public function rules(): array
     {
-        $company = app(\App\Support\Tenancy\CurrentTenant::class)->companyId();
+        $company = app(CurrentTenant::class)->companyId();
 
         return [
             'branch_id' => ['nullable', 'uuid'],
             'program_id' => ['nullable', 'uuid', Rule::exists('programs', 'id')->where('company_id', $company)],
             'statuses' => ['nullable', 'array', 'max:10'],
-            'statuses.*' => ['string', Rule::in(\App\Enums\StudentStatusCode::values())],
+            'statuses.*' => ['string', Rule::in(StudentStatusCode::values())],
             'fee' => ['nullable', Rule::in(['any', 'overdue', 'due_soon', 'any_due'])],
             'due_days' => ['nullable', 'integer', 'min:1', 'max:60'],
             'student_ids' => ['nullable', 'array', 'max:500'],

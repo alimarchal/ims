@@ -9,6 +9,7 @@ use App\Models\Platform\Setting;
 use App\Services\Certificates\CertificateSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** Grading rules: mode per programme, pass mark per course and per component, GPA points per grade. JSON, used by the settings "Grading" tab. */
@@ -34,7 +35,7 @@ class GradingSettingsController extends CertificatesController
             'gpa.*' => ['nullable', 'numeric', 'between:0,10'],
         ]);
 
-        $uuidKeys = fn (array $m) => array_filter($m, fn ($v, $k) => \Illuminate\Support\Str::isUuid((string) $k) && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH);
+        $uuidKeys = fn (array $m) => array_filter($m, fn ($v, $k) => Str::isUuid((string) $k) && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH);
         Setting::put('assessment.grading_mode', $data['mode'], 'assessment');
         Setting::put('assessment.program_grading', $uuidKeys($data['programs']), 'assessment');
         Setting::put('assessment.course_pass', array_map('floatval', $uuidKeys($data['courses'])), 'assessment');

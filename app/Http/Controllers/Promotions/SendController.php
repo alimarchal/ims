@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Promotions;
 
+use App\Enums\DiscountType;
 use App\Http\Requests\Promotions\SendRequest;
 use App\Models\Crm\Lead;
 use App\Models\Crm\MarketingContact;
+use App\Models\Fee\DiscountScheme;
 use App\Models\Promotions\Coupon;
 use App\Models\Promotions\Offer;
 use App\Models\Student\Student;
 use App\Services\Promotions\CardRenderer;
-use App\Services\Promotions\CouponService;
 use App\Services\Promotions\OfferSender;
 use App\Services\Promotions\OfferText;
 use App\Services\Promotions\Recipients;
@@ -41,8 +42,8 @@ class SendController extends PromotionsController
 
         return Inertia::render('Promotions/Send', [
             'offers' => $offers->map(function (Offer $o) use ($kinds, $shared) {
-                $scheme = new \App\Models\Fee\DiscountScheme(['value' => $o->s_value]);
-                $scheme->type = \App\Enums\DiscountType::from($o->s_type);
+                $scheme = new DiscountScheme(['value' => $o->s_value]);
+                $scheme->type = DiscountType::from($o->s_type);
                 $t = OfferText::build($o, $scheme, $kinds->get($o->discount_scheme_id, collect())->pluck('fee_kind')->all());
 
                 return ['id' => $o->id, 'name' => $o->name, 'value' => $t['value_en'], 'headline' => $t['headline_en'], 'until' => $o->s_to, 'design' => $o->design,

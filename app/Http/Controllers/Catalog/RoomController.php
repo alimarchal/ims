@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Catalog;
 
+use App\Enums\CourseCategory;
 use App\Enums\RoomKind;
 use App\Exceptions\RuleViolation;
 use App\Http\Requests\Catalog\RoomRequest;
+use App\Http\Requests\Catalog\RoomRulesRequest;
 use App\Http\Requests\Catalog\TimeSlotRequest;
 use App\Models\Academic\Room;
 use App\Models\Academic\TimeSlot;
 use App\Services\Audit\AuditLogger;
+use App\Services\Catalog\RoomRules;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,15 +33,15 @@ class RoomController extends CatalogController
             'slots' => $slots->map(fn (TimeSlot $s) => ['id' => $s->id, 'label' => $s->label, 'starts_at' => substr((string) $s->starts_at, 0, 5), 'ends_at' => substr((string) $s->ends_at, 0, 5),
                 'sort' => $s->sort, 'is_active' => $s->is_active, 'branch' => $s->branch?->only(['id', 'name', 'code'])]),
             'kinds' => RoomKind::values(),
-            'categories' => \App\Enums\CourseCategory::values(),
-            'rules' => (object) app(\App\Services\Catalog\RoomRules::class)->all(),
+            'categories' => CourseCategory::values(),
+            'rules' => (object) app(RoomRules::class)->all(),
             'branch_ready' => $this->tenant()->branchId() !== null,
             'tab' => $request->query('tab') === 'slots' ? 'slots' : 'rooms',
             'can' => ['manage' => $request->user()->can('catalog.manage')],
         ]);
     }
 
-    public function saveRules(\App\Http\Requests\Catalog\RoomRulesRequest $request, \App\Services\Catalog\RoomRules $rules, AuditLogger $audit): RedirectResponse
+    public function saveRules(RoomRulesRequest $request, RoomRules $rules, AuditLogger $audit): RedirectResponse
     {
         $rules->replace($request->rulesByCategory());
         $audit->log('room_rules.saved', null, ['rules' => $request->rulesByCategory()]);

@@ -3,11 +3,18 @@
 namespace App\Http\Controllers\Certificates\Verification;
 
 use App\Http\Controllers\Controller;
+use App\Models\Certificate\CertificateIssue;
+use App\Services\Certificates\CertificateIssuer;
+use App\Services\Certificates\CertificateRenderer;
+use App\Services\Certificates\CertificateSnapshot;
+use App\Services\Certificates\CertificateTemplates;
 use App\Services\Certificates\VerificationResult;
 use App\Services\Certificates\VerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
 
 /**
@@ -52,19 +59,19 @@ class PublicVerifyController extends Controller
 
         abort_if($found === null || $found['result']->status !== VerificationResult::VALID || $found['result']->downloadUrl === null, 404);
 
-        $row = \Illuminate\Support\Facades\DB::table('certificate_issues')->where('verify_code', $found['result']->code)->first();
+        $row = DB::table('certificate_issues')->where('verify_code', $found['result']->code)->first();
         abort_if($row === null, 404);
 
-        $issue = new \App\Models\Certificate\CertificateIssue;
+        $issue = new CertificateIssue;
         $issue->forceFill(['id' => $row->id, 'company_id' => $row->company_id, 'issued_on' => $row->issued_on]);
-        $disk = \Illuminate\Support\Facades\Storage::disk('local');
-        $bytes = $disk->exists(\App\Services\Certificates\CertificateIssuer::pdfPath($issue)) ? (string) $disk->get(\App\Services\Certificates\CertificateIssuer::pdfPath($issue)) : '';
+        $disk = Storage::disk('local');
+        $bytes = $disk->exists(CertificateIssuer::pdfPath($issue)) ? (string) $disk->get(CertificateIssuer::pdfPath($issue)) : '';
 
         if ($bytes === '' || $row->pdf_sha256 === null || ! hash_equals((string) $row->pdf_sha256, hash('sha256', $bytes))) {
             // stored file missing or altered: rebuild it from the (signed) snapshot, never serve a modified file
             $snap = json_decode((string) $row->snapshot, true) ?: [];
-            $key = (string) ($snap['template_key'] ?? \App\Services\Certificates\CertificateTemplates::DEFAULT);
-            $bytes = (new \App\Services\Certificates\CertificateRenderer)->pdf(\App\Services\Certificates\CertificateSnapshot::toData($snap), \App\Services\Certificates\CertificateTemplates::exists($key) ? $key : \App\Services\Certificates\CertificateTemplates::DEFAULT, (bool) $row->print_bw);
+            $key = (string) ($snap['template_key'] ?? CertificateTemplates::DEFAULT);
+            $bytes = (new CertificateRenderer)->pdf(CertificateSnapshot::toData($snap), CertificateTemplates::exists($key) ? $key : CertificateTemplates::DEFAULT, (bool) $row->print_bw);
         }
 
         return response($bytes, 200, [

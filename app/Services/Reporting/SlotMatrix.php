@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Enums\RoomKind;
 use App\Models\Platform\Setting;
 use App\Models\User;
 use App\Services\Calendar\WorkingCalendar;
@@ -66,7 +67,7 @@ final class SlotMatrix
             }
         }
         $kind = (string) ($filters['room_kind'] ?? '');
-        if (in_array($kind, \App\Enums\RoomKind::values(), true)) {
+        if (in_array($kind, RoomKind::values(), true)) {
             $clean['room_kind'] = $kind;
         }
         $teacher = (string) ($filters['teacher'] ?? '');

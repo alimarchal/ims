@@ -4,6 +4,7 @@ namespace App\Services\Certificates;
 
 use App\Models\Company;
 use App\Models\Platform\Setting;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -237,7 +238,7 @@ final class CertificateSettings
             return $own;
         }
 
-        $company = Company::query()->whereKey($this->companyId ?? app(\App\Support\Tenancy\CurrentTenant::class)->companyId())->first(['id', 'logo_path']);
+        $company = Company::query()->whereKey($this->companyId ?? app(CurrentTenant::class)->companyId())->first(['id', 'logo_path']);
 
         return $company?->logo_path ? 'public:'.$company->logo_path : null;
     }

@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\View;
 use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The one place that builds mPDF instances for printed documents (invoices, receipts, schedules, statements, lists).
@@ -144,7 +145,7 @@ class PdfFactory
     }
 
     /** Inline PDF HTTP response (opens in the browser's viewer, prints from there). */
-    public static function inline(string $bytes, string $filename): \Symfony\Component\HttpFoundation\Response
+    public static function inline(string $bytes, string $filename): Response
     {
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',

@@ -2,15 +2,19 @@
 
 namespace App\Services\Certificates;
 
+use App\Enums\EnrollmentItemStatus;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Services\Certificates\Assessment\Grading;
 use App\Services\Certificates\Assessment\ResultCalculator;
+use App\Services\Students\StudentFiles;
+use App\Support\Validation\Pk;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Builds the legal snapshot (what is printed, frozen at issue time) and turns a stored snapshot back into render data.
@@ -28,7 +32,7 @@ final class CertificateSnapshot
     {
         $enrollment->loadMissing(['student', 'program']);
         $items = EnrollmentItem::query()->where('enrollment_id', $enrollment->id)->with(['course', 'marks'])->orderBy('sequence')->get();
-        $done = $items->where('status', \App\Enums\EnrollmentItemStatus::Done)->values();
+        $done = $items->where('status', EnrollmentItemStatus::Done)->values();
         $calc = new ResultCalculator($this->settings);
         $program = $calc->program($items);
         $gmode = $this->settings->gradingMode($enrollment->program_id);
@@ -54,7 +58,7 @@ final class CertificateSnapshot
             $months = max(1, (int) round($start->diffInDays($end) / 30));
         }
 
-        $phones = array_values(array_filter(array_map([\App\Support\Validation\Pk::class, 'displayPhone'], [$branch->phone, $company->phone])));
+        $phones = array_values(array_filter(array_map([Pk::class, 'displayPhone'], [$branch->phone, $company->phone])));
 
         $defs = $this->settings->extraFields($meta['template_key']);
         $extras = $defs === [] ? [] : ExtraFields::resolve($defs, $enrollment, $student, $branch, $done, ['grade' => $program['grade'], 'percent' => $program['percent'], 'remarks' => $meta['remarks'] ?? '']);
@@ -136,13 +140,13 @@ final class CertificateSnapshot
         }
 
         // an issued certificate keeps its own copy: replacing the student's photo later must not change a reprint
-        $disk = \App\Services\Students\StudentFiles::disk($doc->disk);
+        $disk = StudentFiles::disk($doc->disk);
 
         if (! $disk->exists($doc->path)) {
             return null;
         }
 
-        $copy = 'certificates/'.$e->company_id.'/photos/'.\Illuminate\Support\Str::uuid().'.'.(pathinfo($doc->path, PATHINFO_EXTENSION) ?: 'jpg');
+        $copy = 'certificates/'.$e->company_id.'/photos/'.Str::uuid().'.'.(pathinfo($doc->path, PATHINFO_EXTENSION) ?: 'jpg');
         Storage::disk('local')->put($copy, (string) $disk->get($doc->path));
 
         return 'local:'.$copy;

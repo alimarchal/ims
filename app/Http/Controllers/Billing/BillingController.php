@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Billing;
 
 use App\Exceptions\RuleViolation;
 use App\Http\Controllers\Controller;
+use App\Models\Student\Student;
 use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -66,7 +67,7 @@ abstract class BillingController extends Controller
             ?? throw new RuleViolation('teacher_invalid', __('The chosen teacher was not found.'));
     }
 
-    protected static function student(\App\Models\Student\Student $s): array
+    protected static function student(Student $s): array
     {
         return ['id' => $s->id, 'name' => $s->full_name, 'admission_no' => $s->admission_no];
     }

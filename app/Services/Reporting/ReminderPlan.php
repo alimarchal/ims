@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Models\Academic\EnrollmentItem;
 use App\Models\Billing\Invoice;
 use App\Models\Messaging\ReminderRule;
 use App\Models\User;
@@ -67,7 +68,7 @@ final class ReminderPlan
             [$from, $to] = [$today->subDays($offset), $until->subDays($offset)];
 
             if ($rule->event->value === 'class_start') {
-                $q = \App\Models\Academic\EnrollmentItem::query()->whereBetween('starts_on', [$from->toDateString(), $to->toDateString()])->where('status', 'planned')
+                $q = EnrollmentItem::query()->whereBetween('starts_on', [$from->toDateString(), $to->toDateString()])->where('status', 'planned')
                     ->whereHas('enrollment', fn ($e) => $e->where('status', 'active')->whereIn('branch_id', $rule->branch_id ? [$rule->branch_id] : $this->branchIds()));
                 ReminderPolicy::programScope($q, $rule);
                 $q->whereHas('enrollment', fn ($e) => ReminderPolicy::notMuted($e, 'enrollments.student_id', $today));

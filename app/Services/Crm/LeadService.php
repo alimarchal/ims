@@ -42,7 +42,7 @@ final class LeadService
     /** @param  array<string, mixed>  $d */
     public function update(Lead $lead, array $d, User $by): Lead
     {
-        return DB::transaction(function () use ($lead, $d, $by): Lead {
+        return DB::transaction(function () use ($lead, $d): Lead {
             $lead->fill($this->attributes($d));
 
             if (array_key_exists('consent_messages', $d)) {

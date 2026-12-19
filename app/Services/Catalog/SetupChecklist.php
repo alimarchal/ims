@@ -4,7 +4,6 @@ namespace App\Services\Catalog;
 
 use App\Models\Academic\Course;
 use App\Models\Academic\PacePlan;
-use App\Models\Academic\Program;
 use App\Models\Academic\Room;
 use App\Models\Academic\TimeSlot;
 use App\Models\Branch;

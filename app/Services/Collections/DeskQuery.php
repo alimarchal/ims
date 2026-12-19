@@ -2,6 +2,7 @@
 
 namespace App\Services\Collections;
 
+use App\Models\Student\Student;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -66,7 +67,7 @@ final class DeskQuery
             ->when($from !== null, fn ($w) => $w->where('i.due_date', '>=', $from))
             ->when($promises === 'visible', fn ($w) => $w->whereRaw('(pr.promised_date IS NULL OR pr.promised_date <= ?)', [$this->today]))
             ->when($promises === 'hidden', fn ($w) => $w->whereRaw('pr.promised_date > ?', [$this->today]))
-            ->when($q !== null && trim($q) !== '', fn ($w) => $w->whereIn('i.student_id', \App\Models\Student\Student::query()->search($q)->select('id')));
+            ->when($q !== null && trim($q) !== '', fn ($w) => $w->whereIn('i.student_id', Student::query()->search($q)->select('id')));
 
         return $query->selectRaw(<<<'SQL'
             i.id AS invoice_id, i.student_id, i.branch_id, i.due_date, i.balance, i.status, i.number, pr.promised_date, pr.promise_id,

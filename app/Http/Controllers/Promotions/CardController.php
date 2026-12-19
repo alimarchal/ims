@@ -7,6 +7,7 @@ use App\Models\Promotions\Offer;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Promotions\CardRenderer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,7 +22,7 @@ class CardController extends PromotionsController
         [$design, $bw, $lang] = $this->cardOptions($request, $offer);
         $q = Coupon::query()->where('offer_id', $offer->id)->where('is_void', false)->orderBy('created_at')->orderBy('code');
         if ($request->filled('coupons')) {
-            $ids = array_values(array_filter(explode(',', (string) $request->query('coupons')), fn ($i) => \Illuminate\Support\Str::isUuid($i)));
+            $ids = array_values(array_filter(explode(',', (string) $request->query('coupons')), fn ($i) => Str::isUuid($i)));
             $q->whereIn('id', $ids ?: ['00000000-0000-0000-0000-000000000000']);
         }
         $coupons = $q->limit(200)->get()->all();
@@ -47,7 +48,7 @@ class CardController extends PromotionsController
         [$design, $bw, $lang] = $this->cardOptions($request, $offer);
         $code = null;
         $expires = null;
-        if ($request->filled('coupon') && \Illuminate\Support\Str::isUuid((string) $request->query('coupon'))) {
+        if ($request->filled('coupon') && Str::isUuid((string) $request->query('coupon'))) {
             $c = Coupon::query()->where('offer_id', $offer->id)->find($request->query('coupon'));
             $code = $c?->code;
             $expires = $c?->expires_on?->toDateString();

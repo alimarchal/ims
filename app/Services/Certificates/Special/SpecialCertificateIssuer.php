@@ -11,6 +11,7 @@ use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Certificates\CertificateData;
+use App\Services\Certificates\CertificateIssuer;
 use App\Services\Certificates\CertificateRenderer;
 use App\Services\Certificates\CertificateSettings;
 use App\Services\Certificates\CertificateSnapshot;
@@ -20,8 +21,11 @@ use App\Services\Certificates\TemplateRegistry;
 use App\Services\Certificates\VerifyCode;
 use App\Services\NumberSequenceService;
 use App\Services\Students\StudentFiles;
+use App\Support\Tenancy\CurrentTenant;
+use App\Support\Validation\Pk;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -102,7 +106,7 @@ final class SpecialCertificateIssuer
                     break;
                 }
 
-                $path = \App\Services\Certificates\CertificateIssuer::pdfPath($issue);
+                $path = CertificateIssuer::pdfPath($issue);
                 Storage::disk('local')->put($path, $pdf);
                 $stored[] = $path;
                 $this->audit->log('certificate.issued', $issue, ['serial' => $issue->serial, 'kind' => $type, 'student_id' => $student?->id, 'template' => $template]);
@@ -224,7 +228,7 @@ final class SpecialCertificateIssuer
             }
         }
 
-        $phones = array_values(array_filter(array_map([\App\Support\Validation\Pk::class, 'displayPhone'], [$branch->phone, $company->phone])));
+        $phones = array_values(array_filter(array_map([Pk::class, 'displayPhone'], [$branch->phone, $company->phone])));
 
         return SnapshotSigner::seal([
             'v' => 2, 'kind' => $type,
@@ -255,7 +259,7 @@ final class SpecialCertificateIssuer
 
     private function branch(?string $branchId): Branch
     {
-        $id = $branchId ?? app(\App\Support\Tenancy\CurrentTenant::class)->branchId();
+        $id = $branchId ?? app(CurrentTenant::class)->branchId();
         $q = Branch::query();
 
         return ($id ? $q->whereKey($id)->first() : $q->orderBy('created_at')->first()) ?? throw new RuleViolation('cert_branch_missing', __('Choose a branch first.'));
@@ -301,7 +305,7 @@ final class SpecialCertificateIssuer
     /** @param list<string> $stored */
     private function uploadedPhoto(mixed $file, string $companyId, bool $freeze, array &$stored): ?string
     {
-        if (! $file instanceof \Illuminate\Http\UploadedFile || ! $file->isValid()) {
+        if (! $file instanceof UploadedFile || ! $file->isValid()) {
             return null;
         }
 

@@ -10,6 +10,7 @@ use App\Models\Crm\Lead;
 use App\Services\Crm\DuplicateFinder;
 use App\Services\Crm\LeadService;
 use App\Services\Crm\Phone;
+use App\Services\Messaging\MessagingSettings;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,7 @@ class LeadController extends Controller
     public function index(Request $request): Response
     {
         $tenant = app(CurrentTenant::class);
-        $today = now(\App\Services\Messaging\MessagingSettings::timezone())->toDateString();
+        $today = now(MessagingSettings::timezone())->toDateString();
 
         $page = QueryBuilder::for(Lead::query()->with(['assignee:id,name', 'programs:id,name,name_ur']))
             ->allowedFilters([

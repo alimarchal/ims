@@ -52,7 +52,9 @@ final class WhatsAppWebhook
 
                 foreach ((array) ($value['messages'] ?? []) as $m) {
                     $r = $this->inbound((array) $m);
-                    match ($r) { 'dup' => $out['duplicates']++, 'out' => $out['optouts']++, 'in' => $out['optins']++, default => null };
+                    match ($r) {
+                        'dup' => $out['duplicates']++, 'out' => $out['optouts']++, 'in' => $out['optins']++, default => null
+                    };
                 }
             }
         }

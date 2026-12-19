@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Student\Student;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,7 +30,7 @@ class Appointment extends Model
         return ['starts_at' => 'immutable_datetime', 'duration_minutes' => 'integer', 'remind_before_minutes' => 'integer', 'reminder_sent_at' => 'immutable_datetime', 'staff_notified_at' => 'immutable_datetime'];
     }
 
-    public function endsAt(): \Carbon\CarbonImmutable
+    public function endsAt(): CarbonImmutable
     {
         return $this->starts_at->addMinutes($this->duration_minutes);
     }

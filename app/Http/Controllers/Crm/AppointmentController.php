@@ -14,10 +14,11 @@ use App\Services\Messaging\MessagingSettings;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,7 +34,7 @@ class AppointmentController extends Controller
         $tz = MessagingSettings::timezone();
         $view = $request->query('view') === 'day' ? 'day' : 'week';
         $date = $this->date((string) $request->query('date'), $tz);
-        $from = $view === 'day' ? $date->startOfDay() : $date->startOfWeek(\Carbon\CarbonInterface::MONDAY);
+        $from = $view === 'day' ? $date->startOfDay() : $date->startOfWeek(CarbonInterface::MONDAY);
         $to = $view === 'day' ? $from->addDay() : $from->addDays(7);
         $staff = $request->query('staff');
 
@@ -158,7 +159,7 @@ class AppointmentController extends Controller
     {
         $id = (string) $request->query('lead');
 
-        if ($id === '' || ! \Illuminate\Support\Str::isUuid($id)) {
+        if ($id === '' || ! Str::isUuid($id)) {
             return null;
         }
 

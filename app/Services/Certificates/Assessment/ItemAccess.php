@@ -4,7 +4,9 @@ namespace App\Services\Certificates\Assessment;
 
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
+use App\Models\Certificate\CertificateIssue;
 use App\Models\User;
+use App\Services\Enrollment\TeacherLinks;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -21,7 +23,7 @@ final class ItemAccess
 
         if (! $user->can('marks.any_teacher')) {
             // lead (item teacher, else the enrolment's teacher) or co-teacher of the run
-            $q->whereIn('enrollment_items.id', \App\Services\Enrollment\TeacherLinks::itemIds((int) $user->id));
+            $q->whereIn('enrollment_items.id', TeacherLinks::itemIds((int) $user->id));
         }
 
         return $q;
@@ -37,6 +39,6 @@ final class ItemAccess
     {
         $id = $enrollment instanceof Enrollment ? $enrollment->id : $enrollment;
 
-        return \App\Models\Certificate\CertificateIssue::query()->where('enrollment_id', $id)->whereNull('revoked_at')->exists();
+        return CertificateIssue::query()->where('enrollment_id', $id)->whereNull('revoked_at')->exists();
     }
 }

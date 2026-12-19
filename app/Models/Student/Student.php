@@ -101,7 +101,7 @@ class Student extends Model
     }
 
     /** Legacy "Applied for" ticks of the admission form (interest only; enrolments are separate). */
-    public function appliedPrograms(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function appliedPrograms(): HasMany
     {
         return $this->hasMany(StudentAppliedProgram::class);
     }

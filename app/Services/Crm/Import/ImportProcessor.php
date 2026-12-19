@@ -2,6 +2,7 @@
 
 namespace App\Services\Crm\Import;
 
+use App\Models\Crm\MarketingContact;
 use App\Models\Crm\MarketingImport;
 use App\Services\Crm\DuplicateFinder;
 use App\Support\Tenancy\CurrentTenant;
@@ -189,7 +190,7 @@ final class ImportProcessor
         $channels = array_values(array_intersect((array) ($opts['consent_channels'] ?? []), ['sms', 'whatsapp', 'email']));
         $confirmed = $import->consent_confirmed_at !== null;
         $baseTags = array_values(array_filter(array_map(fn ($t) => RowParser::tag((string) $t), (array) ($opts['tags'] ?? []))));
-        $source = in_array($opts['source'] ?? '', \App\Models\Crm\MarketingContact::SOURCES, true) ? $opts['source'] : 'import';
+        $source = in_array($opts['source'] ?? '', MarketingContact::SOURCES, true) ? $opts['source'] : 'import';
         $contacts = [];
         $tags = [];
 

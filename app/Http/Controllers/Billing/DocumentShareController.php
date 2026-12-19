@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Services\Billing\DocumentSharer;
-use App\Services\Pdf\PdfFactory;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** "Send" menu of the invoice and receipt screens (WhatsApp / e-mail / SMS) and the signed, expiring download link it hands out. */
 class DocumentShareController extends Controller
@@ -30,7 +30,7 @@ class DocumentShareController extends Controller
     /** Public: valid only with an unexpired signature. The file is rendered on request, nothing is stored. */
     public function download(Request $request, string $type, string $id, DocumentSharer $sharer)
     {
-        abort_unless(in_array($type, ['invoice', 'receipt'], true) && \Illuminate\Support\Str::isUuid($id), 404);
+        abort_unless(in_array($type, ['invoice', 'receipt'], true) && Str::isUuid($id), 404);
         $table = $type === 'invoice' ? 'invoices' : 'payments';
         $row = DB::table($table)->where('id', $id)->first(['company_id', 'branch_id']);
         abort_if($row === null, 404);

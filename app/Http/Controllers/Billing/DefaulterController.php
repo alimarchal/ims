@@ -7,6 +7,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Services\Billing\BillingSettings;
+use App\Services\Messaging\Messenger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,13 +46,13 @@ class DefaulterController extends BillingController
             ]),
             'totals' => ['students' => (int) $totals->students, 'amount' => number_format((float) $totals->amount, 2, '.', '')],
             'filters' => ['q' => $q, 'min_days' => $minDays ?: null],
-            'can' => ['remind' => class_exists(\App\Services\Messaging\Messenger::class) && $request->user()->can('invoices.view'), 'collect' => $request->user()->can('payments.collect')],
+            'can' => ['remind' => class_exists(Messenger::class) && $request->user()->can('invoices.view'), 'collect' => $request->user()->can('payments.collect')],
         ]);
     }
 
     public function remind(Student $student): RedirectResponse
     {
-        if (! class_exists(\App\Services\Messaging\Messenger::class)) {
+        if (! class_exists(Messenger::class)) {
             throw new RuleViolation('messaging_missing', __('Messaging is not installed: reminders cannot be sent.'));
         }
         $today = CarbonImmutable::today()->toDateString();
@@ -63,7 +64,7 @@ class DefaulterController extends BillingController
         $oldest = (clone $overdue)->min('due_date');
         $template = BillingSettings::for($student->company_id, $student->branch_id)->reminderTemplate();
 
-        $queued = app(\App\Services\Messaging\Messenger::class)->queue($template, $student, [
+        $queued = app(Messenger::class)->queue($template, $student, [
             'student_name' => $student->full_name, 'admission_no' => $student->admission_no,
             'amount' => number_format((float) $amount, 0), 'due_date' => CarbonImmutable::parse($oldest)->format('d-M-Y'),
         ]);

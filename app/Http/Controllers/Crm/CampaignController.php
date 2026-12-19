@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -181,7 +182,7 @@ class CampaignController extends Controller
         ];
     }
 
-    /** @param  \Illuminate\Support\Collection<int, object>  $rows @return array{queued: int, sent: int, failed: int, skipped: int} */
+    /** @param  Collection<int, object>  $rows @return array{queued: int, sent: int, failed: int, skipped: int} */
     private function fold($rows): array
     {
         $o = ['queued' => 0, 'sent' => 0, 'failed' => 0, 'skipped' => 0];

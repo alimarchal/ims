@@ -11,15 +11,17 @@ use App\Models\Messaging\MessageTemplate;
 use App\Services\Messaging\Ai\AiAssistant;
 use App\Services\Messaging\AudienceQuery;
 use App\Services\Messaging\Dispatcher;
-use App\Services\Messaging\Messenger;
 use App\Services\Messaging\MessagingSettings;
+use App\Services\Messaging\Messenger;
 use App\Services\Messaging\ProviderRegistry;
 use App\Services\Messaging\RuleDefaults;
 use App\Services\Messaging\TemplateDefaults;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +32,7 @@ class ComposeController extends Controller
 
     use BranchVisibility;
 
-    public function create(\Illuminate\Http\Request $request, AiAssistant $ai, ProviderRegistry $providers): Response
+    public function create(Request $request, AiAssistant $ai, ProviderRegistry $providers): Response
     {
         $tenant = app(CurrentTenant::class);
         $company = $tenant->companyId();
@@ -80,7 +82,7 @@ class ComposeController extends Controller
             throw RuleViolation::because('too_many_recipients', __('Too many recipients (:n). Narrow the selection to at most :max students.', ['n' => $total, 'max' => self::MAX_RECIPIENTS]));
         }
 
-        $token = (string) ($request->validated('token') ?: \Illuminate\Support\Str::uuid());
+        $token = (string) ($request->validated('token') ?: Str::uuid());
         $channels = array_values(array_unique($request->validated('channels')));
         $queued = 0;
         $skipped = 0;

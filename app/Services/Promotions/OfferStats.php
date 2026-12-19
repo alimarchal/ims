@@ -32,7 +32,7 @@ final class OfferStats
 
         $red = DB::table('coupon_redemptions as cr')->forCompany()->forBranch()->leftJoin('invoice_lines as il', 'il.enrollment_discount_id', '=', 'cr.enrollment_discount_id')
             ->leftJoin('invoices as i', fn ($j) => $j->on('i.id', '=', 'il.invoice_id')->where('i.status', '<>', 'void'))->whereIn('cr.offer_id', $offerIds)->groupBy('cr.offer_id')
-            ->selectRaw("cr.offer_id, count(distinct cr.id) as n, coalesce(sum(il.discount_amount) filter (where i.id is not null), 0) as discount")->get();
+            ->selectRaw('cr.offer_id, count(distinct cr.id) as n, coalesce(sum(il.discount_amount) filter (where i.id is not null), 0) as discount')->get();
         foreach ($red as $r) {
             $out[$r->offer_id]['redeemed'] = (int) $r->n;
             $out[$r->offer_id]['discount'] = number_format((float) $r->discount, 2, '.', '');

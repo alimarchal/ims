@@ -10,8 +10,11 @@ use App\Enums\RoomKind;
 final class CatalogSheets
 {
     public const COURSES = 'courses';
+
     public const PROGRAMS = 'programs';
+
     public const PROGRAM_COURSES = 'program_courses';
+
     public const FEE_RATES = 'fee_rates';
 
     /** Import order: later sheets refer to codes of earlier ones. */

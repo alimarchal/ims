@@ -10,6 +10,7 @@ use App\Notifications\ImsNotification;
 use App\Services\Messaging\MessagingSettings;
 use App\Services\Notifications\Notifier;
 use App\Support\Tenancy\CurrentTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,7 +26,7 @@ final class AppointmentReminders
     /** @return array{contacts: int, staff: int} */
     public function run(?\DateTimeInterface $now = null): array
     {
-        $now = \Carbon\CarbonImmutable::instance($now ?? now());
+        $now = CarbonImmutable::instance($now ?? now());
         $out = ['contacts' => 0, 'staff' => 0];
 
         $rows = $this->tenant->withoutTenancy(fn () => Appointment::withoutGlobalScopes()->where('status', 'scheduled')

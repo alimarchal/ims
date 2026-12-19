@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Services\Collections\DeskQuery;
+use App\Services\Messaging\Messenger;
 use App\Services\Pdf\PdfFactory;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -49,7 +51,7 @@ class DeskController extends Controller
             'admissions' => fn () => $desk->newAdmissions(),
             'strip' => fn () => $desk->perDay(CarbonImmutable::parse($desk->today)->addDay()->toDateString(), CarbonImmutable::parse($desk->today)->addDays(14)->toDateString()),
             'can' => ['collect' => $user->can('payments.collect'), 'remind' => $user->can('collections.remind'), 'promise' => $user->can('collections.promise')],
-            'channels' => ['messaging' => class_exists(\App\Services\Messaging\Messenger::class)],
+            'channels' => ['messaging' => class_exists(Messenger::class)],
         ]);
     }
 
@@ -135,7 +137,7 @@ class DeskController extends Controller
         $base = $desk->base($overdue ? null : $date, $date, $future ? ['scheduled', 'issued', 'partial'] : ['issued', 'partial'], 'visible');
         // wrap, filter on the chosen group value, then aggregate like the sheet does
         [$col] = DeskQuery::dimension((string) $by);
-        $filtered = \Illuminate\Support\Facades\DB::query()->fromSub($base, 'f')
+        $filtered = DB::query()->fromSub($base, 'f')
             ->when($key === DeskQuery::UNASSIGNED, fn ($w) => $w->whereNull($col), fn ($w) => $w->where($col, $key))->select('f.*');
 
         return $desk->sheetRows($filtered, $by);
@@ -171,7 +173,7 @@ class DeskController extends Controller
         $perPage = max(5, min(100, (int) $request->query('per_page', 25)));
         $page = $desk->studentRows($d, $sort)->paginate($perPage)->withQueryString();
         $people = $desk->people(collect($page->items())->pluck('student_id')->map(fn ($v) => (string) $v)->all());
-        $messenger = class_exists(\App\Services\Messaging\Messenger::class) ? app(\App\Services\Messaging\Messenger::class) : null;
+        $messenger = class_exists(Messenger::class) ? app(Messenger::class) : null;
         $ur = app()->getLocale() === 'ur';
 
         return $this->page($page, function ($r) use ($people, $desk, $messenger, $ur) {

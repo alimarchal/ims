@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shared helpers of the payroll screens. Branch isolation comes from the BelongsToBranch scopes (a run / person / absence /
@@ -63,7 +64,7 @@ abstract class PayrollController extends Controller
     protected function staffUsers(): array
     {
         return User::query()->forCompany((string) $this->tenant()->companyId())->where('is_active', true)
-            ->whereNotIn('id', \Illuminate\Support\Facades\DB::table('payroll_profiles')->where('company_id', $this->tenant()->companyId())->whereNotNull('user_id')->select('user_id'))
+            ->whereNotIn('id', DB::table('payroll_profiles')->where('company_id', $this->tenant()->companyId())->whereNotNull('user_id')->select('user_id'))
             ->orderBy('name')->limit(300)->get(['uuid', 'name'])->map(fn (User $u) => ['value' => $u->uuid, 'label' => $u->name])->all();
     }
 

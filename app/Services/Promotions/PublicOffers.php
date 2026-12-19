@@ -2,6 +2,9 @@
 
 namespace App\Services\Promotions;
 
+use App\Enums\DiscountType;
+use App\Models\Fee\DiscountScheme;
+use App\Models\Promotions\Offer;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -36,9 +39,9 @@ final class PublicOffers
         }
 
         $kinds = DB::table('discount_scheme_fee_kinds')->where('discount_scheme_id', DB::table('offers')->where('id', $row->offer_id)->value('discount_scheme_id'))->where('company_id', $row->company_id)->pluck('fee_kind')->all();
-        $offer = new \App\Models\Promotions\Offer(['headline_en' => $row->headline_en, 'headline_ur' => $row->headline_ur, 'terms_en' => $row->terms_en, 'terms_ur' => $row->terms_ur]);
-        $scheme = new \App\Models\Fee\DiscountScheme(['value' => $row->value]);
-        $scheme->type = \App\Enums\DiscountType::from($row->type);
+        $offer = new Offer(['headline_en' => $row->headline_en, 'headline_ur' => $row->headline_ur, 'terms_en' => $row->terms_en, 'terms_ur' => $row->terms_ur]);
+        $scheme = new DiscountScheme(['value' => $row->value]);
+        $scheme->type = DiscountType::from($row->type);
         $text = OfferText::build($offer, $scheme, $kinds);
 
         $today = now()->toDateString();

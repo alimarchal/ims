@@ -2,6 +2,8 @@
 
 namespace App\Models\Academic;
 
+use App\Enums\BillingMode;
+use App\Enums\CourseCategory;
 use App\Enums\ProgramKind;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Fee\FeeRate;
@@ -42,8 +44,8 @@ class Program extends Model
         return [
             'kind' => ProgramKind::class,
             'duration_months' => 'integer',
-            'category' => \App\Enums\CourseCategory::class,
-            'billing_mode' => \App\Enums\BillingMode::class,
+            'category' => CourseCategory::class,
+            'billing_mode' => BillingMode::class,
             'is_active' => 'boolean',
         ];
     }

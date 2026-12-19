@@ -2,7 +2,6 @@
 
 namespace App\Services\Catalog;
 
-use App\Models\Fee\FeeRate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 

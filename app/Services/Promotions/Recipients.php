@@ -8,6 +8,7 @@ use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Finds people an offer can be sent to (students, inquiries, marketing contacts) through the tenant-scoped models, so the
@@ -26,7 +27,7 @@ final class Recipients
         $out = [];
         $byType = [];
         foreach ($refs as $r) {
-            if (in_array($r['type'] ?? null, self::TYPES, true) && \Illuminate\Support\Str::isUuid((string) ($r['id'] ?? ''))) {
+            if (in_array($r['type'] ?? null, self::TYPES, true) && Str::isUuid((string) ($r['id'] ?? ''))) {
                 $byType[$r['type']][] = $r['id'];
             }
         }

@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Payroll;
 
+use App\Services\Audit\AuditLogger;
 use App\Services\Payroll\PayrollSettings;
 use App\Services\Payroll\PayrollStaffService;
 use App\Services\Payroll\ShareCalculator;
 use App\Support\Flash;
-use App\Services\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Institute payroll settings (share basis, fee kinds) and the split of a class's fee share among its teachers. */
 class SettingsController extends PayrollController
@@ -49,7 +50,7 @@ class SettingsController extends PayrollController
 
     private function assertItemVisible(Request $request, string $item): void
     {
-        abort_unless(\Illuminate\Support\Str::isUuid($item), 404);
+        abort_unless(Str::isUuid($item), 404);
         $current = $this->tenant()->branchId();
         $branches = $current !== null ? [$current] : $this->tenant()->accessibleBranchIds($request->user());
         $ok = DB::table('enrollment_items as ei')->join('enrollments as e', 'e.id', '=', 'ei.enrollment_id')

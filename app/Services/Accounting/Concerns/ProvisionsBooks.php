@@ -4,6 +4,7 @@ namespace App\Services\Accounting\Concerns;
 
 use Alimarchal\LaravelChartOfAccounts\Database\Seeders\AccountingAccountTypeSeeder;
 use Alimarchal\LaravelChartOfAccounts\Database\Seeders\AccountingCurrencySeeder;
+use Alimarchal\LaravelChartOfAccounts\Exceptions\AccountingException;
 use Alimarchal\LaravelChartOfAccounts\Models\AccountingPeriod;
 use Alimarchal\LaravelChartOfAccounts\Models\AccountRole;
 use Alimarchal\LaravelChartOfAccounts\Models\AccountType;
@@ -171,7 +172,7 @@ trait ProvisionsBooks
     /** Must run inside runAs($company). */
     private function repairBooks(LedgerCompany $company, string $imsCompanyId): void
     {
-        DB::transaction(function () use ($company, $imsCompanyId): void {
+        DB::transaction(function (): void {
             // 1. The IMS extras of the chart (fee heads, expense categories, refunds clearing).
             $this->guard(fn () => app(ChartTemplateService::class)->apply('institute'));
 
@@ -318,7 +319,7 @@ trait ProvisionsBooks
             $account = AccountRoles::account($role);
         }
 
-        return $account ?? throw new \Alimarchal\LaravelChartOfAccounts\Exceptions\AccountingException("No account plays the \"{$role}\" role: set it under Chart of accounts.");
+        return $account ?? throw new AccountingException("No account plays the \"{$role}\" role: set it under Chart of accounts.");
     }
 
     private function ensureGlobalReferenceData(): void

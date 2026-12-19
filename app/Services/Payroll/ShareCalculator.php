@@ -2,6 +2,7 @@
 
 namespace App\Services\Payroll;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -294,7 +295,7 @@ final class ShareCalculator
     }
 
     /** Every (course run, teacher) pair: the academics view when present (lead + co-teachers), else the lead only. */
-    public function linkQuery(string $companyId): \Illuminate\Database\Query\Builder
+    public function linkQuery(string $companyId): Builder
     {
         $this->hasLinksView ??= DB::selectOne("SELECT to_regclass('enrollment_item_teacher_links') IS NOT NULL AS ok")->ok;
 

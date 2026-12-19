@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Payroll\PayrollProfile;
 use App\Models\Payroll\PayrollRun;
 use App\Models\Payroll\PayrollRunItem;
+use App\Models\Payroll\PayrollRunLine;
 use App\Services\Billing\AmountInWords;
 use App\Services\Pdf\PdfFactory;
 use Illuminate\Support\Collection;
@@ -24,7 +25,7 @@ class PayrollDocuments
 
     public function __construct(private readonly PdfFactory $pdf) {}
 
-    /** @param Collection<int, \App\Models\Payroll\PayrollRunLine> $lines */
+    /** @param Collection<int, PayrollRunLine> $lines */
     public function payslips(PayrollRun $run, Collection $lines, bool $urdu = false, bool $bw = true): string
     {
         $items = PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->orderBy('sort')->get()->groupBy('line_id');

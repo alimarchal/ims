@@ -3,6 +3,7 @@
 namespace App\Services\Certificates;
 
 use App\Models\Academic\Enrollment;
+use App\Models\Academic\EnrollmentItem;
 use App\Models\Branch;
 use App\Models\Student\Student;
 use Illuminate\Support\Collection;
@@ -34,7 +35,7 @@ final class ExtraFields
 
     /**
      * @param  list<array{key: string, source: string, label_en: string, label_ur: string, text: string}>  $defs
-     * @param  Collection<int, \App\Models\Academic\EnrollmentItem>  $done  completed course rows (for hours and dates)
+     * @param  Collection<int, EnrollmentItem>  $done  completed course rows (for hours and dates)
      * @param  array<string, mixed>  $ctx  grade, percent, remarks (per-issue free text)
      * @return list<array{key: string, label: string, label_ur: string, value: string}>
      */
