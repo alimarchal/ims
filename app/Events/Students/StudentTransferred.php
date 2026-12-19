@@ -2,14 +2,15 @@
 
 namespace App\Events\Students;
 
-use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * The student's home branch moved (fired after commit). `branchId` = the new home branch (same as toBranchId).
- * Billing listens (open enrolments / unpaid invoices follow the student or stay, its decision).
+ * The student's home branch moved. `branchId` = the new home branch (same as toBranchId).
+ * Dispatched INSIDE the transfer transaction: Billing's listener moves the open enrolments in the same transaction, so a
+ * failure there rolls the whole transfer back (student, transfer record, enrolments, invoices: all or nothing).
+ * Queued listeners must set afterCommit.
  */
-final class StudentTransferred implements ShouldDispatchAfterCommit
+final class StudentTransferred
 {
     use Dispatchable;
 

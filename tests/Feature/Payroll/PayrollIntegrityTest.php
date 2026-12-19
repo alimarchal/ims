@@ -5,6 +5,7 @@
  * the last step leaves the run a draft / the salary unpaid with no voucher; repeating an approve or a pay is refused.
  */
 
+use App\Exceptions\RuleViolation;
 use App\Models\Payroll\PayrollRunLine;
 use App\Models\Payroll\PayrollSecurityEntry;
 use App\Services\Payroll\PayrollRunService;
@@ -14,7 +15,7 @@ function payrollFingerprint(): array
 {
     return [
         'journal' => DB::table('accounting_journal_entries')->count(),
-        'journal_lines' => DB::table('accounting_journal_lines')->count(),
+        'journal_lines' => DB::table('accounting_journal_entry_lines')->count(),
         'security' => DB::table('payroll_security_entries')->count(),
         'runs' => DB::table('payroll_runs')->orderBy('id')->get(['status', 'post_count', 'journal_entry_id'])->toJson(),
         'lines' => DB::table('payroll_run_lines')->orderBy('id')->get(['paid_on', 'payment_entry_id'])->toJson(),
@@ -43,7 +44,7 @@ test('approve rolls back the voucher and security ledger when its last write fai
 
     // a second approve (double click, retry) is refused and books nothing
     $after = payrollFingerprint();
-    expect(fn () => app(PayrollRunService::class)->post($posted->fresh(), $this->owner))->toThrow(\App\Exceptions\RuleViolation::class);
+    expect(fn () => app(PayrollRunService::class)->post($posted->fresh(), $this->owner))->toThrow(RuleViolation::class);
     expect(payrollFingerprint())->toBe($after);
 });
 
@@ -68,7 +69,7 @@ test('paying a salary is all or nothing and cannot be paid twice', function () {
     expect($paid['journal'])->toBe($before['journal'] + 1);
 
     expect(fn () => app(PayrollRunService::class)->pay($run->fresh(), $line->fresh(), 'cash', '2027-03-01', null, $this->owner))
-        ->toThrow(\App\Exceptions\RuleViolation::class);
+        ->toThrow(RuleViolation::class);
     expect(payrollFingerprint())->toBe($paid);
 });
 

@@ -36,6 +36,13 @@ class EnrollmentTransfer
             return [];
         }
 
+        // one transaction for both sides: if the new branch cannot take the enrolment, the old one is not closed either
+        return DB::transaction(fn () => $this->move($companyId, $studentId, $fromBranchId, $toBranchId));
+    }
+
+    /** @return list<string> */
+    private function move(string $companyId, string $studentId, string $fromBranchId, string $toBranchId): array
+    {
         $carry = $this->tenant->runAs($companyId, $fromBranchId, fn () => DB::transaction(function () use ($studentId) {
             $carry = [];
             $enrollments = Enrollment::query()->where('student_id', $studentId)->open()->with(['discounts'])->lockForUpdate()->get();

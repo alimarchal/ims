@@ -123,6 +123,10 @@ of the last backup.
 * Only `public/` is the document root. Student documents live on the private disk (`storage/app/private`), are never served by
   a `/storage/...` URL and are streamed only through authorising controllers.
 * Database: see `docs/database.md` section 8 (versions, extensions, least-privilege roles with `REVOKE TRUNCATE`).
+* Double-submit guard: the same user repeating the same write (same URL and body) within `IMS_DUPLICATE_WINDOW` seconds (default 15, `0` = off)
+  gets the first answer replayed, so a double click or a retried request never makes a second receipt or enrolment. The guard
+  stores its keys and locks in the cache, so use a shared cache store (`database` or `redis`) when you run more than one web
+  server.
 
 ## 7. Deploy / update checklist
 

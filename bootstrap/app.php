@@ -41,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveTenant::class,
             SetLocale::class,
             HandleInertiaRequests::class,
+            \App\Http\Middleware\PreventDuplicateSubmissions::class,
         ]);
 
         $middleware->alias([

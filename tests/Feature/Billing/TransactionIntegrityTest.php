@@ -14,8 +14,9 @@ use App\Models\Billing\PaymentAllocation;
 use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Students\StudentService;
-use Illuminate\Support\Facades\DB;
 use App\Support\Rbac\DefaultRoles;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
+use Illuminate\Support\Facades\DB;
 
 /** Row counts of every table a billing operation writes (plus the numbering and audit trail). */
 function billingFingerprint(): array
@@ -90,7 +91,7 @@ test('a branch transfer is all or nothing: if the new branch cannot take the enr
 });
 
 test('the transfer event moves enrolments inside the transfer transaction', function () {
-    expect(class_implements(StudentTransferred::class))->not->toHaveKey(\Illuminate\Contracts\Events\ShouldDispatchAfterCommit::class);
+    expect(class_implements(StudentTransferred::class))->not->toHaveKey(ShouldDispatchAfterCommit::class);
 });
 
 test('a double submitted enrolment or receipt creates one document and replays the first answer', function () {

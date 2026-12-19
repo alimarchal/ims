@@ -29,6 +29,8 @@ return [
         'hsts' => env('IMS_HSTS', true),
         'login_max_attempts' => (int) env('IMS_LOGIN_MAX_ATTEMPTS', 5),
         'password_min_length' => (int) env('IMS_PASSWORD_MIN', 8),
+        // seconds in which an identical repeat of a write (same user, URL and body) replays the first result; 0 = off
+        'duplicate_window' => (int) env('IMS_DUPLICATE_WINDOW', 15),
     ],
 
     // Fixed onboarding defaults (Pakistan oriented); each company may change them in Settings.

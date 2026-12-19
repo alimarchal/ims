@@ -144,7 +144,7 @@ final class StudentService
         });
     }
 
-    /** Move the home branch. Records student_transfers (approved by the actor) and fires StudentTransferred after commit. */
+    /** Move the home branch. Records student_transfers (approved by the actor) and fires StudentTransferred inside the same transaction (enrolments move atomically). */
     public function transfer(Student $student, string $toBranchId, string $effectiveOn, string $reason, User $user): StudentTransfer
     {
         $from = (string) $student->branch_id;

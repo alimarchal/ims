@@ -63,7 +63,41 @@ The one console error seen came from a 404 of a CSS file while another agent was
 | 8 | Info | Under this shared dev server (`php artisan serve`, 6 workers, other agents building), the slowest pages were 8–9.5 s to network-idle: `/messages/compose`, `/admin/branches`, `/promotions`. | Re-measure on PHP-FPM + OPcache before go-live. |
 | 9 | Info | A transient 500 on `/marks/items/{id}` was traced to a pending migration (`enrollment_attempts`) on the QA DB. | Fixed by `php artisan migrate`. `ims:doctor` reports pending migrations. |
 
+| 10 | High | A **branch transfer was not atomic**. The student's move committed first, and the enrolment move ran afterwards in separate transactions (`StudentTransferred` was dispatched after commit). If the new branch refused the enrolment (no fee rate, seat rule…), the student ended up at the new branch while the old enrolment was already closed and its scheduled invoices deleted. | **Fixed**: the event is dispatched inside the transfer transaction and `EnrollmentTransfer::handle` wraps both sides, so it is all or nothing. Regression in `Billing/TransactionIntegrityTest`. |
+| 11 | High | **Double submit**: a double click or a retried request on *Collect* / *Enrol* created a second receipt or enrolment. | **Fixed**: `PreventDuplicateSubmissions` middleware (web). It applies when the same user sends the same method, URL and body within `IMS_DUPLICATE_WINDOW` (15 s). Concurrent duplicates are serialized by a cache lock, and the second request gets the first one's redirect or JSON replayed (`X-Idempotent-Replay: 1`). An optional `X-Idempotency-Key` header extends this to 1 h. Validation errors and refused rules are never remembered. |
+
 Refusals by design are recorded as console 404s in the manager journey. These are the expected outcome, not defects.
+
+## Transactions (ACID) and double submit
+
+Every multi-step write runs in one PostgreSQL transaction. Pest tests inject a failure at the **last** step and assert that
+nothing changed: row counts of every touched table, the gapless numbering counters and the audit trail.
+
+| Operation | Single transaction | Failure-injection test | Double submit |
+|---|---|---|---|
+| Enrolment + course runs + discounts + fee schedule + first invoices | yes (`ScheduleGenerator::create`, room row locked) | `Billing/TransactionIntegrityTest` | HTTP replay (test) |
+| Receipt + allocations + receipt number | yes (invoices locked `FOR UPDATE`) | same file: no receipt and no consumed number. The next receipt is `…000001`. | HTTP replay (test) |
+| Branch transfer (student + transfer record + enrolments + invoices) | yes (fixed, #10) | same file | status lock (`transfer_conflict`) |
+| Payroll approve: run + security ledger + journal voucher | yes (advisory lock per branch + run row lock) | `Payroll/PayrollIntegrityTest` | second approve refused (`payroll_not_draft`) and books nothing |
+| Payroll pay: line + payment voucher | yes | same file | second pay refused (`payroll_line_paid`) |
+| Coupon redemption inside the enrolment | yes (scheme rows locked) | `Promotions/RedemptionIntegrityTest`: a failed enrolment does not use up a capped coupon | cap enforced under lock |
+
+**Billing -> ledger** is deliberately *not* in the cashier's transaction. The events dispatch after commit, and a queued,
+idempotent listener (`acc_postings` idempotency keys, 5 retries) posts the journal. This keeps a ledger outage from blocking
+the cash counter. Two things cover the gap:
+
+- `ims:accounting:verify` runs daily and reports any missing posting.
+- `ims:accounting:backfill` is idempotent and repairs it.
+
+If the owner wants strict same-transaction posting instead, switch the billing events to in-transaction dispatch. That only works on the
+`database` queue, which makes it a transactional outbox.
+
+## Browser console gate
+
+`tests/e2e/lib.mjs` records every console **error and warning**, hydration messages (high), CSP violations (high), failed or
+external requests and HTTP 5xx. `journeys.mjs` and `crawl.mjs` end with a gate that lists them and exits with code 1 when any
+remain, so a CI job fails on a single console warning. Refusals the manager journey asserts (403/404 by URL) are the only
+console lines filtered out.
 
 ## Screenshots (`docs/screenshots/qa/`, 38 images)
 

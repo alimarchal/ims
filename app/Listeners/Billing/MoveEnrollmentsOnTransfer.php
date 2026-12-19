@@ -7,7 +7,7 @@ use App\Services\Enrollment\EnrollmentTransfer;
 
 /**
  * StudentTransferred -> unissued schedule moves to the new branch, issued invoices stay with the issuing branch
- * (see EnrollmentTransfer). Runs after the transfer committed (the event dispatches after commit).
+ * (see EnrollmentTransfer). Runs synchronously inside the student transfer transaction (all or nothing).
  */
 class MoveEnrollmentsOnTransfer
 {
