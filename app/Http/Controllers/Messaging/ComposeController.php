@@ -84,7 +84,9 @@ class ComposeController extends Controller
         $channels = array_values(array_unique($request->validated('channels')));
         $queued = 0;
         $skipped = 0;
-        @set_time_limit(120);
+        if (! app()->runningUnitTests()) {
+            @set_time_limit(120); // a big announcement; never in tests (it would arm a timer for the whole test run)
+        }
 
         $audience->orderBy('students.id')->chunkById(100, function ($students) use (&$queued, &$skipped, $request, $messenger, $channels, $token) {
             foreach ($students as $student) {
