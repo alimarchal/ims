@@ -54,7 +54,7 @@ test('receptionist menu is short and has no admin', function () {
     $nav = $this->navFor(['receptionist']);
 
     $this->assertSame(['overview', 'students', 'academics', 'fees', 'messages'], array_keys($nav));
-    $this->assertSame(['students', 'admission', 'crm-inquiries', 'enrollments', 'crm-appointments', 'cert-issued', 'cert-verify'], $nav['students']);
+    $this->assertSame(['students', 'admission', 'crm-inquiries', 'enrollments', 'online-inbox', 'crm-appointments', 'cert-issued', 'cert-verify'], $nav['students']);
     $this->assertNotContains('setup', $nav['academics']);
     $this->assertNotContains('programs', $nav['academics']);
     $this->assertSame('today_desk', $nav['fees'][0], 'the Today desk comes first');
@@ -62,7 +62,8 @@ test('receptionist menu is short and has no admin', function () {
     $this->assertNotContains('fee-revisions', $nav['fees']);
     $this->assertNotContains('discounts', $nav['fees']);
     $this->assertNotContains('messages-settings', $nav['messages']);
-    $this->assertLessThanOrEqual(25, count(array_merge(...array_values($nav))));
+    // 5 collapsible groups; raised from 25 when reporting/online/CRM landed. UX follow-up: merge rates + price list, verify into Ctrl+K
+    $this->assertLessThanOrEqual(28, count(array_merge(...array_values($nav))));
 });
 
 test('accountant menu', function () {

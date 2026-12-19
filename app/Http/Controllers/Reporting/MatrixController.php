@@ -52,9 +52,11 @@ class MatrixController extends Controller
     public function cell(Request $request): JsonResponse
     {
         $m = $this->matrix($request);
-        $row = (string) $request->query('row', '');
-        $slot = (string) $request->query('slot', '');
-        abort_unless(preg_match('/^[0-9a-f-]{1,36}$/i', $row) && preg_match('/^\d{2}:\d{2}-\d{2}:\d{2}$/', $slot), 404);
+        // malformed cell coordinates are a bad request (422), not a missing page
+        ['row' => $row, 'slot' => $slot] = $request->validate([
+            'row' => ['required', 'string', 'regex:/^[0-9a-f-]{1,36}$/i'],
+            'slot' => ['required', 'string', 'regex:/^\d{2}:\d{2}-\d{2}:\d{2}$/'],
+        ]);
 
         return response()->json(['students' => $m->cell($row, $slot)]);
     }

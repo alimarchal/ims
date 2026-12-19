@@ -4,6 +4,7 @@ namespace Tests\Feature\Dashboard;
 
 use App\Services\Reports\ReportRegistry;
 use App\Services\Reports\ReportRunner;
+use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\PermissionRegistrar;
@@ -136,7 +137,11 @@ test('report list depends on permissions', function () {
     $this->assertContains('branch-comparison', $names($this->user(['head_office_admin'], [$this->main, $this->second])));
     $this->assertNotContains('branch-comparison', $names($this->user(['accountant'], [$this->main])));
     $manager = $names($this->user(['branch_manager'], [$this->main]));
-    $this->assertCount(8, $manager);
+    // a branch manager sees every report whose permission the role holds; only the cross-branch comparison is head office's
+    $grants = PermissionCatalog::grantsFor('branch_manager');
+    $expected = collect(ReportRegistry::all())->filter(fn ($r) => in_array($r->permission(), $grants, true))
+        ->map(fn ($r) => $r->key())->reject(fn ($k) => $k === 'branch-comparison')->sort()->values()->all();
+    $this->assertSame($expected, collect($manager)->sort()->values()->all());
     $this->assertContains('promotions', $manager);
     $this->assertNotContains('branch-comparison', $manager);
 });
