@@ -30,8 +30,9 @@
 </style>
 </head>
 <body>
+@include('payroll.pdf._footer')
 @foreach ($slips as $s)
-    @php($line = $s['line'])
+    @php $line = $s['line']; @endphp
     @if (! $loop->first)<pagebreak />@endif
     @include('billing.pdf._header', ['title' => $T['title'], 'number' => $run->number])
     <div class="slip {{ $urdu ? 'ur' : '' }}">
@@ -88,6 +89,5 @@
             <td width="45%" class="center" style="border-top: 0.8px solid #000;">{{ $T['sign_office'] }}</td>
         </tr></table>
     </div>
-    @include('billing.pdf._footer')
 @endforeach
 </body></html>

@@ -1,6 +1,7 @@
-@php($m = fn ($v) => (float) $v != 0 ? number_format((float) $v, 2) : '-')
+@php $m = fn ($v) => (float) $v != 0 ? number_format((float) $v, 2) : '-'; @endphp
 <html><head>@include('billing.pdf._style')<style> table.grid td, table.grid th { font-size: 8pt; } </style></head>
 <body>
+@include('payroll.pdf._footer')
 @include('billing.pdf._header', ['title' => 'Payroll summary', 'number' => $run->number])
 <table class="meta"><tr><td class="muted">Month</td><td class="bold">{{ $run->period->format('F Y') }}</td>
     <td class="muted">&nbsp; Status</td><td class="bold">{{ ucfirst($run->status) }}</td>
@@ -24,5 +25,4 @@
     <td width="30%" class="center" style="border-top: 0.8px solid #000;">Prepared by</td><td width="5%"></td>
     <td width="30%" class="center" style="border-top: 0.8px solid #000;">Checked by (accounts)</td><td width="5%"></td>
     <td width="30%" class="center" style="border-top: 0.8px solid #000;">Approved by</td></tr></table>
-@include('billing.pdf._footer')
 </body></html>

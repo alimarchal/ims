@@ -1,6 +1,7 @@
-@php($m = fn ($v) => number_format((float) $v, 2))
+@php $m = fn ($v) => number_format((float) $v, 2); @endphp
 <html><head>@include('billing.pdf._style')</head>
 <body>
+@include('payroll.pdf._footer')
 @include('billing.pdf._header', ['title' => $urdu ? 'گوشوارہ' : 'Staff statement'])
 <table class="meta"><tr><td class="muted">Name</td><td class="bold">{{ $profile->name }}</td><td class="muted">&nbsp; Designation</td><td>{{ $profile->designation ?: '-' }}</td>
     <td class="muted">&nbsp; Joined</td><td>{{ $profile->joined_on->format('d-M-Y') }}</td>@if ($profile->left_on)<td class="muted">&nbsp; Left</td><td>{{ $profile->left_on->format('d-M-Y') }}</td>@endif</tr></table>
@@ -42,5 +43,4 @@
     @endforelse
 </table>
 <p>Unpaid salary: <b>Rs {{ $m($totals['unpaid']) }}</b> &nbsp; Advances outstanding: <b>Rs {{ $m($totals['advances']) }}</b> &nbsp; Security deposit held: <b>Rs {{ $m($totals['security']) }}</b></p>
-@include('billing.pdf._footer')
 </body></html>
