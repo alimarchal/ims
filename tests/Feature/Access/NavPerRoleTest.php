@@ -90,7 +90,8 @@ class NavPerRoleTest extends CoreTestCase
         $this->assertSame(['students', 'admission', 'enrollments', 'cert-issued', 'cert-verify'], $nav['students']);
         $this->assertNotContains('setup', $nav['academics']);
         $this->assertNotContains('programs', $nav['academics']);
-        $this->assertSame('collect', $nav['fees'][0], 'collect fee comes first');
+        $this->assertSame('today_desk', $nav['fees'][0], 'the Today desk comes first');
+        $this->assertSame('collect', $nav['fees'][1], 'collect fee follows');
         $this->assertNotContains('fee-revisions', $nav['fees']);
         $this->assertNotContains('discounts', $nav['fees']);
         $this->assertNotContains('messages-settings', $nav['messages']);
@@ -126,9 +127,9 @@ class NavPerRoleTest extends CoreTestCase
 
         $this->post('/login', ['email' => 'teacher.land@example.test', 'password' => 'secret-123'])->assertRedirect('/attendance');
         $this->post('/logout');
-        $this->post('/login', ['email' => 'clerk.land@example.test', 'password' => 'secret-123'])->assertRedirect('/dashboard');
+        $this->post('/login', ['email' => 'clerk.land@example.test', 'password' => 'secret-123'])->assertRedirect('/collections');
         $this->assertSame('/dashboard', NavBuilder::landing($i['owner']));
         $this->assertSame('/attendance', NavBuilder::landing($teacher));
-        $this->assertSame('/dashboard', NavBuilder::landing($clerk));
+        $this->assertSame('/collections', NavBuilder::landing($clerk));
     }
 }

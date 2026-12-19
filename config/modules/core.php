@@ -56,7 +56,7 @@ return [
     'landing' => [
         'teacher' => '/attendance',
         'certificate_officer' => '/certificates/eligible',
-        'receptionist' => '/dashboard',
-        'accountant' => '/dashboard',
+        'receptionist' => '/collections',
+        'accountant' => '/collections',
     ],
 ];
