@@ -4,7 +4,7 @@
 <div class="center bold" style="font-size: 10.5pt;">{{ $company?->name }}</div>
 <div class="center">{{ $branch?->name }}@if ($branch?->code) ({{ $branch->code }})@endif</div>
 <div class="center small">{{ trim(($branch?->address ?? $company?->address).' '.($branch?->city ?? $company?->city)) }}</div>
-@if ($branch?->phone ?? $company?->phone)<div class="center small">Tel: {{ $branch?->phone ?? $company?->phone }}</div>@endif
+@if ($branch?->phone ?? $company?->phone)<div class="center small">Tel: {{ \App\Support\Validation\Pk::displayPhone($branch?->phone ?? $company?->phone) }}</div>@endif
 <div class="line"></div>
 <div class="center bold" style="font-size: 10pt;">RECEIPT {{ $payment->number }}</div>
 <table width="100%">

@@ -90,10 +90,23 @@ final class Pk
         return preg_match('/^-?\d+(\.\d+)?$/', $clean) === 1 ? $clean : $v;
     }
 
-    /** `0300-1234567` display form for mobiles, `0` + national number for landlines; foreign numbers unchanged. */
+    /** Pakistani 2-digit area codes (Karachi 021, Lahore 042, Islamabad 051 ...); AJK / GB (058xx) use 4 digits, the rest 3. */
+    private const AREA2 = ['21', '22', '41', '42', '51', '52', '55', '61', '71', '81', '91'];
+
+    /**
+     * `+923001234567` -> `0300-1234567`, `+92511234567` -> `051-1234567`, `+925822123456` -> `05822-123456`; foreign numbers and
+     * legacy free text unchanged. Same grouping as the PhoneInput mask.
+     */
     public static function displayPhone(?string $e164): ?string
     {
-        return $e164 === null ? null : ContactNormalizer::display($e164);
+        if ($e164 === null || ! str_starts_with($e164, '+92')) {
+            return $e164;
+        }
+
+        $local = '0'.substr($e164, 3);
+        $area = str_starts_with($local, '03') ? 4 : (in_array(substr($local, 1, 2), self::AREA2, true) ? 3 : (str_starts_with($local, '058') ? 5 : 4));
+
+        return substr($local, 0, $area).'-'.substr($local, $area);
     }
 
     public static function displayCnic(?string $digits): ?string

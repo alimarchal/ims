@@ -224,7 +224,7 @@ final class SpecialCertificateIssuer
             }
         }
 
-        $phones = array_values(array_filter([$branch->phone, $company->phone]));
+        $phones = array_values(array_filter(array_map([\App\Support\Validation\Pk::class, 'displayPhone'], [$branch->phone, $company->phone])));
 
         return SnapshotSigner::seal([
             'v' => 2, 'kind' => $type,

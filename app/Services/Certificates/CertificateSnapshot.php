@@ -54,7 +54,7 @@ final class CertificateSnapshot
             $months = max(1, (int) round($start->diffInDays($end) / 30));
         }
 
-        $phones = array_values(array_filter([$branch->phone, $company->phone]));
+        $phones = array_values(array_filter(array_map([\App\Support\Validation\Pk::class, 'displayPhone'], [$branch->phone, $company->phone])));
 
         $defs = $this->settings->extraFields($meta['template_key']);
         $extras = $defs === [] ? [] : ExtraFields::resolve($defs, $enrollment, $student, $branch, $done, ['grade' => $program['grade'], 'percent' => $program['percent'], 'remarks' => $meta['remarks'] ?? '']);

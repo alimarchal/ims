@@ -3,7 +3,7 @@
         <tr>
             <td width="70%" style="padding-top: 1mm;">
                 @php
-                    $__phone = $branch?->phone ?? $company?->phone;
+                    $__phone = \App\Support\Validation\Pk::displayPhone($branch?->phone ?? $company?->phone);
                     $__line = collect([$company?->name, $__phone ? 'Tel '.$__phone : null, $company?->email])->filter()->implode(' | ');
                 @endphp
                 {{ $__line }}
