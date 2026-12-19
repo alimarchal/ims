@@ -1,0 +1,36 @@
+<?php
+
+return [
+    'version' => env('IMS_VERSION', '2.0.0-dev'),
+
+    // storage/app/installed.json is written by `php artisan ims:install`; until then EnsureInstalled shows the install notice.
+    'installed_marker' => storage_path('app/installed.json'),
+    'installed' => env('IMS_INSTALLED'), // true/false forces the state (containers, CI); null = use the marker file
+
+    'home' => '/dashboard',
+
+    'security' => [
+        'csp_mode' => env('IMS_CSP_MODE'), // off | report-only | enforce (default: enforce in production, report-only elsewhere)
+        'hsts' => env('IMS_HSTS', true),
+        'login_max_attempts' => (int) env('IMS_LOGIN_MAX_ATTEMPTS', 5),
+        'password_min_length' => (int) env('IMS_PASSWORD_MIN', 8),
+    ],
+
+    // Fixed onboarding defaults (Pakistan oriented); each company may change them in Settings.
+    'defaults' => [
+        'currency' => 'PKR',
+        'timezone' => 'Asia/Karachi',
+        'country' => 'PK',
+        'locale' => 'en',
+        'settings' => [
+            'calendar.weekly_off_days' => [0],          // 0 = Sunday (ISO-8601 day numbers would be 7; we use PHP's w: 0..6)
+            'locale.currency' => 'PKR',
+            'locale.timezone' => 'Asia/Karachi',
+            'locale.date_format' => 'd-m-Y',
+            'locale.default_language' => 'en',
+            'finance.fiscal_year_start_month' => 7,      // July (Pakistan fiscal year)
+            'security.password_max_age_days' => 0,       // 0 = never expires
+            'security.two_factor_required' => false,
+        ],
+    ],
+];

@@ -1,8 +1,16 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+/*
+ | Schedule registration point. Modules add their entries in routes/console/<module>.php (auto-loaded below), e.g.
+ |   Schedule::command('fees:issue-due-invoices')->dailyAt('06:10')->withoutOverlapping()->onOneServer();
+ | Cron on the server: * * * * * php /path/artisan schedule:run
+ */
+
+Schedule::command('queue:prune-failed --hours=720')->daily();
+Schedule::command('activitylog:clean --force')->weekly();
+
+foreach (glob(__DIR__.'/console/*.php') ?: [] as $file) {
+    require $file;
+}

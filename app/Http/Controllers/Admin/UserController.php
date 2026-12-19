@@ -1,0 +1,275 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Exceptions\RuleViolation;
+use App\Models\Branch;
+use App\Models\User;
+use App\Services\Access\EffectivePermissions;
+use App\Services\Audit\AuditLogger;
+use App\Support\Rbac\PermissionCatalog;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\Permission\Models\Permission;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
+
+/**
+ * Staff users of the current institute. A user without branches.view_all only sees (and edits) users who share one of their branches.
+ * Role / branch / per-user permission changes need users.manage_access and can never exceed the actor's own permissions.
+ */
+class UserController extends AdminController
+{
+    public function index(Request $request): Response
+    {
+        $users = QueryBuilder::for($this->visibleUsers($request))
+            ->allowedFilters([
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('users.name', 'ilike', '%'.$v.'%')->orWhere('users.email', 'ilike', '%'.$v.'%')->orWhere('users.phone', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('role', fn ($q, $v) => $q->whereHas('roles', fn ($r) => $r->whereIn('name', (array) $v))),
+                AllowedFilter::callback('branch', fn ($q, $v) => $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', array_filter((array) $v, fn ($id) => Str::isUuid($id))))),
+                AllowedFilter::callback('status', fn ($q, $v) => $q->where('users.is_active', $v === 'active')),
+            ])
+            ->allowedSorts(['name', 'email', 'last_login_at', 'created_at'])
+            ->defaultSort('name')
+            ->with(['roles:id,name', 'branches:id,name,code'])
+            ->paginate($this->perPage($request))
+            ->withQueryString()
+            ->through(fn (User $u) => $this->row($u));
+
+        return Inertia::render('Admin/Users/Index', [
+            'users' => $users,
+            'filters' => (object) $request->query('filter', []),
+            'sort' => $request->query('sort', 'name'),
+            'options' => $this->options($request),
+            'can' => [
+                'create' => $request->user()->can('users.create'),
+                'update' => $request->user()->can('users.update'),
+                'manage_access' => $request->user()->can('users.manage_access'),
+            ],
+        ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        return Inertia::render('Admin/Users/Form', ['user' => null, 'options' => $this->options($request)]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $actor = $request->user();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'locale' => ['nullable', 'in:en,ur'],
+            'account_type' => ['nullable', 'in:staff,teacher'],
+            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in($this->assignableRoles($actor))],
+            'branch_ids' => ['required', 'array', 'min:1'],
+            'branch_ids.*' => ['uuid', Rule::in($this->tenant()->accessibleBranchIds($actor))],
+            'default_branch_id' => ['nullable', 'uuid'],
+        ]);
+
+        $temporary = $data['password'] ?? Str::password(12, symbols: false);
+
+        $user = DB::transaction(function () use ($data, $temporary) {
+            $user = new User;
+            $user->forceFill([
+                'name' => $data['name'],
+                'email' => strtolower($data['email']),
+                'phone' => $data['phone'] ?? null,
+                'locale' => $data['locale'] ?? 'en',
+                'account_type' => $data['account_type'] ?? 'staff',
+                'password' => Hash::make($temporary),
+                'company_id' => $this->companyId(),
+                'default_branch_id' => in_array($data['default_branch_id'] ?? null, $data['branch_ids'], true) ? $data['default_branch_id'] : $data['branch_ids'][0],
+                'is_active' => true,
+                'password_changed_at' => null, // must change at first sign-in
+            ])->save();
+            $user->syncBranches($data['branch_ids']);
+            $user->syncRoles($data['roles']);
+            app(AuditLogger::class)->log('user.created', $user, ['roles' => $data['roles'], 'branch_ids' => $data['branch_ids']]);
+
+            return $user;
+        });
+
+        return redirect()->route('admin.users.edit', $user)
+            ->with('success', __('User created.'))
+            ->with('temporary_password', $data['password'] ?? null ? null : $temporary);
+    }
+
+    public function edit(Request $request, string $user): Response
+    {
+        $model = $this->findUser($request, $user);
+        $model->load(['roles:id,name', 'branches:id,name,code']);
+        $overrides = DB::table('user_permission_overrides as o')->join('permissions as p', 'p.id', '=', 'o.permission_id')
+            ->where('o.user_id', $model->id)->forCompany()->orderBy('p.name')->get(['p.name as permission', 'o.effect', 'o.reason']);
+
+        return Inertia::render('Admin/Users/Form', [
+            'user' => $this->row($model) + [
+                'default_branch_id' => $model->default_branch_id,
+                'account_type' => $model->account_type,
+                'locale' => $model->locale,
+                'two_factor' => $model->hasTwoFactorEnabled(),
+                'overrides' => $overrides,
+                'effective_permissions' => app(EffectivePermissions::class)->names($model),
+            ],
+            'options' => $this->options($request),
+            'temporary_password' => session('temporary_password'),
+        ]);
+    }
+
+    public function update(Request $request, string $user): RedirectResponse
+    {
+        $model = $this->findUser($request, $user);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($model->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'locale' => ['nullable', 'in:en,ur'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        if (($data['is_active'] ?? true) === false && $model->is($request->user())) {
+            throw new RuleViolation('cannot_disable_self', __('You cannot deactivate your own account.'));
+        }
+
+        if (($data['is_active'] ?? true) === false && $model->hasRole('owner') && $this->ownerCount() <= 1) {
+            throw new RuleViolation('last_owner', __('The last owner of the institute cannot be deactivated.'));
+        }
+
+        $before = $model->only(['name', 'email', 'phone', 'locale', 'is_active']);
+        $model->forceFill(['email' => strtolower($data['email'])] + $data)->save();
+        app(AuditLogger::class)->log('user.updated', $model, ['old' => $before, 'new' => $model->only(array_keys($before))]);
+
+        return back(303)->with('success', __('User saved.'));
+    }
+
+    public function resetPassword(Request $request, string $user): RedirectResponse
+    {
+        $model = $this->findUser($request, $user);
+        $temporary = Str::password(12, symbols: false);
+        $model->forceFill(['password' => Hash::make($temporary), 'password_changed_at' => null, 'remember_token' => Str::random(60)])->save();
+        app(AuditLogger::class)->log('user.password_reset', $model);
+
+        return back(303)->with('success', __('Temporary password created.'))->with('temporary_password', $temporary);
+    }
+
+    /** Roles, branches and per-user grant/deny overrides in one atomic change. */
+    public function updateAccess(Request $request, string $user): RedirectResponse
+    {
+        $actor = $request->user();
+        $model = $this->findUser($request, $user);
+        $mine = app(EffectivePermissions::class)->names($actor);
+
+        $data = $request->validate([
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in($this->assignableRoles($actor))],
+            'branch_ids' => ['required', 'array', 'min:1'],
+            'branch_ids.*' => ['uuid', Rule::in($this->tenant()->accessibleBranchIds($actor))],
+            'default_branch_id' => ['nullable', 'uuid'],
+            'overrides' => ['array'],
+            'overrides.*.permission' => ['required', 'string', Rule::in(PermissionCatalog::names())],
+            'overrides.*.effect' => ['required', 'in:grant,deny'],
+            'overrides.*.reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        foreach ($data['overrides'] ?? [] as $o) {
+            if ($o['effect'] === 'grant' && ! in_array($o['permission'], $mine, true)) {
+                throw new RuleViolation('grant_exceeds_own', __('You can only grant permissions you have yourself (:p).', ['p' => $o['permission']]));
+            }
+        }
+
+        if ($model->hasRole('owner') && ! in_array('owner', $data['roles'], true) && $this->ownerCount() <= 1) {
+            throw new RuleViolation('last_owner', __('The institute must keep at least one owner.'));
+        }
+
+        // branches the actor cannot see stay as they are (a branch manager cannot remove head-office assignments)
+        $actorBranches = $this->tenant()->accessibleBranchIds($actor);
+        $kept = $model->branches()->pluck('branches.id')->diff($actorBranches)->all();
+        $branchIds = array_values(array_unique([...$data['branch_ids'], ...$kept]));
+
+        DB::transaction(function () use ($model, $data, $branchIds, $actor) {
+            $before = ['roles' => $model->getRoleNames()->all(), 'branch_ids' => $model->branches()->pluck('branches.id')->all()];
+            $model->syncRoles($data['roles']);
+            $model->syncBranches($branchIds);
+            $model->forceFill(['default_branch_id' => in_array($data['default_branch_id'] ?? null, $branchIds, true) ? $data['default_branch_id'] : $branchIds[0]])->save();
+
+            DB::table('user_permission_overrides')->where('user_id', $model->id)->delete();
+            $ids = Permission::query()->whereIn('name', array_column($data['overrides'] ?? [], 'permission'))->pluck('id', 'name');
+            foreach ($data['overrides'] ?? [] as $o) {
+                DB::table('user_permission_overrides')->insert([
+                    'id' => (string) Str::uuid7(), 'company_id' => $model->company_id, 'user_id' => $model->id,
+                    'permission_id' => $ids[$o['permission']], 'effect' => $o['effect'], 'reason' => $o['reason'] ?? null,
+                    'granted_by' => $actor->id, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+
+            app(EffectivePermissions::class)->forget($model);
+            app(AuditLogger::class)->log('user.access_changed', $model, [
+                'old' => $before, 'new' => ['roles' => $data['roles'], 'branch_ids' => $branchIds, 'overrides' => $data['overrides'] ?? []],
+            ]);
+        });
+
+        return back(303)->with('success', __('Access saved.'));
+    }
+
+    /** Resolve a user of the current institute by uuid; outside the actor's company or branches = 404. */
+    private function findUser(Request $request, string $uuid): User
+    {
+        abort_unless(Str::isUuid($uuid), 404);
+
+        return $this->visibleUsers($request)->where('users.uuid', $uuid)->firstOrFail();
+    }
+
+    private function visibleUsers(Request $request)
+    {
+        $actor = $request->user();
+        $query = User::query()->forCompany($this->companyId())->select('users.*');
+
+        if (! $actor->can('branches.view_all')) {
+            $mine = $this->tenant()->accessibleBranchIds($actor);
+            $query->where(fn ($q) => $q->whereKey($actor->id)->orWhereHas('branches', fn ($b) => $b->whereIn('branches.id', $mine)));
+        }
+
+        return $query;
+    }
+
+    private function ownerCount(): int
+    {
+        return User::query()->forCompany($this->companyId())->where('is_active', true)->role('owner')->count();
+    }
+
+    private function row(User $u): array
+    {
+        return [
+            'uuid' => $u->uuid,
+            'name' => $u->name,
+            'email' => $u->email,
+            'phone' => $u->phone,
+            'is_active' => $u->is_active,
+            'roles' => $u->roles->pluck('name')->values()->all(),
+            'branches' => $u->branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'code' => $b->code])->values()->all(),
+            'last_login_at' => $u->last_login_at?->toIso8601String(),
+        ];
+    }
+
+    private function options(Request $request): array
+    {
+        $actor = $request->user();
+        $ids = $this->tenant()->accessibleBranchIds($actor);
+
+        return [
+            'roles' => collect($this->assignableRoles($actor))->map(fn ($r) => ['value' => $r, 'label' => PermissionCatalog::ROLE_LABELS[$r] ?? ['en' => $r, 'ur' => $r]])->values(),
+            'branches' => Branch::query()->whereIn('id', $ids)->orderByDesc('is_main')->orderBy('name')->get(['id', 'name', 'code']),
+            'permissions' => collect(PermissionCatalog::permissions())->map(fn ($m, $n) => ['name' => $n, 'module' => $m['module'], 'label' => $m['label']])->values(),
+        ];
+    }
+}
