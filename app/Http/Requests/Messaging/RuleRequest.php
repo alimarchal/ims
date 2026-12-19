@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Requests\Messaging;
+
+use App\Services\Messaging\TemplateDefaults;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class RuleRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('messages.rules') ?? false;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'event' => ['required', Rule::in(\App\Enums\ReminderEvent::values())],
+            'offset_days' => ['required', 'integer', 'between:-365,365'],
+            'template_key' => ['required', Rule::in(array_column(TemplateDefaults::KEYS, 'key'))],
+            'send_time' => ['required', 'date_format:H:i'],
+            'branch_id' => ['nullable', 'uuid'],
+            'channels' => ['required', 'array', 'min:1'],
+            'channels.*' => ['string', Rule::in(['sms', 'whatsapp', 'email'])],
+            'is_active' => ['required', 'boolean'],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [function ($v) {
+            if ($this->input('event') === 'fee_overdue' && (int) $this->input('offset_days') < 1) {
+                $v->errors()->add('offset_days', __('Overdue reminders go out 1 or more days after the due date.'));
+            }
+        }];
+    }
+}
