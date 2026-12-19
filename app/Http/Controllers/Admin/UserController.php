@@ -39,11 +39,14 @@ class UserController extends AdminController
             ->defaultSort('name')
             ->with(['roles:id,name', 'branches:id,name,code'])
             ->paginate($this->perPage($request))
-            ->withQueryString()
-            ->through(fn (User $u) => $this->row($u));
+            ->withQueryString();
 
         return Inertia::render('Admin/Users/Index', [
-            'users' => $users,
+            'users' => [
+                'data' => collect($users->items())->map(fn (User $u) => $this->row($u))->all(),
+                'meta' => ['current_page' => $users->currentPage(), 'last_page' => $users->lastPage(), 'per_page' => $users->perPage(),
+                    'total' => $users->total(), 'from' => $users->firstItem(), 'to' => $users->lastItem()],
+            ],
             'filters' => (object) $request->query('filter', []),
             'sort' => $request->query('sort', 'name'),
             'options' => $this->options($request),

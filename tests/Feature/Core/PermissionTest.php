@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Core;
 
+use App\Models\Branch;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
@@ -120,5 +122,42 @@ class PermissionTest extends CoreTestCase
             ->has('nav.0.items', 1)
             ->where('nav.0.items.0.key', 'branches')
             ->where('branch.can_view_all', false));
+    }
+
+    public function test_owner_can_open_every_core_page(): void
+    {
+        $i = $this->institute();
+        $clerk = $this->staff($i['company'], ['receptionist'], [$i['branch']]);
+        $pages = [
+            '/admin/users' => 'Admin/Users/Index', '/admin/users/create' => 'Admin/Users/Form', '/admin/users/'.$clerk->uuid => 'Admin/Users/Form',
+            '/admin/roles' => 'Admin/Roles/Index', '/admin/roles/receptionist' => 'Admin/Roles/Show', '/admin/branches' => 'Admin/Branches/Index',
+            '/admin/branches/create' => 'Admin/Branches/Form', '/admin/branches/'.$i['branch']->id.'/edit' => 'Admin/Branches/Form',
+            '/admin/company' => 'Admin/Company/Edit', '/admin/settings' => 'Admin/Settings/Edit', '/admin/settings?branch_id='.$i['branch']->id => 'Admin/Settings/Edit',
+            '/admin/audit' => 'Admin/Audit/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => 'Admin/Home',
+        ];
+
+        foreach ($pages as $url => $component) {
+            $this->actingAs($i['owner'])->get($url)->assertOk()->assertInertia(fn ($p) => $p->component($component));
+        }
+
+        $this->actingAs($i['owner'])->get('/admin/users?filter[q]=staff&filter[role]=receptionist&sort=-last_login_at')->assertOk()
+            ->assertInertia(fn ($p) => $p->has('users.data', 1)->where('users.meta.total', 1));
+    }
+
+    public function test_owner_creates_branch_and_user_with_temporary_password(): void
+    {
+        $i = $this->institute();
+
+        $this->actingAs($i['owner'])->post('/admin/branches', ['code' => 'ctr', 'name' => 'City Campus'])->assertRedirect('/admin/branches');
+        $branch = Branch::withoutGlobalScopes()->where('company_id', $i['company']->id)->where('code', 'CTR')->firstOrFail();
+
+        $this->actingAs($i['owner'])->post('/admin/users', [
+            'name' => 'New Clerk', 'email' => 'new.clerk@example.test', 'roles' => ['receptionist'], 'branch_ids' => [$branch->id],
+        ])->assertSessionHas('temporary_password');
+
+        $user = User::query()->where('email', 'new.clerk@example.test')->firstOrFail();
+        $this->assertSame($i['company']->id, $user->company_id);
+        $this->assertSame($branch->id, $user->default_branch_id);
+        $this->assertNull($user->password_changed_at);
     }
 }

@@ -1,0 +1,173 @@
+import type { FormEvent } from 'react';
+import { router, useForm } from '@inertiajs/react';
+import { KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, CardHeader, Checkbox, IconButton, Input, Select, Switch, useConfirm } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { useT } from '@/lib/i18n';
+import type { UserOptions, UserRow } from '@/pages/Admin/Users/Index';
+
+interface Override {
+    permission: string;
+    effect: 'grant' | 'deny';
+    reason: string | null;
+}
+
+interface EditUser extends UserRow {
+    default_branch_id: string | null;
+    account_type: string;
+    locale: 'en' | 'ur';
+    two_factor: boolean;
+    overrides: Override[];
+    effective_permissions: string[];
+}
+
+interface Props {
+    user: EditUser | null;
+    options: UserOptions;
+    temporary_password?: string | null;
+}
+
+function toggle(list: string[], value: string, on: boolean): string[] {
+    return on ? Array.from(new Set([...list, value])) : list.filter((v) => v !== value);
+}
+
+export default function UserForm({ user, options, temporary_password }: Props) {
+    const { t, pick } = useT();
+    const confirm = useConfirm();
+    const isNew = user === null;
+
+    const profile = useForm({
+        name: user?.name ?? '',
+        email: user?.email ?? '',
+        phone: user?.phone ?? '',
+        locale: user?.locale ?? 'en',
+        is_active: user?.is_active ?? true,
+        password: '',
+        roles: user?.roles ?? ([] as string[]),
+        branch_ids: user?.branches.map((b) => b.id) ?? ([] as string[]),
+        default_branch_id: user?.default_branch_id ?? '',
+    });
+    const access = useForm({
+        roles: user?.roles ?? ([] as string[]),
+        branch_ids: user?.branches.map((b) => b.id) ?? ([] as string[]),
+        default_branch_id: user?.default_branch_id ?? '',
+        overrides: (user?.overrides ?? []).map((o) => ({ ...o, reason: o.reason ?? '' })),
+    });
+
+    const submitProfile = (e: FormEvent) => {
+        e.preventDefault();
+        if (isNew) profile.post('/admin/users');
+        else profile.put(`/admin/users/${user.uuid}`, { preserveScroll: true });
+    };
+
+    type Pick3 = { roles: string[]; branch_ids: string[]; default_branch_id: string };
+    const rolesAndBranches = (
+        data: Pick3,
+        setField: <K extends keyof Pick3>(key: K, value: Pick3[K]) => void,
+        errors: Partial<Record<string, string>>,
+    ) => (
+        <>
+            <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('core.users.roles')}</legend>
+                {options.roles.map((r) => (
+                    <Checkbox key={r.value} label={pick(r.label)} checked={data.roles.includes(r.value)} onChange={(e) => setField('roles', toggle(data.roles, r.value, e.target.checked))} />
+                ))}
+                {errors.roles ? <p className="text-[12px] text-danger">{errors.roles}</p> : null}
+            </fieldset>
+            <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('core.users.branches')}</legend>
+                {options.branches.map((b) => (
+                    <Checkbox key={b.id} label={`${b.name} (${b.code})`} checked={data.branch_ids.includes(b.id)} onChange={(e) => setField('branch_ids', toggle(data.branch_ids, b.id, e.target.checked))} />
+                ))}
+                {errors.branch_ids ? <p className="text-[12px] text-danger">{errors.branch_ids}</p> : null}
+            </fieldset>
+            <Select
+                label={t('core.users.defaultBranch')}
+                value={data.default_branch_id}
+                placeholder="-"
+                options={options.branches.filter((b) => data.branch_ids.includes(b.id)).map((b) => ({ value: b.id, label: b.name }))}
+                onChange={(e) => setField('default_branch_id', e.target.value)}
+            />
+        </>
+    );
+
+    return (
+        <AppLayout title={isNew ? t('core.users.new') : user.name} backHref="/admin/users" crumbs={[{ label: t('core.users.title'), href: '/admin/users' }]} narrow>
+            {temporary_password ? (
+                <Card className="mb-4 border border-warning">
+                    <p className="text-[14px] text-ink-2">{t('core.users.temporary')}</p>
+                    <p className="ltr-iso mt-2 font-mono text-[18px] font-semibold text-ink" dir="ltr">{temporary_password}</p>
+                </Card>
+            ) : null}
+
+            <Card className="mb-4">
+                <CardHeader
+                    title={t('core.users.profile')}
+                    actions={
+                        !isNew ? (
+                            <IconButton
+                                label={t('core.users.resetPassword')}
+                                icon={<KeyRound className="size-[18px]" aria-hidden />}
+                                onClick={async () => {
+                                    if ((await confirm({ title: t('core.users.resetPassword'), description: t('core.users.resetConfirm') })).confirmed) router.post(`/admin/users/${user.uuid}/reset-password`, {}, { preserveScroll: true });
+                                }}
+                            />
+                        ) : null
+                    }
+                />
+                <form onSubmit={submitProfile} className="flex flex-col gap-4" noValidate>
+                    <Input label={t('core.common.name')} required value={profile.data.name} onChange={(e) => profile.setData('name', e.target.value)} error={profile.errors.name} />
+                    <Input label={t('core.common.email')} type="email" dir="ltr" required value={profile.data.email} onChange={(e) => profile.setData('email', e.target.value)} error={profile.errors.email} />
+                    <Input label={t('core.common.phone')} type="tel" dir="ltr" value={profile.data.phone} onChange={(e) => profile.setData('phone', e.target.value)} error={profile.errors.phone} />
+                    <Select label={t('core.common.language')} value={profile.data.locale} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} onChange={(e) => profile.setData('locale', e.target.value as 'en' | 'ur')} />
+                    {isNew ? (
+                        <>
+                            <Input label={t('core.login.password')} type="password" dir="ltr" autoComplete="new-password" hint={t('core.users.passwordHint')} value={profile.data.password} onChange={(e) => profile.setData('password', e.target.value)} error={profile.errors.password} />
+                            {rolesAndBranches(profile.data, (k, v) => profile.setData((d) => ({ ...d, [k]: v })), profile.errors)}
+                        </>
+                    ) : (
+                        <Switch label={t('core.common.active')} checked={profile.data.is_active} onChange={(v) => profile.setData('is_active', v)} />
+                    )}
+                    <Button type="submit" variant="primary" loading={profile.processing}>{isNew ? t('core.common.create') : t('core.common.save')}</Button>
+                </form>
+            </Card>
+
+            {!isNew ? (
+                <Card>
+                    <CardHeader title={t('core.users.access')} />
+                    <form
+                        className="flex flex-col gap-4"
+                        onSubmit={(e: FormEvent) => {
+                            e.preventDefault();
+                            access.put(`/admin/users/${user.uuid}/access`, { preserveScroll: true });
+                        }}
+                    >
+                        {rolesAndBranches(access.data, (k, v) => access.setData((d) => ({ ...d, [k]: v })), access.errors)}
+                        <div>
+                            <p className="text-[13px] font-medium text-ink-2">{t('core.users.overrides')}</p>
+                            <p className="mb-2 text-[12px] text-ink-3">{t('core.users.overridesHint')}</p>
+                            <div className="flex flex-col gap-2">
+                                {access.data.overrides.map((o, i) => (
+                                    <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
+                                        <Select label="Permission" hideLabel value={o.permission} options={options.permissions.map((p) => ({ value: p.name, label: `${pick(p.label)} (${p.name})` }))} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, permission: e.target.value } : x)))} />
+                                        <Select label="Effect" hideLabel value={o.effect} options={[{ value: 'grant', label: t('core.users.grant') }, { value: 'deny', label: t('core.users.deny') }]} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, effect: e.target.value as 'grant' | 'deny' } : x)))} />
+                                        <Input label={t('core.users.reason')} hideLabel placeholder={t('core.users.reason')} value={o.reason} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)))} />
+                                        <IconButton label="Remove" variant="danger-ghost" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => access.setData('overrides', access.data.overrides.filter((_, j) => j !== i))} />
+                                    </div>
+                                ))}
+                            </div>
+                            <Button type="button" variant="ghost" size="sm" className="mt-2" icon={<Plus className="size-4" aria-hidden />} onClick={() => access.setData('overrides', [...access.data.overrides, { permission: options.permissions[0]?.name ?? '', effect: 'deny', reason: '' }])}>
+                                {t('core.users.addOverride')}
+                            </Button>
+                        </div>
+                        <Button type="submit" variant="primary" loading={access.processing}>{t('core.users.saveAccess')}</Button>
+                    </form>
+                    <details className="mt-4">
+                        <summary className="cursor-pointer text-[13px] text-ink-2">{t('core.users.effective')} ({user.effective_permissions.length})</summary>
+                        <div className="mt-2 flex flex-wrap gap-1">{user.effective_permissions.map((p) => <Badge key={p}>{p}</Badge>)}</div>
+                    </details>
+                </Card>
+            ) : null}
+        </AppLayout>
+    );
+}

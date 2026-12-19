@@ -40,10 +40,10 @@ return [
 
     'nav' => [
         ['group' => 'settings', 'key' => 'users', 'label' => ['en' => 'Users', 'ur' => 'صارفین'], 'href' => '/admin/users', 'icon' => 'users', 'permission' => 'users.view', 'order' => 10],
-        ['group' => 'settings', 'key' => 'roles', 'label' => ['en' => 'Roles', 'ur' => 'کردار'], 'href' => '/admin/roles', 'icon' => 'shield', 'permission' => 'roles.view', 'order' => 20],
-        ['group' => 'settings', 'key' => 'branches', 'label' => ['en' => 'Branches', 'ur' => 'برانچیں'], 'href' => '/admin/branches', 'icon' => 'building', 'permission' => 'branches.view', 'order' => 30],
-        ['group' => 'settings', 'key' => 'company', 'label' => ['en' => 'Institute', 'ur' => 'ادارہ'], 'href' => '/admin/company', 'icon' => 'landmark', 'permission' => 'company.manage', 'order' => 40],
+        ['group' => 'settings', 'key' => 'roles', 'label' => ['en' => 'Roles', 'ur' => 'کردار'], 'href' => '/admin/roles', 'icon' => 'roles', 'permission' => 'roles.view', 'order' => 20],
+        ['group' => 'settings', 'key' => 'branches', 'label' => ['en' => 'Branches', 'ur' => 'برانچیں'], 'href' => '/admin/branches', 'icon' => 'branches', 'permission' => 'branches.view', 'order' => 30],
+        ['group' => 'settings', 'key' => 'company', 'label' => ['en' => 'Institute', 'ur' => 'ادارہ'], 'href' => '/admin/company', 'icon' => 'accounts', 'permission' => 'company.manage', 'order' => 40],
         ['group' => 'settings', 'key' => 'settings', 'label' => ['en' => 'Settings', 'ur' => 'ترتیبات'], 'href' => '/admin/settings', 'icon' => 'settings', 'permission' => 'settings.manage', 'order' => 50],
-        ['group' => 'settings', 'key' => 'audit', 'label' => ['en' => 'Audit log', 'ur' => 'آڈٹ لاگ'], 'href' => '/admin/audit', 'icon' => 'history', 'permission' => 'audit.view', 'order' => 60],
+        ['group' => 'settings', 'key' => 'audit', 'label' => ['en' => 'Audit log', 'ur' => 'آڈٹ لاگ'], 'href' => '/admin/audit', 'icon' => 'tasks', 'permission' => 'audit.view', 'order' => 60],
     ],
 ];

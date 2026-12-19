@@ -22,19 +22,23 @@ class AuditController extends AdminController
             ->orderByDesc('a.id')
             ->select(['a.id', 'a.event', 'a.description', 'a.subject_type', 'a.subject_id', 'a.properties', 'a.ip_address', 'a.created_at', 'u.name as causer_name'])
             ->simplePaginate($this->perPage($request))
-            ->withQueryString()
-            ->through(fn ($r) => [
-                'id' => $r->id,
-                'event' => $r->event,
-                'description' => $r->description,
-                'subject_type' => $r->subject_type ? class_basename($r->subject_type) : null,
-                'subject_id' => $r->subject_id,
-                'properties' => json_decode((string) $r->properties, true),
-                'ip_address' => $r->ip_address,
-                'causer_name' => $r->causer_name,
-                'created_at' => $r->created_at,
-            ]);
+            ->withQueryString();
 
-        return Inertia::render('Admin/Audit/Index', ['entries' => $entries, 'filters' => ['event' => $event]]);
+        $rows = collect($entries->items())->map(fn ($r) => [
+            'id' => $r->id,
+            'event' => $r->event,
+            'description' => $r->description,
+            'subject_type' => $r->subject_type ? class_basename($r->subject_type) : null,
+            'subject_id' => $r->subject_id,
+            'properties' => json_decode((string) $r->properties, true),
+            'ip_address' => $r->ip_address,
+            'causer_name' => $r->causer_name,
+            'created_at' => $r->created_at,
+        ])->all();
+
+        return Inertia::render('Admin/Audit/Index', [
+            'entries' => ['data' => $rows, 'page' => $entries->currentPage(), 'has_more' => $entries->hasMorePages()],
+            'filters' => ['event' => $event],
+        ]);
     }
 }

@@ -21,7 +21,6 @@ abstract class CoreTestCase extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config(['inertia.testing.ensure_pages_exist' => false]);
     }
 
     /** @return array{company: Company, branch: Branch, owner: User} */
