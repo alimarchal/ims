@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 
 /** Base look of every text-like control (inputs, selects, comboboxes). 44 px on phones, 40 px on desktop. */
 export const controlClass =
-    'h-11 w-full rounded-[11px] bg-surface px-3.5 text-[16px] text-ink placeholder:text-ink-3 shadow-[0_0_0_1px_var(--border-strong)] transition duration-150 outline-none focus:shadow-[0_0_0_1px_var(--accent-solid),var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:shadow-[0_0_0_1px_var(--danger)] lg:h-10 lg:rounded-[10px] lg:text-sm';
+    'h-11 w-full rounded-[11px] bg-surface px-3.5 text-[16px] text-ink placeholder:text-ink-3 shadow-[0_0_0_1px_var(--border-strong)] transition duration-150 outline-none focus:shadow-[0_0_0_1px_var(--accent-solid),var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:shadow-[0_0_0_1px_var(--danger)] lg:h-10 lg:rounded-[10px] lg:text-sm lg:pointer-coarse:h-11';
 
 export interface FieldMeta {
     label: string;
@@ -157,7 +157,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
     const fieldId = id ?? auto;
     return (
         <div className={cn('flex flex-col gap-0.5', className)}>
-            <label htmlFor={fieldId} className="inline-flex min-h-9 cursor-pointer items-center gap-3 text-[15px] text-ink lg:min-h-7 lg:text-sm">
+            <label htmlFor={fieldId} className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[15px] text-ink lg:min-h-7 lg:text-sm lg:pointer-coarse:min-h-11">
                 <input
                     ref={ref}
                     id={fieldId}

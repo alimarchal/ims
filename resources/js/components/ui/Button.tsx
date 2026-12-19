@@ -24,10 +24,10 @@ const variants: Record<ButtonVariant, string> = {
     'danger-ghost': 'text-danger hover:bg-danger-soft active:bg-danger-soft',
 };
 
-/** Touch-friendly heights: phones get the taller size (44 px target for md/lg). */
+/** Touch-friendly heights: phones, and tablets (coarse pointer) at any width, get the 44 px target for md/lg. */
 const sizes: Record<ButtonSize, string> = {
     sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-[9px]',
-    md: 'h-11 px-4 text-[15px] gap-2 rounded-[11px] lg:h-9 lg:text-sm lg:rounded-[10px]',
+    md: 'h-11 px-4 text-[15px] gap-2 rounded-[11px] lg:h-9 lg:text-sm lg:rounded-[10px] lg:pointer-coarse:h-11',
     lg: 'h-12 px-5 text-[16px] gap-2 rounded-[12px] lg:h-11 lg:text-[15px]',
 };
 
