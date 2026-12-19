@@ -122,7 +122,11 @@ Import from `@/components/ui`, `@/components/form`, `@/components/datalist` and 
 - Typed inputs:
   - `DateInput` / `DatePicker` (native date, value `yyyy-mm-dd`, shows dd-MMM-yyyy hint) and `TimeInput`.
   - `MoneyInput` (PKR, grouping, `decimals 0|2`).
-  - `PhoneInput` (+92, emits E.164 and `{valid, mobile, network}`) and `CnicInput`.
+  - `PhoneInput` (`kind` mobile|landline|any, `international`): shows `0300-1234567` / `051-1234567` while typing, accepts pasted `+92 …`, `0092…`, Urdu digits, emits E.164 and `{valid, mobile, network}`. Shortcuts `MobileInput`, `LandlineInput`.
+  - `CnicInput` (`bForm` for children): `12345-1234567-1`, emits 13 digits, flags incomplete / placeholder numbers on blur. `PostalCodeInput` (5 digits).
+  - `EmailInput` (e-mail keyboard, lower-case, checked on blur), `PercentInput` (0-100, `%`), `CodeInput` (roll / receipt / voucher numbers, upper-case, `numeric`).
+  - Masks keep the caret in place (`useMaskCaret`), use `inputMode` for the phone keypad and are always `dir="ltr"`, also on Urdu pages.
+  - Server side, use the same formats: `App\Rules\{PakistaniMobile, PakistaniPhone, Cnic}`, rule sets in `App\Support\Validation\Fields`, and `Normalize` / the `NormalizesInput` request trait to store canonical values (E.164, 13-digit CNIC, lower-case e-mail). Field errors show inline and one "please correct the highlighted fields" toast.
 - Pickers:
   - `Combobox` (static or `loader`, keyboard) and `AsyncSelect` (`endpointLoader('/api/..')`).
   - `MultiSelect` (chips).

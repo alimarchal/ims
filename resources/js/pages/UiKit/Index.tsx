@@ -8,7 +8,7 @@ import {
     Skeleton, SkeletonText, Stat, StatusPill, Switch, Tabs, Textarea, Tooltip, useDialog, useToast, Wizard,
 } from '@/components/ui';
 import {
-    AsyncSelect, CameraCapture, CnicInput, Combobox, DateInput, FileDrop, FormSection, FullRow, MoneyInput, MultiSelect, PhoneInput, staticLoader, type ComboOption,
+    AsyncSelect, CameraCapture, CnicInput, CodeInput, Combobox, EmailInput, LandlineInput, PercentInput, DateInput, FileDrop, FormSection, FullRow, MoneyInput, MultiSelect, PhoneInput, staticLoader, type ComboOption,
 } from '@/components/form';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { PdfPreview, PrintButton } from '@/components/print';
@@ -48,6 +48,10 @@ function UiKit() {
     const [fee, setFee] = useState('12500');
     const [phone, setPhone] = useState('+923001234567');
     const [cnic, setCnic] = useState('8210312345671');
+    const [landline, setLandline] = useState('+925822123456');
+    const [email, setEmail] = useState('');
+    const [pct, setPct] = useState('12.5');
+    const [code, setCode] = useState('');
     const [course, setCourse] = useState<ComboOption | null>(null);
     const [student, setStudent] = useState<ComboOption | null>(null);
     const [channels, setChannels] = useState<string[]>(['sms', 'whatsapp']);
@@ -216,9 +220,13 @@ function UiKit() {
                         <FormSection title={L('Student', 'طالب علم')}>
                             <Input label={L('Full name', 'پورا نام')} required value={name} onChange={(e) => setName(e.target.value)} hint={L('As written on CNIC / B-form', 'جیسا شناختی کارڈ / ب-فارم پر ہے')} />
                             <Input label={L('Father name', 'والد کا نام')} required value="" onChange={() => undefined} error={L('Father name is required.', 'والد کا نام ضروری ہے۔')} />
-                            <CnicInput label="CNIC / B-form" value={cnic} onChange={setCnic} labelAside={t('common.optional')} />
+                            <CnicInput bForm label="CNIC / B-form" value={cnic} onChange={setCnic} labelAside={t('common.optional')} />
                             <DateInput label={L('Date of birth', 'تاریخ پیدائش')} value={dob} onChange={setDob} hint={formatDate(dob)} />
-                            <PhoneInput label={L('Mobile', 'موبائل')} required value={phone} onChange={(v) => setPhone(v)} />
+                            <PhoneInput kind="mobile" label={L('Mobile', 'موبائل')} required value={phone} onChange={(v) => setPhone(v)} />
+                            <LandlineInput label={L('Landline', 'لینڈ لائن')} value={landline} onChange={(v) => setLandline(v)} />
+                            <EmailInput label={L('E-mail', 'ای میل')} value={email} onChange={setEmail} />
+                            <PercentInput label={L('Discount', 'رعایت')} value={pct} onChange={setPct} />
+                            <CodeInput label={L('Receipt no.', 'رسید نمبر')} value={code} onChange={setCode} placeholder="RCP-2026-00012" />
                             <Select label={L('Program', 'پروگرام')} placeholder={t('combo.choose')} value={program} onChange={(e) => setProgram(e.target.value)} options={PROGRAMS.map((p) => ({ value: p, label: p }))} />
                             <Combobox label={L('Course (searchable)', 'کورس (تلاش)')} value={course} onChange={setCourse} options={courseOptions} />
                             <AsyncSelect label={L('Find student', 'طالب علم تلاش کریں')} value={student} onChange={setStudent} loader={studentLoader} footerAction={{ label: L('+ Register new student', '+ نیا طالب علم'), onClick: () => setSheet(true) }} />

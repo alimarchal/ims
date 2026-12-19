@@ -142,7 +142,15 @@ const en = {
     'multi.selected': '{n} selected',
 
     'phone.network': 'Network',
-    'phone.invalid': 'Enter a valid number, e.g. 300 1234567',
+    'phone.invalid': 'Enter a valid number, e.g. 0300-1234567 or 051-1234567',
+    'phone.invalidMobile': 'Enter a mobile number like 0300-1234567',
+    'phone.invalidLandline': 'Enter a landline number like 051-1234567',
+    'cnic.incomplete': 'CNIC has 13 digits: 12345-1234567-1',
+    'cnic.incompleteBform': 'CNIC / B-Form has 13 digits: 12345-1234567-1',
+    'cnic.implausible': 'This CNIC does not look real. Check it against the card',
+    'email.invalid': 'Enter a valid e-mail, e.g. name@example.com',
+    'validation.fix': 'Please correct the highlighted field',
+    'validation.fixMany': 'Please correct the {n} highlighted fields',
 
     'file.drop': 'Drop a file here or tap to choose',
     'file.limit': 'Up to {mb} MB',

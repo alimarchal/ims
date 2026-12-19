@@ -23,6 +23,11 @@ export interface ApiForm<T extends Record<string, unknown>> {
     reset: () => void;
 }
 
+/** Tell the shell that a form came back with field errors: it shows one "please correct the highlighted fields" toast. */
+export function announceInvalid(count: number): void {
+    if (typeof window !== 'undefined' && count > 0) window.dispatchEvent(new CustomEvent('ims:invalid', { detail: count }));
+}
+
 /** Focus + scroll to the first invalid control after a 422. */
 export function focusFirstError(): void {
     window.requestAnimationFrame(() => {
@@ -72,6 +77,7 @@ export function useApiForm<T extends Record<string, unknown>>(initial: T): ApiFo
                 if (e instanceof HttpError && e.status === 422 && Object.keys(e.errors).length) {
                     setErrors(e.firstErrors);
                     focusFirstError();
+                    announceInvalid(Object.keys(e.firstErrors).length);
                 } else if (!opts.silent) {
                     if (e instanceof HttpError && e.reason && e.status !== 0) void dialog.rule({ reason: e.reason, message: e.message });
                     else if (!(e instanceof HttpError && (e.status === 419 || e.status === 401))) void dialog.error(e);

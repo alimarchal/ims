@@ -78,9 +78,11 @@ export function isoDate(d: Date = new Date()): string {
 /** `0300-1234567` display for a stored E.164 `+923001234567`. */
 export function formatPhone(e164: string | null | undefined): string {
     if (!e164) return '';
-    const d = e164.replace(/\D/g, '');
-    if (d.startsWith('92') && d.length === 12) return `0${d.slice(2, 5)}-${d.slice(5)}`;
-    return e164;
+    if (!e164.startsWith('+92')) return e164;
+    const local = `0${e164.slice(3).replace(/\D/g, '')}`;
+    // mobiles 0300-1234567; landlines by area code: 051-1234567, 05822-123456, 0544-123456
+    const area = local.startsWith('03') ? 4 : ['21', '22', '41', '42', '51', '52', '55', '61', '71', '81', '91'].includes(local.slice(1, 3)) ? 3 : local.startsWith('058') ? 5 : 4;
+    return `${local.slice(0, area)}-${local.slice(area)}`;
 }
 
 /** `12345-1234567-1` CNIC display. */

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { router } from '@inertiajs/react';
 import { Clock } from 'lucide-react';
-import { Button, DialogProvider, Modal, ToastProvider } from '@/components/ui';
+import { Button, DialogProvider, Modal, ToastProvider, useToast } from '@/components/ui';
+import { announceInvalid, focusFirstError } from '@/components/form/useApiForm';
 import { ErrorBoundary } from '@/components/shell/ErrorBoundary';
 import { ErrorView } from '@/components/shell/ErrorView';
 import { clearSessionExpired, markSessionExpired, useSessionExpired } from '@/lib/session';
@@ -13,9 +14,11 @@ import type { Locale } from '@/types/core';
  *  - Inertia `httpException` (non-Inertia error response): 419 -> session-expired modal; 403/404/5xx -> full error view (not Inertia's raw HTML modal)
  *  - session-expired modal (also raised by lib/http.ts on 401/419)
  *  - adopts the server locale on first visit
+ *  - validation errors (Inertia form posts and useApiForm 422s): inline messages stay on the fields, plus one warning toast
  */
 function AppEffects() {
     const expired = useSessionExpired();
+    const toast = useToast();
     const [overlay, setOverlay] = useState<number | null>(null);
 
     useEffect(() => {
@@ -49,8 +52,23 @@ function AppEffects() {
             }).catch(() => undefined);
         };
         window.addEventListener('ims:locale', onLocale);
+        const offInvalid = router.on('error', (event) => {
+            announceInvalid(Object.keys(event.detail.errors ?? {}).length);
+            focusFirstError();
+        });
+        let lastInvalid = 0;
+        const onInvalid = (e: Event) => {
+            const now = Date.now();
+            if (now - lastInvalid < 1500) return;
+            lastInvalid = now;
+            const n = Number((e as CustomEvent<number>).detail) || 1;
+            toast.warning(n > 1 ? t('validation.fixMany', { n }) : t('validation.fix'));
+        };
+        window.addEventListener('ims:invalid', onInvalid);
         return () => {
             window.removeEventListener('ims:locale', onLocale);
+            window.removeEventListener('ims:invalid', onInvalid);
+            offInvalid();
             offHttp();
             offNet();
             offNav();
