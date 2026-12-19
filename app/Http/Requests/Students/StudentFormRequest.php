@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Students;
 
+use App\Support\Validation\Normalize;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -26,6 +27,9 @@ abstract class StudentFormRequest extends FormRequest
                 $this->merge($decoded);
             }
         }
+
+        // CNIC / B-Form typed with dashes or Urdu digits -> 13 digits (contacts are canonicalised by StudentService)
+        Normalize::request($this, ['cnic' => 'cnic', 'guardians.*.cnic' => 'cnic']);
     }
 
     public function attributes(): array
