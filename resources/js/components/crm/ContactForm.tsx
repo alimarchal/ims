@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Select, Textarea } from '@/components/ui';
-import { useApiForm } from '@/components/form';
+import { useApiForm, PhoneInput, EmailInput } from '@/components/form';
 import { DuplicateWarning, type DupMatch } from '@/components/crm/parts';
 import { http } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -57,8 +57,8 @@ export function ContactForm({ sources, branches, initial, contactId, onDone, onC
         <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <Input label={t('crm.lead.name')} required value={form.data.name} maxLength={120} error={form.errors.name} onChange={(e) => form.set('name', e.target.value)} data-autofocus />
             <div className="grid gap-4 sm:grid-cols-2">
-                <Input label={t('crm.lead.phone')} dir="ltr" inputMode="tel" placeholder="0300-1234567" value={form.data.phone} error={form.errors.phone} onChange={(e) => form.set('phone', e.target.value)} />
-                <Input label={t('crm.lead.email')} dir="ltr" type="email" value={form.data.email} error={form.errors.email} onChange={(e) => form.set('email', e.target.value)} />
+                <PhoneInput label={t('crm.lead.phone')} international value={form.data.phone} error={form.errors.phone} onChange={(v) => form.set('phone', v)} />
+                <EmailInput label={t('crm.lead.email')} value={form.data.email} error={form.errors.email} onChange={(v) => form.set('email', v)} />
             </div>
             <DuplicateWarning matches={dups} />
             <div className="grid gap-4 sm:grid-cols-2">

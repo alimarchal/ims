@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Ban, CalendarX, HandCoins, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import { DateInput, MoneyInput, today } from '@/components/form';
+import { DateInput, MoneyInput, today, PercentInput } from '@/components/form';
 import { DateText, Money, PayrollNav, PdfMenu, RunStatus, SimpleTable, monthName, type Option } from '@/components/payroll/parts';
 import { AbsenceModal, Footer, ProfileModal, useSubmit } from '@/components/payroll/staff';
 import { Badge, Button, Card, DescriptionList, EmptyState, IconButton, Input, Modal, SegmentedControl, Select, Tabs, useDialog } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { formatMoney } from '@/lib/format';
+import { formatCnic, formatMoney, formatPhone } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 interface Rule { id: string; kind: string; amount: string | null; percent: string | null; unit: string | null; cap: string | null; label: string | null; branch: string | null; course: string | null; program: string | null; from: string; to: string | null; reason: string | null; state: 'current' | 'future' | 'ended' }
@@ -74,7 +74,8 @@ export default function StaffShow({ profile: p, rules, absences, advances, secur
                 <Card>
                     <DescriptionList columns={3} items={[
                         { label: t('payroll.staff.joined'), value: <DateText value={p.joined_on} /> },
-                        { label: t('payroll.staff.phone'), value: <span className="ltr-iso">{p.phone ?? '—'}</span> },
+                        { label: t('payroll.staff.phone'), value: <span className="ltr-iso">{p.phone ? formatPhone(p.phone) : '—'}</span> },
+                        ...(p.cnic ? [{ label: t('payroll.staff.cnic'), value: <span className="ltr-iso">{formatCnic(p.cnic)}</span> }] : []),
                         { label: t('payroll.security.held'), value: <Money value={security.held} strong /> },
                         ...(p.left_on ? [{ label: t('payroll.staff.left'), value: <DateText value={p.left_on} /> }] : []),
                         ...(p.user ? [{ label: t('payroll.staff.user'), value: p.user }] : []),
@@ -241,7 +242,7 @@ function RuleModal({ profileId, options, onClose }: { profileId: string; options
         <Modal open onClose={onClose} size="lg" title={t('payroll.rule.addTitle')} description={t('payroll.rule.hint')} footer={<Footer onClose={onClose} onSave={save} busy={busy} />}>
             <div className="grid gap-3 sm:grid-cols-2">
                 <Select label={t('payroll.rule.kind')} value={kind} onChange={(e) => pickKind(e.target.value)} options={kinds.map((k) => ({ value: k, label: t(`payroll.rule.${k}` as MessageKey) }))} fieldClassName="sm:col-span-2" />
-                {pct ? <Input type="number" dir="ltr" min={0} max={100} step="0.01" label={t('payroll.rule.percent')} value={value} onChange={(e) => setValue(e.target.value)} error={errors.percent} />
+                {pct ? <PercentInput label={t('payroll.rule.percent')} value={value} onChange={setValue} error={errors.percent} />
                     : <MoneyInput label={t('payroll.rule.amount')} value={value} onChange={setValue} error={errors.amount} />}
                 {kind === 'absence_deduction' ? <Select label={t('payroll.rule.unit')} value={unit} onChange={(e) => setUnit(e.target.value)} options={['per_day', 'per_class'].map((u) => ({ value: u, label: t(`payroll.rule.unit.${u}` as MessageKey) }))} error={errors.unit} /> : null}
                 {kind === 'security_retention' ? <Select label={t('payroll.rule.unit')} value={unit} onChange={(e) => setUnit(e.target.value)} options={['share', 'pay'].map((u) => ({ value: u, label: t(`payroll.rule.unit.${u}` as MessageKey) }))} error={errors.unit} /> : null}

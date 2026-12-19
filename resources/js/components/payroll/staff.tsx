@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Combobox, DateInput, MoneyInput, today, type ComboOption } from '@/components/form';
+import { Combobox, DateInput, MoneyInput, today, type ComboOption, PhoneInput, CnicInput } from '@/components/form';
 import type { Option } from '@/components/payroll/parts';
 import { Button, Checkbox, Input, Modal, SegmentedControl, Select } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -49,8 +49,8 @@ export function ProfileModal({ open, onClose, branches, users, profile }: { open
                 ) : null}
                 <Input label={t('payroll.staff.name')} value={f.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} error={errors.name} required />
                 <Input label={t('payroll.staff.designation')} value={f.designation} maxLength={80} onChange={(e) => set({ designation: e.target.value })} error={errors.designation} />
-                <Input label={t('payroll.staff.phone')} dir="ltr" value={f.phone} maxLength={20} onChange={(e) => set({ phone: e.target.value })} error={errors.phone} />
-                <Input label={t('payroll.staff.cnic')} dir="ltr" value={f.cnic} maxLength={15} onChange={(e) => set({ cnic: e.target.value })} error={errors.cnic} />
+                <PhoneInput label={t('payroll.staff.phone')} value={f.phone} onChange={(v) => set({ phone: v })} error={errors.phone} />
+                <CnicInput label={t('payroll.staff.cnic')} value={f.cnic} onChange={(v) => set({ cnic: v })} error={errors.cnic} />
                 <Input label={t('payroll.staff.bank')} dir="ltr" value={f.bank_account} maxLength={60} onChange={(e) => set({ bank_account: e.target.value })} error={errors.bank_account} />
                 <DateInput label={t('payroll.staff.joined')} value={f.joined_on} onChange={(v) => set({ joined_on: v })} error={errors.joined_on} required />
                 {!profile && branches.length > 1 ? <Select label={t('payroll.branch')} value={branch} options={branches} onChange={(e) => setBranch(e.target.value)} error={errors.branch_id} /> : null}

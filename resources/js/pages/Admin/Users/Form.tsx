@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/react';
 import { KeyRound, ListChecks, Plus, Trash2 } from 'lucide-react';
 import { EffectivePermissionsSheet } from '@/pages/Admin/Users/EffectivePermissions';
 import { Button, Card, CardHeader, Checkbox, IconButton, Input, Select, Switch, useConfirm } from '@/components/ui';
+import { EmailInput, MobileInput } from '@/components/form';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
 import type { UserOptions, UserRow } from '@/pages/Admin/Users/Index';
@@ -129,8 +130,8 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                 />
                 <form onSubmit={submitProfile} className="flex flex-col gap-4" noValidate>
                     <Input label={t('core.common.name')} required value={profile.data.name} onChange={(e) => profile.setData('name', e.target.value)} error={profile.errors.name} />
-                    <Input label={t('core.common.email')} type="email" dir="ltr" required value={profile.data.email} onChange={(e) => profile.setData('email', e.target.value)} error={profile.errors.email} />
-                    <Input label={t('core.common.phone')} type="tel" dir="ltr" value={profile.data.phone} onChange={(e) => profile.setData('phone', e.target.value)} error={profile.errors.phone} />
+                    <EmailInput label={t('core.common.email')} required value={profile.data.email} onChange={(v) => profile.setData('email', v)} error={profile.errors.email} />
+                    <MobileInput label={t('core.common.phone')} value={profile.data.phone} onChange={(v) => profile.setData('phone', v)} error={profile.errors.phone} />
                     <Select label={t('core.common.language')} value={profile.data.locale} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} onChange={(e) => profile.setData('locale', e.target.value as 'en' | 'ur')} />
                     {isNew ? (
                         <>

@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
 import { useForm } from '@inertiajs/react';
 import { Button, Card, Checkbox, Input, Textarea } from '@/components/ui';
-import { FileDrop } from '@/components/form';
+import { FileDrop, PhoneInput, EmailInput } from '@/components/form';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
 
@@ -49,8 +49,8 @@ export default function CompanyEdit({ company }: { company: Company }) {
                     </div>
                     <Input label={t('core.company.legalName')} value={form.data.legal_name} onChange={(e) => form.setData('legal_name', e.target.value)} error={form.errors.legal_name} />
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <Input label={t('core.common.phone')} type="tel" dir="ltr" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} error={form.errors.phone} />
-                        <Input label={t('core.common.email')} type="email" dir="ltr" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} error={form.errors.email} />
+                        <PhoneInput label={t('core.common.phone')} value={form.data.phone} onChange={(v) => form.setData('phone', v)} error={form.errors.phone} />
+                        <EmailInput label={t('core.common.email')} value={form.data.email} onChange={(v) => form.setData('email', v)} error={form.errors.email} />
                     </div>
                     <Input label={t('core.company.website')} type="url" dir="ltr" value={form.data.website} onChange={(e) => form.setData('website', e.target.value)} error={form.errors.website} />
                     <Input label={t('core.common.city')} value={form.data.city} onChange={(e) => form.setData('city', e.target.value)} error={form.errors.city} />

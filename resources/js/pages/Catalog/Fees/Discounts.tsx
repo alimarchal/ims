@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { Badge, Button, Checkbox, Input, Select, Switch } from '@/components/ui';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { DateInput, MoneyInput } from '@/components/form';
+import { DateInput, MoneyInput, PercentInput } from '@/components/form';
 import { FormModal, Money, kindKey, useDeleter } from '@/components/catalog/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -61,7 +61,7 @@ export default function Discounts({ schemes, kinds, can }: Props) {
                     <Input label={t('catalog.code')} required dir="ltr" value={form.data.code} error={form.errors.code} hint={t('catalog.codeHintLower')} onChange={(e) => form.setData('code', e.target.value.toLowerCase())} />
                     <Select label={t('catalog.disc.type')} value={form.data.type} options={['percent', 'flat'].map((v) => ({ value: v, label: t(kindKey('catalog.valueType', v)) }))} onChange={(e) => form.setData('type', e.target.value)} />
                     {form.data.type === 'percent'
-                        ? <Input label={t('catalog.disc.value')} required type="number" min={0} max={100} step="0.5" value={form.data.value} error={form.errors.value} onChange={(e) => form.setData('value', e.target.value)} />
+                        ? <PercentInput label={t('catalog.disc.value')} required value={form.data.value} error={form.errors.value} onChange={(v) => form.setData('value', v)} />
                         : <MoneyInput label={t('catalog.disc.value')} required value={form.data.value} error={form.errors.value} onChange={(v) => form.setData('value', v)} />}
                     <DateInput label={t('catalog.disc.from')} value={form.data.valid_from} error={form.errors.valid_from} labelAside={t('catalog.optional')} onChange={(v) => form.setData('valid_from', v)} />
                     <DateInput label={t('catalog.disc.to')} value={form.data.valid_to} error={form.errors.valid_to} labelAside={t('catalog.optional')} onChange={(v) => form.setData('valid_to', v)} />

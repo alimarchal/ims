@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { Card, Checkbox, Input, RadioGroup, SegmentedControl, Switch, Textarea, Wizard } from '@/components/ui';
-import { DateInput, MoneyInput } from '@/components/form';
+import { DateInput, MoneyInput, PercentInput } from '@/components/form';
 import { MultiPick } from '@/components/promotions/MultiPick';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
@@ -57,7 +57,7 @@ export default function OfferForm({ offer, branches, programs, courses, designs 
                                 options={[{ value: 'percent', label: t('promotions.form.percent') }, { value: 'flat', label: t('promotions.form.flat') }]} />
                             <div className="w-40">
                                 {d.type === 'percent'
-                                    ? <Input label={t('promotions.form.value')} hideLabel type="number" min={1} max={100} step="0.5" value={d.value} error={err('value')} onChange={(e) => form.setData('value', e.target.value)} data-testid="offer-value" trailing="%" />
+                                    ? <PercentInput label={t('promotions.form.value')} hideLabel value={d.value} error={err('value')} onChange={(v) => form.setData('value', v)} data-testid="offer-value" />
                                     : <MoneyInput label={t('promotions.form.value')} hideLabel value={d.value} error={err('value')} onChange={(v) => form.setData('value', v)} />}
                             </div>
                         </div>

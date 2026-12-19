@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { Badge, Button, Input, Select, Switch } from '@/components/ui';
+import { MoneyInput } from '@/components/form';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormModal, nm, useDeleter } from '@/components/catalog/parts';
 import AppLayout from '@/layouts/AppLayout';
@@ -96,7 +97,7 @@ export default function CoursesIndex({ courses, options, can }: Props) {
                     </div>
                 )}
                 {editing === 'new' ? (
-                    <Input label={t('catalog.course.price')} type="number" min={0} value={form.data.tuition_amount} error={form.errors.tuition_amount} hint={t('catalog.course.priceHint')} onChange={(e) => form.setData('tuition_amount', e.target.value)} />
+                    <MoneyInput label={t('catalog.course.price')} value={form.data.tuition_amount} error={form.errors.tuition_amount} hint={t('catalog.course.priceHint')} onChange={(v) => form.setData('tuition_amount', v)} />
                 ) : null}
                 {!more ? (
                     <button type="button" className="min-h-11 self-start text-[14px] font-medium text-accent" onClick={() => setMore(true)} data-testid="course-more">{t('catalog.course.more')}</button>

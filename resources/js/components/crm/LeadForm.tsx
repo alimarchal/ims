@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Select, Textarea } from '@/components/ui';
-import { DateInput, MultiSelect, useApiForm } from '@/components/form';
+import { DateInput, MultiSelect, useApiForm, PhoneInput, EmailInput } from '@/components/form';
 import { http } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
 import { DuplicateWarning, useProgramName, type DupMatch, type ProgramOpt } from '@/components/crm/parts';
@@ -65,7 +65,7 @@ export function LeadForm({ options, branchRequired, initial, leadId, onDone, onC
                     placeholder={t('crm.choose')} options={options.branches.map((b) => ({ value: b.id, label: b.name }))} />
             ) : null}
             <Input label={t('crm.lead.name')} required autoComplete="off" maxLength={120} value={form.data.name} error={form.errors.name} onChange={(e) => form.set('name', e.target.value)} data-autofocus />
-            <Input label={t('crm.lead.phone')} inputMode="tel" dir="ltr" autoComplete="off" placeholder="0300-1234567" value={form.data.phone} error={form.errors.phone} onChange={(e) => form.set('phone', e.target.value)} />
+            <PhoneInput label={t('crm.lead.phone')} international autoComplete="off" value={form.data.phone} error={form.errors.phone} onChange={(v) => form.set('phone', v)} />
             <DuplicateWarning matches={dups} />
             <MultiSelect label={t('crm.lead.programs')} value={form.data.program_ids} onChange={(v) => form.set('program_ids', v)} options={options.programs.map((p) => ({ value: p.id, label: programName(p) }))} placeholder={t('crm.choose')} />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -79,8 +79,8 @@ export function LeadForm({ options, branchRequired, initial, leadId, onDone, onC
             {more ? (
                 <>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <Input label={t('crm.lead.phone2')} inputMode="tel" dir="ltr" value={form.data.phone2} error={form.errors.phone2} onChange={(e) => form.set('phone2', e.target.value)} />
-                        <Input label={t('crm.lead.email')} type="email" dir="ltr" value={form.data.email} error={form.errors.email} onChange={(e) => form.set('email', e.target.value)} />
+                        <PhoneInput label={t('crm.lead.phone2')} international value={form.data.phone2} error={form.errors.phone2} onChange={(v) => form.set('phone2', v)} />
+                        <EmailInput label={t('crm.lead.email')} value={form.data.email} error={form.errors.email} onChange={(v) => form.set('email', v)} />
                     </div>
                     <Textarea label={t('crm.lead.notes')} rows={3} maxLength={2000} value={form.data.notes} error={form.errors.notes} onChange={(e) => form.set('notes', e.target.value)} />
                 </>

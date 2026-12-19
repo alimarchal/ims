@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Eye, Printer, X } from 'lucide-react';
 import { Button, Card, Checkbox, Input, SegmentedControl, Select, Switch, Textarea, Wizard, useDialog, type WizardStep } from '@/components/ui';
+import { CnicInput } from '@/components/form';
 import { PdfPreview } from '@/components/print';
 import { TemplatePicker } from '@/components/certificates/TemplatePicker';
 import { LANGUAGES, type Language, type TemplateInfo } from '@/components/certificates/types';
@@ -107,7 +108,7 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
                             <Input label={t('cert.sp.nameUr')} dir="rtl" value={nameUr} maxLength={80} onChange={(e) => setNameUr(e.target.value)} />
                             {has('organisation') ? <Input label={t('cert.sp.father')} value={father} maxLength={80} onChange={(e) => setFather(e.target.value)} /> : null}
                             {has('organisation') ? <Input label={t('cert.sp.organisation')} value={organisation} maxLength={100} onChange={(e) => setOrganisation(e.target.value)} /> : null}
-                            {has('cnic') ? <Input label={t('cert.sp.cnic')} value={cnic} maxLength={15} onChange={(e) => setCnic(e.target.value)} /> : null}
+                            {has('cnic') ? <CnicInput label={t('cert.sp.cnic')} value={cnic} onChange={setCnic} /> : null}
                             <div className="flex flex-col gap-1">
                                 <label className="text-[13px] font-medium text-ink-2" htmlFor="sp-photo">{t('cert.sp.photoFile')}</label>
                                 <input id="sp-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0] ?? null; setPhotoFile(f); if (f) setPhoto(true); }} className="text-[13px]" />

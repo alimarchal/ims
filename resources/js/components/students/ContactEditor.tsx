@@ -1,7 +1,7 @@
 import { AtSign, Mail, MessageCircle, MessageSquareText, Phone, Plus, Smartphone, Star, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, IconButton, Input, SegmentedControl, Select } from '@/components/ui';
-import { PhoneInput, phoneNetwork } from '@/components/form';
+import { EmailInput, PhoneInput, phoneNetwork } from '@/components/form';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { blankContact, type ContactDraft, type ContactKind, type Opt } from '@/components/students/types';
@@ -90,19 +90,18 @@ export function ContactEditor({ value, onChange, networks, prefix, errors, max =
                         </div>
                         <div className={cn('mt-3 grid gap-3', c.kind === 'mobile' ? 'sm:grid-cols-[1fr_11rem]' : '', !compact && c.kind !== 'mobile' && 'sm:grid-cols-[1fr_11rem]')}>
                             {c.kind === 'email' ? (
-                                <Input
+                                <EmailInput
                                     label={t('students.contact.emailAddress')}
-                                    type="email"
-                                    inputMode="email"
                                     autoComplete="off"
-                                    dir="ltr"
+                                    maxLength={120}
                                     leading={<AtSign className="size-4" aria-hidden />}
                                     value={c.value}
                                     error={err}
-                                    onChange={(e) => update(i, { value: e.target.value.trim().toLowerCase() })}
+                                    onChange={(v) => update(i, { value: v })}
                                 />
                             ) : (
                                 <PhoneInput
+                                    kind={c.kind === 'landline' ? 'landline' : 'mobile'}
                                     label={c.kind === 'mobile' ? t('students.contact.mobileNumber') : t('students.contact.landlineNumber')}
                                     value={c.value}
                                     error={err}

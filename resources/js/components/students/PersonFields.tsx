@@ -66,7 +66,7 @@ export function PersonFields({ data, set, errors, options, today, branchRequired
                         {errors.gender ? <p className="text-[12px] text-danger">{errors.gender}</p> : null}
                     </div>
                     <DateInput label={t('students.person.dob')} value={data.dob} max={today} error={errors.dob} onChange={(v) => set('dob', v)} />
-                    <CnicInput label={t('students.person.cnic')} hint={t('students.person.cnicHint')} value={data.cnic} error={errors.cnic} onChange={(v) => set('cnic', v)} />
+                    <CnicInput bForm label={t('students.person.cnic')} hint={t('students.person.cnicHint')} value={data.cnic} error={errors.cnic} onChange={(v) => set('cnic', v)} />
                     <DateInput label={t('students.person.admittedOn')} value={data.admitted_on} required error={errors.admitted_on} onChange={(v) => set('admitted_on', v)} />
                     {branchRequired ? (
                         <Select label={t('students.person.branch')} value={data.branch_id} required placeholder={t('students.choose')} options={opts(options.branches)} error={errors.branch_id} onChange={(e) => set('branch_id', e.target.value)} />

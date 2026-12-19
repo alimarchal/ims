@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Input, Select, Switch, Tabs } from '@/components/ui';
-import { DateInput, MoneyInput } from '@/components/form';
+import { DateInput, MoneyInput, PercentInput } from '@/components/form';
 import { FormModal, Money, kindKey, nm, useDeleter } from '@/components/catalog/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -96,7 +96,7 @@ export default function FeeTypes({ types, late_rules, kinds, discount_types, bra
                 <div className="grid grid-cols-2 gap-3">
                     <Select label={t('catalog.late.type')} value={lf.data.type} options={discount_types.map((d) => ({ value: d, label: t(kindKey('catalog.valueType', d)) }))} onChange={(e) => lf.setData('type', e.target.value)} />
                     {lf.data.type === 'percent'
-                        ? <Input label={t('catalog.late.value')} required type="number" min={0} max={100} step="0.5" value={lf.data.value} error={lf.errors.value} onChange={(e) => lf.setData('value', e.target.value)} />
+                        ? <PercentInput label={t('catalog.late.value')} required value={lf.data.value} error={lf.errors.value} onChange={(v) => lf.setData('value', v)} />
                         : <MoneyInput label={t('catalog.late.value')} required value={lf.data.value} error={lf.errors.value} onChange={(v) => lf.setData('value', v)} />}
                 </div>
                 <div className="grid grid-cols-2 gap-3">

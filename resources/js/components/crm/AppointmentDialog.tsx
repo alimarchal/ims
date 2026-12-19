@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Search } from 'lucide-react';
 import { Button, Input, Modal, Select, Textarea, useDialog } from '@/components/ui';
-import { DateInput, TimeInput, useApiForm } from '@/components/form';
+import { DateInput, TimeInput, useApiForm, PhoneInput } from '@/components/form';
 import { ApptStatus, Phone } from '@/components/crm/parts';
 import { http } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -162,7 +162,7 @@ export function AppointmentDialog({ open, onClose, onSaved, options, branchRequi
                 ) : null}
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Input label={t('crm.appt.with')} required value={form.data.contact_name} maxLength={120} error={form.errors.contact_name} onChange={(e) => form.set('contact_name', e.target.value)} disabled={closed} />
-                    <Input label={t('crm.lead.phone')} dir="ltr" inputMode="tel" value={form.data.contact_phone} error={form.errors.contact_phone} onChange={(e) => form.set('contact_phone', e.target.value)} disabled={closed} />
+                    <PhoneInput label={t('crm.lead.phone')} international value={form.data.contact_phone} error={form.errors.contact_phone} onChange={(v) => form.set('contact_phone', v)} disabled={closed} />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Select label={t('crm.appt.kind')} value={form.data.kind} onChange={(e) => form.set('kind', e.target.value)} disabled={closed} options={options.kinds.map((k) => ({ value: k, label: t(`crm.appt.kind.${k}` as MessageKey) }))} />
