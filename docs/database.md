@@ -22,9 +22,9 @@ and `pg_trgm` (substring search). Nothing else is required. The domain schema li
 | Group | Tables | Level |
 |---|---|---|
 | Lookups | districts, qualifications, phone_networks, blood_groups, student_statuses, lookups | company |
-| People | students (home branch), guardians, student_guardians, contact_points, student_documents, student_notes, student_status_history, student_transfers | company (students: branch-scoped) |
-| Academics | courses, programs, program_courses, pace_plans, assessment_components, rooms (B), time_slots (B), holidays (branch nullable) | company / branch |
-| Enrolment | enrollments (B), enrollment_items, enrollment_marks, attendance | branch through enrollment |
+| People | students (home branch), student_applied_programs (legacy "Applied for"), guardians, student_guardians, contact_points, student_documents, student_notes, student_status_history, student_transfers | company (students: branch-scoped) |
+| Academics | courses, programs, program_courses, program_elective_groups, course_teachers, pace_plans, assessment_components, rooms (B), time_slots (B), holidays (branch nullable) | company / branch |
+| Enrolment | enrollments (B), enrollment_items, enrollment_item_teachers (co-teachers; view `enrollment_item_teacher_links` = lead + co-teachers), enrollment_marks, attendance | branch through enrollment |
 | Fees | fee_types, fee_rates, discount_schemes, discount_scheme_fee_kinds, enrollment_discounts, late_fee_rules, fee_revisions, fee_revision_rates, fee_revision_items | company (rates/rules: branch nullable) |
 | Billing | invoices (B), invoice_lines, payments (B), payment_allocations, refunds (B) | branch |
 | Certificates | certificate_templates, certificate_issues (B) | company / branch |
@@ -48,6 +48,10 @@ erDiagram
     enrollments ||--|{ enrollment_items : "course runs"
     enrollment_items }o--o| rooms : seat
     enrollment_items }o--o| time_slots : "first slot"
+    enrollment_items ||--o{ enrollment_item_teachers : "co-teachers"
+    courses ||--o{ course_teachers : "default teachers"
+    programs ||--o{ program_elective_groups : "choose N of M"
+    program_elective_groups ||--o{ program_courses : ""
     enrollment_items ||--o{ enrollment_marks : ""
     enrollment_items ||--o{ attendance : ""
     fee_types ||--o{ fee_rates : "effective dated"
