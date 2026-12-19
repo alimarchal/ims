@@ -5,6 +5,7 @@ namespace App\Models\Fee;
 use App\Enums\DiscountType;
 use App\Enums\FeeKind;
 use App\Models\Concerns\BelongsToCompany;
+use App\Services\Billing\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -72,10 +73,11 @@ class DiscountScheme extends Model
             return '0.00';
         }
 
+        // integer paisa maths (half up to the paisa), no ext-bcmath needed
         $value = $this->type === DiscountType::Percent
-            ? bcdiv(bcmul($gross, (string) $this->value, 4), '100', 2)
-            : (string) $this->value;
+            ? Money::percent($gross, (string) $this->value)
+            : Money::norm((string) $this->value);
 
-        return bccomp($value, $gross, 2) > 0 ? bcadd($gross, '0', 2) : bcadd($value, '0', 2);
+        return Money::min($value, $gross);
     }
 }

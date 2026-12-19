@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\Accounting\ProvisionAccountingBooks;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,12 @@ class Branch extends Model
     use BelongsToCompany, HasUuids, SoftDeletes;
 
     protected $guarded = ['id', 'company_id', 'accounting_branch_id'];
+
+    protected static function booted(): void
+    {
+        // accounting books for every new institute / branch, after commit (docs/design/requests/accounting-to-core.md)
+        static::created(fn (Branch $branch) => ProvisionAccountingBooks::forCompany((string) $branch->company_id));
+    }
 
     protected function casts(): array
     {

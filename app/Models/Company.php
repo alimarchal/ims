@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\Accounting\ProvisionAccountingBooks;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,6 +22,12 @@ class Company extends Model
     use HasUuids, SoftDeletes;
 
     protected $guarded = ['id', 'accounting_company_id'];
+
+    protected static function booted(): void
+    {
+        // accounting books for every new institute / branch, after commit (docs/design/requests/accounting-to-core.md)
+        static::created(fn (Company $company) => ProvisionAccountingBooks::forCompany((string) $company->id));
+    }
 
     protected function casts(): array
     {

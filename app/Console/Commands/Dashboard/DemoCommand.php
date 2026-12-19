@@ -44,6 +44,10 @@ class DemoCommand extends Command
         $seeder->setContainer(app())->setCommand($this);
         $seeder->run();
 
+        // Books for the demo institute and its documents in the ledger (both idempotent), so Accounts is not empty.
+        $this->call('ims:accounting:provision');
+        $this->call('ims:accounting:backfill');
+
         $this->newLine();
         $this->info('Demo institute ready ('.$students.' students). Sign in with:');
         $this->table(['Role', 'E-mail', 'Password'], [

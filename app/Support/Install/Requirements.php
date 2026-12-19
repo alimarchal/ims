@@ -14,12 +14,12 @@ final class Requirements
         $out = [];
         $out[] = self::row('PHP >= 8.3', version_compare(PHP_VERSION, '8.3.0', '>=') ? 'pass' : 'fail', PHP_VERSION);
 
-        foreach (['pdo_pgsql', 'mbstring', 'intl', 'openssl', 'fileinfo', 'ctype', 'json', 'xml', 'curl', 'zip'] as $ext) {
+        foreach (['pdo_pgsql', 'mbstring', 'intl', 'openssl', 'fileinfo', 'ctype', 'json', 'xml', 'dom', 'curl', 'zip', 'tokenizer'] as $ext) {
             $out[] = self::row("ext-{$ext}", extension_loaded($ext) ? 'pass' : 'fail', extension_loaded($ext) ? 'loaded' : 'missing');
         }
 
-        $out[] = self::row('ext-gd or imagick', extension_loaded('gd') || extension_loaded('imagick') ? 'pass' : 'warn', 'images, PDFs');
-        $out[] = self::row('ext-bcmath', extension_loaded('bcmath') ? 'pass' : 'warn', extension_loaded('bcmath') ? 'loaded' : 'recommended for money maths');
+        // gd: QR codes, photo resize and mPDF images (imagick is not used by the app)
+        $out[] = self::row('ext-gd', extension_loaded('gd') ? 'pass' : 'fail', extension_loaded('gd') ? 'loaded' : 'missing (photos, QR, PDFs)');
 
         foreach (['storage', 'bootstrap/cache'] as $dir) {
             $out[] = self::row("writable {$dir}", is_writable(base_path($dir)) ? 'pass' : 'fail', base_path($dir));

@@ -76,6 +76,11 @@ class InstallCommand extends Command
             }
         }
 
+        if (Company::query()->exists()) {
+            // books for every institute now (idempotent repair on re-runs); the queued hook would do it once a worker runs
+            $this->components->task('Accounting books', fn () => Artisan::call('ims:accounting:provision') === 0);
+        }
+
         if (! is_link(public_path('storage')) && ! file_exists(public_path('storage'))) {
             $this->components->task('Storage link', fn () => Artisan::call('storage:link') === 0);
         }
@@ -127,6 +132,13 @@ class InstallCommand extends Command
 
         $this->components->twoColumnDetail('First institute', $result['company']->name.' / '.$result['owner']->email);
 
+        // The sign-in page shows APP_NAME before anyone is signed in: brand it with the institute set up here.
+        if (in_array((string) config('app.name'), ['', 'Laravel', 'IMS'], true)) {
+            $brand = (string) $result['company']->name;
+            config(['app.name' => $brand]);
+            $this->putEnv(['APP_NAME' => $brand]);
+        }
+
         if ($password === null) {
             $this->warn("Temporary owner password: {$data['owner_password']} (must be changed at first sign-in)");
         }
@@ -162,6 +174,14 @@ class InstallCommand extends Command
             $set['APP_KEY'] = $key;
             config(['app.key' => $key]);
         }
+
+        $this->putEnv($set);
+    }
+
+    /** Write KEY=value pairs into .env (replacing existing or commented lines). */
+    private function putEnv(array $set): void
+    {
+        $path = base_path('.env');
 
         if ($set === [] || ! is_writable(dirname($path))) {
             return;

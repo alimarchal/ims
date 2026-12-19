@@ -9,6 +9,12 @@ return [
 
     'home' => '/dashboard',
 
+    // Provision the accounting books right after an institute / branch is created (queued, after commit). The scheduled
+    // `ims:accounting:provision --only-missing` heals anything missed. Tests switch it off for speed (phpunit.xml).
+    'accounting' => [
+        'auto_provision' => (bool) env('IMS_ACCOUNTING_AUTO_PROVISION', true),
+    ],
+
     'security' => [
         'csp_mode' => env('IMS_CSP_MODE'), // off | report-only | enforce (default: enforce in production, report-only elsewhere)
         'hsts' => env('IMS_HSTS', true),
