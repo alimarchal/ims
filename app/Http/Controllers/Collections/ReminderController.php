@@ -36,7 +36,7 @@ class ReminderController extends Controller
         // one aggregate for everybody: what is due now (promised-for-later students are skipped on purpose)
         $due = DB::query()->fromSub($desk->base(null, $desk->today, promises: 'visible'), 'd')
             ->whereIn('student_id', $students->pluck('id')->all())
-            ->selectRaw('student_id, sum(balance) AS amount, min(due_date) AS oldest')->groupBy('student_id')->get()->keyBy('student_id');
+            ->selectRaw("student_id, sum(balance) AS amount, min(due_date) AS oldest, string_agg(DISTINCT NULLIF(program_name, ''), ', ') AS programs")->groupBy('student_id')->get()->keyBy('student_id');
 
         $messenger = app(Messenger::class);
         $n = ['queued' => 0, 'no_consent' => 0, 'already' => 0, 'nothing_due' => 0, 'missing' => count($ids) - $students->count()];
@@ -52,7 +52,9 @@ class ReminderController extends Controller
             $template = $overdue ? BillingSettings::for($student->company_id, $student->branch_id)->reminderTemplate() : 'fee_due_soon';
             $made = $messenger->queue($template, $student, [
                 'student_name' => $student->full_name, 'admission_no' => $student->admission_no,
-                'amount' => number_format((float) $row->amount, 0), 'due_date' => CarbonImmutable::parse($row->oldest)->format('d-M-Y'),
+                // the fee templates read {balance} and {course}; {amount} is kept for templates edited before
+                'amount' => number_format((float) $row->amount, 0), 'balance' => 'Rs '.number_format((float) $row->amount, 0),
+                'course' => (string) ($row->programs ?? ''), 'due_date' => CarbonImmutable::parse($row->oldest)->format('d-M-Y'),
                 '_dedupe' => 'desk:'.$student->id.':'.$desk->today, '_created_by' => $tenant->user()?->id,
             ], [$channel]);
 

@@ -146,6 +146,8 @@ test('reminders need consent and are sent once a day', function () {
     $this->assertSame(1, DB::table('message_outbox')->where('status', 'queued')->where('channel', 'whatsapp')->where('related_id', $with->id)->count());
     $this->assertSame(1, DB::table('message_outbox')->where('status', 'skipped')->where('related_id', $without->id)->count(), 'no consent: logged as skipped, never queued');
     $this->assertSame($recept->id, (int) DB::table('message_outbox')->where('related_id', $with->id)->value('created_by'));
+    $body = (string) DB::table('message_outbox')->where('related_id', $with->id)->where('status', 'queued')->value('body');
+    $this->assertStringContainsString('Rs 1,500', $body, 'the reminder text carries the amount due');
     $res->assertSessionHas('success', fn ($m) => str_contains($m, '1 reminder(s) queued') && str_contains($m, 'without consent'));
 
     // second tap the same day: nothing new
