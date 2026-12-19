@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Enums;
+
+/** Values of lookups.type (database CHECK constraint lists the same values). */
+enum LookupType: string
+{
+    case AdmissionType = 'admission_type';
+    case ComputerKnowledge = 'computer_knowledge';
+    case ReferralSource = 'referral_source';
+    case ConcessionReason = 'concession_reason';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::AdmissionType => __('Admission type'),
+            self::ComputerKnowledge => __('Computer knowledge'),
+            self::ReferralSource => __('Referral source'),
+            self::ConcessionReason => __('Concession reason'),
+        };
+    }
+
+    /** @return list<string> */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
+}
