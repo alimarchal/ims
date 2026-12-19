@@ -84,7 +84,7 @@ class CampaignController extends Controller
         return response()->json($this->audience->preview($this->audienceFrom($request, $d['audience']), $d['channels'], $this->accessibleBranches($request)));
     }
 
-    public function store(CampaignRequest $request): RedirectResponse
+    public function store(CampaignRequest $request): JsonResponse
     {
         $d = $request->validated();
         $aud = $this->audienceFrom($request, $d['audience']);
@@ -119,7 +119,7 @@ class CampaignController extends Controller
 
         Flash::success($later ? __('Campaign scheduled.') : __('Campaign started. Messages are being queued.'));
 
-        return redirect()->route('crm.campaigns.show', $c->id);
+        return response()->json(['id' => $c->id], 201);
     }
 
     public function show(Request $request, Campaign $campaign): Response

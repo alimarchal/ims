@@ -47,7 +47,7 @@ class ContactController extends Controller
         ]);
     }
 
-    public function store(ContactRequest $request): RedirectResponse
+    public function store(ContactRequest $request): JsonResponse
     {
         $d = $request->validated();
         $phone = Phone::normalize($d['phone'] ?? null);
@@ -63,12 +63,10 @@ class ContactController extends Controller
             $this->syncTags($c, (array) ($d['tags'] ?? []));
         });
 
-        Flash::success(__('Contact added.'));
-
-        return back();
+        return response()->json(['ok' => true], 201);
     }
 
-    public function update(ContactRequest $request, MarketingContact $contact): RedirectResponse
+    public function update(ContactRequest $request, MarketingContact $contact): JsonResponse
     {
         $d = $request->validated();
         $phone = Phone::normalize($d['phone'] ?? null);
@@ -82,9 +80,7 @@ class ContactController extends Controller
             $this->syncTags($contact, (array) ($d['tags'] ?? []));
         });
 
-        Flash::success(__('Contact saved.'));
-
-        return back();
+        return response()->json(['ok' => true]);
     }
 
     public function destroy(MarketingContact $contact): RedirectResponse

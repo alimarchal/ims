@@ -71,9 +71,14 @@ class LeadController extends Controller
     public function store(LeadRequest $request): JsonResponse|RedirectResponse
     {
         $lead = $this->leads->create($request->validated(), $request->user());
+
+        if ($request->wantsJson()) {
+            return response()->json(['id' => $lead->id], 201);
+        }
+
         Flash::success(__('Inquiry added.'));
 
-        return $request->wantsJson() ? response()->json(['id' => $lead->id], 201) : redirect()->route('crm.leads.show', $lead->id);
+        return redirect()->route('crm.leads.show', $lead->id);
     }
 
     public function show(Request $request, Lead $lead): Response
@@ -98,9 +103,14 @@ class LeadController extends Controller
         ]);
     }
 
-    public function update(LeadRequest $request, Lead $lead): RedirectResponse
+    public function update(LeadRequest $request, Lead $lead): JsonResponse|RedirectResponse
     {
         $this->leads->update($lead, $request->validated(), $request->user());
+
+        if ($request->wantsJson()) {
+            return response()->json(['id' => $lead->id]);
+        }
+
         Flash::success(__('Inquiry saved.'));
 
         return back();
