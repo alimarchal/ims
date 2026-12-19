@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { router } from '@inertiajs/react';
-import { CornerDownLeft, Languages, Moon, Search, Sun } from 'lucide-react';
+import { CornerDownLeft, FileText, Languages, Moon, Search, Sun } from 'lucide-react';
+import { globalSearch, type SearchGroup } from '@/components/dashboard/GlobalSearchBox';
+import { useDebounced } from '@/hooks/useDebounced';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { iconFor } from '@/lib/icons';
@@ -34,6 +36,28 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
     const [active, setActive] = useState(0);
     const input = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLUListElement>(null);
+    // server search (students, invoices, receipts, certificates the user may open): debounced, stale answers are aborted
+    const dq = useDebounced(q.trim(), 250);
+    const [found, setFound] = useState<SearchGroup[]>([]);
+    const [loading, setLoading] = useState(false);
+    useEffect(() => {
+        if (!open || dq.length < 2) {
+            setFound([]);
+            setLoading(false);
+            return;
+        }
+        const ac = new AbortController();
+        setLoading(true);
+        globalSearch(dq, ac.signal)
+            .then((groups) => setFound(groups))
+            .catch(() => {
+                if (!ac.signal.aborted) setFound([]);
+            })
+            .finally(() => {
+                if (!ac.signal.aborted) setLoading(false);
+            });
+        return () => ac.abort();
+    }, [dq, open]);
 
     const commands = useMemo<Command[]>(() => {
         const navCmds = nav.flatMap((g) =>
@@ -59,8 +83,18 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
     const results = useMemo(() => {
         const n = norm(q.trim());
         if (!n) return commands;
-        return commands.filter((c) => norm(`${c.label} ${c.group} ${c.keywords ?? ''}`).includes(n));
-    }, [q, commands]);
+        const local = commands.filter((c) => norm(`${c.label} ${c.group} ${c.keywords ?? ''}`).includes(n));
+        const remote = found.flatMap((g) =>
+            g.items.map<Command>((item) => ({
+                id: `srv:${g.key}:${item.id}`,
+                label: item.subtitle ? `${item.title} · ${item.subtitle}` : item.title,
+                group: pick(g.label),
+                icon: <FileText className="size-4" aria-hidden />,
+                run: () => router.visit(item.href),
+            })),
+        );
+        return [...local, ...remote];
+    }, [q, commands, found, pick]);
 
     useEffect(() => {
         if (!open) return;
@@ -122,7 +156,7 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
                     <kbd className="hidden rounded-md bg-active px-1.5 py-0.5 text-[11px] font-medium text-ink-3 sm:block">Esc</kbd>
                 </div>
                 <ul ref={list} id="palette-list" role="listbox" aria-label={t('palette.title')} className="overflow-auto overscroll-contain p-2">
-                    {results.length === 0 ? <li className="px-3 py-8 text-center text-[14px] text-ink-3">{t('palette.none')}</li> : null}
+                    {results.length === 0 && !loading ? <li className="px-3 py-8 text-center text-[14px] text-ink-3">{t('palette.none')}</li> : null}
                     {results.map((c, i) => {
                         const header = c.group !== lastGroup ? c.group : null;
                         lastGroup = c.group;
@@ -145,6 +179,12 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
                             </li>
                         );
                     })}
+                    {loading ? (
+                        <li role="presentation" aria-busy="true" data-testid="palette-loading" className="flex h-11 items-center gap-3 px-3">
+                            <span className="size-4 animate-pulse rounded-full bg-active" />
+                            <span className="h-3 w-2/3 animate-pulse rounded bg-active" />
+                        </li>
+                    ) : null}
                 </ul>
             </div>
         </div>,
