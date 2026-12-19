@@ -9,20 +9,81 @@ use App\Models\User;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Support\Rbac\DefaultRoles;
 
+uses(TeacherReportsTestHelpers::class);
+
 /** Teacher-wise reports: counts per teacher and slot (co-teachers count), grid, load, unassigned, occupancy; access; PDF; CSV. */
-class TeacherReportsTest extends BillingTestCase
+beforeEach(function () {
+    DefaultRoles::sync();
+    $this->t1 = $this->staff($this->company, ['teacher'], [$this->branchA]);
+    $this->t2 = $this->staff($this->company, ['teacher'], [$this->branchA]);
+});
+
+test('office sees counts per teacher and slot with co teachers', function () {
+    $this->world2();
+    $res = $this->actingAs($this->owner)->get($this->url('slots'))->assertOk();
+    $rows = collect($res->viewData('page')['props']['data']['rows'])->keyBy('teacher_id');
+
+    $this->assertSame(2, $rows[$this->t1->id]['students']);
+    $this->assertSame(1, $rows[$this->t2->id]['students'], 'a co-teacher counts the student too');
+    $slot = $rows[$this->t1->id]['slots'][0];
+    $this->assertSame(2, $slot['students']);
+    $this->assertEqualsCanonicalizing(['Ali Khan', 'Bilal Khan'], array_values(array_unique(array_column($slot['list'], 'name'))));
+    $this->assertSame('Practical', $rows[$this->t2->id]['slots'][0]['list'][0]['role']);
+
+    $grid = $this->actingAs($this->owner)->get($this->url('timetable'))->assertOk()->viewData('page')['props']['data'];
+    $this->assertNotEmpty($grid['slots']);
+    $this->assertSame(2, collect($grid['rows'])->firstWhere('teacher', $this->t1->name)['total']);
+
+    $load = $this->actingAs($this->owner)->get($this->url('load'))->assertOk()->viewData('page')['props']['data']['rows'];
+    $this->assertSame(2, $load[0]['students']);
+
+    $un = $this->actingAs($this->owner)->get($this->url('unassigned'))->assertOk()->viewData('page')['props']['data']['rows'];
+    $this->assertSame(['Chand Khan'], array_values(array_unique(array_column($un, 'student'))));
+
+    $occ = $this->actingAs($this->owner)->get($this->url('occupancy'))->assertOk()->viewData('page')['props']['data']['rows'];
+    $lab = collect($occ)->firstWhere('slot', collect($occ)->pluck('slot')->sort()->first());
+    $this->assertSame(2, $lab['capacity']);
+    $this->assertGreaterThanOrEqual(1, $lab['students']);
+});
+
+test('filter by teacher and teacher sees only own classes', function () {
+    $this->world2();
+    $rows = $this->actingAs($this->owner)->get($this->url('slots', '&filter[teacher]='.$this->t2->id))->assertOk()->viewData('page')['props']['data']['rows'];
+    $this->assertCount(1, $rows);
+
+    // a teacher cannot widen the scope with filter[teacher]
+    $page = $this->actingAs($this->t2)->get($this->url('slots', '&filter[teacher]='.$this->t1->id))->assertOk()->viewData('page')['props'];
+    $this->assertTrue($page['own_only']);
+    $this->assertSame([$this->t2->id], array_column($page['data']['rows'], 'teacher_id'));
+    $this->assertNotContains('unassigned', $page['views']);
+    $this->assertSame([], $page['options']['teachers']);
+});
+
+test('roles without the permission are refused', function () {
+    $this->actingAs($this->cashier('receptionist'))->get('/teacher-reports')->assertForbidden();
+    $this->actingAs($this->cashier('accountant'))->get('/teacher-reports')->assertOk();
+    $this->actingAs($this->cashier('branch_manager'))->get('/teacher-reports')->assertOk();
+});
+
+test('pdf and csv', function () {
+    $this->world2();
+    foreach (['slots', 'timetable', 'load', 'unassigned', 'occupancy'] as $v) {
+        $this->actingAs($this->owner)->get(str_replace('/teacher-reports?', '/teacher-reports/pdf?', $this->url($v)))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+    $csv = $this->actingAs($this->owner)->get(str_replace('/teacher-reports?', '/teacher-reports/export?', $this->url('slots')))->assertOk()->streamedContent();
+    $this->assertStringContainsString('Teacher,Time,"Admission no"', $csv);
+    $this->assertStringContainsString('Bilal Khan', $csv);
+
+    $own = $this->actingAs($this->t2)->get(str_replace('/teacher-reports?', '/teacher-reports/export?', $this->url('slots')))->assertOk()->streamedContent();
+    $this->assertStringNotContainsString('Bilal Khan', $own);
+});
+
+trait TeacherReportsTestHelpers
 {
     private User $t1;
 
     private User $t2;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        DefaultRoles::sync();
-        $this->t1 = $this->staff($this->company, ['teacher'], [$this->branchA]);
-        $this->t2 = $this->staff($this->company, ['teacher'], [$this->branchA]);
-    }
 
     private function enrol(Student $s, array $extra = []): void
     {
@@ -46,70 +107,5 @@ class TeacherReportsTest extends BillingTestCase
     private function url(string $view, string $extra = ''): string
     {
         return '/teacher-reports?view='.$view.'&filter[from]=2027-03-01&filter[to]=2027-03-31'.$extra;
-    }
-
-    public function test_office_sees_counts_per_teacher_and_slot_with_co_teachers(): void
-    {
-        $this->world2();
-        $res = $this->actingAs($this->owner)->get($this->url('slots'))->assertOk();
-        $rows = collect($res->viewData('page')['props']['data']['rows'])->keyBy('teacher_id');
-
-        $this->assertSame(2, $rows[$this->t1->id]['students']);
-        $this->assertSame(1, $rows[$this->t2->id]['students'], 'a co-teacher counts the student too');
-        $slot = $rows[$this->t1->id]['slots'][0];
-        $this->assertSame(2, $slot['students']);
-        $this->assertEqualsCanonicalizing(['Ali Khan', 'Bilal Khan'], array_values(array_unique(array_column($slot['list'], 'name'))));
-        $this->assertSame('Practical', $rows[$this->t2->id]['slots'][0]['list'][0]['role']);
-
-        $grid = $this->actingAs($this->owner)->get($this->url('timetable'))->assertOk()->viewData('page')['props']['data'];
-        $this->assertNotEmpty($grid['slots']);
-        $this->assertSame(2, collect($grid['rows'])->firstWhere('teacher', $this->t1->name)['total']);
-
-        $load = $this->actingAs($this->owner)->get($this->url('load'))->assertOk()->viewData('page')['props']['data']['rows'];
-        $this->assertSame(2, $load[0]['students']);
-
-        $un = $this->actingAs($this->owner)->get($this->url('unassigned'))->assertOk()->viewData('page')['props']['data']['rows'];
-        $this->assertSame(['Chand Khan'], array_values(array_unique(array_column($un, 'student'))));
-
-        $occ = $this->actingAs($this->owner)->get($this->url('occupancy'))->assertOk()->viewData('page')['props']['data']['rows'];
-        $lab = collect($occ)->firstWhere('slot', collect($occ)->pluck('slot')->sort()->first());
-        $this->assertSame(2, $lab['capacity']);
-        $this->assertGreaterThanOrEqual(1, $lab['students']);
-    }
-
-    public function test_filter_by_teacher_and_teacher_sees_only_own_classes(): void
-    {
-        $this->world2();
-        $rows = $this->actingAs($this->owner)->get($this->url('slots', '&filter[teacher]='.$this->t2->id))->assertOk()->viewData('page')['props']['data']['rows'];
-        $this->assertCount(1, $rows);
-
-        // a teacher cannot widen the scope with filter[teacher]
-        $page = $this->actingAs($this->t2)->get($this->url('slots', '&filter[teacher]='.$this->t1->id))->assertOk()->viewData('page')['props'];
-        $this->assertTrue($page['own_only']);
-        $this->assertSame([$this->t2->id], array_column($page['data']['rows'], 'teacher_id'));
-        $this->assertNotContains('unassigned', $page['views']);
-        $this->assertSame([], $page['options']['teachers']);
-    }
-
-    public function test_roles_without_the_permission_are_refused(): void
-    {
-        $this->actingAs($this->cashier('receptionist'))->get('/teacher-reports')->assertForbidden();
-        $this->actingAs($this->cashier('accountant'))->get('/teacher-reports')->assertOk();
-        $this->actingAs($this->cashier('branch_manager'))->get('/teacher-reports')->assertOk();
-    }
-
-    public function test_pdf_and_csv(): void
-    {
-        $this->world2();
-        foreach (['slots', 'timetable', 'load', 'unassigned', 'occupancy'] as $v) {
-            $this->actingAs($this->owner)->get(str_replace('/teacher-reports?', '/teacher-reports/pdf?', $this->url($v)))
-                ->assertOk()->assertHeader('content-type', 'application/pdf');
-        }
-        $csv = $this->actingAs($this->owner)->get(str_replace('/teacher-reports?', '/teacher-reports/export?', $this->url('slots')))->assertOk()->streamedContent();
-        $this->assertStringContainsString('Teacher,Time,"Admission no"', $csv);
-        $this->assertStringContainsString('Bilal Khan', $csv);
-
-        $own = $this->actingAs($this->t2)->get(str_replace('/teacher-reports?', '/teacher-reports/export?', $this->url('slots')))->assertOk()->streamedContent();
-        $this->assertStringNotContainsString('Bilal Khan', $own);
     }
 }

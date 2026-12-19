@@ -16,6 +16,7 @@ use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\LookupSeeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Core\CoreTestCase;
@@ -50,14 +51,14 @@ abstract class BillingTestCase extends CoreTestCase
     {
         parent::setUp();
         CarbonImmutable::setTestNow('2027-03-01 10:00:00');
-        \Illuminate\Support\Carbon::setTestNow('2027-03-01 10:00:00');
+        Carbon::setTestNow('2027-03-01 10:00:00');
         $this->world();
     }
 
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
-        \Illuminate\Support\Carbon::setTestNow();
+        Carbon::setTestNow();
         parent::tearDown();
     }
 
