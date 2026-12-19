@@ -25,7 +25,7 @@
                 <td class="small">{{ $r['phone'] }}</td>
                 <td class="small">{{ \Carbon\Carbon::parse($r['oldest_due'])->format('d-M-y') }}</td>
                 <td class="right">{{ number_format($r['amount'], 0) }}</td>
-                <td class="box"><span class="tick">&nbsp;</span></td>
+                <td class="box"><table style="margin: 0 auto; border-collapse: collapse;"><tr><td style="width: 5mm; height: 5mm; border: 0.9px solid #000; padding: 0;">&nbsp;</td></tr></table></td>
                 <td class="entry">&nbsp;</td>
                 <td>&nbsp;</td>
             </tr>
