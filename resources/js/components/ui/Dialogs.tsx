@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { t } from '@/lib/i18n';
 import { HttpError } from '@/lib/http';
+import { classifyFailure, cue, levelForFailure } from '@/lib/feedback';
 import { cn } from '@/lib/cn';
 
 export type DialogTone = 'info' | 'success' | 'warning' | 'danger';
@@ -100,7 +101,10 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const api = useMemo<DialogApi>(() => {
-        const alert = (o: AlertOptions) => new Promise<void>((resolve) => push({ kind: 'alert', o, resolve }));
+        const alert = (o: AlertOptions) => {
+            cue(o.tone ?? 'info', 'own');
+            return new Promise<void>((resolve) => push({ kind: 'alert', o, resolve }));
+        };
         return {
             confirm: (o) => new Promise<ConfirmResult>((resolve) => push({ kind: 'confirm', o, resolve })),
             alert,
@@ -108,7 +112,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 alert({
                     title: title ?? (err instanceof HttpError && err.status === 0 ? t('errors.networkTitle') : t('errors.title')),
                     message: errorMessage(err),
-                    tone: 'danger',
+                    tone: levelForFailure(classifyFailure(err)) === 'warning' ? 'warning' : 'danger',
                     code: err instanceof HttpError ? err.reason : null,
                 }),
             rule: (r) => alert({ title: t('errors.ruleTitle'), message: r.message, tone: 'warning', code: r.reason }),

@@ -212,6 +212,13 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
     background-size: 400% 100%;
     animation: shimmer 1.4s ease infinite;
 }
+/* "Reduce motion" in /notifications/settings sets html[data-reduce-motion] (same rules as the OS preference). */
+html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce-motion] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

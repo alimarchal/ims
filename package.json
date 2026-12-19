@@ -7,7 +7,9 @@
         "dev": "vite",
         "typecheck": "tsc --noEmit",
         "check:offline": "node scripts/check-offline.mjs",
-        "ui:screenshots": "node scripts/ui-screenshots.mjs"
+        "ui:screenshots": "node scripts/ui-screenshots.mjs",
+        "test:sound": "node scripts/test-sound.mjs",
+        "notifications:screenshots": "node scripts/notifications-screenshots.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

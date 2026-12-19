@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { cue } from '@/lib/feedback';
 
 export type ToastTone = 'success' | 'error' | 'info' | 'warning' | 'loading';
 
@@ -15,6 +16,8 @@ export interface ToastOptions {
     action?: { label: string; onClick: () => void };
     /** ms; 0 = stays until dismissed. Default 4000. */
     duration?: number;
+    /** true = no sound (the caller already played one, e.g. live notifications). */
+    silent?: boolean;
 }
 
 /** Toasts are for SUCCESS and light info only. Errors that need attention go through `useDialog().error()` (a modal). */
@@ -63,6 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const show = useCallback(
         (message: string, tone: ToastTone = 'info', options?: ToastOptions) => {
             const id = ++seq.current;
+            if (!options?.silent) cue(tone, 'own');
             setItems((prev) => [...prev.slice(-2), { id, tone, message, action: options?.action }]);
             schedule(id, tone, options?.duration);
             return id;
@@ -82,6 +86,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 const id = show(messages.loading, 'loading');
                 const update = (tone: ToastTone, message: string) => {
                     setItems((prev) => prev.map((x) => (x.id === id ? { ...x, tone, message } : x)));
+                    cue(tone, 'own');
                     schedule(id, tone);
                 };
                 try {

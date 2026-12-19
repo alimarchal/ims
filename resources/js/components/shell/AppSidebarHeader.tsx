@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Menu, Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { Avatar, IconButton, Popover } from '@/components/ui';
 import { Breadcrumbs, type Crumb } from '@/components/shell/Breadcrumbs';
-import { NotificationBell } from '@/components/shell/NotificationBell';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { ShortcutsDialog, UserMenuContent } from '@/components/shell/NavUser';
 import { Brand } from '@/components/shell/Sidebar';
 import { useSidebar } from '@/components/shell/SidebarContext';

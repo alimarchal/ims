@@ -65,6 +65,8 @@ export interface RuleFlash {
 export interface Flash {
     success: string | null;
     error: string | null;
+    warning?: string | null;
+    info?: string | null;
     rule: RuleFlash | null;
 }
 
