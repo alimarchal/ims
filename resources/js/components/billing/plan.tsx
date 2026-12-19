@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { Badge, Card } from '@/components/ui';
 import { DateText, Money, SimpleTable, Totals } from '@/components/billing/parts';
+import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 export interface PlanLine { fee_type_id: string; fee_kind: string; description: string; qty: number; unit_amount: string; discount_amount: string; amount: string }
@@ -59,7 +60,7 @@ export function PlanView({ plan }: { plan: Plan }) {
                 >
                     {plan.invoices.map((inv) => (
                         <tr key={inv.key}>
-                            <td><DateText value={inv.due_date} />{inv.issue_date !== inv.due_date ? <span className="block text-[11.5px] text-ink-3">{t('billing.plan.issued', { date: inv.issue_date })}</span> : null}</td>
+                            <td><DateText value={inv.due_date} />{inv.issue_date !== inv.due_date ? <span className="block text-[11.5px] text-ink-3">{t('billing.plan.issued', { date: formatDate(inv.issue_date) })}</span> : null}</td>
                             <td>{inv.lines.map((l) => <span key={l.description + l.fee_type_id} className="block">{l.description}</span>)}</td>
                             <td className="text-end"><Money value={inv.subtotal} /></td>
                             <td className="text-end">{inv.discount !== '0.00' ? <Money value={inv.discount} className="text-success" /> : <span className="text-ink-3">—</span>}</td>

@@ -27,7 +27,7 @@ class HttpAccessTest extends BillingTestCase
         return $this->as($this->branchA, function () use ($s) {
             $e = app(ScheduleGenerator::class)->create($s, $this->input(), $this->owner);
             $p = app(PaymentService::class)->collect($s, ['amount' => '700', 'method' => 'cash', 'mode' => 'auto'], $this->owner);
-            $inv = Invoice::query()->where('student_id', $s->id)->whereNotNull('number')->orderBy('issue_date')->firstOrFail();
+            $inv = Invoice::query()->where('student_id', $s->id)->whereNotNull('number')->where('balance', '>', 0)->orderBy('due_date')->firstOrFail();
 
             return [$s, $e, $inv, $p];
         });

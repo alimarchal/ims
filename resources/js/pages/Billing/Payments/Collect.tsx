@@ -123,16 +123,18 @@ export default function Collect({ initial, branch_ready, methods, today }: Props
                                 {visible.length === 0 ? <EmptyState title={t('billing.dues.none')} description={t('billing.dues.noneHint')} /> : (
                                     <ul className="divide-y divide-line">
                                         {visible.map((i) => (
-                                            <li key={i.id} className={cn('flex flex-wrap items-center gap-3 px-4 py-2.5', picked.includes(i.id) && 'bg-accent-soft/40')}>
+                                            <li key={i.id} className={cn('flex flex-wrap items-start gap-3 px-4 py-2.5', picked.includes(i.id) && 'bg-accent-soft/40')}>
                                                 <Checkbox label={<span className="sr-only">{i.number ?? i.for}</span>} checked={picked.includes(i.id)} onChange={(e) => toggle(i.id, e.target.checked)} />
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="truncate text-[14px] font-medium">{i.for}</p>
+                                                    <p className="line-clamp-2 text-[14px] font-medium">{i.for}</p>
                                                     <p className="text-[12px] text-ink-3"><span className="ltr-iso">{i.number ?? t('billing.invoice.unissued')}</span> · {t('billing.col.due')} <DateText value={i.due_date} /></p>
                                                 </div>
-                                                <InvoiceStatus status={i.status} overdue={i.overdue} />
-                                                <Money value={i.balance} strong danger={i.overdue} className="w-24 text-end" />
+                                                <div className="flex flex-col items-end gap-1">
+                                                    <Money value={i.balance} strong danger={i.overdue} />
+                                                    <InvoiceStatus status={i.status} overdue={i.overdue} />
+                                                </div>
                                                 {mode === 'manual' && picked.includes(i.id) ? (
-                                                    <MoneyInput label={t('billing.amount')} hideLabel value={alloc[i.id] ?? ''} onChange={(v) => setAlloc((c) => ({ ...c, [i.id]: v }))} fieldClassName="w-32" placeholder={String(n(i.balance))} />
+                                                    <MoneyInput label={t('billing.amount')} hideLabel value={alloc[i.id] ?? ''} onChange={(v) => setAlloc((c) => ({ ...c, [i.id]: v }))} fieldClassName="basis-full sm:basis-36" placeholder={String(n(i.balance))} />
                                                 ) : null}
                                             </li>
                                         ))}

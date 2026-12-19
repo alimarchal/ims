@@ -42,7 +42,7 @@ use Illuminate\Support\Facades\DB;
  * no special cases, any custom pace works.
  *
  * FEE EVENTS (invoices, status `scheduled` until their issue date):
- *  - opening: registration-kind fees (+ chosen material) issued on the enrolment day, due after `billing.opening_due_days`;
+ *  - opening: registration-kind fees (+ chosen material) issued on the enrolment day, due after `billing.opening_due_days` (at the latest on the first class day);
  *  - one tuition invoice per course run: due on the run's first day, issued `billing.invoice_lead_days` before;
  *  - closing: diploma-kind fees priced for this program (+ chosen exam / board / other charges), due on the last day.
  * Amounts come from FeeRateResolver AS OF THE INVOICE'S ISSUE DATE (a future dated rate change applies to later invoices),
@@ -298,7 +298,11 @@ class ScheduleGenerator
             }
         }
         if ($openLines !== []) {
-            $invoices[] = $this->invoiceRow('opening', 'opening', __('Admission'), $openIssue, $openIssue->addDays($settings->openingDueDays()), null, $openLines);
+            // due after the grace days, but never after the first class (paid before the course starts)
+            $openDue = $openIssue->addDays($settings->openingDueDays());
+            $firstStart = CarbonImmutable::parse($items[0]['starts_on']);
+            $openDue = $openDue->gt($firstStart) ? ($firstStart->lt($openIssue) ? $openIssue : $firstStart) : $openDue;
+            $invoices[] = $this->invoiceRow('opening', 'opening', __('Admission'), $openIssue, $openDue, null, $openLines);
         }
 
         // one tuition invoice per course run

@@ -67,7 +67,6 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
                     <SimpleTable
                         head={<tr><th>{t('billing.col.for')}</th><th className="!text-end">{t('billing.col.qty')}</th><th className="!text-end">{t('billing.col.rate')}</th><th className="!text-end">{t('billing.col.discount')}</th><th className="!text-end">{t('billing.col.amount')}</th></tr>}
                         foot={<>
-                            {i.fine_total !== '0.00' ? <tr><td colSpan={4} className="text-end font-normal text-ink-2">{t('billing.fines')}</td><td className="text-end"><Money value={i.fine_total} /></td></tr> : null}
                             <tr><td colSpan={4} className="text-end">{t('billing.total')}</td><td className="text-end"><Money value={i.total} /></td></tr>
                             <tr><td colSpan={4} className="text-end font-normal text-ink-2">{t('billing.paid')}</td><td className="text-end"><Money value={i.paid} /></td></tr>
                             <tr><td colSpan={4} className="text-end">{t('billing.balance')}</td><td className="text-end"><Money value={i.balance} danger={i.overdue} /></td></tr>
