@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Services\Payroll;
+
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\Payroll\PayrollProfile;
+use App\Models\Payroll\PayrollRun;
+use App\Models\Payroll\PayrollRunItem;
+use App\Services\Billing\AmountInWords;
+use App\Services\Pdf\PdfFactory;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
+
+/**
+ * Printable payroll documents (A4, black-and-white friendly by default): payslips (one page per person, English or Urdu),
+ * branch summary sheet of a payroll, and a person's statement (payslips, advances, security deposit ledger).
+ */
+class PayrollDocuments
+{
+    public const EARNINGS = ['base', 'share', 'per_class', 'per_hour', 'per_student', 'allowance', 'bonus', 'release'];
+
+    public function __construct(private readonly PdfFactory $pdf) {}
+
+    /** @param Collection<int, \App\Models\Payroll\PayrollRunLine> $lines */
+    public function payslips(PayrollRun $run, Collection $lines, bool $urdu = false, bool $bw = true): string
+    {
+        $items = PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->orderBy('sort')->get()->groupBy('line_id');
+        $profiles = PayrollProfile::withoutGlobalScopes()->whereIn('id', $lines->pluck('profile_id'))->get()->keyBy('id');
+        $slips = $lines->map(function ($line) use ($items, $profiles, $run) {
+            $own = $items->get($line->id, collect());
+
+            return [
+                'line' => $line,
+                'profile' => $profiles->get($line->profile_id),
+                'earnings' => $own->filter(fn ($i) => in_array($i->kind, self::EARNINGS, true))->values(),
+                'deductions' => $own->reject(fn ($i) => in_array($i->kind, self::EARNINGS, true))->values(),
+                'security_balance' => Paisa::money(SecurityLedger::balanceCents($run->company_id, $line->profile_id)),
+                'words_en' => AmountInWords::english((string) $line->net),
+                'words_ur' => AmountInWords::urdu((string) $line->net),
+            ];
+        });
+
+        return $this->pdf->fromView('payroll.pdf.payslip', $this->common($run->branch_id) + ['run' => $run, 'slips' => $slips, 'urdu' => $urdu],
+            PdfFactory::A4, $bw, 'Payslips '.$run->number);
+    }
+
+    public function summary(PayrollRun $run, bool $bw = true): string
+    {
+        $lines = DB::table('payroll_run_lines as l')->where('l.run_id', $run->id)
+            ->leftJoin(DB::raw("(SELECT line_id,
+                    SUM(amount) FILTER (WHERE kind = 'base') AS base,
+                    SUM(amount) FILTER (WHERE kind = 'share') AS share,
+                    SUM(amount) FILTER (WHERE kind IN ('per_class', 'per_hour', 'per_student')) AS classes,
+                    SUM(amount) FILTER (WHERE kind IN ('allowance', 'bonus', 'release')) AS other
+                FROM payroll_run_items GROUP BY line_id) AS k"), 'k.line_id', '=', 'l.id')
+            ->orderBy('l.name')
+            ->get(['l.name', 'l.designation', 'k.base', 'k.share', 'k.classes', 'k.other', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method']);
+        $sum = fn (string $k) => Paisa::money($lines->sum(fn ($l) => Paisa::of($l->{$k} ?? 0)));
+        $totals = collect(['base', 'share', 'classes', 'other', 'earnings', 'deductions', 'retention', 'recovery', 'net'])->mapWithKeys(fn ($k) => [$k => $sum($k)])->all();
+        $totals['paid'] = Paisa::money($lines->whereNotNull('paid_on')->sum(fn ($l) => Paisa::of($l->net)));
+
+        return $this->pdf->fromView('payroll.pdf.summary', $this->common($run->branch_id) + ['run' => $run, 'lines' => $lines, 'totals' => $totals],
+            PdfFactory::A4, $bw, 'Payroll summary '.$run->number);
+    }
+
+    /** @param list<string> $branchIds */
+    public function statement(PayrollProfile $profile, array $branchIds, bool $urdu = false, bool $bw = true): string
+    {
+        $slips = DB::table('payroll_run_lines as l')->join('payroll_runs as r', 'r.id', '=', 'l.run_id')
+            ->where('l.company_id', $profile->company_id)->where('l.profile_id', $profile->id)->whereIn('r.branch_id', $branchIds)->whereIn('r.status', ['posted', 'paid'])
+            ->orderBy('r.period')
+            ->get(['r.number', 'r.period', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method', 'l.payment_voucher']);
+        $advances = DB::table('payroll_advances')->where('company_id', $profile->company_id)->where('profile_id', $profile->id)->whereIn('branch_id', $branchIds)
+            ->where('status', '<>', 'void')->orderBy('given_on')->get(['id', 'kind', 'amount', 'instalment', 'given_on', 'status', 'voucher_number', 'reason'])
+            ->map(function ($a) use ($profile) {
+                $a->recovered = Paisa::money(AdvanceLedger::recoveredCents($profile->company_id, $a->id));
+                $a->outstanding = Paisa::money(Paisa::of($a->amount) - Paisa::of($a->recovered));
+
+                return $a;
+            });
+        $running = 0;
+        $security = DB::table('payroll_security_entries')->where('company_id', $profile->company_id)->where('profile_id', $profile->id)->whereIn('branch_id', $branchIds)
+            ->orderBy('entry_on')->orderBy('created_at')->get(['kind', 'amount', 'entry_on', 'note', 'voucher_number'])
+            ->map(function ($e) use (&$running) {
+                $running += ($e->kind === 'retain' ? 1 : -1) * Paisa::of($e->amount);
+                $e->balance = Paisa::money($running);
+
+                return $e;
+            });
+        $totals = [
+            'earnings' => Paisa::money($slips->sum(fn ($s) => Paisa::of($s->earnings))),
+            'net' => Paisa::money($slips->sum(fn ($s) => Paisa::of($s->net))),
+            'paid' => Paisa::money($slips->whereNotNull('paid_on')->sum(fn ($s) => Paisa::of($s->net))),
+            'unpaid' => Paisa::money($slips->whereNull('paid_on')->sum(fn ($s) => Paisa::of($s->net))),
+            'advances' => Paisa::money($advances->sum(fn ($a) => Paisa::of($a->outstanding))),
+            'security' => Paisa::money($running),
+        ];
+
+        return $this->pdf->fromView('payroll.pdf.statement', $this->common($profile->branch_id) + [
+            'profile' => $profile, 'slips' => $slips, 'advances' => $advances, 'security' => $security, 'totals' => $totals, 'urdu' => $urdu,
+        ], PdfFactory::A4, $bw, 'Statement '.$profile->name);
+    }
+
+    private function common(string $branchId): array
+    {
+        $branch = Branch::withoutGlobalScopes()->find($branchId);
+        $company = $branch ? Company::query()->find($branch->company_id) : null;
+
+        return ['company' => $company, 'branch' => $branch, 'logo' => $this->logo($company), 'qr' => null, 'printed_at' => now()->format('d-M-Y H:i')];
+    }
+
+    private function logo(?Company $company): ?string
+    {
+        if ($company?->logo_path === null) {
+            return null;
+        }
+        try {
+            $disk = Storage::disk('public');
+            if ($disk->exists($company->logo_path)) {
+                return 'data:'.($disk->mimeType($company->logo_path) ?: 'image/png').';base64,'.base64_encode((string) $disk->get($company->logo_path));
+            }
+        } catch (Throwable) {
+            // a missing logo never blocks a payslip
+        }
+
+        return null;
+    }
+}

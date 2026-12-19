@@ -98,14 +98,16 @@ class RunController extends PayrollController
             ->leftJoin('invoices as i', 'i.id', '=', 'b.invoice_id')
             ->leftJoin('payments as p', 'p.id', '=', 'b.payment_id')
             ->leftJoin('courses as c', 'c.id', '=', 'b.course_id')
+            ->leftJoin('invoice_lines as il', 'il.id', '=', 'b.invoice_line_id')
             ->where('b.company_id', $run->company_id)->where('b.run_id', $run->id)->where('b.line_id', $line->id)
             ->orderBy('b.basis_on')->orderBy('s.first_name')->limit(500)
             ->get(['b.basis_on', 'b.fee_amount', 'b.weight_share', 'b.percent', 'b.share_amount', 's.admission_no', 's.first_name', 's.last_name', 'i.number as invoice',
-                'p.number as receipt', 'c.name as course']);
+                'p.number as receipt', 'c.name as course', 'il.enrollment_item_id']);
 
         return response()->json(['data' => $rows->map(fn ($r) => [
             'date' => $r->basis_on, 'student' => trim($r->first_name.' '.$r->last_name), 'admission_no' => $r->admission_no, 'course' => $r->course,
             'invoice' => $r->invoice, 'receipt' => $r->receipt, 'fee' => $r->fee_amount, 'weight' => $r->weight_share, 'percent' => $r->percent, 'share' => $r->share_amount,
+            'item' => (float) $r->weight_share < 1 ? $r->enrollment_item_id : null,
         ])->all()]);
     }
 
