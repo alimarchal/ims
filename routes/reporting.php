@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Messaging\RuleController;
 use App\Http\Controllers\Reporting\BuilderController;
 use App\Http\Controllers\Reporting\BusinessController;
 use App\Http\Controllers\Reporting\FeeDayController;
@@ -28,10 +29,11 @@ Route::prefix('reporting')->name('reporting.')->group(function () {
     Route::post('/fee-day/send', [FeeDayController::class, 'send'])->middleware(['permission:reports.fee_day_send', 'throttle:10,1'])->name('fee-day.send');
 
     Route::get('/reminders', [ReminderPlanController::class, 'index'])->middleware('permission:reminders.plan')->name('reminders');
+    // rule CRUD is the Messaging RuleController (same validation, branch checks); here with reminders.manage
     Route::middleware('permission:reminders.manage')->group(function () {
-        Route::post('/reminders/rules', [ReminderPlanController::class, 'storeRule'])->name('reminders.rules.store');
-        Route::put('/reminders/rules/{rule}', [ReminderPlanController::class, 'updateRule'])->whereUuid('rule')->name('reminders.rules.update');
-        Route::delete('/reminders/rules/{rule}', [ReminderPlanController::class, 'destroyRule'])->whereUuid('rule')->name('reminders.rules.destroy');
+        Route::post('/reminders/rules', [RuleController::class, 'store'])->name('reminders.rules.store');
+        Route::put('/reminders/rules/{rule}', [RuleController::class, 'update'])->whereUuid('rule')->name('reminders.rules.update');
+        Route::delete('/reminders/rules/{rule}', [RuleController::class, 'destroy'])->whereUuid('rule')->name('reminders.rules.destroy');
         Route::put('/reminders/students/{student}', [ReminderPlanController::class, 'student'])->whereUuid('student')->name('reminders.student');
     });
 

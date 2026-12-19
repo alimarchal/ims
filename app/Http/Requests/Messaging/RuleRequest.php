@@ -10,7 +10,8 @@ class RuleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('messages.rules') ?? false;
+        // also used by Reporting > Fee reminders (reminders.manage), docs/guides/reports.md
+        return ($this->user()?->can('messages.rules') || $this->user()?->can('reminders.manage')) ?? false;
     }
 
     public function rules(): array
@@ -21,6 +22,8 @@ class RuleRequest extends FormRequest
             'template_key' => ['required', Rule::in(array_column(TemplateDefaults::KEYS, 'key'))],
             'send_time' => ['required', 'date_format:H:i'],
             'branch_id' => ['nullable', 'uuid'],
+            // a programme's own rules replace the general ones for its students (ReminderPolicy::programScope)
+            'program_id' => ['nullable', 'uuid', Rule::exists('programs', 'id')->where('company_id', app(\App\Support\Tenancy\CurrentTenant::class)->companyId())],
             'channels' => ['required', 'array', 'min:1'],
             'channels.*' => ['string', Rule::in(['sms', 'whatsapp', 'email'])],
             'is_active' => ['required', 'boolean'],

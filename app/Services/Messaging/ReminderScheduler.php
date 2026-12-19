@@ -6,6 +6,7 @@ use App\Models\Academic\EnrollmentItem;
 use App\Models\Billing\Invoice;
 use App\Models\Messaging\ReminderRule;
 use App\Models\Student\Student;
+use App\Services\Reporting\ReminderPolicy;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -75,18 +76,27 @@ final class ReminderScheduler
         $key = $rule->template_key ?: $fallbackKey;
         $n = 0;
 
-        Invoice::query()->whereDate('due_date', $due->toDateString())->whereIn('status', $statuses)->where('balance', '>', 0)->whereNull('voided_at')
+        $query = Invoice::query()->whereDate('due_date', $due->toDateString())->whereIn('status', $statuses)->where('balance', '>', 0)->whereNull('voided_at')
             ->when($rule->branch_id, fn ($q) => $q->where('branch_id', $rule->branch_id))
-            ->whereHas('student', fn ($q) => $q->whereIn('status_id', $this->activeStatusIds()))
-            ->with(['student', 'enrollment.program'])->orderBy('id')
+            ->whereHas('student', fn ($q) => $q->whereIn('status_id', $this->activeStatusIds()));
+        // programme rules and per-student mute / channel limits (reporting module, docs/guides/reports.md)
+        ReminderPolicy::programScope($query, $rule);
+        ReminderPolicy::notMuted($query, 'invoices.student_id', $today);
+
+        $query->with(['student', 'enrollment.program'])->orderBy('id')
             ->chunkById(200, function ($invoices) use ($rule, $channels, $at, $key, &$n): void {
+                $limits = ReminderPolicy::channelLimits($invoices->pluck('student_id')->unique()->values()->all());
                 foreach ($invoices as $inv) {
+                    $use = ReminderPolicy::channelsFor($inv->student_id, $channels, $limits);
+                    if ($use === []) {
+                        continue;
+                    }
                     $rows = $this->messenger->queue($key, $inv->student, [
                         'amount' => $this->money((float) $inv->total), 'balance' => $this->money((float) $inv->balance),
                         'due_date' => $inv->due_date->format('d-M-Y'), 'course' => $inv->enrollment?->program?->name ?? '',
                         '_dedupe' => "{$rule->event->value}:{$inv->id}:{$rule->offset_days}", '_automated' => true,
                         '_extra' => ['invoice_id' => $inv->id, 'rule_id' => $rule->id],
-                    ], $channels, null, $at);
+                    ], $use, null, $at);
                     $n += count(array_filter($rows, fn ($r) => $r->status->value === 'queued'));
                 }
             });
@@ -100,9 +110,12 @@ final class ReminderScheduler
         $start = $today->subDays($rule->offset_days)->toDateString();
         $n = 0;
 
-        EnrollmentItem::query()->where('starts_on', $start)->where('status', 'planned')
-            ->whereHas('enrollment', fn ($q) => $q->where('status', 'active')->when($rule->branch_id, fn ($q) => $q->where('branch_id', $rule->branch_id)))
-            ->with(['enrollment.student', 'course'])->orderBy('id')
+        $query = EnrollmentItem::query()->where('starts_on', $start)->where('status', 'planned')
+            ->whereHas('enrollment', fn ($q) => $q->where('status', 'active')->when($rule->branch_id, fn ($q) => $q->where('branch_id', $rule->branch_id)));
+        ReminderPolicy::programScope($query, $rule);
+        $query->whereHas('enrollment', fn ($q) => ReminderPolicy::notMuted($q, 'enrollments.student_id', $today));
+
+        $query->with(['enrollment.student', 'course'])->orderBy('id')
             ->chunkById(200, function ($items) use ($rule, $channels, $at, &$n): void {
                 foreach ($items as $item) {
                     $rows = $this->messenger->queue($rule->template_key ?: 'class_start', $item->enrollment->student, [
@@ -121,7 +134,9 @@ final class ReminderScheduler
     {
         $n = 0;
 
-        Student::query()->whereIn('status_id', $this->activeStatusIds())->whereNotNull('dob')
+        $students = Student::query()->whereIn('status_id', $this->activeStatusIds())->whereNotNull('dob');
+        ReminderPolicy::notMuted($students, 'students.id', $today);
+        $students
             ->whereRaw('EXTRACT(month FROM dob) = ? AND EXTRACT(day FROM dob) = ?', [$today->month, $today->day])
             ->when($rule->branch_id, fn ($q) => $q->where('branch_id', $rule->branch_id))
             ->orderBy('id')->chunkById(200, function ($students) use ($rule, $channels, $today, $at, &$n): void {

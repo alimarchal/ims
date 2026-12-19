@@ -94,7 +94,8 @@ class RuleController extends Controller
     private function columns(array $d): array
     {
         return ['branch_id' => $d['branch_id'] ?? null, 'event' => $d['event'], 'offset_days' => (int) $d['offset_days'], 'template_key' => $d['template_key'],
-            'send_time' => $d['send_time'], 'is_active' => (bool) $d['is_active']];
+            'send_time' => $d['send_time'], 'is_active' => (bool) $d['is_active']]
+            + (array_key_exists('program_id', $d) ? ['program_id' => $d['program_id']] : []);
     }
 
     /** @param  list<string>  $channels */
