@@ -10,6 +10,8 @@ enum EnrollmentStatus: string
     case Dropped = 'dropped';
     case Frozen = 'frozen';
     case Transferred = 'transferred';
+    /** Left mid-course (may come back and re-join); an OPEN status like active and frozen. */
+    case Inactive = 'inactive';
 
     public function label(): string
     {
@@ -19,6 +21,7 @@ enum EnrollmentStatus: string
             self::Dropped => __('Dropped'),
             self::Frozen => __('Frozen'),
             self::Transferred => __('Transferred'),
+            self::Inactive => __('Inactive'),
         };
     }
 

@@ -12,6 +12,7 @@ enum StudentStatusCode: string
     case Frozen = 'frozen';
     case Transferred = 'transferred';
     case Expelled = 'expelled';
+    case Inactive = 'inactive';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum StudentStatusCode: string
             self::Frozen => __('Frozen'),
             self::Transferred => __('Transferred'),
             self::Expelled => __('Expelled'),
+            self::Inactive => __('Inactive'),
         };
     }
 

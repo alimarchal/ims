@@ -48,7 +48,7 @@ class EnrollmentTransfer
             $enrollments = Enrollment::query()->where('student_id', $studentId)->open()->with(['discounts'])->lockForUpdate()->get();
 
             foreach ($enrollments as $e) {
-                $planned = EnrollmentItem::query()->where('enrollment_id', $e->id)->where('status', EnrollmentItemStatus::Planned->value)
+                $planned = EnrollmentItem::query()->where('enrollment_id', $e->id)->whereIn('status', [EnrollmentItemStatus::Planned->value, EnrollmentItemStatus::Paused->value])
                     ->orderBy('sequence')->get();
 
                 $scheduled = Invoice::query()->where('enrollment_id', $e->id)->where('status', InvoiceStatus::Scheduled->value)->lockForUpdate()->get();

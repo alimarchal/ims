@@ -34,6 +34,7 @@ $modules = [
     'Certificates' => CertificatesTestCase::class,
     'Collections' => BillingTestCase::class,
     'Crm' => CrmTestCase::class,
+    'Lifecycle' => BillingTestCase::class,
     'Dashboard' => DashboardTestCase::class,
     'Messaging' => MessagingTestCase::class,
     'Notifications' => CoreTestCase::class,

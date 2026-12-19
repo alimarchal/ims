@@ -43,6 +43,11 @@ class InvoiceService
                 return $locked;
             }
 
+            // on hold while the enrolment is frozen / inactive (student lifecycle): released on re-join
+            if ($locked->getAttribute('held_at') !== null) {
+                throw new RuleViolation('invoice_held', __('This invoice is on hold because the enrolment is frozen or inactive. Re-activate the enrolment first.'));
+            }
+
             if ((float) $locked->total <= 0 && ! InvoiceLine::query()->where('invoice_id', $locked->id)->exists()) {
                 throw new RuleViolation('invoice_empty', __('An invoice without lines cannot be issued.'));
             }
@@ -69,7 +74,7 @@ class InvoiceService
     {
         $count = 0;
         $rows = $this->tenant->withoutTenancy(fn () => DB::table('invoices')
-            ->where('status', 'scheduled')->where('issue_date', '<=', $asOf)
+            ->where('status', 'scheduled')->whereNull('held_at')->where('issue_date', '<=', $asOf)
             ->orderBy('company_id')->orderBy('branch_id')->orderBy('issue_date')->orderBy('id')
             ->get(['id', 'company_id', 'branch_id']));
 

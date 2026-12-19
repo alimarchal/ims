@@ -58,7 +58,7 @@ final class Sources
                 'pace' => self::f('Pace', 'رفتار', 'pp.name'),
                 'enrolled_on' => self::f('Enrolled on', 'تاریخ داخلہ', 'e.enrolled_on', 'date'),
                 'joining_date' => self::f('Joining date', 'آغاز', 'e.joining_date', 'date'),
-                'status' => self::f('Status', 'حالت', 'e.status', 'enum', ['active', 'completed', 'dropped', 'frozen', 'transferred']),
+                'status' => self::f('Status', 'حالت', 'e.status', 'enum', ['active', 'completed', 'dropped', 'frozen', 'transferred', 'inactive']),
                 'teacher' => self::f('Teacher', 'استاد', 't.name'),
                 'fees' => self::f('Fees', 'فیس', "(select coalesce(sum(i2.total), 0) from invoices i2 where i2.enrollment_id = e.id and i2.status <> 'void')", 'money'),
                 'paid' => self::f('Paid', 'ادا شدہ', "(select coalesce(sum(i2.paid_amount), 0) from invoices i2 where i2.enrollment_id = e.id and i2.status <> 'void')", 'money'),

@@ -9,6 +9,8 @@ enum EnrollmentItemStatus: string
     case Running = 'running';
     case Done = 'done';
     case Skipped = 'skipped';
+    /** Run of a frozen / inactive enrolment: holds no seat, re-laid from the return date on re-join. */
+    case Paused = 'paused';
 
     public function label(): string
     {
@@ -17,6 +19,7 @@ enum EnrollmentItemStatus: string
             self::Running => __('Running'),
             self::Done => __('Done'),
             self::Skipped => __('Skipped'),
+            self::Paused => __('Paused'),
         };
     }
 

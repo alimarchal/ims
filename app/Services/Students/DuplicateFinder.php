@@ -15,7 +15,7 @@ final class DuplicateFinder
 {
     /**
      * @param  list<string>  $phones  canonical E.164 values
-     * @return list<array{uuid:string,name:string,admission_no:string,branch:string|null,match:string,openable:bool}>
+     * @return list<array{uuid:string,name:string,admission_no:string,branch:string|null,match:string,openable:bool,status:?string,returning:bool}>
      */
     public function find(?string $cnic, array $phones, ?string $exceptId = null): array
     {
@@ -24,7 +24,7 @@ final class DuplicateFinder
         $accessible = $tenant->accessibleBranchIds();
         $found = [];
 
-        $base = fn () => Student::allBranches()->with('branch:id,name,code')
+        $base = fn () => Student::allBranches()->with(['branch:id,name,code', 'status:id,code,label_en,label_ur'])
             ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
             ->limit(5);
 
@@ -60,6 +60,9 @@ final class DuplicateFinder
             'branch' => $s->branch?->name,
             'match' => $match,
             'openable' => $openable,
+            // student lifecycle: a person who completed, left or dropped earlier comes back as the SAME record (re-admission)
+            'status' => $s->status?->code,
+            'returning' => in_array($s->status?->code, ['completed', 'dropped', 'inactive', 'frozen', 'transferred'], true),
         ];
     }
 }

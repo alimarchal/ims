@@ -47,6 +47,8 @@ class Enrollment extends Model
             'enrolled_on' => 'immutable_date',
             'joining_date' => 'immutable_date',
             'price_locked_as_of' => 'immutable_date',
+            'status_changed_at' => 'immutable_datetime',
+            'expected_return_on' => 'immutable_date',
         ];
     }
 
@@ -102,6 +104,6 @@ class Enrollment extends Model
 
     public function scopeOpen(Builder $query): Builder
     {
-        return $query->whereIn('status', [EnrollmentStatus::Active->value, EnrollmentStatus::Frozen->value]);
+        return $query->whereIn('status', [EnrollmentStatus::Active->value, EnrollmentStatus::Frozen->value, EnrollmentStatus::Inactive->value]);
     }
 }

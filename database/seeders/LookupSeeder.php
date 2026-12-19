@@ -43,6 +43,7 @@ class LookupSeeder extends Seeder
         'active' => ['Active', 'فعال', 'green'],
         'completed' => ['Completed', 'مکمل', 'teal'],
         'frozen' => ['Frozen', 'منجمد', 'amber'],
+        'inactive' => ['Inactive', 'غیر فعال', 'amber'],
         'dropped' => ['Dropped', 'چھوڑ دیا', 'gray'],
         'transferred' => ['Transferred', 'منتقل', 'purple'],
         'expelled' => ['Expelled', 'خارج', 'red'],

@@ -52,7 +52,7 @@ class EnrollmentController extends BillingController
             ->when($scheduleOnly, fn ($q) => $q->whereIn('id', TeacherLinks::enrollmentIds((int) $user->id)))
             ->allowedFilters([
                 AllowedFilter::callback('q', fn ($q, $v) => $q->whereIn('student_id', Student::query()->select('id')->search((string) $v))),
-                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) (is_string($v) ? explode(',', $v) : $v), ['active', 'completed', 'dropped', 'frozen', 'transferred']))),
+                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) (is_string($v) ? explode(',', $v) : $v), ['active', 'completed', 'dropped', 'frozen', 'transferred', 'inactive']))),
                 AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('program_id', array_filter((array) (is_string($v) ? explode(',', $v) : $v), fn ($id) => Str::isUuid($id)))),
                 AllowedFilter::callback('enrolled_from', fn ($q, $v) => $q->where('enrolled_on', '>=', $v)),
                 AllowedFilter::callback('enrolled_to', fn ($q, $v) => $q->where('enrolled_on', '<=', $v)),
