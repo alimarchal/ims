@@ -19,7 +19,7 @@
     table.grid th { background: {{ $bw ? '#ffffff' : '#eeeeee' }}; text-align: left; font-size: 8.5pt; }
     td.k { width: 23%; font-size: 8.5pt; color: #222; }
     h3 { font-size: 10.5pt; margin: 10pt 0 2pt 0; border-bottom: 1pt solid #000; padding-bottom: 1.5pt; }
-    .photo { border: 0.8pt solid #000; width: 32mm; height: 40mm; text-align: center; }
+    .photo { border: 0.8pt solid #000; border-collapse: collapse; }
     .sig td { border-top: 0.6pt solid #000; text-align: center; padding-top: 3pt; font-size: 8.5pt; }
     .foot { font-size: 7.5pt; color: #444; }
 </style>
@@ -42,7 +42,7 @@
     <tr>
         <td style="vertical-align: top; padding-right: 8pt;">
             <table class="grid">
-                <tr><td class="k">Admission no. {!! $ur('داخلہ نمبر') !!}</td><td><b style="font-size: 11pt;">{{ $student->admission_no }}</b></td></tr>
+                <tr><td class="k" width="30%">Admission no. {!! $ur('داخلہ نمبر') !!}</td><td><b style="font-size: 11pt;">{{ $student->admission_no }}</b></td></tr>
                 <tr><td class="k">Name {!! $ur('نام') !!}</td><td><b style="font-size: 11pt;">{{ $student->full_name }}</b></td></tr>
                 @foreach ($d['guardians'] as $g)
                     @if ($g['is_primary'])
@@ -56,7 +56,7 @@
             </table>
         </td>
         <td width="34mm" style="vertical-align: top;">
-            <div class="photo">@if ($photo)<img src="{{ $photo }}" style="width: 32mm; height: 40mm;" />@else<div style="padding-top: 16mm; color: #666;">PHOTO</div>@endif</div>
+            <table class="photo" cellpadding="0" cellspacing="0"><tr><td style="width: 32mm; height: 40mm; text-align: center; vertical-align: middle; color: #666; font-size: 8pt;">@if ($photo)<img src="{{ $photo }}" style="width: 32mm; height: 40mm;" />@else PHOTO<br />32 × 40 mm @endif</td></tr></table>
         </td>
     </tr>
 </table>

@@ -140,8 +140,8 @@ export default function StudentsShow({ student, enrolments, notes, timeline, opt
                         </p>
                     </div>
                     <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-72">
-                        <Stat label={t('students.fees.due')} value={formatMoney(enrolments.totals.due)} tone={Number(enrolments.totals.due) > 0 ? 'danger' : undefined} />
-                        <Stat label={t('students.fees.paid')} value={formatMoney(enrolments.totals.paid)} />
+                        <Stat label={t('students.fees.due')} value={<Money v={enrolments.totals.due} />} tone={Number(enrolments.totals.due) > 0 ? 'danger' : undefined} />
+                        <Stat label={t('students.fees.paid')} value={<Money v={enrolments.totals.paid} />} />
                     </div>
                 </div>
             </Card>
@@ -261,10 +261,10 @@ function Enrolments({ data, enrol }: { data: Props['enrolments']; enrol: string 
     return (
         <div className="flex flex-col gap-5">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Stat label={t('students.fees.billed')} value={formatMoney(data.totals.billed)} />
-                <Stat label={t('students.fees.paid')} value={formatMoney(data.totals.paid)} tone="success" />
-                <Stat label={t('students.fees.due')} value={formatMoney(data.totals.due)} tone={Number(data.totals.due) > 0 ? 'warning' : undefined} />
-                <Stat label={t('students.fees.overdue')} value={formatMoney(data.totals.overdue)} tone={Number(data.totals.overdue) > 0 ? 'danger' : undefined} />
+                <Stat label={t('students.fees.billed')} value={<Money v={data.totals.billed} />} />
+                <Stat label={t('students.fees.paid')} value={<Money v={data.totals.paid} />} tone="success" />
+                <Stat label={t('students.fees.due')} value={<Money v={data.totals.due} />} tone={Number(data.totals.due) > 0 ? 'warning' : undefined} />
+                <Stat label={t('students.fees.overdue')} value={<Money v={data.totals.overdue} />} tone={Number(data.totals.overdue) > 0 ? 'danger' : undefined} />
             </div>
             <Card flush>
                 <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
@@ -446,4 +446,9 @@ function History({ events }: { events: TimelineEvent[] }) {
             </ol>
         </Card>
     );
+}
+
+/** Money for Stat tiles: never wraps "Rs" from the amount; smaller on phones. */
+function Money({ v }: { v: string | number }) {
+    return <span className="text-xl whitespace-nowrap sm:text-[28px]">{formatMoney(v)}</span>;
 }
