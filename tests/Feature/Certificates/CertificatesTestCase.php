@@ -100,11 +100,12 @@ abstract class CertificatesTestCase extends CoreTestCase
                 'status' => $opts['item_status'] ?? 'done', 'created_at' => $now, 'updated_at' => $now,
             ]);
 
-            if (($opts['marks'] ?? 0.8) !== null) {
+            $factor = array_key_exists('marks', $opts) ? $opts['marks'] : 0.8;
+            if ($factor !== null) {
                 foreach ($components as $c) {
                     DB::table('enrollment_marks')->insert([
                         'id' => (string) Str::uuid7(), 'company_id' => $company->id, 'enrollment_item_id' => $item, 'component_id' => $c->id,
-                        'obtained' => round($c->max_marks * ($opts['marks'] ?? 0.8), 2), 'max_marks' => $c->max_marks, 'created_at' => $now, 'updated_at' => $now,
+                        'obtained' => round($c->max_marks * $factor, 2), 'max_marks' => $c->max_marks, 'created_at' => $now, 'updated_at' => $now,
                     ]);
                 }
             }

@@ -8,7 +8,7 @@ use App\Models\Academic\EnrollmentItem;
 use App\Models\Certificate\CertificateIssue;
 use App\Services\Certificates\Assessment\ResultCalculator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**

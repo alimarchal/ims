@@ -51,7 +51,10 @@
             <p class="warn" style="margin-top:16px;">This certificate was revoked{{ $result->revokedAt ? ' on '.$fmt($result->revokedAt) : '' }}.@if($result->revokedReason) Reason: {{ $result->revokedReason }}@endif Do not accept it as proof of qualification.</p>
         @endif
         <dl>
-            @php($holder = ($nameMode ?? 'masked') === 'full' ? (string) $result->holderName : (($nameMode ?? 'masked') === 'hidden' ? '' : $result->maskedHolder()))
+            @php
+                $mode = $nameMode ?? 'masked';
+                $holder = $mode === 'full' ? (string) $result->holderName : ($mode === 'hidden' ? '' : $result->maskedHolder());
+            @endphp
             @if($holder !== '')<div class="row"><dt>Holder</dt><dd>{{ $holder }}</dd></div>@endif
             <div class="row"><dt>Programme</dt><dd>{{ $result->programName }}</dd></div>
             <div class="row"><dt>Issued</dt><dd>{{ $fmt($result->issuedOn) }}</dd></div>
@@ -59,7 +62,7 @@
             @if($result->instituteName)<div class="row"><dt>Issued by</dt><dd>{{ $result->instituteName }}</dd></div>@endif
             <div class="row"><dt>Serial no.</dt><dd>{{ $result->serialNo }}</dd></div>
         </dl>
-        <p class="note">Verification code {{ $result->code }}. @if(($nameMode ?? 'masked') !== 'full')Name is partly hidden to protect the holder's privacy. @endifCompare it with the printed certificate and the holder's identity card.</p>
+        <p class="note">Verification code {{ $result->code }}. @if(($nameMode ?? 'masked') !== 'full')Name is partly hidden to protect the holder's privacy. @endif Compare it with the printed certificate and the holder's identity card.</p>
     @endif
 </main>
 </body>
