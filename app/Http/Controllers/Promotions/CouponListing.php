@@ -30,7 +30,7 @@ class CouponListing
             ->orderByDesc('created_at');
 
         $today = now()->toDateString();
-        $page = $q->paginate(max(5, min(100, (int) $request->input('per_page', 20))), pageName: 'cpage')->withQueryString();
+        $page = $q->paginate(max(5, min(100, (int) $request->input('per_page', 20))))->withQueryString();
         $rows = collect($page->items())->map(function (Coupon $c) use ($schemeEnd, $today) {
             $last = CouponService::lastDay($c, $schemeEnd)?->toDateString();
             $used = (int) $c->used_count;

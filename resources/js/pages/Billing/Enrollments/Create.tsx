@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
-import { Armchair, CalendarClock, Lock, Ticket } from 'lucide-react';
+import { Armchair, CalendarClock, Lock } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
 import { Badge, Button, Card, Checkbox, EmptyState, Input, RadioGroup, Select, Skeleton, Switch, Wizard, useDialog } from '@/components/ui';
 import { Money, StudentPicker, type Option, type StudentRef } from '@/components/billing/parts';
 import { PlanView, type Plan, type Suggestion } from '@/components/billing/plan';
+import { CouponBox } from '@/components/promotions/CouponBox';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
@@ -238,7 +239,7 @@ export default function EnrollmentCreate(props: Props) {
                                 label={<span>{s.name} <span className="text-ink-3">({s.type === 'percent' ? `${Number(s.value)}%` : `Rs ${Number(s.value).toLocaleString()}`})</span>{s.requires_approval ? <Badge tone="warning" className="ms-2">{t('billing.discounts.approval')}</Badge> : null}</span>} />
                         ))}
                         <p className="text-[12.5px] text-ink-3">{t('billing.discounts.rule')}</p>
-                        <Input label={t('billing.coupon')} leading={<Ticket className="size-4" aria-hidden />} value={coupon} maxLength={30} onChange={(e) => setCoupon(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
+                        <CouponBox value={coupon} onChange={setCoupon} studentId={student?.id} programId={programId} joining={joining}
                             error={planError?.reason?.startsWith('coupon') || planError?.reason?.startsWith('discount') ? planError.message : undefined} />
                         {schemeIds.length > 0 || coupon ? (
                             <div className="grid gap-3 sm:grid-cols-2">

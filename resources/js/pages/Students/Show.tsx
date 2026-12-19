@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, router } from '@inertiajs/react';
 import {
     ArchiveRestore, ArrowLeftRight, BadgeCheck, CalendarClock, ChevronDown, CreditCard, FileText, GraduationCap, IdCard, MessageCircle,
-    MoreHorizontal, Pencil, Phone, Printer, Star, StickyNote, Trash2, Upload, UserRound, Users,
+    MoreHorizontal, Pencil, Ticket, Phone, Printer, Star, StickyNote, Trash2, Upload, UserRound, Users,
 } from 'lucide-react';
 import {
     Avatar, Badge, Button, Card, CardHeader, DescriptionList, EmptyState, IconButton, LinkButton, MenuItem, MenuSeparator,
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui';
 import { CameraCapture, FileDrop } from '@/components/form';
 import { PdfPreview } from '@/components/print';
+import { usePermission } from '@/lib/permissions';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney, formatPhone, relativeTime } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -57,6 +58,7 @@ type Tab = 'overview' | 'contacts' | 'enrolments' | 'documents' | 'notes' | 'his
 
 export default function StudentsShow({ student, enrolments, notes, timeline, options, links, can }: Props) {
     const { t, pick } = useT();
+    const perm = usePermission();
     const dialog = useDialog();
     const [tab, setTab] = useState<Tab>('overview');
     const [modal, setModal] = useState<null | 'status' | 'contacts' | 'guardians' | 'share' | 'profile' | 'card'>(null);
@@ -86,6 +88,7 @@ export default function StudentsShow({ student, enrolments, notes, timeline, opt
                         <MenuItem icon={<Printer className="size-4" aria-hidden />} onClick={() => { closeMenu(); setModal('profile'); }}>{t('students.print.profile')}</MenuItem>
                         <MenuItem icon={<IdCard className="size-4" aria-hidden />} onClick={() => { closeMenu(); setModal('card'); }}>{t('students.print.card')}</MenuItem>
                         <MenuItem icon={<MessageCircle className="size-4" aria-hidden />} onClick={() => { closeMenu(); setModal('share'); }}>{t('students.share.title')}</MenuItem>
+                        {perm.can('promotions.send') ? <MenuItem icon={<Ticket className="size-4" aria-hidden />} onClick={() => { closeMenu(); router.visit(`/promotions/send?student=${student.uuid}`); }}>{t('promotions.send')}</MenuItem> : null}
                         {can.update && !archived ? (
                             <>
                                 <MenuSeparator />
