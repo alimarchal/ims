@@ -2,7 +2,7 @@
 <html><head>@include('billing.pdf._style')</head>
 <body>
 @include('payroll.pdf._footer')
-@include('billing.pdf._header', ['title' => $urdu ? 'گوشوارہ' : 'Staff statement'])
+@include('billing.pdf._header', ['title' => 'Staff statement'])
 <table class="meta"><tr><td class="muted">Name</td><td class="bold">{{ $profile->name }}</td><td class="muted">&nbsp; Designation</td><td>{{ $profile->designation ?: '-' }}</td>
     <td class="muted">&nbsp; Joined</td><td>{{ $profile->joined_on->format('d-M-Y') }}</td>@if ($profile->left_on)<td class="muted">&nbsp; Left</td><td>{{ $profile->left_on->format('d-M-Y') }}</td>@endif</tr></table>
 @if ($urdu)<p class="ur">یہ گوشوارہ آپ کی منظور شدہ تنخواہوں، ادائیگیوں، ایڈوانس اور سیکیورٹی ڈپازٹ کی تفصیل ہے۔</p>@endif

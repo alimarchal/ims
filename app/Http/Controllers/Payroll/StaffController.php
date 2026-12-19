@@ -289,11 +289,17 @@ class StaffController extends PayrollController
     private function paySummary($rules): array
     {
         $out = [];
-        foreach ($rules->sortBy('kind') as $r) {
-            $amt = $r->amount !== null ? 'Rs '.number_format((float) $r->amount) : rtrim(rtrim((string) $r->percent, '0'), '.').'%';
-            $out[] = $r->kind.'|'.$amt;
+        foreach ($rules->whereNotIn('kind', ['absence_deduction', 'monthly_fine'])->groupBy('kind') as $kind => $group) {
+            if ($group->first()->amount !== null) {
+                $vals = $group->map(fn ($r) => (float) $r->amount)->unique()->sort()->values();
+                $fmt = fn ($v) => 'Rs '.number_format($v);
+            } else {
+                $vals = $group->map(fn ($r) => (float) $r->percent)->unique()->sort()->values();
+                $fmt = fn ($v) => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.').'%';
+            }
+            $out[] = $kind.'|'.($vals->count() > 1 ? $fmt($vals->first()).'-'.$fmt($vals->last()) : $fmt($vals->first()));
         }
 
-        return array_slice($out, 0, 4);
+        return $out;
     }
 }

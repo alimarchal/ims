@@ -7,7 +7,20 @@ import { cn } from '@/lib/cn';
 import { useT, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 
-export { Money, DateText, SimpleTable, type Option, type Paged } from '@/components/billing/parts';
+export { Money, DateText, type Option, type Paged } from '@/components/billing/parts';
+
+/** Plain table; narrow tables fit phones (columns hidden with max-md:hidden), wide ones scroll sideways. */
+export function SimpleTable({ head, children, foot, className }: { head: ReactNode; children: ReactNode; foot?: ReactNode; className?: string }) {
+    return (
+        <div className={cn('-mx-1 overflow-x-auto px-1', className)}>
+            <table className="w-full border-separate border-spacing-0 text-[13.5px] md:min-w-[34rem]">
+                <thead className="text-start text-[12px] text-ink-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2.5 [&_th]:py-2 [&_th]:text-start [&_th]:font-medium">{head}</thead>
+                <tbody className="[&_td]:border-b [&_td]:border-line/60 [&_td]:px-2.5 [&_td]:py-2 [&_td]:align-top">{children}</tbody>
+                {foot ? <tfoot className="font-semibold [&_td]:px-2.5 [&_td]:py-2">{foot}</tfoot> : null}
+            </table>
+        </div>
+    );
+}
 
 export const EARNING_KINDS = ['base', 'share', 'per_class', 'per_hour', 'per_student', 'allowance', 'bonus', 'release'] as const;
 

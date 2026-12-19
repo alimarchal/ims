@@ -73,8 +73,8 @@ export default function PayrollRunShow({ run, lines, can }: Props) {
                 <Steps status={run.status} voucher={run.voucher} />
                 {draft ? <p className="rounded-[14px] bg-warning-soft px-4 py-2.5 text-[14px]">{t('payroll.draftNote')}</p> : null}
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <Stat label={t('payroll.people')} value={run.totals.people} />
-                    <Stat label={t('payroll.earnings')} value={formatMoney(run.totals.earnings)} />
+                    <div className="max-md:hidden"><Stat label={t('payroll.people')} value={run.totals.people} /></div>
+                    <div className="max-md:hidden"><Stat label={t('payroll.earnings')} value={formatMoney(run.totals.earnings)} /></div>
                     <Stat label={t('payroll.cuts')} value={formatMoney(Number(run.totals.deductions) + Number(run.totals.retention) + Number(run.totals.recovery))}
                         hint={`${t('payroll.security')} ${formatMoney(run.totals.retention)}`} />
                     <Stat label={t('payroll.net')} value={formatMoney(run.totals.net)} tone="success"
@@ -82,21 +82,21 @@ export default function PayrollRunShow({ run, lines, can }: Props) {
                 </div>
                 <Card>
                     <SimpleTable head={
-                        <tr><th>{t('payroll.staff.name')}</th><th className="!text-end">{t('payroll.earnings')}</th><th className="!text-end">{t('payroll.deductions')}</th>
-                            <th className="!text-end">{t('payroll.security')}</th><th className="!text-end">{t('payroll.advance')}</th><th className="!text-end">{t('payroll.net')}</th><th>{t('payroll.paid')}</th><th /></tr>
+                        <tr><th>{t('payroll.staff.name')}</th><th className="!text-end max-md:hidden">{t('payroll.earnings')}</th><th className="!text-end max-md:hidden">{t('payroll.deductions')}</th>
+                            <th className="!text-end max-md:hidden">{t('payroll.security')}</th><th className="!text-end max-md:hidden">{t('payroll.advance')}</th><th className="!text-end">{t('payroll.net')}</th><th className="max-md:hidden">{t('payroll.paid')}</th><th /></tr>
                     } foot={
-                        <tr><td>{t('payroll.line.total')}</td><td className="text-end"><Money value={run.totals.earnings} /></td><td className="text-end"><Money value={run.totals.deductions} /></td>
-                            <td className="text-end"><Money value={run.totals.retention} /></td><td className="text-end"><Money value={run.totals.recovery} /></td><td className="text-end"><Money value={run.totals.net} /></td><td colSpan={2} /></tr>
+                        <tr><td>{t('payroll.line.total')}</td><td className="text-end max-md:hidden"><Money value={run.totals.earnings} /></td><td className="text-end max-md:hidden"><Money value={run.totals.deductions} /></td>
+                            <td className="text-end max-md:hidden"><Money value={run.totals.retention} /></td><td className="text-end max-md:hidden"><Money value={run.totals.recovery} /></td><td className="text-end"><Money value={run.totals.net} /></td><td className="max-md:hidden" /><td /></tr>
                     }>
                         {lines.map((l) => (
                             <tr key={l.id} className="cursor-pointer hover:bg-hover" onClick={() => setOpenId(l.id)}>
                                 <td><span className="block font-medium">{l.name}</span>{l.designation ? <span className="block text-[12px] text-ink-3">{l.designation}</span> : null}</td>
-                                <td className="text-end"><Money value={l.earnings} /></td>
-                                <td className="text-end">{Number(l.deductions) ? <Money value={l.deductions} /> : '—'}</td>
-                                <td className="text-end">{Number(l.retention) ? <Money value={l.retention} /> : '—'}</td>
-                                <td className="text-end">{Number(l.recovery) ? <Money value={l.recovery} /> : '—'}</td>
+                                <td className="text-end max-md:hidden"><Money value={l.earnings} /></td>
+                                <td className="text-end max-md:hidden">{Number(l.deductions) ? <Money value={l.deductions} /> : '—'}</td>
+                                <td className="text-end max-md:hidden">{Number(l.retention) ? <Money value={l.retention} /> : '—'}</td>
+                                <td className="text-end max-md:hidden">{Number(l.recovery) ? <Money value={l.recovery} /> : '—'}</td>
                                 <td className="text-end"><Money value={l.net} strong danger={Number(l.net) < 0} /></td>
-                                <td>{l.paid_on ? <Badge tone="success">{formatDate(l.paid_on)}</Badge> : run.status === 'draft' ? '—' : <span className="text-[13px] text-ink-3">{t('payroll.unpaid')}</span>}</td>
+                                <td className="max-md:hidden">{l.paid_on ? <Badge tone="success">{formatDate(l.paid_on)}</Badge> : run.status === 'draft' ? '—' : <span className="text-[13px] text-ink-3">{t('payroll.unpaid')}</span>}</td>
                                 <td className="w-8 text-ink-3"><ChevronRight className="size-4 rtl:rotate-180" aria-hidden /></td>
                             </tr>
                         ))}

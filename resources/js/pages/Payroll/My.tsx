@@ -20,15 +20,15 @@ export default function MyPayslips({ payslips, has_profile, security_held }: Pro
                     {Number(security_held) > 0 ? <p className="rounded-[14px] bg-surface-2 px-4 py-2.5 text-[14px]">{t('payroll.my.security', { amount: formatMoney(security_held) })}</p> : null}
                     <Card>
                         {payslips.length === 0 ? <EmptyState compact title={t('payroll.my.none')} /> : (
-                            <SimpleTable head={<tr><th>{t('payroll.month')}</th><th className="!text-end">{t('payroll.earnings')}</th><th className="!text-end">{t('payroll.cuts')}</th><th className="!text-end">{t('payroll.net')}</th><th>{t('payroll.paid')}</th><th /></tr>}>
+                            <SimpleTable head={<tr><th>{t('payroll.month')}</th><th className="!text-end max-md:hidden">{t('payroll.earnings')}</th><th className="!text-end max-md:hidden">{t('payroll.cuts')}</th><th className="!text-end">{t('payroll.net')}</th><th className="max-md:hidden">{t('payroll.paid')}</th><th /></tr>}>
                                 {payslips.map((s) => (
                                     <tr key={s.id}>
                                         <td><span className="font-medium">{monthName(s.period, locale)}</span><span className="block text-[11.5px] text-ink-3">{s.branch}</span></td>
-                                        <td className="text-end"><Money value={s.earnings} /></td>
-                                        <td className="text-end"><Money value={Number(s.deductions) + Number(s.retention) + Number(s.recovery)} /></td>
+                                        <td className="text-end max-md:hidden"><Money value={s.earnings} /></td>
+                                        <td className="text-end max-md:hidden"><Money value={Number(s.deductions) + Number(s.retention) + Number(s.recovery)} /></td>
                                         <td className="text-end"><Money value={s.net} strong /></td>
-                                        <td>{s.paid_on ? <DateText value={s.paid_on} /> : <span className="text-ink-3">{t('payroll.unpaid')}</span>}</td>
-                                        <td className="whitespace-nowrap">
+                                        <td className="max-md:hidden">{s.paid_on ? <DateText value={s.paid_on} /> : <span className="text-ink-3">{t('payroll.unpaid')}</span>}</td>
+                                        <td className="text-end whitespace-nowrap">
                                             <Button size="sm" variant="ghost" onClick={() => setSrc(`/payroll/my/${s.id}/pdf`)}>{t('payroll.payslip')}</Button>
                                             <Button size="sm" variant="ghost" onClick={() => setSrc(`/payroll/my/${s.id}/pdf?lang=ur`)}>اردو</Button>
                                         </td>

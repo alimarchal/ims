@@ -2,19 +2,21 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Combobox, DateInput, MoneyInput, today, type ComboOption } from '@/components/form';
 import type { Option } from '@/components/payroll/parts';
-import { Badge, Button, Checkbox, Input, Modal, SegmentedControl, Select } from '@/components/ui';
-import { useT, type MessageKey } from '@/lib/i18n';
+import { Button, Checkbox, Input, Modal, SegmentedControl, Select } from '@/components/ui';
+import { useT } from '@/lib/i18n';
 
-/** "base_salary|Rs 25,000" -> "Salary Rs 25,000" */
+/** One short line of the current pay ("Rs 20,000 + 30% of fees · 10% held"), from "kind|value" pairs. */
 export function PayChips({ pay }: { pay: string[] }) {
     const { t } = useT();
     if (!pay.length) return <span className="text-[13px] text-warning">{t('payroll.staff.noRules')}</span>;
+    const v = Object.fromEntries(pay.map((p) => p.split('|') as [string, string]));
+    const main = [v.base_salary, v.fee_share ? `${v.fee_share} ${t('payroll.staff.ofFees')}` : null, v.per_class ? `${v.per_class}/${t('payroll.staff.class')}` : null,
+        v.per_hour ? `${v.per_hour}/${t('payroll.staff.hour')}` : null, v.per_student ? `${v.per_student}/${t('payroll.staff.student')}` : null].filter(Boolean);
+    const extra = [v.allowance ? `+${v.allowance}` : null, v.security_retention ? `${v.security_retention} ${t('payroll.staff.held')}` : null].filter(Boolean);
     return (
-        <span className="flex flex-wrap gap-1">
-            {pay.map((p) => {
-                const [kind, amt] = p.split('|');
-                return <Badge key={p} tone="neutral"><span className="ltr-iso">{t(`payroll.rule.${kind}` as MessageKey).replace(/ \(%\)$/, '')} · {amt}</span></Badge>;
-            })}
+        <span className="ltr-iso block text-[13.5px]">
+            <span className="font-medium">{main.join(' + ') || '—'}</span>
+            {extra.length ? <span className="block text-[12px] text-ink-3">{extra.join(' · ')}</span> : null}
         </span>
     );
 }

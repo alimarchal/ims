@@ -34,8 +34,9 @@
 @foreach ($slips as $s)
     @php $line = $s['line']; @endphp
     @if (! $loop->first)<pagebreak />@endif
-    @include('billing.pdf._header', ['title' => $T['title'], 'number' => $run->number])
+    @include('billing.pdf._header', ['title' => 'Payslip', 'number' => $run->number])
     <div class="slip {{ $urdu ? 'ur' : '' }}">
+        @if ($urdu)<div class="ur bold" style="font-size: 15pt; text-align: right; margin-bottom: 2mm;">{{ $T['title'] }}</div>@endif
         @if ($run->status === 'draft')<p class="stamp center">{{ $T['draft'] }}</p>@endif
         <table class="meta" width="100%">
             <tr><td width="18%" class="muted">{{ $T['name'] }}</td><td class="bold">{{ $line->name }}</td>
@@ -52,7 +53,7 @@
                 <table class="grid">
                     <thead><tr><th>{{ $T['earnings'] }}</th><th class="amt">Rs</th></tr></thead>
                     @forelse ($s['earnings'] as $i)
-                        <tr><td>{{ $urdu ? ($K[$i->kind] ?? $i->label) : $i->label }}@if ($urdu && $i->kind === 'share' && $i->percent) <span class="num">({{ rtrim(rtrim($i->percent, '0'), '.') }}%)</span>@endif</td>
+                        <tr><td>@if ($urdu){{ $K[$i->kind] ?? $i->label }}<div class="num small muted" style="direction: ltr; text-align: right;">{{ $i->label }}</div>@else{{ $i->label }}@endif</td>
                             <td class="amt num">{{ $money($i->amount) }}</td></tr>
                     @empty
                         <tr><td colspan="2" class="muted">{{ $T['none'] }}</td></tr>
@@ -64,7 +65,7 @@
                 <table class="grid">
                     <thead><tr><th>{{ $T['deductions'] }}</th><th class="amt">Rs</th></tr></thead>
                     @forelse ($s['deductions'] as $i)
-                        <tr><td>{{ $urdu ? ($K[$i->kind] ?? $i->label) : $i->label }}@if ($i->is_manual && $i->reason) <span class="small muted">({{ $i->reason }})</span>@endif</td>
+                        <tr><td>@if ($urdu){{ $K[$i->kind] ?? $i->label }}<div class="num small muted" style="direction: ltr; text-align: right;">{{ $i->label }}</div>@else{{ $i->label }}@endif @if ($i->is_manual && $i->reason) <span class="small muted">({{ $i->reason }})</span>@endif</td>
                             <td class="amt num">{{ $money($i->amount) }}</td></tr>
                     @empty
                         <tr><td colspan="2" class="muted">{{ $T['none'] }}</td></tr>

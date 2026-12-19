@@ -39,7 +39,7 @@ export default function PayrollReports({ filters, table }: Props) {
                     <SimpleTable head={<tr>{table.columns.map((c) => <th key={c.key} className={c.money || c.key === 'rate' ? '!text-end' : undefined}>{c.label}</th>)}</tr>}
                         foot={<tr>{table.columns.map((c, i) => <td key={c.key} className={c.money ? 'text-end' : undefined}>{i === 0 ? t('payroll.reports.total') : c.money ? <Money value={table.totals[c.key]} /> : ''}</td>)}</tr>}>
                         {table.rows.map((r, k) => (
-                            <tr key={k}>{table.columns.map((c) => <td key={c.key} className={c.money || c.key === 'rate' ? 'text-end tabular-nums' : undefined}>{c.money ? <Money value={r[c.key]} danger={Number(r[c.key]) < 0} /> : String(r[c.key] ?? '—')}</td>)}</tr>
+                            <tr key={k}>{table.columns.map((c) => <td key={c.key} className={c.money || c.key === 'rate' ? 'text-end tabular-nums' : undefined}>{c.money ? <Money value={r[c.key]} danger={Number(r[c.key]) < 0} /> : c.key === 'rate' ? `${Number(r[c.key])}%` : String(r[c.key] ?? '—')}</td>)}</tr>
                         ))}
                     </SimpleTable>
                 )}
