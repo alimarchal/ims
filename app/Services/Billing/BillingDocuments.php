@@ -88,6 +88,18 @@ class BillingDocuments
         return $this->pdf->fromView('billing.pdf.daybook', $data, PdfFactory::A4, $bw, 'Day book '.$day['date']);
     }
 
+    /** Institute branding (logo, accent, registration line, footer note) for other modules' printed documents. @return array<string, mixed> */
+    public function branded(string $branchId, ?Student $student = null): array
+    {
+        return $this->common($branchId, $student) + ['qr' => null];
+    }
+
+    /** Render a branded A4 view as PDF/A with the standard footer and metadata. @param array<string, mixed> $data */
+    public function renderBranded(string $view, array $data, bool $bw, string $title): string
+    {
+        return $this->pdf->fromView($view, $data, PdfFactory::A4, $bw, $title, $this->docConfig($data, $title));
+    }
+
     /** @return array<string, mixed> */
     private function common(string $branchId, ?Student $student): array
     {

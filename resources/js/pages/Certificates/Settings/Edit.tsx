@@ -6,6 +6,7 @@ import { FileDrop } from '@/components/form';
 import { LANGUAGES, type Language, type Option } from '@/components/certificates/types';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
+import GradingTab from './GradingTab';
 import PrintTab, { type CatalogItem, type ExtraField, type ProgramPrint } from './PrintTab';
 
 interface Settings {
@@ -44,7 +45,7 @@ interface Settings {
     programs: ProgramPrint[];
 }
 
-type Tab = 'branding' | 'print' | 'rules' | 'verify';
+type Tab = 'branding' | 'print' | 'rules' | 'verify' | 'grading';
 
 export default function CertificateSettings({ settings: s, templates, extra_catalog }: { settings: Settings; templates: Option[]; extra_catalog: CatalogItem[] }) {
     const { t } = useT();
@@ -117,7 +118,7 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                     label={t('cert.set.title')}
                     value={tab}
                     onChange={setTab}
-                    tabs={[{ key: 'branding', label: t('cert.set.branding') }, { key: 'print', label: t('cert.set.print') }, { key: 'rules', label: t('cert.set.rules') }, { key: 'verify', label: t('cert.set.verify') }]}
+                    tabs={[{ key: 'branding', label: t('cert.set.branding') }, { key: 'print', label: t('cert.set.print') }, { key: 'rules', label: t('cert.set.rules') }, { key: 'verify', label: t('cert.set.verify') }, { key: 'grading', label: t('cert.grade.tab') }]}
                 />
 
                 {tab === 'branding' ? (
@@ -216,7 +217,9 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                     </>
                 ) : null}
 
-                <div className="flex justify-end">
+                {tab === 'grading' ? <GradingTab /> : null}
+
+                <div className={tab === 'grading' ? 'hidden' : 'flex justify-end'}>
                     <Button type="submit" variant="primary" loading={form.processing}>{t('common.save')}</Button>
                 </div>
             </form>

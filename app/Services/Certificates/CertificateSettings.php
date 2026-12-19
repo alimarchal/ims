@@ -54,6 +54,83 @@ final class CertificateSettings
         return $clean;
     }
 
+    // -- grading modes ---------------------------------------------------------------------------------------------
+
+    public const GRADING_MODES = ['marks', 'percent', 'letter', 'gpa', 'passfail'];
+
+    /** Default GPA points of a grade letter (editable per grade in settings). */
+    public const DEFAULT_GPA = ['A+' => 4.0, 'A' => 3.7, 'B' => 3.0, 'C' => 2.0, 'D' => 1.0, 'E' => 0.5];
+
+    /** How marks are entered and shown: marks (obtained/total) | percent | letter | gpa | passfail. Per programme with a global default. */
+    public function gradingMode(?string $programId = null): string
+    {
+        $map = (array) $this->get('assessment.program_grading', []);
+        $v = $programId !== null ? ($map[$programId] ?? null) : null;
+        $v = is_string($v) && in_array($v, self::GRADING_MODES, true) ? $v : (string) $this->get('assessment.grading_mode', 'marks');
+
+        return in_array($v, self::GRADING_MODES, true) ? $v : 'marks';
+    }
+
+    /** @return array<string, string> programme id => mode (overrides only) */
+    public function programGradingModes(): array
+    {
+        return array_filter((array) $this->get('assessment.program_grading', []), fn ($m) => in_array($m, self::GRADING_MODES, true));
+    }
+
+    /** Pass mark of one course (its own, else the institute's). */
+    public function coursePassPercent(?string $courseId): float
+    {
+        $v = $courseId !== null ? ((array) $this->get('assessment.course_pass', []))[$courseId] ?? null : null;
+
+        return is_numeric($v) ? max(0, min(100, (float) $v)) : $this->passPercent();
+    }
+
+    /** Pass mark of one assessment component (e.g. practical 50), or null = only the course total counts. */
+    public function componentPassPercent(?string $componentId): ?float
+    {
+        $v = $componentId !== null ? ((array) $this->get('assessment.component_pass', []))[$componentId] ?? null : null;
+
+        return is_numeric($v) ? max(0, min(100, (float) $v)) : null;
+    }
+
+    /** @return array<string, float> overrides only: course id => pass % */
+    public function coursePassMap(): array
+    {
+        return array_map('floatval', array_filter((array) $this->get('assessment.course_pass', []), 'is_numeric'));
+    }
+
+    /** @return array<string, float> */
+    public function componentPassMap(): array
+    {
+        return array_map('floatval', array_filter((array) $this->get('assessment.component_pass', []), 'is_numeric'));
+    }
+
+    /** GPA points of a grade letter. */
+    public function gpaFor(string $grade): float
+    {
+        $map = (array) $this->get('assessment.gpa_points', []);
+
+        if (isset($map[$grade]) && is_numeric($map[$grade])) {
+            return (float) $map[$grade];
+        }
+
+        return self::DEFAULT_GPA[$grade] ?? 0.0;
+    }
+
+    /** @return array<string, float> grade => points, for every band plus the fail grade */
+    public function gpaTable(): array
+    {
+        $out = [];
+
+        foreach ($this->gradeBands() as $b) {
+            $out[$b['grade']] = $this->gpaFor($b['grade']);
+        }
+
+        $out[$this->failGrade()] = $this->gpaFor($this->failGrade());
+
+        return $out;
+    }
+
     public function failGrade(): string
     {
         return (string) $this->get('assessment.fail_grade', 'F');

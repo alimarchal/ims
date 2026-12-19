@@ -6,6 +6,7 @@ use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Services\Certificates\Assessment\Grading;
 use App\Services\Certificates\Assessment\ResultCalculator;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -30,14 +31,19 @@ final class CertificateSnapshot
         $done = $items->where('status', \App\Enums\EnrollmentItemStatus::Done)->values();
         $calc = new ResultCalculator($this->settings);
         $program = $calc->program($items);
+        $gmode = $this->settings->gradingMode($enrollment->program_id);
+        $shaped = Grading::shapeProgram($program, $gmode);
+        $cols = Grading::columns($gmode);
+        $program['grade'] = $shaped['grade'];
+        $program['percent'] = $shaped['percent'];
         $company = Company::query()->findOrFail($enrollment->company_id);
         $branch = Branch::query()->where('company_id', $enrollment->company_id)->findOrFail($enrollment->branch_id);
         $student = $enrollment->student;
 
-        $courses = $done->map(function (EnrollmentItem $i) use ($calc) {
+        $courses = $done->map(function (EnrollmentItem $i) use ($calc, $gmode) {
             $r = $calc->course($i);
 
-            return ['name' => $i->course->name, 'hours' => $i->course->credit_hours, 'grade' => $r['grade'] ?? null];
+            return ['name' => $i->course->name, 'hours' => $i->course->credit_hours, 'grade' => $gmode === 'letter' || $gmode === 'marks' ? ($r['grade'] ?? null) : null];
         })->all();
 
         $months = $enrollment->program->duration_months;
@@ -56,13 +62,13 @@ final class CertificateSnapshot
         $photoOn = $meta['photo'] ?? $this->settings->photoDefault($enrollment->program_id);
         $photoRef = $photoOn ? $this->photoRef($enrollment, (bool) ($meta['freeze'] ?? false)) : null;
         $style = $this->settings->photoStyle($meta['template_key']);
-        $rows = $mode === 'table' ? $done->map(function (EnrollmentItem $i) use ($calc) {
+        $rows = $mode === 'table' ? $done->map(function (EnrollmentItem $i) use ($calc, $cols) {
             $r = $calc->course($i);
 
             return [
                 'name' => $i->course->name, 'hours' => $i->course->credit_hours === null ? null : (string) $i->course->credit_hours,
-                'obtained' => $r ? (string) (float) $r['obtained'] : null, 'max' => $r ? (string) (float) $r['max'] : null,
-                'percent' => $r ? number_format($r['percent'], 1, '.', '') : null, 'grade' => $r['grade'] ?? null,
+                'obtained' => $r && $cols['obtained'] ? (string) (float) $r['obtained'] : null, 'max' => $r && $cols['obtained'] ? (string) (float) $r['max'] : null,
+                'percent' => $r && $cols['percent'] ? number_format($r['percent'], 1, '.', '') : null, 'grade' => $cols['grade'] ? ($r['grade'] ?? null) : null,
                 'result' => $r ? ($r['passed'] ? 'Pass' : 'Fail') : null,
             ];
         })->values()->all() : [];

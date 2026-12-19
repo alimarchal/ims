@@ -4,6 +4,8 @@ export interface CourseResult {
     percent: number;
     grade: string;
     passed: boolean;
+    failed_components?: string[];
+    gpa?: number;
 }
 
 export interface Reason {

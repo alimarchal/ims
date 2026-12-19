@@ -37,4 +37,16 @@ return [
         ['group' => 'students', 'key' => 'cert-verify', 'label' => ['en' => 'Verify certificate', 'ur' => 'سند کی تصدیق'], 'href' => '/certificates/verify', 'icon' => 'verify', 'permission' => 'certificates.verify', 'order' => 60],
         ['group' => 'settings', 'key' => 'cert-settings', 'label' => ['en' => 'Certificate settings', 'ur' => 'سند کی ترتیبات'], 'href' => '/certificates/settings', 'icon' => 'config', 'permission' => 'certificates.settings', 'order' => 70],
     ],
+
+    // one gapless serial series per special certificate type (TRN-26-000001 ...); the programme certificate keeps the core `certificate` series
+    'numbering' => [
+        'cert_training' => ['prefix' => 'TRN-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_workshop' => ['prefix' => 'WSH-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_seminar' => ['prefix' => 'SEM-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_internship' => ['prefix' => 'INT-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_participation' => ['prefix' => 'PRT-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_achievement' => ['prefix' => 'ACH-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_appreciation' => ['prefix' => 'APR-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+        'cert_winner' => ['prefix' => 'WIN-{yy}-', 'padding' => 6, 'scope' => 'company', 'yearly' => true],
+    ],
 ];

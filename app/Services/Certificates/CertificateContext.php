@@ -129,11 +129,19 @@ final class CertificateContext
 
     public function en(string $key): string
     {
+        if (in_array($key, ['completed', 'recognition'], true) && ($p = (string) $this->d->opt('phrase_en', '')) !== '') {
+            return self::e($p);
+        }
+
         return self::e(self::LABELS[$key][0]);
     }
 
     public function ur(string $key, string $font = self::URDU): string
     {
+        if (in_array($key, ['completed', 'recognition'], true) && ($p = (string) ($this->d->opt('phrase_ur') ?: $this->d->opt('phrase_en', ''))) !== '') {
+            return '<span dir="rtl" style="font-family:'.$font.'; font-size:125%;">'.self::e($p).'</span>';
+        }
+
         return '<span dir="rtl" style="font-family:'.$font.'; font-size:125%;">'.self::e(self::LABELS[$key][1]).'</span>';
     }
 

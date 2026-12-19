@@ -162,6 +162,11 @@ final class CertificateIssuer
     public function reissue(CertificateIssue $issue, string $templateKey, string $language, bool $bw, User $by, string $reason, array $overrides = []): CertificateIssue
     {
         $old = CertificateIssue::query()->whereKey($issue->id)->firstOrFail();
+
+        if ($old->enrollment_id === null) {
+            throw new RuleViolation('cert_special_no_reissue', __('A special certificate cannot be reissued: revoke it and issue a new one.'));
+        }
+
         $enrollment = Enrollment::query()->whereKey($old->enrollment_id)->firstOrFail();
 
         return $this->issue($enrollment, $templateKey, $language, $bw, $by, $old, $reason, $overrides);

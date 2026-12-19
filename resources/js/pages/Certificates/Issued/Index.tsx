@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { router } from '@inertiajs/react';
-import { Ban, Download, Printer, RefreshCw, ShieldCheck } from 'lucide-react';
-import { StatusPill, useDialog } from '@/components/ui';
+import { Link, router } from '@inertiajs/react';
+import { Ban, Download, Printer, RefreshCw, ShieldCheck, Award } from 'lucide-react';
+import { Badge, StatusPill, useDialog } from '@/components/ui';
 import { DataList, useInertiaList, type FilterDef } from '@/components/datalist';
 import { PdfPreview } from '@/components/print';
 import { ReissueDialog, type ReissueTarget } from '@/components/certificates/ReissueDialog';
@@ -14,6 +14,7 @@ import { LinkButton } from '@/components/ui';
 
 interface Row {
     id: string;
+    kind: string;
     serial: string;
     code: string;
     holder: string;
@@ -67,6 +68,15 @@ export default function IssuedIndex({ issues, templates, can }: Props) {
             subtitle={t('cert.issued.subtitle')}
             actions={can.issue ? <LinkButton href="/certificates/eligible" variant="primary">{t('cert.issued.new')}</LinkButton> : null}
         >
+            {can.issue ? (
+                <Link href="/certificates/special" className="mb-4 flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-[var(--shadow-xs)] transition hover:shadow-[var(--shadow-md)]">
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent"><Award className="size-5" aria-hidden /></span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-ink">{t('cert.sp.card')}</span>
+                        <span className="block text-[13px] text-ink-3">{t('cert.sp.cardHint')}</span>
+                    </span>
+                </Link>
+            ) : null}
             <DataList<Row>
                 id="cert-issued"
                 title={t('cert.issued.title')}
@@ -85,7 +95,7 @@ export default function IssuedIndex({ issues, templates, can }: Props) {
                     { key: 'holder', header: t('cert.issued.holder'), card: 'title', cell: (r) => (
                         <span className="flex flex-col"><span className="font-medium text-ink">{r.holder}</span>{r.admission_no ? <span className="ltr-iso text-[12px] text-ink-3">{r.admission_no}</span> : null}</span>
                     ), value: (r) => r.holder },
-                    { key: 'program', header: t('cert.issued.program'), show: 'lg', cell: (r) => r.program },
+                    { key: 'program', header: t('cert.issued.program'), show: 'lg', cell: (r) => (r.kind === 'completion' ? r.program : <span>{r.program} <Badge>{r.kind}</Badge></span>) },
                     { key: 'issued_on', header: t('cert.issued.issuedOn'), sortKey: 'issued_on', cell: (r) => <span className="ltr-iso">{formatDate(r.issued_on)}</span>, value: (r) => r.issued_on },
                     { key: 'grade', header: t('cert.issued.grade'), show: 'xl', cell: (r) => r.grade ?? '-' },
                     { key: 'code', header: t('cert.issued.code'), show: 'xl', defaultHidden: true, cell: (r) => <span className="ltr-iso font-mono text-[13px]">{r.code}</span> },
@@ -97,7 +107,7 @@ export default function IssuedIndex({ issues, templates, can }: Props) {
                     { key: 'download', label: t('print.download'), icon: <Download className="size-4" />, hidden: r.revoked_at !== null, onClick: () => window.open(`/certificates/${r.id}/pdf?download=1`, '_blank') },
                     { key: 'bw', label: t('print.bw'), icon: <Printer className="size-4" />, hidden: r.revoked_at !== null, onClick: () => window.open(`/certificates/${r.id}/pdf?bw=1`, '_blank') },
                     { key: 'verify', label: t('cert.issued.checkPage'), icon: <ShieldCheck className="size-4" />, onClick: () => window.open(`/c/${r.code}`, '_blank') },
-                    { key: 'reissue', label: t('cert.issued.reissue'), icon: <RefreshCw className="size-4" />, hidden: !(can.issue && can.revoke), onClick: () => setReissue({ id: r.id, serial: r.serial, holder: r.holder, template: r.template, language: r.language, bw: r.bw }) },
+                    { key: 'reissue', label: t('cert.issued.reissue'), icon: <RefreshCw className="size-4" />, hidden: !(can.issue && can.revoke) || r.kind !== 'completion', onClick: () => setReissue({ id: r.id, serial: r.serial, holder: r.holder, template: r.template, language: r.language, bw: r.bw }) },
                     { key: 'revoke', label: t('cert.issued.revoke'), icon: <Ban className="size-4" />, danger: true, hidden: !can.revoke || r.revoked_at !== null, onClick: () => void revoke(r) },
                 ]}
             />

@@ -40,11 +40,14 @@ final class MarksService
             $components = $components->concat(AssessmentComponent::query()->whereIn('id', $extra)->get());
         }
 
-        $calc = new ResultCalculator(new CertificateSettings);
+        $settings = new CertificateSettings;
+        $calc = new ResultCalculator($settings);
+        $result = $calc->course($item);
 
         return [
             'item' => [
                 'id' => $item->id,
+                'enrollment_id' => $item->enrollment_id,
                 'student' => $item->enrollment->student->full_name,
                 'admission_no' => $item->enrollment->student->admission_no,
                 'course' => $item->course->name,
@@ -61,11 +64,108 @@ final class MarksService
                 'obtained' => isset($marks[$c->id]) ? (float) $marks[$c->id]->obtained : null,
                 'max' => isset($marks[$c->id]) ? (float) $marks[$c->id]->max_marks : (float) $c->max_marks,
                 'remarks' => $marks[$c->id]->remarks ?? null,
+                'pass_percent' => $settings->componentPassPercent($c->id),
             ])->values()->all(),
-            'result' => $calc->course($item),
-            'pass_percent' => (new CertificateSettings)->passPercent(),
-            'bands' => (new CertificateSettings)->gradeBands(),
+            'result' => $result,
+            'mode' => $settings->gradingMode($item->enrollment->program_id),
+            'pass_percent' => $settings->coursePassPercent($item->course_id),
+            'bands' => $settings->gradeBands(),
+            'fail_grade' => $settings->failGrade(),
+            'attempts' => $this->attempts($item),
+            'can_retake' => $result !== null && ! $result['passed'] && ! AccessLock::locked($item),
         ];
+    }
+
+    /** Earlier attempts of this course run (oldest first). @return list<array{attempt_no: int, percent: ?float, grade: ?string, passed: bool, note: ?string, at: string}> */
+    public function attempts(EnrollmentItem $item): array
+    {
+        return DB::table('enrollment_attempts')->where('company_id', $item->company_id)->where('enrollment_item_id', $item->id)->orderBy('attempt_no')
+            ->get(['attempt_no', 'percent', 'grade', 'passed', 'note', 'created_at'])
+            ->map(fn ($a) => ['attempt_no' => (int) $a->attempt_no, 'percent' => $a->percent === null ? null : (float) $a->percent, 'grade' => $a->grade, 'passed' => (bool) $a->passed, 'note' => $a->note, 'at' => substr((string) $a->created_at, 0, 10)])->all();
+    }
+
+    /**
+     * Retake: the current (failed) result is archived as an attempt and the marks are cleared so the next attempt is entered fresh.
+     *
+     * @return array{attempt_no: int}
+     */
+    public function retake(EnrollmentItem $item, User $by, ?string $note = null): array
+    {
+        if (AccessLock::locked($item)) {
+            throw new RuleViolation('marks_locked', __('A certificate has already been issued for this enrolment. Revoke it before changing marks.'));
+        }
+
+        return DB::transaction(function () use ($item, $by, $note) {
+            $item = EnrollmentItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
+            $item->load(['marks', 'course', 'enrollment']);
+            $r = (new ResultCalculator(new CertificateSettings))->course($item);
+
+            if ($r === null) {
+                throw new RuleViolation('retake_no_result', __('There is no result to retake yet.'));
+            }
+
+            if ($r['passed']) {
+                throw new RuleViolation('retake_passed', __('This course was passed: only a failed result can be retaken.'));
+            }
+
+            $no = ((int) DB::table('enrollment_attempts')->where('enrollment_item_id', $item->id)->max('attempt_no')) + 1;
+            DB::table('enrollment_attempts')->insert([
+                'id' => (string) Str::uuid7(), 'company_id' => $item->company_id, 'enrollment_item_id' => $item->id, 'attempt_no' => $no,
+                'obtained' => $r['obtained'], 'max_marks' => $r['max'], 'percent' => $r['percent'], 'grade' => $r['grade'], 'passed' => false,
+                'marks' => json_encode($item->marks->map(fn ($m) => ['component_id' => $m->component_id, 'obtained' => (float) $m->obtained, 'max' => (float) $m->max_marks, 'remarks' => $m->remarks])->values()->all()),
+                'note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null, 'recorded_by' => $by->id, 'created_at' => now(),
+            ]);
+            EnrollmentMark::query()->where('enrollment_item_id', $item->id)->delete();
+            $this->audit->log('marks.retake', $item, ['attempt_no' => $no, 'percent' => $r['percent']]);
+
+            return ['attempt_no' => $no];
+        });
+    }
+
+    /**
+     * Teachers enter marks in the programme's grading mode; storage is always obtained / max:
+     * percent = value out of 100, letter and gpa = the chosen grade (band minimum), passfail = pass (exactly the pass mark) or fail (0).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function normalise(EnrollmentItem $item, array $rows): array
+    {
+        $settings = new CertificateSettings;
+        $mode = $settings->gradingMode($item->loadMissing('enrollment')->enrollment->program_id);
+
+        if ($mode === 'marks') {
+            return $rows;
+        }
+
+        $pass = $settings->coursePassPercent($item->course_id);
+        $bands = collect($settings->gradeBands())->keyBy('grade');
+
+        return array_map(function (array $row) use ($mode, $pass, $bands, $settings) {
+            if ($mode === 'percent') {
+                return ['max' => 100] + $row;
+            }
+
+            if ($mode === 'passfail') {
+                $v = $row['pass'] ?? null;
+
+                return ['obtained' => $v === null || $v === '' ? null : (in_array($v, [true, 1, '1', 'pass'], true) ? $pass : 0), 'max' => 100] + $row;
+            }
+
+            $g = $row['grade'] ?? null;
+
+            if ($g === null || $g === '') {
+                return ['obtained' => null, 'max' => 100] + $row;
+            }
+
+            if ($g === $settings->failGrade()) {
+                return ['obtained' => round($pass / 2, 2), 'max' => 100] + $row;
+            }
+
+            $band = $bands[$g] ?? throw new RuleViolation('marks_grade_unknown', __('Unknown grade :g.', ['g' => $g]));
+
+            return ['obtained' => max($band['min'], $pass), 'max' => 100] + $row;
+        }, $rows);
     }
 
     /**
@@ -78,6 +178,7 @@ final class MarksService
             throw new RuleViolation('marks_locked', __('A certificate has already been issued for this enrolment. Revoke it before changing marks.'));
         }
 
+        $rows = $this->normalise($item, $rows);
         $components = AssessmentComponent::query()->whereIn('id', array_column($rows, 'component_id'))->get()->keyBy('id');
 
         return DB::transaction(function () use ($item, $rows, $by, $components) {

@@ -80,6 +80,32 @@ class MarksController extends CertificatesController
         return response()->json($this->marks->sheet(ItemAccess::find($this->user($request), $item)));
     }
 
+    /** A4 result card / transcript of one enrolment (?lang=en|ur|bilingual, ?bw=0 for colour). */
+    public function resultCard(Request $request, string $enrollment): \Symfony\Component\HttpFoundation\Response
+    {
+        $user = $this->user($request);
+        $e = \App\Models\Academic\Enrollment::query()->whereKey($enrollment)->firstOrFail();
+
+        if (! $user->can('certificates.view') && ! $user->can('marks.any_teacher')) {
+            abort_unless(ItemAccess::query($user)->where('enrollment_items.enrollment_id', $e->id)->exists(), 404);
+        }
+
+        $lang = in_array($request->query('lang'), ['en', 'ur', 'bilingual'], true) ? $request->query('lang') : 'en';
+        $pdf = app(\App\Services\Certificates\Assessment\TranscriptService::class)->pdf($e, $lang, ! $request->has('bw') || $request->boolean('bw'));
+
+        return \App\Services\Pdf\PdfFactory::inline($pdf, 'result-card-'.$e->id.'.pdf');
+    }
+
+    public function retake(Request $request, string $item): JsonResponse
+    {
+        $user = $this->user($request);
+        $model = ItemAccess::find($user, $item);
+        $out = $this->marks->retake($model, $user, $request->validate(['note' => ['nullable', 'string', 'max:255']])['note'] ?? null);
+        $model->unsetRelation('marks');
+
+        return response()->json($out + ['sheet' => $this->marks->sheet($model)]);
+    }
+
     public function save(SaveMarksRequest $request, string $item): JsonResponse
     {
         $user = $this->user($request);

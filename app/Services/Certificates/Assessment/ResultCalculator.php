@@ -15,9 +15,9 @@ final class ResultCalculator
 {
     public function __construct(private readonly CertificateSettings $settings) {}
 
-    public function grade(float $percent): string
+    public function grade(float $percent, ?float $pass = null): string
     {
-        if ($percent < $this->settings->passPercent()) {
+        if ($percent < ($pass ?? $this->settings->passPercent())) {
             return $this->settings->failGrade();
         }
 
@@ -35,7 +35,7 @@ final class ResultCalculator
 
     /**
      * @param  EnrollmentItem  $item  with `marks` loaded
-     * @return array{obtained: float, max: float, percent: float, grade: string, passed: bool}|null null = no marks yet
+     * @return array{obtained: float, max: float, percent: float, grade: string, passed: bool, pass_percent: float, failed_components: list<string>, gpa: float}|null null = no marks yet
      */
     public function course(EnrollmentItem $item): ?array
     {
@@ -52,13 +52,34 @@ final class ResultCalculator
         }
 
         $percent = round($obtained / $max * 100, 2);
+        $pass = $this->settings->coursePassPercent($item->course_id);
+        $failedParts = [];
+
+        // a component with its own pass mark (e.g. practical 50%) must be passed on its own as well
+        foreach ($item->marks as $m) {
+            $need = $this->settings->componentPassPercent($m->component_id);
+
+            if ($need !== null && (float) $m->max_marks > 0 && (float) $m->obtained / (float) $m->max_marks * 100 + 1e-9 < $need) {
+                $failedParts[] = (string) $m->component_id;
+            }
+        }
+
+        $grade = $this->grade($percent, $pass);
+        $passed = $percent + 1e-9 >= $pass && $failedParts === [];
+
+        if (! $passed && $grade !== $this->settings->failGrade()) {
+            $grade = $this->settings->failGrade();
+        }
 
         return [
             'obtained' => round($obtained, 2),
             'max' => round($max, 2),
             'percent' => $percent,
-            'grade' => $this->grade($percent),
-            'passed' => $percent + 1e-9 >= $this->settings->passPercent(),
+            'grade' => $grade,
+            'passed' => $passed,
+            'pass_percent' => $pass,
+            'failed_components' => $failedParts,
+            'gpa' => $this->settings->gpaFor($grade),
         ];
     }
 
@@ -70,6 +91,7 @@ final class ResultCalculator
     {
         $rows = [];
         $weighted = 0.0;
+        $gpaSum = 0.0;
         $weights = 0.0;
         $allPassed = true;
         $graded = 0;
@@ -91,6 +113,7 @@ final class ResultCalculator
 
             $w = max(1, (int) ($item->course?->credit_hours ?? 1));
             $weighted += $r['percent'] * $w;
+            $gpaSum += $r['gpa'] * $w;
             $weights += $w;
             $graded++;
             $allPassed = $allPassed && $r['passed'];
@@ -102,6 +125,7 @@ final class ResultCalculator
             'courses' => $rows,
             'percent' => $percent,
             'grade' => $percent === null ? null : $this->grade($percent),
+            'gpa' => $weights > 0 ? round($gpaSum / $weights, 2) : null,
             'passed' => $percent === null ? null : ($allPassed && $percent + 1e-9 >= $this->settings->passPercent()),
             'graded' => $graded,
             'total' => $items->where(fn ($i) => $i->status->value !== 'skipped')->count(),

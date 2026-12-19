@@ -51,6 +51,7 @@ class IssuedController extends CertificatesController
             'issues' => [
                 'data' => collect($issues->items())->map(fn (CertificateIssue $i) => [
                     'id' => $i->id,
+                    'kind' => $i->kind ?? 'completion',
                     'serial' => $i->serial,
                     'code' => $i->verify_code,
                     'holder' => $i->snapshot['holder_name'] ?? '',
