@@ -91,3 +91,17 @@ The engine has no seal image slot, so a seal upload is not offered. Issuing a ce
 ## Sending an invoice or receipt
 
 Open the invoice or receipt, click Send, and choose WhatsApp, Email or SMS link. Only contacts who agreed to that channel are used. The download link in the message expires after 7 days.
+
+## Special certificates (training, workshop, seminar and more)
+
+1. Certificates, "Special certificate" card. Pick the type (each has its own serial series).
+2. Recipient: type a person (name, father or organisation, CNIC, photo), pick existing students, or paste a list (one person per line: Name, Father or organisation, CNIC).
+3. Event details: title (and Urdu title), dates, venue, hours, position, remarks. Tick which fields this type shows; "Save as default" keeps it.
+4. Choose a design, language, black and white, photo, and optionally other signers. Preview, then issue. Every certificate gets the same QR and public verification page.
+
+## Grading and result cards
+
+- Settings, tab "Grading": choose how marks are entered (marks, percentage, letter, GPA, pass/fail), per programme if needed; set a pass mark per course and per component (for example practical 50); edit GPA points.
+- The marks sheet follows the programme's mode. A failed course shows a "Retake" button: the failed result stays in the history and the marks are cleared for a new attempt.
+- "Result card" on the marks sheet opens an A4 printable result card (English, Urdu or both).
+- What appears on the certificate (nothing, overall grade, or per-course table) is set per programme in "Fields and print" and can be changed when issuing.

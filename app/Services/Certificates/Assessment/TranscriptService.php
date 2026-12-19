@@ -66,7 +66,7 @@ final class TranscriptService
         }
 
         $data = $branded + [
-            'title' => strip_tags($L['title']), 'number' => $enrollment->student->admission_no, 'L' => $L, 'mode' => $mode, 'courses' => $courses, 'program_result' => $program,
+            'title' => 'Result card', 'title_html' => $L['title'], 'number' => $enrollment->student->admission_no, 'L' => $L, 'mode' => $mode, 'courses' => $courses, 'program_result' => $program,
             'program_name' => $enrollment->program->name, 'pass_percent' => $settings->passPercent(), 'cell' => Grading::cell(
                 $program['percent'] === null ? null : ['obtained' => $program['percent'], 'max' => 100, 'percent' => $program['percent'], 'grade' => $program['grade'], 'gpa' => $program['gpa'], 'passed' => (bool) $program['passed']], $mode === 'marks' ? 'percent' : $mode),
             'lang' => $lang, 'student' => $enrollment->student, 'student_phone' => null,

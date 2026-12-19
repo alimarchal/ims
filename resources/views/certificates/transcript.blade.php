@@ -8,8 +8,9 @@
 </style></head>
 <body>
 @include('billing.pdf._header')
+@if ($lang !== 'en')<div class="center" style="font-size: 12pt; margin-bottom: 2mm;">{!! $L['title'] !!}</div>@endif
 <table class="meta" width="100%">
-    <tr><td width="18%" class="muted">{!! $L['student'] !!}</td><td width="40%" class="bold">{{ $student->full_name }}</td><td width="18%" class="muted">{!! $L['id'] !!}</td><td class="bold">{{ $student->admission_no }}</td></tr>
+    <tr><td width="18%" class="muted">{!! $L['student'] !!}</td><td width="36%" class="bold">{{ $student->full_name }}</td><td width="22%" class="muted">{!! $L['id'] !!}</td><td class="bold">{{ $student->admission_no }}</td></tr>
     <tr><td class="muted">{!! $L['program'] !!}</td><td class="bold" colspan="3">{{ $program_name }}</td></tr>
 </table>
 <br>
@@ -40,7 +41,7 @@
     <td>@if ($program_result['percent'] !== null) {{ rtrim(rtrim(number_format($program_result['percent'], 2), '0'), '.') }}% &nbsp; {!! $L['grade'] !!}: <b>{{ $program_result['grade'] }}</b> @if ($mode === 'gpa') &nbsp; {!! $L['gpa'] !!}: <b>{{ number_format($program_result['gpa'], 2) }}</b> @endif &nbsp; <b class="{{ $program_result['passed'] ? '' : 'bad' }}">{!! $program_result['passed'] ? $L['pass'] : $L['fail'] !!}</b>@else {!! $L['pending'] !!} @endif</td>
 </tr></table>
 <br><br><br>
-<table width="100%"><tr><td width="35%" class="sig">{!! $L['principal'] !!}</td><td></td><td width="25%" class="sig">{!! $L['date'] !!}: {{ now()->format('d-M-Y') }}</td></tr></table>
+<table width="100%"><tr><td width="35%" class="sig">{!! $L['principal'] !!}</td><td></td><td width="25%" class="sig">{!! $L['date'] !!}<br><span dir="ltr">{{ now()->format('d-M-Y') }}</span></td></tr></table>
 <p class="small muted center">{!! $L['note'] !!}</p>
 @include('billing.pdf._footer')
 </body></html>
