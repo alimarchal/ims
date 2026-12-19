@@ -41,12 +41,13 @@ final class CampaignRunner
             }
 
             $type = rtrim($source, 's');
-            $this->audience->query($source, $aud, $accessible)->orderBy($source === 'students' ? 'students.id' : $source.'.id')
+            $idColumn = ['students' => 'students.id', 'leads' => 'leads.id', 'contacts' => 'marketing_contacts.id'][$source];
+            $this->audience->query($source, $aud, $accessible)
                 ->chunkById(100, function ($people) use ($campaign, $channels, $body, $type, &$queued): void {
                     foreach ($people as $person) {
                         $queued += $this->one($campaign, $type, $person, $channels, $body);
                     }
-                }, $source === 'students' ? 'students.id' : $source.'.id', 'id');
+                }, $idColumn, 'id');
         }
 
         $campaign->forceFill(['status' => 'done', 'finished_at' => now()])->save();

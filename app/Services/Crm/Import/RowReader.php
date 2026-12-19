@@ -90,10 +90,13 @@ final class RowReader
         if (($ss = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
             $x = new \XMLReader;
             $x->XML($ss, null, LIBXML_NONET | LIBXML_COMPACT);
-            while ($x->read()) {
+            $more = $x->read();
+            while ($more) {
                 if ($x->nodeType === \XMLReader::ELEMENT && $x->name === 'si') {
                     $strings[] = trim(self::textOf($x->readOuterXml()));
-                    $x->next();
+                    $more = $x->next(); // next() already moved to the following sibling: do not read() again
+                } else {
+                    $more = $x->read();
                 }
             }
             $x->close();
