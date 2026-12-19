@@ -132,7 +132,7 @@ final class ReminderPlan
         return DB::table('student_reminder_settings as r')->where('r.company_id', $this->scope->companyId)->whereIn('r.branch_id', $this->branchIds())
             ->join('students as s', 's.id', '=', 'r.student_id')->orderBy('s.first_name')->limit(300)
             ->get(['s.id as student_id', 's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'r.muted', 'r.muted_until', 'r.channels', 'r.note'])
-            ->map(fn ($r) => (array) $r + ['channels' => $r->channels ? explode(',', $r->channels) : null])->all();
+            ->map(fn ($r) => array_merge((array) $r, ['channels' => $r->channels ? explode(',', $r->channels) : null]))->all();
     }
 
     /** @return list<string> */

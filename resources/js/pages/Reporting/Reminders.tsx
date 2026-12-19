@@ -105,7 +105,7 @@ function PlanTab({ planned }: { planned: Planned[] }) {
                                     {rows.map((p, i) => (
                                         <tr key={`${p.student_id}-${p.what}-${i}`} className="border-b border-line/70 last:border-0">
                                             <td className="px-4 py-2 tabular-nums text-ink-2">{p.time}</td>
-                                            <td className="px-3 py-2"><Link href={`/students/${p.student_id}`} className="font-medium hover:underline">{p.student}</Link><span className="ms-1.5 text-[12px] text-ink-3">{p.admission_no}</span></td>
+                                            <td className="px-3 py-2"><Link href={`/students/${p.student_id}`} className="font-medium hover:underline">{p.student}</Link><bdi className="ms-1.5 text-[12px] text-ink-3">{p.admission_no}</bdi></td>
                                             <td className="px-3 py-2"><span className="block">{t(`messaging.rules.event.${p.event}` as MessageKey)} · {p.what}</span>{p.program ? <span className="block text-[12px] text-ink-3">{p.program}</span> : null}</td>
                                             <td className="hidden px-3 py-2 tabular-nums md:table-cell">{formatDate(p.due_date)}</td>
                                             <td className="px-3 py-2 text-end tabular-nums">{p.balance ? formatMoney(p.balance) : '—'}</td>
@@ -147,7 +147,7 @@ function SentTab({ sent }: { sent: Sent[] }) {
                     {sent.map((m) => (
                         <tr key={m.id} className="border-b border-line/70 last:border-0">
                             <td className="px-4 py-2 tabular-nums text-ink-2">{formatDate(m.sent_at ?? m.scheduled_at ?? m.created_at)}</td>
-                            <td className="px-3 py-2">{m.student ?? '—'}<span className="ms-1.5 text-[12px] text-ink-3">{m.admission_no}</span></td>
+                            <td className="px-3 py-2">{m.student ?? '—'}<bdi className="ms-1.5 text-[12px] text-ink-3">{m.admission_no}</bdi></td>
                             <td className="px-3 py-2">{t(`messaging.rules.event.${m.template_key === 'fee_due_soon' ? 'fee_due' : m.template_key}` as MessageKey)}</td>
                             <td className="px-3 py-2"><ChannelBadge channel={m.channel} /> <span className="text-[12px] text-ink-3">{m.to_address}</span></td>
                             <td className="px-4 py-2"><Badge tone={tone(m.status)}>{t(`reporting.rem.st.${m.status}` as MessageKey)}</Badge></td>
@@ -298,7 +298,7 @@ function StudentsTab({ students, can, onEdit }: { students: StudentSetting[]; ca
                         {students.map((s) => (
                             <li key={s.student_id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                                 <div className="min-w-0 flex-1">
-                                    <Link href={`/students/${s.student_id}`} className="font-medium hover:underline">{s.student}</Link><span className="ms-1.5 text-[12px] text-ink-3">{s.admission_no}</span>
+                                    <Link href={`/students/${s.student_id}`} className="font-medium hover:underline">{s.student}</Link><bdi className="ms-1.5 text-[12px] text-ink-3">{s.admission_no}</bdi>
                                     {s.note ? <p className="text-[12px] text-ink-3">{s.note}</p> : null}
                                 </div>
                                 {s.muted ? <Badge tone="warning" icon={<VolumeX className="size-3.5" aria-hidden />}>{s.muted_until ? t('reporting.rem.mutedUntil', { date: formatDate(s.muted_until) }) : t('reporting.rem.muted')}</Badge> : null}

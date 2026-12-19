@@ -59,8 +59,10 @@ export default function MatrixPage({ view, views, applied, options, own_only, da
             <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                     {views.length > 1 ? (
-                        <SegmentedControl<View> label={t('reporting.matrix.title')} value={view} onChange={(v) => go(v)}
-                            options={views.map((v) => ({ value: v, label: t(`reporting.matrix.view.${v}` as MessageKey) }))} />
+                        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
+                            <SegmentedControl<View> label={t('reporting.matrix.title')} value={view} onChange={(v) => go(v)} className="whitespace-nowrap"
+                                options={views.map((v) => ({ value: v, label: t(`reporting.matrix.view.${v}` as MessageKey) }))} />
+                        </div>
                     ) : null}
                     <DayStepper value={applied.date ?? today} onChange={setDate} today={today} />
                     <div className="ms-auto flex gap-2">
@@ -98,15 +100,15 @@ export default function MatrixPage({ view, views, applied, options, own_only, da
                     <Card><EmptyState title={t('reporting.matrix.empty')} description={t('reporting.matrix.emptyHint')} /></Card>
                 ) : (
                     <Card className="!p-0 overflow-hidden">
-                        <div className="max-h-[calc(100dvh-280px)] min-h-64 overflow-auto" data-testid="matrix">
+                        <div className="max-h-[calc(100dvh-280px)] overflow-auto" data-testid="matrix">
                             <table className="w-full border-separate border-spacing-0 text-[13px]">
                                 <thead className="sticky top-0 z-20">
                                     <tr>
                                         <th className="sticky start-0 z-30 min-w-40 border-b border-line bg-surface-2 px-3 py-2 text-start font-semibold">{t(`reporting.matrix.rowHead.${view}` as MessageKey)}</th>
                                         {data.columns.map((c) => (
                                             <th key={c.key} className="min-w-16 border-b border-s border-line bg-surface-2 px-1.5 py-1.5 text-center font-semibold tabular-nums">
-                                                <span className="block ltr-iso">{c.from}</span>
-                                                <span className="block text-[11px] font-normal text-ink-3 ltr-iso">{c.to}</span>
+                                                <span className="block"><span className="ltr-iso">{c.from}</span></span>
+                                                <span className="block text-[11px] font-normal text-ink-3"><span className="ltr-iso">{c.to}</span></span>
                                             </th>
                                         ))}
                                         <th className="min-w-16 border-b border-s-2 border-line-strong bg-surface-2 px-2 py-2 text-center font-semibold">{t('reporting.k.students')}</th>

@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { formatDate, formatMoney, formatNumber, formatPhone } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
@@ -18,8 +18,10 @@ export interface Result { rows: Record<string, unknown>[]; total: number; page: 
 
 const numeric = (t: FieldType) => t === 'number' || t === 'money';
 
-export function cellText(v: unknown, type: FieldType): string {
+export function cellText(v: unknown, type: FieldType, key = ''): string {
     if (v === null || v === undefined || v === '') return '—';
+    if (key === 'phone' && typeof v === 'string') return formatPhone(v);
+    if (type === 'enum' && typeof v === 'string') return (v.charAt(0).toUpperCase() + v.slice(1)).replace(/_/g, ' ');
     if (type === 'money') return formatMoney(String(v));
     if (type === 'number') return formatNumber(Number(v), Number(v) % 1 ? 1 : 0);
     if (type === 'date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDate(v.slice(0, 10));
@@ -48,7 +50,7 @@ export function ResultTable({ columns, result, onSort, sort }: { columns: OutCol
                 <tbody>
                     {result.rows.map((r, i) => (
                         <tr key={i} className="border-b border-line/70 even:bg-active/30">
-                            {columns.map((c) => <td key={c.key} className={cn('px-3 py-1.5 first:ps-4 last:pe-4', numeric(c.type) ? 'text-end tabular-nums' : 'text-start')}>{cellText(r[c.key], c.type)}</td>)}
+                            {columns.map((c) => <td key={c.key} className={cn('px-3 py-1.5 first:ps-4 last:pe-4', numeric(c.type) ? 'text-end tabular-nums' : 'text-start')}>{cellText(r[c.key], c.type, c.key)}</td>)}
                         </tr>
                     ))}
                 </tbody>

@@ -26,7 +26,7 @@ Route::prefix('reporting')->name('reporting.')->group(function () {
         Route::get('/fee-day/print', [FeeDayController::class, 'print'])->middleware('throttle:10,1')->name('fee-day.print');
         Route::get('/fee-day/list', [FeeDayController::class, 'list'])->middleware('throttle:20,1')->name('fee-day.list');
     });
-    Route::post('/fee-day/send', [FeeDayController::class, 'send'])->middleware(['permission:reports.fee_day_send', 'throttle:10,1'])->name('fee-day.send');
+    Route::post('/fee-day/send', [FeeDayController::class, 'send'])->middleware(['permission:reports.fee_day_send', 'throttle:30,1'])->name('fee-day.send');
 
     Route::get('/reminders', [ReminderPlanController::class, 'index'])->middleware('permission:reminders.plan')->name('reminders');
     // rule CRUD is the Messaging RuleController (same validation, branch checks); here with reminders.manage

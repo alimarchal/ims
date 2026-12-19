@@ -99,9 +99,9 @@ export function PrintMenu({ pdfBase, csvHref, extras = [], title }: { pdfBase: s
 /** Compact KPI chips in one row (wraps on phones). */
 export function Kpis({ items }: { items: { label: string; value: ReactNode; tone?: 'danger' | 'success' | 'warning' }[] }) {
     return (
-        <dl className="flex flex-wrap gap-2">
+        <dl className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {items.map((k) => (
-                <div key={k.label} className="flex items-baseline gap-2 rounded-[12px] bg-surface px-3 py-2 shadow-[var(--shadow-xs)]">
+                <div key={k.label} className="flex flex-col gap-0.5 rounded-[12px] bg-surface px-3 py-2 shadow-[var(--shadow-xs)] sm:flex-row sm:items-baseline sm:gap-2">
                     <dt className="text-[12.5px] text-ink-3">{k.label}</dt>
                     <dd className={cn('text-[17px] font-semibold tabular-nums', k.tone === 'danger' && 'text-danger', k.tone === 'success' && 'text-success', k.tone === 'warning' && 'text-warning')}>{k.value}</dd>
                 </div>

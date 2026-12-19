@@ -386,6 +386,10 @@ final class SlotMatrix
             $q->where('r.id', $room);
         }
         $rooms = $q->get(['r.id', 'r.name', 'r.kind', 'r.capacity', 'r.branch_id']);
+        // several branches on screen: name the branch, rooms often share names ("Lab 1")
+        $codes = $rooms->pluck('branch_id')->unique()->count() > 1
+            ? DB::table('branches')->whereIn('id', $rooms->pluck('branch_id')->unique()->all())->pluck('code', 'id') : collect();
+        $rooms = $rooms->sortBy(fn ($r) => ($codes[$r->branch_id] ?? '').' '.$r->name)->values();
         $cells = $this->cells()->whereNotNull('room_id')->groupBy('room_id');
         $slotIds = $this->slotIdsByBranch();
         $cols = $this->columns();
@@ -401,7 +405,7 @@ final class SlotMatrix
                 $n = $mine->where('slot_key', $col['key'])->pluck('student_id')->unique()->count();
                 $out[$col['key']] = ['n' => $n, 'cap' => $cap, 'free' => max(0, $cap - $n), 'slot_id' => $slotIds[$room->branch_id][$col['key']]];
             }
-            $rows[] = ['key' => $room->id, 'label' => $room->name, 'sub' => trim(str_replace('_', ' ', (string) $room->kind).' · '.$cap), 'cells' => $out,
+            $rows[] = ['key' => $room->id, 'label' => $room->name, 'sub' => trim((isset($codes[$room->branch_id]) ? $codes[$room->branch_id].' · ' : '').str_replace('_', ' ', (string) $room->kind).' · '.$cap), 'cells' => $out,
                 'total' => $mine->pluck('student_id')->unique()->count(), 'capacity' => $cap, 'branch_id' => $room->branch_id, 'room_id' => $room->id];
         }
 

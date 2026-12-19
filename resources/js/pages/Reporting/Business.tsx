@@ -7,7 +7,7 @@ import { DateInput } from '@/components/form';
 import { Kpis } from '@/components/reporting/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 type Preset = 'month' | 'last_month' | 'quarter' | 'fiscal_year' | 'custom';
@@ -41,11 +41,13 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
     const net = Number(data.profit.net);
 
     return (
-        <AppLayout wide title={t('reporting.biz.title')} subtitle={t('reporting.biz.sub', { from: data.period.from, to: data.period.to })}
+        <AppLayout wide title={t('reporting.biz.title')} subtitle={t('reporting.biz.sub', { from: formatDate(data.period.from), to: formatDate(data.period.to) })}
             actions={<Button variant="primary" icon={<Printer className="size-4" aria-hidden />} onClick={() => setPdf(`/reporting/business/pdf?${qs}`)} data-testid="biz-print">{t('reporting.print')}</Button>}>
             <div className="mb-4 flex flex-wrap items-end gap-3">
-                <SegmentedControl<Preset> label={t('reporting.biz.period')} value={data.period.preset} onChange={(v) => (v === 'custom' ? go({ preset: v, ...custom }) : go({ preset: v }))}
-                    options={(['month', 'last_month', 'quarter', 'fiscal_year', 'custom'] as Preset[]).map((p) => ({ value: p, label: t(`reporting.biz.p.${p}` as MessageKey) }))} />
+                <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
+                    <SegmentedControl<Preset> label={t('reporting.biz.period')} value={data.period.preset} onChange={(v) => (v === 'custom' ? go({ preset: v, ...custom }) : go({ preset: v }))} className="whitespace-nowrap"
+                        options={(['month', 'last_month', 'quarter', 'fiscal_year', 'custom'] as Preset[]).map((p) => ({ value: p, label: t(`reporting.biz.p.${p}` as MessageKey) }))} />
+                </div>
                 {data.period.preset === 'custom' ? (
                     <div className="flex items-end gap-2">
                         <DateInput label={t('reporting.biz.from')} value={custom.from} onChange={(v) => setCustom({ ...custom, from: v })} />
@@ -54,7 +56,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                     </div>
                 ) : null}
                 {branches.length > 1 || can_consolidate ? (
-                    <div className="ms-auto w-56"><Select label={t('reporting.branch')} value={selection} onChange={(e) => go({ branch: e.target.value })}
+                    <div className="w-full sm:ms-auto sm:w-56"><Select label={t('reporting.branch')} value={selection} onChange={(e) => go({ branch: e.target.value })}
                         options={[...(can_consolidate ? [{ value: 'all', label: t('reporting.biz.allBranches') }] : []), ...branches.map((b) => ({ value: b.id, label: b.name }))]} /></div>
                 ) : null}
             </div>
@@ -65,7 +67,6 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                 { label: t('reporting.biz.k.net'), value: <>{formatMoney(data.profit.net)}{data.profit.margin !== null ? <span className="ms-1.5 text-[12px] font-normal text-ink-3">{data.profit.margin}%</span> : null}</>, tone: net < 0 ? 'danger' : 'success' },
                 { label: t('reporting.biz.k.cashBank'), value: formatMoney(Number(data.money.cash) + Number(data.money.bank)) },
                 { label: t('reporting.biz.k.collected'), value: data.fees.efficiency === null ? '—' : `${data.fees.efficiency}%`, tone: (data.fees.efficiency ?? 100) < 80 ? 'warning' : undefined },
-                { label: t('reporting.biz.k.receivable'), value: formatMoney(data.ageing.total ?? '0'), tone: Number(data.ageing.over_90 ?? 0) > 0 ? 'warning' : undefined },
             ]} />
 
             <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -91,7 +92,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                     <Meter value={data.fees.efficiency ?? 0} label={t('reporting.biz.k.collected')} />
                 </Card>
                 <Card>
-                    <h2 className="mb-3 text-[15px] font-semibold">{t('reporting.biz.ageing')}</h2>
+                    <h2 className="mb-3 flex items-baseline justify-between gap-2 text-[15px] font-semibold">{t('reporting.biz.ageing')}<span className="text-[13px] font-medium tabular-nums text-ink-2">{formatMoney(data.ageing.total ?? '0')}</span></h2>
                     <ul className="flex flex-col gap-1.5 text-[13px]">
                         {AGEING.map((k) => {
                             const v = Number(data.ageing[k] ?? 0);
