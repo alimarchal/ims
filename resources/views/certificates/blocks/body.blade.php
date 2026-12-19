@@ -21,7 +21,7 @@
     if ($rm === 'none') { $courses = array_map(fn ($c) => ['grade' => ''] + $c, $courses); }
     $extra = $t->extras();
     $allRows = $rm === 'table' ? $t->d->results : [];
-    $rowCap = min($o['rowsMax'] ?? 5, count($extra) > 4 ? 4 : 5);
+    $rowCap = min($o['rowsMax'] ?? 5, count($extra) > 4 ? 2 : (count($extra) > 0 ? 4 : 5));
     $rows = array_slice($allRows, 0, $rowCap);
     $rowsHidden = max(0, count($allRows) - count($rows));
     $al = $o['align'];

@@ -47,3 +47,16 @@ otherwise skipped) to `storage/app/previews`. `CertificatePreview::thumbnail()` 
 ## Tests
 `vendor/bin/phpunit tests/Unit/Certificates`: all templates x en/ur/bilingual x colour/BW render one-page PDFs, QR/serial/URL/fingerprint
 embedded, Urdu present and Lateef embedded, HTML escaping, long names + 40 courses stay on one page (3 locales), missing assets, grey-only BW.
+
+## Print-quality engine, extra fields, photo and signed fingerprint (v2)
+
+- **Output**: vector PDF (mPDF) with embedded fonts, PDF/A-1b metadata (title, author = institute, keywords = serial + fingerprint). The PDF/A flag is dropped only when a watermark is requested (transparency is not allowed in PDF/A). Logo, seal, signature and photo are re-encoded by `AssetPrep` (lossless PNG up to 1600 px, photo JPEG q95, circle crop as alpha PNG, greyscale in B/W mode). The QR code is vector. A guilloche-style ring and microtext line (`Ornaments::guilloche`, `CertificateContext::securityHtml`) form the security border (setting: on/off).
+- **Colour note**: design colours are RGB. For a CMYK press, convert the PDF with the printer's ICC profile, or use B/W mode. Margins keep ink at least 3 mm inside the page; there are no crop marks.
+- **Print-quality check**: `tests/Unit/Certificates/PrintQualityTest.php` renders every template to PNG at 300 dpi with `pdftoppm`, checks A4 pixel dimensions, edge-strip ink, embedded fonts and image count.
+- **Extra fields**: catalogue in `ExtraFields::CATALOG` (DOB, gender, CNIC, district, qualification, roll no, hours, session, start/completion date, training location, grade, percentage, remarks, custom). Settings tab "Fields and print" chooses fields, order and en/ur labels, with a live preview (`POST /certificates/settings/preview`, PNG).
+- **Photo**: global default, per-program override, and per-issue override (wizard). Position and shape come from each template's `layout`; no placeholder is drawn when off.
+- **Snapshot and fingerprint**: snapshot v2 stores extras, results, frozen photo copy and options; `SnapshotSigner` adds an HMAC-SHA256 (key derived from `app.key`), shown as `XXXX-XXXX-XXXX`. The verify page and API report `integrity` = ok / mismatch / unsigned.
+- **Verification options**: QR on/off, printed "Verify at {host}/c/{code}", serial pattern (`{prefix}{n}`, `{yy}`, `{yyyy}`), public fields subset, optional "Download verified copy" (`GET /c/{code}/pdf`, off by default, refused on mismatch).
+- **Billing documents**: invoice, receipt and statement PDFs are PDF/A with institute footer and page numbers; settings `billing.document_footer`, `billing.document_accent`; the statement shows the balance in words.
+- **Send**: `App\Services\Billing\DocumentSharer`; `POST /documents/{type}/{id}/send` (channel whatsapp / email / sms). Links are signed and expire after 7 days (`/d/{type}/{id}`). Every channel needs the contact's opt-in. Email, and WhatsApp when the Cloud API is configured, are queued with the PDF attached; otherwise a wa.me or sms: link is returned.
+- **Not done yet**: grading modes and per-course pass marks, transcript PDF, special one-off certificate types, a per-template photo override UI.

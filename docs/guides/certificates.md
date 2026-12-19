@@ -79,3 +79,15 @@ Uploads are PNG, JPG or WebP up to 1 MB and are stored privately. **Certificate 
 ## Not included
 
 The engine has no seal image slot, so a seal upload is not offered. Issuing a certificate does not change the enrolment status.
+
+## Fields and print (Settings)
+
+1. Open Certificates, Settings, tab "Fields and print".
+2. Tick the extra fields to print (father name, CNIC, date of birth, roll no and so on), reorder them and edit the English and Urdu labels. The preview on the right updates on request.
+3. Choose the photo default (on or off), and the result display (none, grade only, or per-course table). Programs can override both. At issue time the wizard lets you override photo, results and remarks for that batch.
+4. Verification: switch the QR code and the printed "Verify at" line, set the serial format, choose which fields the public page shows, and decide whether the public page offers "Download verified copy".
+5. The short fingerprint on the certificate is checked on the public page. If a record was altered, the page shows a mismatch warning.
+
+## Sending an invoice or receipt
+
+Open the invoice or receipt, click Send, and choose WhatsApp, Email or SMS link. Only contacts who agreed to that channel are used. The download link in the message expires after 7 days.
