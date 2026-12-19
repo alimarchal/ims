@@ -1,0 +1,359 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { router } from '@inertiajs/react';
+import { Armchair, CalendarClock, Lock, Ticket } from 'lucide-react';
+import { DateInput, MoneyInput } from '@/components/form';
+import { Badge, Button, Card, Checkbox, EmptyState, Input, RadioGroup, Select, Skeleton, Switch, Wizard, useDialog } from '@/components/ui';
+import { Money, StudentPicker, type Option, type StudentRef } from '@/components/billing/parts';
+import { PlanView, type Plan, type Suggestion } from '@/components/billing/plan';
+import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/cn';
+import { formatDate } from '@/lib/format';
+import { api, HttpError } from '@/lib/http';
+import { useT, type MessageKey } from '@/lib/i18n';
+import type { I18nLabel } from '@/types/core';
+
+interface ProgramOpt { id: string; code: string; name: string; name_ur: string | null; kind: string; months: number | null; courses: number }
+interface PaceOpt { id: string; code: string; name: string; name_ur: string | null; hours_per_day: string }
+interface Scheme { id: string; name: string; type: string; value: string; requires_approval: boolean; kinds: string[] }
+interface SeatSlot { slot_id: string; label: string; starts_at: string; ends_at: string; taken: number; free: number; bookable: boolean }
+interface SeatRoom { room_id: string; room: string; capacity: number; slots: SeatSlot[] }
+interface Seats { from: string; to: string | null; slot_count: number; rooms: SeatRoom[] }
+
+interface Props {
+    student: StudentRef | null;
+    branch_ready: boolean;
+    programs: ProgramOpt[];
+    paces: PaceOpt[];
+    teachers: { id: string; name: string }[];
+    schemes: Scheme[];
+    reasons: { value: string; label: I18nLabel }[];
+    methods: Option[];
+    today: string;
+    can: { approve_discount: boolean; collect: boolean };
+}
+
+type Scope = 'none' | 'first' | 'all' | 'custom';
+
+export default function EnrollmentCreate(props: Props) {
+    const { student: initial, branch_ready, programs, paces, teachers, schemes, reasons, methods, today, can } = props;
+    const { t, pick, locale } = useT();
+    const dialog = useDialog();
+    const [step, setStep] = useState(0);
+    const [student, setStudent] = useState<StudentRef | null>(initial);
+    const [programId, setProgramId] = useState(programs.length === 1 ? programs[0]!.id : '');
+    const [paceId, setPaceId] = useState(paces.find((p) => p.code === 'regular')?.id ?? paces[0]?.id ?? '');
+    const [joining, setJoining] = useState(today);
+    const [seat, setSeat] = useState<{ room_id: string; slot_id: string } | null>(null);
+    const [noSeat, setNoSeat] = useState(false);
+    const [teacher, setTeacher] = useState('');
+    const [schemeIds, setSchemeIds] = useState<string[]>([]);
+    const [coupon, setCoupon] = useState('');
+    const [extras, setExtras] = useState<string[]>([]);
+    const [priceLock, setPriceLock] = useState(false);
+    const [reason, setReason] = useState('');
+    const [note, setNote] = useState('');
+    const [scope, setScope] = useState<Scope>('first');
+    const [amount, setAmount] = useState('');
+    const [method, setMethod] = useState('cash');
+    const [reference, setReference] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    // ---- live seat map
+    const [seats, setSeats] = useState<Seats | null>(null);
+    const [seatsLoading, setSeatsLoading] = useState(false);
+    useEffect(() => {
+        if (!programId || !paceId || !joining || !branch_ready) return;
+        const ac = new AbortController();
+        setSeatsLoading(true);
+        const id = window.setTimeout(() => {
+            api.get<Seats>('/enrollments/seats', { program_id: programId, pace_plan_id: paceId, joining_date: joining }, ac.signal)
+                .then((s) => { setSeats(s); setSeatsLoading(false); })
+                .catch((e: unknown) => { if (!ac.signal.aborted) { setSeats(null); setSeatsLoading(false); if (e instanceof HttpError && e.isRule) void dialog.error(e); } });
+        }, 250);
+        return () => { window.clearTimeout(id); ac.abort(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [programId, paceId, joining, branch_ready]);
+
+    // ---- live preview (nothing written)
+    const body = useMemo(() => ({
+        student_id: student?.id ?? null, program_id: programId, pace_plan_id: paceId, joining_date: joining,
+        room_id: noSeat ? null : seat?.room_id ?? null, slot_id: noSeat ? null : seat?.slot_id ?? null, teacher_id: teacher || null,
+        discount_scheme_ids: schemeIds, coupon_code: coupon.trim() || null, extra_fee_type_ids: extras, price_lock: priceLock,
+        concession_reason_id: reason || null, discount_note: note.trim() || null,
+    }), [student, programId, paceId, joining, seat, noSeat, teacher, schemeIds, coupon, extras, priceLock, reason, note]);
+    const [plan, setPlan] = useState<Plan | null>(null);
+    const [planError, setPlanError] = useState<HttpError | null>(null);
+    const [planning, setPlanning] = useState(false);
+    const seq = useRef(0);
+    const bodyKey = JSON.stringify(body);
+    useEffect(() => {
+        if (!programId || !paceId || !joining || !branch_ready) return;
+        const ac = new AbortController();
+        const mine = ++seq.current;
+        setPlanning(true);
+        const id = window.setTimeout(() => {
+            api.post<{ plan: Plan }>('/enrollments/preview', body, ac.signal)
+                .then((r) => { if (mine === seq.current) { setPlan(r.plan); setPlanError(null); setPlanning(false); } })
+                .catch((e: unknown) => { if (!ac.signal.aborted && mine === seq.current) { setPlanError(e instanceof HttpError ? e : new HttpError(0, String(e))); setPlanning(false); } });
+        }, 350);
+        return () => { window.clearTimeout(id); ac.abort(); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bodyKey, branch_ready]);
+
+    const first = plan?.invoices[0]?.total ?? '0.00';
+    const all = plan?.totals.net ?? '0.00';
+    useEffect(() => {
+        if (scope === 'first') setAmount(String(Math.round(Number(first))));
+        if (scope === 'all') setAmount(String(Math.round(Number(all))));
+        if (scope === 'none') setAmount('');
+    }, [scope, first, all]);
+
+    const program = programs.find((p) => p.id === programId);
+    const pace = paces.find((p) => p.id === paceId);
+    const name = (o: { name: string; name_ur: string | null }) => (locale === 'ur' && o.name_ur ? o.name_ur : o.name);
+    const chosenSchemes = schemes.filter((s) => schemeIds.includes(s.id));
+    const needsApproval = chosenSchemes.some((s) => s.requires_approval) && !can.approve_discount;
+
+    const useSuggestion = (s: Suggestion) => {
+        setSeat({ room_id: s.room_id, slot_id: s.slot_id });
+        setNoSeat(false);
+        if (s.kind === 'date') setJoining(s.starts_on);
+    };
+    const explainFull = async () => {
+        const s = plan?.suggestion;
+        const r = await dialog.confirm({
+            title: t('billing.seats.fullTitle'),
+            description: s ? t(`billing.seats.suggest.${s.kind}` as MessageKey, { room: s.room, slot: s.slot, date: formatDate(s.starts_on), n: s.free }) : t('billing.seats.noSuggestion'),
+            confirmLabel: s ? t('billing.seats.useSuggestion') : t('common.ok'),
+        });
+        if (r.confirmed && s) useSuggestion(s);
+    };
+
+    const finish = async () => {
+        if (!student) return;
+        const pay = can.collect && scope !== 'none' && Number(amount) > 0 ? { amount, method, reference: reference.trim() || null, scope: scope === 'first' ? 'first' : 'all' } : null;
+        setBusy(true);
+        try {
+            const r = await api.post<{ enrollment_id: string; payment_id: string | null; redirect: string }>('/enrollments', { ...body, student_id: student.id, payment: pay });
+            router.visit(r.redirect);
+        } catch (e) {
+            setBusy(false);
+            await dialog.error(e, t('billing.enrol.failed'));
+        }
+    };
+
+    if (!branch_ready) {
+        return (
+            <AppLayout title={t('billing.enrol.title')} backHref="/enrollments">
+                <EmptyState title={t('billing.branchRequired')} description={t('billing.branchRequiredHint')} />
+            </AppLayout>
+        );
+    }
+
+    const steps = [
+        {
+            key: 'program', title: t('billing.enrol.step.program'),
+            validate: async () => {
+                if (!student) { await dialog.alert({ title: t('billing.enrol.needStudent') }); return false; }
+                if (!programId) { await dialog.alert({ title: t('billing.enrol.needProgram') }); return false; }
+                return true;
+            },
+            render: () => (
+                <div className="flex flex-col gap-4">
+                    <Card className="flex flex-col gap-3">
+                        <StudentPicker value={student} onChange={setStudent} />
+                        {student ? <p className="text-[13px] text-ink-3">{student.admission_no}{student.phone ? ` · ${student.phone}` : ''}</p> : null}
+                    </Card>
+                    <Card>
+                        <RadioGroup label={t('billing.col.program')} variant="cards" columns={2} value={programId} onChange={setProgramId}
+                            options={programs.map((p) => ({ value: p.id, label: name(p), description: `${p.code} · ${t('billing.enrol.courses', { n: p.courses })}${p.months ? ` · ${t('billing.enrol.months', { n: p.months })}` : ''}` }))} />
+                    </Card>
+                </div>
+            ),
+        },
+        {
+            key: 'schedule', title: t('billing.enrol.step.schedule'),
+            validate: async () => {
+                if (!seat && !noSeat) { await dialog.alert({ title: t('billing.enrol.needSeat'), message: t('billing.enrol.needSeatHint') }); return false; }
+                return true;
+            },
+            render: () => (
+                <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+                    <Card className="flex h-fit flex-col gap-4">
+                        <RadioGroup label={t('billing.pace')} variant="cards" columns={1} value={paceId} onChange={(v) => { setPaceId(v); setSeat(null); }}
+                            options={paces.map((p) => ({ value: p.id, label: name(p), description: t('billing.enrol.hoursPerDay', { n: Number(p.hours_per_day) }) }))} />
+                        <DateInput label={t('billing.enrol.joining')} value={joining} min={today} onChange={(v) => { setJoining(v); }} hint={t('billing.enrol.joiningHint')} />
+                        <Select label={t('billing.teacher')} value={teacher} onChange={(e) => setTeacher(e.target.value)}
+                            options={[{ value: '', label: t('billing.enrol.anyTeacher') }, ...teachers.map((x) => ({ value: x.id, label: x.name }))]} />
+                    </Card>
+                    <Card className="min-w-0">
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                            <h3 className="flex items-center gap-2 text-[15px] font-semibold"><Armchair className="size-4 text-accent" aria-hidden />{t('billing.seats.title')}</h3>
+                            {seats ? <span className="text-[12.5px] text-ink-3">{t('billing.seats.period', { from: formatDate(seats.from), to: formatDate(seats.to ?? seats.from) })}{seats.slot_count > 1 ? ` · ${t('billing.seats.multi', { n: seats.slot_count })}` : ''}</span> : null}
+                            <div className="flex-1" />
+                            <Switch label={t('billing.seats.later')} checked={noSeat} onChange={(v) => { setNoSeat(v); if (v) setSeat(null); }} />
+                        </div>
+                        {seatsLoading && !seats ? <Skeleton className="h-40 w-full" /> : seats && seats.rooms.length > 0 ? (
+                            <SeatGrid seats={seats} value={noSeat ? null : seat} onPick={(room_id, slot_id) => { setSeat({ room_id, slot_id }); setNoSeat(false); }} />
+                        ) : <EmptyState title={t('billing.seats.none')} description={t('billing.seats.noneHint')} />}
+                        <p className="mt-3 text-[12.5px] text-ink-3">{t('billing.seats.legend')}</p>
+                    </Card>
+                </div>
+            ),
+        },
+        {
+            key: 'discounts', title: t('billing.enrol.step.discounts'),
+            validate: async () => {
+                if (planError?.isRule) { await dialog.error(planError); return false; }
+                if (needsApproval) { await dialog.alert({ title: t('billing.enrol.needApproval'), tone: 'warning' }); return false; }
+                return true;
+            },
+            render: () => (
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Card className="flex flex-col gap-3">
+                        <h3 className="text-[15px] font-semibold">{t('billing.discounts')}</h3>
+                        {schemes.length === 0 ? <p className="text-[13px] text-ink-3">{t('billing.discounts.none')}</p> : schemes.map((s) => (
+                            <Checkbox key={s.id} checked={schemeIds.includes(s.id)} onChange={(e) => setSchemeIds((c) => (e.target.checked ? [...c, s.id] : c.filter((x) => x !== s.id)))}
+                                label={<span>{s.name} <span className="text-ink-3">({s.type === 'percent' ? `${Number(s.value)}%` : `Rs ${Number(s.value).toLocaleString()}`})</span>{s.requires_approval ? <Badge tone="warning" className="ms-2">{t('billing.discounts.approval')}</Badge> : null}</span>} />
+                        ))}
+                        <p className="text-[12.5px] text-ink-3">{t('billing.discounts.rule')}</p>
+                        <Input label={t('billing.coupon')} leading={<Ticket className="size-4" aria-hidden />} value={coupon} maxLength={30} onChange={(e) => setCoupon(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
+                            error={planError?.reason?.startsWith('coupon') || planError?.reason?.startsWith('discount') ? planError.message : undefined} />
+                        {schemeIds.length > 0 || coupon ? (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <Select label={t('billing.discounts.reason')} value={reason} onChange={(e) => setReason(e.target.value)} options={[{ value: '', label: '—' }, ...reasons.map((r) => ({ value: r.value, label: pick(r.label) }))]} />
+                                <Input label={t('billing.discounts.note')} value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} />
+                            </div>
+                        ) : null}
+                    </Card>
+                    <Card className="flex h-fit flex-col gap-3">
+                        <Switch label={t('billing.priceLock')} description={t('billing.priceLockHint')} checked={priceLock} onChange={setPriceLock} />
+                        {plan && plan.optional_fees.length > 0 ? (
+                            <div className="flex flex-col gap-2 border-t border-line pt-3">
+                                <h3 className="text-[14px] font-semibold">{t('billing.extras')}</h3>
+                                {plan.optional_fees.map((f) => (
+                                    <Checkbox key={f.fee_type_id} checked={extras.includes(f.fee_type_id)} onChange={(e) => setExtras((c) => (e.target.checked ? [...c, f.fee_type_id] : c.filter((x) => x !== f.fee_type_id)))}
+                                        label={<span>{name(f)} <Money value={f.amount} className="text-ink-3" /></span>} />
+                                ))}
+                            </div>
+                        ) : null}
+                        {plan ? (
+                            <div className="flex items-center justify-between rounded-[12px] bg-surface-2 px-3 py-2 text-[14px]">
+                                <span>{t('billing.plan.net')}</span>
+                                <span className="flex items-center gap-2">{plan.totals.discount !== '0.00' ? <Badge tone="success">−{Number(plan.totals.discount).toLocaleString()}</Badge> : null}<Money value={plan.totals.net} strong /></span>
+                            </div>
+                        ) : null}
+                    </Card>
+                </div>
+            ),
+        },
+        {
+            key: 'preview', title: t('billing.enrol.step.preview'),
+            validate: async () => {
+                if (planning) return false;
+                if (planError) { await dialog.error(planError); return false; }
+                if (plan?.full) { await explainFull(); return false; }
+                return plan !== null;
+            },
+            render: () => (planError ? (
+                <Card><EmptyState title={t('billing.enrol.previewFailed')} description={planError.message} /></Card>
+            ) : plan ? (
+                <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-[14px]">
+                        <span className="font-semibold">{student?.name}</span>
+                        <span className="text-ink-3">· {program ? name(program) : ''} · {pace ? name(pace) : ''}</span>
+                        {plan.price_locked_as_of ? <Badge tone="info" icon={<Lock className="size-3" aria-hidden />}>{t('billing.locked')}</Badge> : null}
+                        {plan.full ? <Button size="sm" variant="tinted" onClick={() => void explainFull()}>{t('billing.seats.why')}</Button> : null}
+                    </div>
+                    <PlanView plan={plan} />
+                </div>
+            ) : <Skeleton className="h-64 w-full" />),
+        },
+        ...(can.collect ? [{
+            key: 'payment', title: t('billing.enrol.step.payment'),
+            validate: async () => {
+                if (scope !== 'none' && Number(amount) > Number(all)) { await dialog.alert({ title: t('billing.pay.tooMuch'), message: t('billing.pay.tooMuchHint') }); return false; }
+                if ((method === 'cheque' || method === 'bank') && scope !== 'none' && !reference.trim()) { await dialog.alert({ title: t('billing.pay.needReference') }); return false; }
+                return true;
+            },
+            render: () => (
+                <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+                    <Card className="flex flex-col gap-4">
+                        <RadioGroup label={t('billing.pay.now')} variant="cards" columns={2} value={scope} onChange={(v) => setScope(v as Scope)} options={[
+                            { value: 'first', label: t('billing.pay.first'), description: <Money value={first} /> },
+                            { value: 'all', label: t('billing.pay.all'), description: <Money value={all} /> },
+                            { value: 'custom', label: t('billing.pay.custom'), description: t('billing.pay.customHint') },
+                            { value: 'none', label: t('billing.pay.none'), description: t('billing.pay.noneHint') },
+                        ]} />
+                        {scope !== 'none' ? (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <MoneyInput label={t('billing.amount')} value={amount} onChange={(v) => { setAmount(v); if (scope !== 'custom') setScope('custom'); }} />
+                                <Select label={t('billing.method')} value={method} onChange={(e) => setMethod(e.target.value)} options={methods} />
+                                {method !== 'cash' ? <Input label={t('billing.reference')} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /> : null}
+                            </div>
+                        ) : null}
+                    </Card>
+                    <Card className="flex h-fit flex-col gap-2 text-[14px]">
+                        <Row label={t('billing.plan.net')} value={<Money value={all} />} />
+                        <Row label={t('billing.pay.paying')} value={<Money value={scope === 'none' ? 0 : amount || 0} strong />} />
+                        <Row label={t('billing.pay.left')} value={<Money value={Math.max(0, Number(all) - (scope === 'none' ? 0 : Number(amount || 0)))} />} />
+                        <p className="mt-1 text-[12.5px] text-ink-3">{t('billing.pay.oldestFirst')}</p>
+                    </Card>
+                </div>
+            ),
+        }] : []),
+    ];
+
+    return (
+        <AppLayout title={t('billing.enrol.title')} subtitle={student ? `${student.name} · ${student.admission_no}` : t('billing.enrol.subtitle')} backHref="/enrollments" wide>
+            <Wizard steps={steps} step={step} onStepChange={(i) => setStep((c) => (i <= c + 1 ? i : c))} busy={busy}
+                finishLabel={t('billing.enrol.confirm')} onFinish={finish} onCancel={() => router.visit(student ? `/students/${student.id}` : '/enrollments')} />
+        </AppLayout>
+    );
+}
+
+function Row({ label, value }: { label: string; value: ReactNode }) {
+    return <div className="flex items-center justify-between gap-3"><span className="text-ink-2">{label}</span>{value}</div>;
+}
+
+/** Rooms x time slots with free seats for the whole run; tap a green cell to book it. */
+function SeatGrid({ seats, value, onPick }: { seats: Seats; value: { room_id: string; slot_id: string } | null; onPick: (room: string, slot: string) => void }) {
+    const { t } = useT();
+    const slots = seats.rooms[0]?.slots ?? [];
+    return (
+        <div className="-mx-1 overflow-x-auto px-1">
+            <table className="w-full border-separate border-spacing-1 text-[12.5px]">
+                <thead>
+                    <tr>
+                        <th className="sticky start-0 bg-surface px-1 text-start font-medium text-ink-3"><CalendarClock className="size-4" aria-label={t('billing.col.time')} /></th>
+                        {seats.rooms.map((r) => <th key={r.room_id} className="min-w-20 px-1 text-start font-medium">{r.room}<span className="block text-[11px] font-normal text-ink-3">{t('billing.seats.cap', { n: r.capacity })}</span></th>)}
+                    </tr>
+                </thead>
+                <tbody>
+                    {slots.map((s, si) => (
+                        <tr key={s.slot_id}>
+                            <th className="sticky start-0 bg-surface px-1 text-start font-medium whitespace-nowrap ltr-iso tabular-nums">{s.starts_at.slice(0, 5)}</th>
+                            {seats.rooms.map((r) => {
+                                const c = r.slots[si];
+                                if (!c) return <td key={r.room_id} />;
+                                const on = value?.room_id === r.room_id && value.slot_id === c.slot_id;
+                                return (
+                                    <td key={r.room_id}>
+                                        <button type="button" disabled={!c.bookable} onClick={() => onPick(r.room_id, c.slot_id)} aria-pressed={on}
+                                            aria-label={`${r.room} ${s.starts_at.slice(0, 5)}: ${t('billing.seats.free', { n: c.free })}`}
+                                            className={cn('h-10 w-full rounded-[10px] px-2 text-[12.5px] font-semibold tabular-nums transition',
+                                                on ? 'bg-accent text-white shadow-[var(--shadow-sm)]'
+                                                    : c.bookable ? (c.free <= 2 ? 'bg-warning-soft text-warning hover:brightness-95' : 'bg-success-soft text-success hover:brightness-95')
+                                                        : 'cursor-not-allowed bg-active text-ink-3 line-through')}>
+                                            {c.free}
+                                        </button>
+                                    </td>
+                                );
+                            })}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
