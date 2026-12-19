@@ -1,0 +1,162 @@
+import { useForm } from '@inertiajs/react';
+import { Plus, Trash2 } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Button, Card, IconButton, Input, LinkButton, SegmentedControl, Select, Tabs } from '@/components/ui';
+import { DateInput, FileDrop, Form, FormActions, MoneyInput } from '@/components/form';
+import { Amount, type BranchOption } from '@/components/accounting/parts';
+import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/cn';
+import { useT, type MessageKey } from '@/lib/i18n';
+
+type Kind = 'in' | 'out' | 'transfer' | 'journal';
+interface Line { account: string; debit: string; credit: string; description: string }
+interface Props {
+    kind: Kind;
+    branches: BranchOption[];
+    branch_id: string | null;
+    categories: Record<string, string>;
+    accounts: { code: string; name: string; type: string }[];
+    today: string;
+    form_key: string;
+    can_journal: boolean;
+    can_entries: boolean;
+}
+
+const META: Record<Kind, { title: MessageKey; hint: MessageKey; url: string }> = {
+    in: { title: 'accounting.moneyIn', hint: 'accounting.moneyIn.hint', url: '/accounting/money-in' },
+    out: { title: 'accounting.moneyOut', hint: 'accounting.moneyOut.hint', url: '/accounting/money-out' },
+    transfer: { title: 'accounting.transfer', hint: 'accounting.transfer.hint', url: '/accounting/transfers' },
+    journal: { title: 'accounting.journal', hint: 'accounting.journal.hint', url: '/accounting/journals' },
+};
+const BLANK_LINE: Line = { account: '', debit: '', credit: '', description: '' };
+const cents = (v: string) => Math.round(Number(v || 0) * 100);
+
+export default function AccountingEntry(props: Props) {
+    const { t } = useT();
+    const { kind, branches, categories, accounts } = props;
+    const meta = META[kind];
+    const form = useForm({
+        branch_id: props.branch_id ?? '',
+        date: props.today,
+        amount: '',
+        category: '',
+        method: 'cash',
+        direction: 'cash_to_bank',
+        description: '',
+        reference: '',
+        attachment: null as File | null,
+        idempotency_key: props.form_key,
+        lines: kind === 'journal' ? [{ ...BLANK_LINE }, { ...BLANK_LINE }] : ([] as Line[]),
+    });
+    const err = form.errors as Record<string, string | undefined>;
+    const setLine = (i: number, patch: Partial<Line>) => form.setData('lines', form.data.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+    const debit = form.data.lines.reduce((s, l) => s + cents(l.debit), 0);
+    const credit = form.data.lines.reduce((s, l) => s + cents(l.credit), 0);
+
+    const submit = () => {
+        form.transform((d) => {
+            const base = { branch_id: d.branch_id || null, date: d.date, reference: d.reference || null, idempotency_key: d.idempotency_key, attachment: d.attachment };
+            if (kind === 'journal') return { ...base, description: d.description, lines: d.lines.filter((l) => l.account || l.debit || l.credit) };
+            if (kind === 'transfer') return { ...base, amount: d.amount, direction: d.direction, description: d.description || null };
+            return { ...base, amount: d.amount, category: d.category, method: d.method, description: d.description };
+        });
+        form.post(meta.url, { forceFormData: true, preserveScroll: true });
+    };
+
+    const accountOptions = accounts.map((a) => ({ value: a.code, label: `${a.code} · ${a.name}` }));
+
+    return (
+        <AppLayout title={t(meta.title)} subtitle={t(meta.hint)} backHref="/accounting" narrow={kind !== 'journal'}>
+            {props.can_entries ? (
+                <Tabs<Kind> label={t('accounting.quick')} value={kind} className="mb-4" onChange={(k) => router.get(`${META[k].url}/create`)}
+                    tabs={[{ key: 'in', label: t('accounting.moneyIn') }, { key: 'out', label: t('accounting.moneyOut') }, { key: 'transfer', label: t('accounting.transfer') },
+                        ...(props.can_journal ? [{ key: 'journal' as Kind, label: t('accounting.journal') }] : [])]} />
+            ) : null}
+            <Form onSubmit={submit}>
+                <Card className="flex flex-col gap-5">
+                    {kind === 'in' || kind === 'out' ? (
+                        <fieldset>
+                            <legend className="mb-2 text-[13px] font-medium text-ink-2">{t('accounting.field.category')}</legend>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" data-testid="categories">
+                                {Object.entries(categories).map(([key, account]) => (
+                                    <button
+                                        key={key} type="button" role="radio" aria-checked={form.data.category === key} title={account}
+                                        onClick={() => form.setData('category', key)}
+                                        className={cn('rounded-xl border px-3 py-2.5 text-start text-[14px] font-medium transition', form.data.category === key ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-surface text-ink hover:bg-hover')}
+                                    >
+                                        {t(`accounting.cat.${key}` as MessageKey)}
+                                    </button>
+                                ))}
+                            </div>
+                            {err.category ? <p className="mt-1 text-[12px] text-danger" role="alert">{err.category}</p> : null}
+                        </fieldset>
+                    ) : null}
+
+                    {kind === 'transfer' ? (
+                        <SegmentedControl label={t('accounting.field.direction')} value={form.data.direction} onChange={(v) => form.setData('direction', v)} className="self-start"
+                            options={[{ value: 'cash_to_bank', label: t('accounting.direction.cash_to_bank') }, { value: 'bank_to_cash', label: t('accounting.direction.bank_to_cash') }]} />
+                    ) : null}
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {kind !== 'journal' ? <MoneyInput label={t('accounting.field.amount')} required decimals={2} value={form.data.amount} error={err.amount} onChange={(v) => form.setData('amount', v)} data-autofocus /> : null}
+                        <DateInput label={t('accounting.field.date')} required value={form.data.date} error={err.date} onChange={(v) => form.setData('date', v)} />
+                        {kind === 'in' || kind === 'out' ? (
+                            <div className="flex flex-col gap-1.5">
+                                <span className="text-[13px] font-medium text-ink-2">{t('accounting.field.method')}</span>
+                                <SegmentedControl label={t('accounting.field.method')} value={form.data.method} onChange={(v) => form.setData('method', v)} className="self-start"
+                                    options={[{ value: 'cash', label: t('accounting.method.cash') }, { value: 'bank', label: t('accounting.method.bank') }]} />
+                            </div>
+                        ) : null}
+                        {branches.length > 1 ? (
+                            <Select label={t('accounting.field.branch')} value={form.data.branch_id} error={err.branch_id} options={branches.map((b) => ({ value: b.id, label: b.name }))} onChange={(e) => form.setData('branch_id', e.target.value)} />
+                        ) : null}
+                    </div>
+
+                    <Input label={t('accounting.field.description')} required={kind !== 'transfer'} labelAside={kind === 'transfer' ? t('accounting.optional') : undefined}
+                        value={form.data.description} error={err.description} maxLength={500} onChange={(e) => form.setData('description', e.target.value)} />
+
+                    {kind === 'journal' ? (
+                        <div className="flex flex-col gap-2" data-testid="journal-lines">
+                            {form.data.lines.map((l, i) => (
+                                <div key={i} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end sm:border-0 sm:p-0">
+                                    <Select label={t('accounting.field.account')} hideLabel={i > 0} placeholder={t('accounting.pickAccount')} value={l.account} options={accountOptions}
+                                        error={err[`lines.${i}.account`]} onChange={(e) => setLine(i, { account: e.target.value })} />
+                                    <MoneyInput label={t('accounting.field.debit')} hideLabel={i > 0} decimals={2} value={l.debit} error={err[`lines.${i}.debit`]} onChange={(v) => setLine(i, { debit: v, credit: v ? '' : l.credit })} />
+                                    <MoneyInput label={t('accounting.field.credit')} hideLabel={i > 0} decimals={2} value={l.credit} error={err[`lines.${i}.credit`]} onChange={(v) => setLine(i, { credit: v, debit: v ? '' : l.debit })} />
+                                    <IconButton label={t('accounting.removeLine')} icon={<Trash2 className="size-4" aria-hidden />} disabled={form.data.lines.length <= 2}
+                                        onClick={() => form.setData('lines', form.data.lines.filter((_, j) => j !== i))} />
+                                </div>
+                            ))}
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <Button variant="ghost" size="sm" icon={<Plus className="size-4" aria-hidden />} disabled={form.data.lines.length >= 30}
+                                    onClick={() => form.setData('lines', [...form.data.lines, { ...BLANK_LINE }])}>{t('accounting.addLine')}</Button>
+                                <div className="flex gap-4 text-[13px]" data-testid="journal-totals">
+                                    <span>{t('accounting.field.debit')}: <Amount value={debit / 100} strong /></span>
+                                    <span>{t('accounting.field.credit')}: <Amount value={credit / 100} strong /></span>
+                                    <span className={debit === credit && debit > 0 ? 'text-success' : 'text-danger'}>
+                                        {debit === credit && debit > 0 ? t('accounting.balanced') : <>{t('accounting.difference')}: <Amount value={(debit - credit) / 100} /></>}
+                                    </span>
+                                </div>
+                            </div>
+                            {err.lines ? <p className="text-[12px] text-danger" role="alert">{err.lines}</p> : null}
+                        </div>
+                    ) : null}
+
+                    <details className="group" open={Boolean(form.data.reference || form.data.attachment || err.reference || err.attachment)}>
+                        <summary className="cursor-pointer text-[13px] font-medium text-accent">{t('accounting.field.reference')} · {t('accounting.field.attachment')}</summary>
+                        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                            <Input label={t('accounting.field.reference')} labelAside={t('accounting.optional')} dir="ltr" maxLength={100} value={form.data.reference} error={err.reference} onChange={(e) => form.setData('reference', e.target.value)} />
+                            <FileDrop label={t('accounting.field.attachment')} accept="image/*,application/pdf" maxSizeMb={5} files={form.data.attachment ? [form.data.attachment] : []}
+                                error={err.attachment} onChange={(files) => form.setData('attachment', files[0] ?? null)} />
+                        </div>
+                    </details>
+                </Card>
+
+                <FormActions>
+                    <LinkButton href="/accounting" variant="ghost">{t('accounting.cancel')}</LinkButton>
+                    <Button type="submit" variant="primary" loading={form.processing} disabled={kind === 'journal' && (debit !== credit || debit === 0)} data-testid="save-entry">{t('accounting.save')}</Button>
+                </FormActions>
+            </Form>
+        </AppLayout>
+    );
+}
