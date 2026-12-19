@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { Card, buttonClass } from '@/components/ui';
 import { DataList, serverViewStore, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
@@ -71,10 +71,17 @@ export default function ReportShow({ report, rows, meta, totals, applied }: Prop
             subtitle={[pick(report.description), period].filter(Boolean).join(' · ')}
             backHref="/reports"
             actions={report.can_export ? (
-                <a href={`/reports/${report.key}/export${list.queryString ? `?${list.queryString}` : ''}`} className={buttonClass('secondary')} data-testid="export-csv">
-                    <Download className="size-4" aria-hidden />
-                    {t('reports.exportCsv')}
-                </a>
+                <div className="flex gap-2">
+                    <a href={`/reports/${report.key}/export${list.queryString ? `?${list.queryString}` : ''}`} className={buttonClass('secondary')} data-testid="export-csv">
+                        <Download className="size-4" aria-hidden />
+                        {t('reports.exportCsv')}
+                    </a>
+                    {/* A4 PDF, portrait or landscape chosen from the column count (reporting module) */}
+                    <a href={`/reporting/reports/${report.key}/pdf${list.queryString ? `?${list.queryString}` : ''}`} target="_blank" rel="noreferrer" className={buttonClass('secondary')} data-testid="export-pdf">
+                        <Printer className="size-4" aria-hidden />
+                        {t('reporting.print')}
+                    </a>
+                </div>
             ) : undefined}
         >
             <DataList<Row>

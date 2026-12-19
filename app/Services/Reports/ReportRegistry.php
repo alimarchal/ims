@@ -5,8 +5,11 @@ namespace App\Services\Reports;
 use App\Models\User;
 use App\Services\Reports\Definitions\AdmissionsReport;
 use App\Services\Reports\Definitions\BranchComparisonReport;
+use App\Services\Reports\Definitions\CollectionEfficiencyReport;
+use App\Services\Reports\Definitions\CourseProfitabilityReport;
 use App\Services\Reports\Definitions\DefaultersReport;
 use App\Services\Reports\Definitions\DiscountsReport;
+use App\Services\Reports\Definitions\EnrolmentTrendReport;
 use App\Services\Reports\Definitions\FeeCollectionReport;
 use App\Services\Reports\Definitions\FeeRevisionImpactReport;
 use App\Services\Reports\Definitions\PromotionsReport;
@@ -21,6 +24,8 @@ final class ReportRegistry
         $reports = [
             new FeeCollectionReport, new DefaultersReport, new AdmissionsReport, new StrengthReport,
             new SlotOccupancyReport, new DiscountsReport, new FeeRevisionImpactReport, new BranchComparisonReport, new PromotionsReport,
+            // reporting module (docs/guides/reports.md)
+            new CollectionEfficiencyReport, new EnrolmentTrendReport, new CourseProfitabilityReport,
         ];
 
         return collect($reports)->keyBy(fn (Report $r) => $r->key())->all();
