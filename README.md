@@ -1,58 +1,213 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# IMS — Institute Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Admissions, class seats, fee schedules, collections, reminders, certificates, online registration and double-entry books for computer, language and vocational training institutes, in English and Urdu, on one small server.**
 
-## About Laravel
+![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Inertia 3](https://img.shields.io/badge/Inertia-3-9553E9)
+![PostgreSQL 16–19](https://img.shields.io/badge/PostgreSQL-16%E2%80%9319-4169E1?logo=postgresql&logoColor=white)
+![Tests: Pest](https://img.shields.io/badge/tests-Pest%204-F28D1A)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Multi-institute and multi-branch, with separate books per branch and a consolidated head-office view. Works fully offline on the office network (no CDN); the internet is only needed for WhatsApp/SMS/e-mail, public online forms and remote access.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+> Status: pre-release, built for client demonstrations. Read [Status and known limitations](#status-and-known-limitations) before going live.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Screenshots
 
-## Learning Laravel
+Captured from the running application on the synthetic DEMO institute. Red numbers mark where to click. Full A–Z index: [docs/screenshots/README.md](docs/screenshots/README.md).
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| | |
+|---|---|
+| ![Owner dashboard](docs/screenshots/guide/02-dashboard-owner.png)<br>**Dashboard**: students, collections, overdue and trends for one branch or all | ![Today desk](docs/screenshots/guide/51-today-desk.png)<br>**Today desk**: who owes what today, call / WhatsApp / remind / promise / collect |
+| ![Enrolment seat](docs/screenshots/guide/41-enrol-seat.png)<br>**Enrolment**: pace, start date and a free seat counted over the whole course | ![Schedule](docs/screenshots/guide/43-enrol-schedule.png)<br>**One course at a time**: course and fee schedules generated automatically |
+| ![Timetable matrix](docs/screenshots/guide/60-matrix-teachers.png)<br>**Timetable & capacity**: teachers × hours, printable on A4 | ![Daily fee print](docs/screenshots/guide/52-fee-day.png)<br>**Daily fee print**: every invoice and receipt of the day by class hour |
+| ![Public registration](docs/screenshots/guide/83-public-register-filled.png)<br>**Online registration** from Facebook/WhatsApp campaign links, pending until approved | ![Certificates](docs/screenshots/guide/93-cert-design.png)<br>**Certificates**: 12 designs, English/Urdu/bilingual, QR verification |
+| ![Accounting](docs/screenshots/guide/a1-accounting.png)<br>**Accounting**: money in/out, cash ⇄ bank, books updated automatically | ![Report builder](docs/screenshots/guide/65-builder.png)<br>**Report builder**: any data, conditions, grouping and totals |
+| ![Urdu](docs/screenshots/guide/05-dashboard-urdu.png)<br>**Urdu, right-to-left**, everywhere | ![Phone](docs/screenshots/guide/06-phone-dashboard.png)<br>**Phone and tablet** layouts |
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## What it does
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+**Front desk**
+- Five-step admission with masked CNIC (`00000-0000000-0`) and mobile (`0300-1234567`) fields, network detection, duplicate checks, guardians, documents and a live camera photo.
+- Student profile with fees, enrolments, documents, notes and history; profile PDF, ID cards (CR80, A4 sheets with crop marks), transfer between branches.
+- Global search for students, invoices, receipts and certificates; command palette (`Ctrl K`).
 
-## Agentic Development
+**Courses, seats and schedules**
+- Courses, programmes (certificates/diplomas made of courses), pace plans (1, 2, 3, 4 hours a day), rooms and labs with seat counts, daily time slots, Pakistan holiday calendar.
+- Default rule **one course at a time**: a 3-course certificate runs Word → Excel → PowerPoint in the same slot; regular ~1 month per course, fast track ~15 days, crash ~7 days. Other modes can be selected per programme.
+- Seats are reserved for the whole course period, so a lab can never be overbooked.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+**Fees and collections**
+- Fee schedule generated at enrolment; invoices issued on their due date; late fees by rule; price history with branch overrides and price lock.
+- Bulk fee revision with preview and undo; discounts, scholarships, approval-required concessions, coupon codes, offers and printable coupon cards.
+- Collect fee (oldest first or chosen lines, advance credit), thermal 80 mm and A4 receipts, void with reason, day book and day closing by cashier.
+- Today desk grouped by teacher, class, hour or programme; promise-to-pay; collection sheet PDF; defaulters with ageing.
+- Daily fee print: all of a day's invoices/receipts by class hour, printed at once or sent to every student.
+
+**Messages and marketing**
+- WhatsApp (click-to-chat without any provider, or Business API), SMS gateway and e-mail; English/Urdu templates; consent per channel; one reminder per student per day; quiet hours.
+- Reminder rules (e.g. 5 and 3 days before, on the day, 3/7 days overdue), each on/off; reminder plan report.
+- Public pages per branch: online registration (pending until approved), appointment / demo-class booking with self-service reschedule, course list; campaign links with QR posters and visit/form counts; captcha-free anti-spam.
+- Inquiries pipeline and appointment calendar with automatic reminders.
+
+**Teaching and certificates**
+- Attendance in one tap, marks and grades, teacher reports.
+- Certificate eligibility, 12 print designs (300 dpi), English/Urdu/bilingual, unique serials, QR and public verification, special certificates.
+
+**Accounts and payroll**
+- Double-entry books per branch through [alimarchal/laravel-chart-of-accounts](https://github.com/alimarchal/laravel-chart-of-accounts): every fee, receipt and expense posts itself.
+- Money in/out, cash ⇄ bank, journal vouchers, trial balance, income statement, balance sheet, cash and bank books, general ledger, receivables ageing, month closing.
+- Payroll: fixed, per-class or fee-share pay, absences, English/Urdu payslips, "My payslips" for staff.
+
+**Reports**
+- Timetable & capacity matrices (teachers × hours, teacher free capacity, classes/labs, courses) printable on A4 portrait or landscape.
+- Business report, branch comparison, course profitability, collection efficiency, enrolment trend, fee revision impact, offer performance and more; every report filters, totals, prints and exports CSV.
+- Report builder: choose a dataset, columns, conditions, grouping and totals; save and share.
+
+**Administration**
+- Multi-institute, multi-branch tenancy; 9 default roles and 102 permissions with per-role editing; audit log; notifications with sounds; light/dark; English/Urdu with optional Urdu digits.
+
+## Tech stack
+
+| Layer | |
+|---|---|
+| Back end | Laravel 13, PHP 8.3+, PostgreSQL 16–19 (UUID v7 keys, exclusion constraints, `btree_gist`, `pg_trgm`) |
+| Front end | Inertia 3, React 19, TypeScript, Tailwind CSS 4, Vite 8; fonts and icons bundled (offline) |
+| PDFs | mPDF (Urdu Nastaliq), dompdf |
+| Auth and access | Laravel session auth, optional two-step verification, spatie/laravel-permission |
+| Accounting | alimarchal/laravel-chart-of-accounts |
+| Tests | Pest 4 (500+ tests) |
+
+## Requirements
+
+- PHP 8.3+ with `pdo_pgsql`, `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`, `dom`, `curl`, `zip`, `tokenizer`, `gd`
+- PostgreSQL 16 to 19 (tested on 16), `pg_dump` of the same major version for backups
+- Composer 2, Node.js 20+ (build only)
+- nginx or Apache with PHP-FPM; cron and a queue worker
+
+## First-time installation
+
+Short version below; full steps, web-server and systemd examples and troubleshooting are in [docs/installation.md](docs/installation.md).
 
 ```bash
-composer require laravel/boost --dev
+# 1. database
+sudo -u postgres psql -c "CREATE ROLE ims LOGIN PASSWORD 'change-me';"
+sudo -u postgres createdb -O ims -E UTF8 -T template0 ims
 
-php artisan boost:install
+# 2. code and dependencies
+git clone https://github.com/alimarchal/ims.git && cd ims
+cp .env.example .env
+composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+
+# 3. install: checks requirements, writes .env, migrates, roles, first institute, branch, owner, books
+php artisan ims:install --db-database=ims --db-username=ims --db-password='change-me' \
+  --company="Your Institute" --short-name=YI --city=Muzaffarabad \
+  --owner-name="Owner" --owner-email=owner@example.com --owner-password='a-strong-password'
+
+# 4. front end (offline bundle) and caches
+npm ci --no-audit --no-fund && npm run build
+php artisan optimize
+
+# 5. health check
+php artisan ims:doctor
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Or run `bin/install.sh` (same steps, database settings via `IMS_DB_*` variables).
+
+Then set up the background work (required for due-date invoices, late fees, reminders, messages and backups):
+
+```cron
+* * * * * cd /path/to/ims && php artisan schedule:run >> /dev/null 2>&1
+```
+
+```bash
+php artisan queue:work --sleep=2 --tries=3 --max-time=3600   # run under systemd or supervisor
+```
+
+Point the web server's document root at `public/`, set `APP_URL` to the address users open (it is printed in QR codes and campaign links), and use HTTPS in production.
+
+## Demo data
+
+```bash
+php artisan ims:demo --students=300                # wipes the database and loads the DEMO institute
+php artisan ims:accounting:backfill --demo-users   # posts demo vouchers, adds accountant/manager logins
+```
+
+| Role | Login (password `password`) |
+|---|---|
+| Owner | `owner@demo.test` |
+| Receptionist | `reception.main@demo.test`, `reception.gd@demo.test` |
+| Teacher | `teacher1@demo.test` … `teacher4@demo.test` |
+| Accountant | `accountant.main@demo.test`, `accountant.gd@demo.test` |
+| Branch manager | `manager.main@demo.test`, `manager.gd@demo.test` |
+
+**Demo only.** These accounts are created by the demo commands; never load demo data on a live system.
+
+## Documentation
+
+- [Installation and troubleshooting](docs/installation.md) · [Operations: deploy, workers, backups, health](docs/operations.md) · [Database](docs/database.md)
+- Module guides (English): [docs/guides](docs/guides) — students, billing, today desk, catalog, CRM, messaging, promotions, public pages, accounting, payroll, certificates, reports
+- **Urdu user guide** with annotated screenshots: [Markdown](docs/guides/urdu/user-guide.md) · [HTML](docs/guides/urdu/user-guide.html) · [PDF](docs/guides/urdu/user-guide.pdf)
+- Pitch material (Urdu): [short proposal](docs/pitch/proposal-short.md) · [detailed proposal](docs/pitch/proposal-long.md) · [presentation (HTML)](docs/pitch/presentation.html) · [presentation (PowerPoint)](docs/pitch/presentation.pptx)
+- Marketplace listing material: [docs/envato](docs/envato)
+
+## Useful commands
+
+| Command | Purpose |
+|---|---|
+| `php artisan ims:install [--check] [--skip-company]` | First install, or idempotent re-run after an update |
+| `php artisan ims:doctor` | Health check: extensions, database, migrations, storage, scheduler/queue heartbeats, last backup |
+| `php artisan ims:company:create --name=… --short-name=… --owner-email=…` | Add another institute (separate data and books) |
+| `php artisan ims:backup [--encrypt] [--keep=14] [--path=…]` | `pg_dump` backup with retention; `--decrypt=file.enc` to open an encrypted one |
+| `php artisan ims:demo [--students=300] [--force]` | Wipe and load the demo institute |
+| `php artisan ims:invoices:issue-due` / `ims:invoices:apply-late-fees` | Run the daily billing jobs by hand |
+| `php artisan schedule:list` | All scheduled jobs |
+
+## Backups and upgrades
+
+A backup runs every night at 02:10 (14 kept in `storage/app/backups`). Copy them off the server and keep `storage/app/public` (photos, documents). Restore with `pg_restore --clean --if-exists --no-owner -d ims <file>.dump`.
+
+Upgrade:
+
+```bash
+php artisan ims:backup && php artisan down
+git pull && composer install --no-dev -o && npm ci && npm run build
+php artisan migrate --force && php artisan ims:install --skip-company -n
+php artisan optimize && php artisan queue:restart && php artisan up && php artisan ims:doctor
+```
+
+## Testing
+
+```bash
+composer install
+createdb -U ims -E UTF8 -T template0 ims_test
+composer test          # Pest
+vendor/bin/pint --test # code style
+npx tsc --noEmit       # types
+```
+
+## Security
+
+- Tenant isolation: every query is scoped to the institute and the user's branches; cross-tenant tests per module.
+- UUID record links (no guessable sequential IDs), role and permission checks on every route, rate limits on public forms and reminders.
+- Money is written in single ACID transactions (enrolment + invoices + receipt + ledger entries together) with row locks on the invoices being paid; ledger postings, public forms and messages carry idempotency keys; receipts are voided with a reversing entry, never deleted; closed months are locked.
+- Audit log of logins, payments, enrolments and price changes.
+- Optional two-step verification and password expiry; provider keys only in `.env`, never shown in the UI; encrypted backups on request.
+- These are the project's own reviews and tests, not an independent penetration test.
+
+## Status and known limitations
+
+- **Pre-release.** Verified on PostgreSQL 16 and PHP 8.3; PostgreSQL 17–19 have not been run by the maintainers.
+- **Messaging** is tested against faked providers. WhatsApp click-to-chat needs no provider; automatic WhatsApp sending needs a Meta Business API account; SMS needs a gateway. Without keys these channels stay in safe mode (logged, not sent).
+- **No online payment gateway** (JazzCash/Easypaisa APIs): payments are recorded at the counter with their method and reference.
+- **No native mobile app**: the web app is responsive and works in mobile browsers.
+- **No super-admin web console**: platform tasks (new institute, backups, health) are artisan commands.
+- **Accounting** follows double-entry rules and is covered by tests but has not been reviewed by a chartered accountant.
+- **Sample fees and catalogue** (`--with-catalog`, demo data) are placeholders to replace before charging students.
+- **Screenshots** come from the development build on demo data and may differ slightly from later versions.
+- **License**: proprietary, all rights reserved by the author unless a separate licence (e.g. a marketplace licence) says otherwise. Open-source dependencies keep their own licences.
 
 ## Contributing
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Run `vendor/bin/pint --dirty`, `composer test` and `npx tsc --noEmit` before sending changes. New permissions go into `app/Support/Rbac/DefaultRoles.php`; existing institutes receive them when `php artisan ims:install --skip-company -n` is re-run.
