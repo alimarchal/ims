@@ -42,7 +42,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Builds an enrolment's whole plan from program + pace + joining date + seat (room, first slot) + teacher:
  *
- * COURSE RUNS (enrollment_items), one per program course in program order, back to back on WORKING days only
+ * COURSE RUNS (enrollment_items), one per program course in program order, back to back on WORKING days only (programme
+ * course_mode 'sequential', the default; 'parallel' starts every course on the joining day and splits the daily slots between them)
  * (WorkingCalendar: weekly off days and closed holidays are skipped). A run lasts ceil(credit_hours / hours_per_day) working
  * days and books ceil(hours_per_day / slot length) consecutive slots per day. So the same rule gives Regular (1 h/day: one slot,
  * ~26 days per course), Fast Track (2 h/day: two slots, half the days) and Crash (4 h/day: four slots, a quarter) -
@@ -103,10 +104,10 @@ class ScheduleGenerator
 
             if (! empty($input['room_id'])) {
                 foreach ($plan->items as $item) {
-                    $this->capacity->assertAvailable($input['room_id'], $input['slot_id'], $item['starts_on'], $item['ends_on'], $item['slot_count'],
+                    $this->capacity->assertAvailable($input['room_id'], $item['slot_id'] ?? $input['slot_id'], $item['starts_on'], $item['ends_on'], $item['slot_count'],
                         $input['exclude_enrollment_id'] ?? null, ['course' => $item['course']]);
                     // concurrent programmes are fine, two classes at the same time are not
-                    $this->timetable->assertFree($student->id, $plan->branchId, $input['room_id'], $input['slot_id'], $item['slot_count'],
+                    $this->timetable->assertFree($student->id, $plan->branchId, $input['room_id'], $item['slot_id'] ?? $input['slot_id'], $item['slot_count'],
                         $item['starts_on'], $item['ends_on'], $input['exclude_enrollment_id'] ?? null, ['course' => $item['course']]);
                 }
             }
@@ -253,12 +254,26 @@ class ScheduleGenerator
             $slot = TimeSlot::allBranches()->where('branch_id', $branchId)->findOrFail($slotId);
             $slotCount = $this->capacity->slotCountFor($pace, $slot);
         }
-        $label = function (int $count) use ($branchId, $slot): string {
-            $covered = $this->capacity->coveredSlotIds($branchId, $slot->id, $count);
+        $label = function (int $count, ?string $fromSlotId = null) use ($branchId, $slot): string {
+            $first = $fromSlotId ? $this->capacity->branchSlots($branchId)->firstWhere('id', $fromSlotId) : $slot;
+            $covered = $this->capacity->coveredSlotIds($branchId, $first->id, $count);
             $last = $this->capacity->branchSlots($branchId)->firstWhere('id', end($covered));
 
-            return substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $last->ends_at, 0, 5);
+            return substr((string) $first->starts_at, 0, 5).'-'.substr((string) $last->ends_at, 0, 5);
         };
+
+        // ---- course mode (programme setting, default sequential): SEQUENTIAL = one course at a time in the student's slot, course 2
+        // starts the working day after course 1 ends (Regular 1 h, Fast track 2 h = ~half the days, Crash 4 h = ~a quarter);
+        // PARALLEL = every course from the joining day, the pace's daily slots split between them (course A the first hour(s), B next).
+        $parallel = $program->courseMode() === 'parallel' && $courses->count() > 1;
+        $parallelSlots = null;
+        if ($parallel) {
+            $paceSlots = $slot !== null ? $this->capacity->slotCountFor($pace, $slot) : max(1, (int) floor((float) $pace->hours_per_day));
+            $parallelSlots = intdiv($paceSlots, $courses->count());
+            if ($parallelSlots < 1) {
+                throw new RuleViolation('parallel_needs_hours', __(':n courses in parallel need at least :n class hours a day. Choose a faster pace, fewer courses, or run them one after another.', ['n' => $courses->count()]));
+            }
+        }
 
         // ---- teachers: an explicit choice leads every run; otherwise each course's default teachers (sort 1 leads)
         $explicitTeacher = $in['teacher_id'] ?? null;
@@ -271,17 +286,28 @@ class ScheduleGenerator
         // ---- course runs on working days (fixed-length courses use their own length, pace courses credit hours / daily hours)
         $items = [];
         $cursor = $calendar->firstWorkingDayFrom($joining);
+        $firstDay = $cursor;
+        $slotOffset = 0;
         $full = false;
         $suggestion = null;
         $clash = null;
         $studentId = $in['student_id'] ?? null;
 
         foreach ($courses->values() as $i => $course) {
-            $start = $cursor;
+            $start = $parallel ? $firstDay : $cursor;
+            if ($parallel && $course->hours_per_day === null) {
+                // this course's share of the day: its slots x slot length (or the hours when no seat is chosen yet)
+                $course->hours_per_day = $slot !== null ? $parallelSlots * CapacityService::slotMinutes($slot) / 60 : (float) $pace->hours_per_day / $courses->count();
+            }
             $end = $course->runEnd($pace, $calendar, $start);
             $days = $calendar->workingDaysBetween($start, $end);
             $free = null;
             $itemSlots = $slot !== null ? $this->capacity->slotCountForHours($course->dailyHours($pace), $slot) : 1;
+            $itemSlotId = $slotId;
+            if ($parallel && $slot !== null) {
+                $itemSlotId = $this->capacity->coveredSlotIds($branchId, $slotId, $slotOffset + $itemSlots)[$slotOffset];
+                $slotOffset += $itemSlots;
+            }
 
             if ($room !== null && $course->room_kind !== null && $room->kind !== $course->room_kind) {
                 throw new RuleViolation('room_kind_mismatch', __(':course needs a :kind; :room is a :actual. Pick another room.', [
@@ -294,13 +320,13 @@ class ScheduleGenerator
             }
 
             if ($slotId !== null) {
-                $free = $this->capacity->freeSeats($roomId, $slotId, $start, $end, $itemSlots, $in['exclude_enrollment_id'] ?? null);
+                $free = $this->capacity->freeSeats($roomId, $itemSlotId, $start, $end, $itemSlots, $in['exclude_enrollment_id'] ?? null);
                 if ($free === 0 && ! $full) {
                     $full = true;
-                    $suggestion = $this->capacity->suggest($branchId, $roomId, $slotId, $start, $end, $itemSlots, $in['exclude_enrollment_id'] ?? null);
+                    $suggestion = $this->capacity->suggest($branchId, $roomId, $itemSlotId, $start, $end, $itemSlots, $in['exclude_enrollment_id'] ?? null);
                 }
                 if ($studentId !== null && $clash === null) {
-                    $clash = $this->timetable->clash($studentId, $branchId, $slotId, $itemSlots, $start->toDateString(), $end->toDateString(), $in['exclude_enrollment_id'] ?? null);
+                    $clash = $this->timetable->clash($studentId, $branchId, $itemSlotId, $itemSlots, $start->toDateString(), $end->toDateString(), $in['exclude_enrollment_id'] ?? null);
                 }
             }
 
@@ -318,7 +344,7 @@ class ScheduleGenerator
             $items[] = [
                 'sequence' => $i + 1, 'course_id' => $course->id, 'course_code' => $course->code, 'course' => $course->name, 'course_ur' => $course->name_ur,
                 'credit_hours' => $course->credit_hours, 'days' => $days, 'starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString(),
-                'room_id' => $roomId, 'slot_id' => $slotId, 'slot_count' => $itemSlots, 'time' => $slot !== null ? $label($itemSlots) : null, 'free_seats' => $free,
+                'room_id' => $roomId, 'slot_id' => $itemSlotId, 'slot_count' => $itemSlots, 'time' => $slot !== null ? $label($itemSlots, $itemSlotId) : null, 'free_seats' => $free,
                 'fixed_length' => $course->hasFixedDuration() ? $course->duration_value.' '.$course->duration_unit->value : null,
                 'teachers' => $teachers, 'lead_teacher_id' => $teachers[0]['id'] ?? null,
             ];

@@ -24,6 +24,7 @@ class ProgramRequest extends CatalogRequest
             'duration_months' => ['nullable', 'integer', 'between:1,60'],
             'category' => ['sometimes', Rule::in(\App\Enums\CourseCategory::values())],
             'billing_mode' => ['sometimes', Rule::in(\App\Enums\BillingMode::values())],
+            'course_mode' => ['sometimes', Rule::in(\App\Enums\CourseMode::values())],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

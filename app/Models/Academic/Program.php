@@ -31,6 +31,7 @@ class Program extends Model
         'duration_months',
         'category',
         'billing_mode',
+        'course_mode',
         'nvqf_level',
         'note',
         'is_active',
@@ -45,6 +46,14 @@ class Program extends Model
             'billing_mode' => \App\Enums\BillingMode::class,
             'is_active' => 'boolean',
         ];
+    }
+
+    /** 'sequential' (default: one course at a time) or 'parallel'. */
+    public function courseMode(): string
+    {
+        $v = $this->getAttribute('course_mode');
+
+        return $v === 'parallel' ? 'parallel' : 'sequential';
     }
 
     public function courses(): BelongsToMany

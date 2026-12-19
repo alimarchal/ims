@@ -12,11 +12,12 @@ interface Opt { value: string; label: string }
 interface Group { key: string; name: string; min: number; max: number }
 type PC = C & { is_active: boolean; group?: string | null; duration_value?: number | null; duration_unit?: string | null };
 interface Props {
-    program: { id: string; code: string; name: string; name_ur: string | null; kind: string; duration_months: number | null; is_active: boolean; category: string; billing_mode: string };
+    program: { id: string; code: string; name: string; name_ur: string | null; kind: string; duration_months: number | null; is_active: boolean; category: string; billing_mode: string; course_mode?: string };
     courses: PC[];
     groups: Group[];
     categories: Opt[];
     billing_modes: Opt[];
+    course_modes?: Opt[];
     available: C[];
     paces: { id: string; name: string; name_ur: string | null; hours_per_day: string }[];
     kinds: string[];
@@ -31,7 +32,7 @@ export default function ProgramShow({ program, courses, groups, categories, bill
     const [edit, setEdit] = useState(false);
     useEffect(() => setOrder(courses), [courses]);
     const dirty = order.map((c) => c.id).join() !== courses.map((c) => c.id).join();
-    const form = useForm({ code: program.code, name: program.name, name_ur: program.name_ur ?? '', kind: program.kind, duration_months: program.duration_months ? String(program.duration_months) : '', is_active: program.is_active, category: program.category, billing_mode: program.billing_mode });
+    const form = useForm({ code: program.code, name: program.name, name_ur: program.name_ur ?? '', kind: program.kind, duration_months: program.duration_months ? String(program.duration_months) : '', is_active: program.is_active, category: program.category, billing_mode: program.billing_mode, course_mode: program.course_mode ?? 'sequential' });
 
     const move = (from: number, to: number) => {
         if (to < 0 || to >= order.length || from === to) return;
@@ -122,6 +123,9 @@ export default function ProgramShow({ program, courses, groups, categories, bill
                     <Select label={t('catalog.program.category')} value={form.data.category} options={categories} onChange={(e) => form.setData('category', e.target.value)} />
                     <Select label={t('catalog.program.billing')} value={form.data.billing_mode} options={billing_modes} onChange={(e) => form.setData('billing_mode', e.target.value)} />
                 </div>
+                <Select label={t('reporting.courseMode.label')} hint={t('reporting.courseMode.hint')} value={form.data.course_mode}
+                    options={['sequential', 'parallel'].map((m) => ({ value: m, label: t(m === 'parallel' ? 'reporting.courseMode.parallel' : 'reporting.courseMode.sequential') }))}
+                    onChange={(e) => form.setData('course_mode', e.target.value)} />
                 <Select label={t('catalog.program.kind')} value={form.data.kind} options={kinds.map((k) => ({ value: k, label: t(kindKey('catalog.kind', k)) }))} onChange={(e) => form.setData('kind', e.target.value)} />
                 <Switch label={t('catalog.active')} checked={form.data.is_active} onChange={(v) => form.setData('is_active', v)} />
             </FormModal>

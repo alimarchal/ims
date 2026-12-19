@@ -44,7 +44,16 @@ class ScheduleRebuilder
             $e = Enrollment::allBranches()->with('pacePlan')->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
             $calendar = WorkingCalendar::for($e->company_id, $e->branch_id);
             $from = CarbonImmutable::parse($from->toDateString());
-            $items = EnrollmentItem::query()->with('course')->where('enrollment_id', $e->id)->orderBy('sequence')->lockForUpdate()->get();
+            $items = EnrollmentItem::query()->with(['course', 'slot'])->where('enrollment_id', $e->id)->orderBy('sequence')->lockForUpdate()->get();
+            // parallel programmes: every course runs side by side in its own share of the day, so runs never follow each other
+            $parallel = DB::table('programs')->where('id', $e->program_id)->value('course_mode') === 'parallel' && $items->count() > 1;
+            if ($parallel) {
+                foreach ($items as $item) {
+                    if ($item->course->hours_per_day === null && $item->slot !== null) {
+                        $item->course->hours_per_day = $item->slot_count * CapacityService::slotMinutes($item->slot) / 60;
+                    }
+                }
+            }
 
             if ($manual && ! $items->contains(fn ($i) => $i->status === EnrollmentItemStatus::Planned)) {
                 throw new RuleViolation('nothing_to_shift', __('Every course of this enrolment has already started: nothing can be shifted.'));
@@ -55,6 +64,10 @@ class ScheduleRebuilder
             $firstPlanned = true;
 
             foreach ($items as $item) {
+                if ($parallel) {
+                    $cursor = null;
+                    $firstPlanned = true;
+                }
                 if (in_array($item->status, [EnrollmentItemStatus::Done, EnrollmentItemStatus::Skipped], true)) {
                     $cursor = self::max($cursor, $calendar->nextWorkingDay($item->ends_on));
 

@@ -49,12 +49,13 @@ class ProgramController extends CatalogController
         return Inertia::render('Catalog/Programs/Show', [
             'program' => ['id' => $program->id, 'code' => $program->code, 'name' => $program->name, 'name_ur' => $program->name_ur, 'kind' => $program->kind->value,
                 'duration_months' => $program->duration_months, 'is_active' => $program->is_active,
-                'category' => $program->category?->value ?? 'computer', 'billing_mode' => $program->billing_mode?->value ?? 'per_course'],
+                'category' => $program->category?->value ?? 'computer', 'billing_mode' => $program->billing_mode?->value ?? 'per_course', 'course_mode' => $program->courseMode()],
             'courses' => $program->programCourses->map(fn ($pc) => $courses[$pc->course_id]->only(['id', 'code', 'name', 'name_ur', 'credit_hours', 'is_active'])
                 + ['group' => $pc->elective_group_id, 'duration_value' => $pc->duration_value, 'duration_unit' => $pc->duration_unit?->value])->values()->all(),
             'groups' => $program->electiveGroups->map(fn ($g) => ['key' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select])->values()->all(),
             'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\CourseCategory::cases()),
             'billing_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\BillingMode::cases()),
+            'course_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], \App\Enums\CourseMode::cases()),
             'available' => Course::query()->active()->whereNotIn('id', $inProgram)->orderBy('name')->get(['id', 'code', 'name', 'name_ur', 'credit_hours']),
             'paces' => PacePlan::query()->active()->get(['id', 'name', 'name_ur', 'hours_per_day']),
             'kinds' => ProgramKind::values(),

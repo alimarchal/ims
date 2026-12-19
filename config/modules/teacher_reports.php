@@ -18,7 +18,6 @@ return [
         'teacher' => ['reports.teacher'],
     ],
 
-    'nav' => [
-        ['group' => 'overview', 'key' => 'teacher-reports', 'label' => ['en' => 'Teacher reports', 'ur' => 'اساتذہ کی رپورٹس'], 'href' => '/teacher-reports', 'icon' => 'reports', 'permission' => 'reports.teacher', 'order' => 25],
-    ],
+    // the menu entry moved to "Timetable & capacity" (/reporting/matrix, config/modules/reporting.php), which links here for period details
+    'nav' => [],
 ];
