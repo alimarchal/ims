@@ -1,9 +1,290 @@
+/* IMS design system. Tokens are CSS variables (light + .dark) exposed to Tailwind via @theme inline:
+   bg-bg, bg-surface, bg-surface-2, bg-glass, text-ink / ink-2 / ink-3, border-line / line-strong, bg-hover, bg-active,
+   accent / accent-soft / accent-solid, success / warning / danger (+ -soft, -solid). See docs/ui/foundation.md. */
+
+/* Fonts are bundled from npm (OFFLINE FIRST: never a CDN). Inter for Latin, Noto Nastaliq Urdu (Arabic block only) for Urdu. */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource/noto-nastaliq-urdu/arabic-400.css';
+@import '@fontsource/noto-nastaliq-urdu/arabic-700.css';
+
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../js';
+@source '../views';
+@custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/* ---------- Tokens (light) ---------- */
+:root {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface-2: #f5f5f7;
+    --surface-3: #ebebef;
+    --glass: rgb(255 255 255 / 0.72);
+    --glass-strong: rgb(255 255 255 / 0.86);
+    --sidebar: rgb(246 246 248 / 0.8);
+    --scrim: rgb(0 0 0 / 0.22);
+    --text: #1d1d1f;
+    --text-2: #4a4a4f;
+    --text-3: #6e6e73;
+    --border: rgb(0 0 0 / 0.08);
+    --border-strong: rgb(0 0 0 / 0.15);
+    --hover: rgb(0 0 0 / 0.04);
+    --active: rgb(0 0 0 / 0.07);
+    --accent: #0062cc;
+    --accent-solid: #0071e3;
+    --accent-soft: rgb(0 113 227 / 0.1);
+    --accent-text: #ffffff;
+    --success: #1a7f37;
+    --success-solid: #248a3d;
+    --success-soft: rgb(36 138 61 / 0.12);
+    --warning: #8a4b00;
+    --warning-solid: #c77700;
+    --warning-soft: rgb(255 149 0 / 0.15);
+    --danger: #c4001a;
+    --danger-solid: #d70015;
+    --danger-soft: rgb(215 0 21 / 0.09);
+    --info: #5e5ce6;
+    --info-soft: rgb(94 92 230 / 0.12);
+    --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.04);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05), 0 0 0 1px rgb(0 0 0 / 0.05);
+    --shadow-md: 0 2px 6px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.05);
+    --shadow-lg: 0 8px 20px rgb(0 0 0 / 0.08), 0 28px 72px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+    --ring: 0 0 0 4px rgb(0 113 227 / 0.28);
+    --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light;
+}
+
+.dark {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --surface-3: #3a3a3c;
+    --glass: rgb(36 36 38 / 0.72);
+    --glass-strong: rgb(40 40 42 / 0.86);
+    --sidebar: rgb(22 22 24 / 0.8);
+    --scrim: rgb(0 0 0 / 0.5);
+    --text: #f5f5f7;
+    --text-2: #c7c7cc;
+    --text-3: #98989f;
+    --border: rgb(255 255 255 / 0.1);
+    --border-strong: rgb(255 255 255 / 0.18);
+    --hover: rgb(255 255 255 / 0.06);
+    --active: rgb(255 255 255 / 0.1);
+    --accent: #4da3ff;
+    --accent-solid: #0a84ff;
+    --accent-soft: rgb(10 132 255 / 0.2);
+    --success: #30d158;
+    --success-solid: #248a3d;
+    --success-soft: rgb(48 209 88 / 0.16);
+    --warning: #ffb340;
+    --warning-solid: #c77700;
+    --warning-soft: rgb(255 179 64 / 0.16);
+    --danger: #ff6961;
+    --danger-solid: #d70015;
+    --danger-soft: rgb(255 105 97 / 0.16);
+    --info: #a5a4ff;
+    --info-soft: rgb(125 122 255 / 0.2);
+    --shadow-xs: 0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-lg: 0 28px 72px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.1);
+    --ring: 0 0 0 4px rgb(10 132 255 / 0.45);
+    color-scheme: dark;
+}
+
+@theme inline {
+    --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-urdu: 'Noto Nastaliq Urdu', 'Inter Variable', Tahoma, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-glass: var(--glass);
+    --color-ink: var(--text);
+    --color-ink-2: var(--text-2);
+    --color-ink-3: var(--text-3);
+    --color-line: var(--border);
+    --color-line-strong: var(--border-strong);
+    --color-hover: var(--hover);
+    --color-active: var(--active);
+    --color-accent: var(--accent);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-solid: var(--accent-solid);
+    --color-success: var(--success);
+    --color-success-solid: var(--success-solid);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-solid: var(--warning-solid);
+    --color-warning-soft: var(--warning-soft);
+    --color-danger: var(--danger);
+    --color-danger-solid: var(--danger-solid);
+    --color-danger-soft: var(--danger-soft);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --shadow-xs: var(--shadow-xs);
+    --shadow-sm: var(--shadow-sm);
+    --shadow-md: var(--shadow-md);
+    --shadow-lg: var(--shadow-lg);
+    --breakpoint-3xl: 1920px;
+}
+
+/* ---------- Base ---------- */
+html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    font-feature-settings: 'cv11', 'ss01';
+}
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.47;
+    letter-spacing: -0.011em;
+}
+@media (min-width: 1024px) {
+    body { font-size: 14px; line-height: 1.43; }
+}
+@media (min-width: 2200px) {
+    html { font-size: 17px; } /* 4K / large TVs: scale the rem grid */
+}
+@layer base {
+    :focus-visible {
+        outline: none;
+        box-shadow: var(--ring);
+    }
+}
+::selection { background: var(--accent-soft); }
+input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+.dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); }
+input[type='search']::-webkit-search-cancel-button { display: none; }
+.tabular { font-variant-numeric: tabular-nums; }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+
+/* ---------- Glass (frosted) surfaces: solid fallback when backdrop-filter is missing, flattened in print ---------- */
+.glass { background: var(--glass-strong); }
+.glass-scrim { background: rgb(0 0 0 / 0.38); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .glass {
+        background: var(--glass);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        backdrop-filter: saturate(180%) blur(24px);
+    }
+    .glass-scrim {
+        background: var(--scrim);
+        -webkit-backdrop-filter: blur(8px) saturate(120%);
+        backdrop-filter: blur(8px) saturate(120%);
+    }
+}
+
+/* ---------- Motion: short, spring-like, off for reduced motion ---------- */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-end { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-in-start { from { transform: translateX(-32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-in-bottom { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.anim-fade { animation: fade-in 0.18s ease-out; }
+.anim-pop { animation: pop-in 0.22s var(--ease-spring); }
+.anim-dialog { animation: dialog-in 0.28s var(--ease-spring); }
+.anim-slide { animation: slide-in-end 0.3s var(--ease-spring); }
+.anim-drawer { animation: slide-in-start 0.3s var(--ease-spring); }
+.anim-sheet { animation: slide-in-bottom 0.34s var(--ease-spring); }
+[dir='rtl'] .anim-slide { animation-name: slide-in-start; }
+[dir='rtl'] .anim-drawer { animation-name: slide-in-end; }
+@media (max-width: 639.98px) {
+    .anim-dialog { animation: slide-in-bottom 0.34s var(--ease-spring); }
+}
+.skeleton {
+    background: linear-gradient(90deg, var(--active) 25%, var(--hover) 37%, var(--active) 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.4s ease infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ---------- i18n / RTL ----------
+   Urdu uses Noto Nastaliq (bundled). Nastaliq stacks letters diagonally, so it needs much taller line boxes; fixed-height
+   chrome becomes min-height so a taller Urdu line grows the control instead of clipping it. Latin words/digits keep Inter. */
+.font-urdu, [lang='ur'] { font-family: var(--font-urdu); letter-spacing: 0; }
+html[lang='ur'] body,
+html[lang='ur'] :is(input, select, textarea, button) {
+    font-family: var(--font-urdu);
+    letter-spacing: 0;
+}
+html[lang='ur'] body { line-height: 2.1; }
+html[lang='ur'] :is(h1, h2, h3, h4) { line-height: 1.9; }
+html[lang='ur'] :is(p, li, dd, dt, td, th, label, legend) { line-height: 2; }
+html[lang='ur'] :is([class*='text-xs'], [class*='text-sm'], [class*='text-base'], [class*='text-lg'], [class*='leading-'], [class*='text-[1']) { line-height: 1.95; }
+html[lang='ur'] :is([class*='text-xl'], [class*='text-2xl'], [class*='text-3xl']) { line-height: 1.85; }
+html[lang='ur'] :is(.truncate) { padding-block: 0.3em; }
+html[lang='ur'] h1[class] { line-height: 2.15; padding-bottom: 0.4em; }
+html[lang='ur'] :is(button, a, label, [role='tab'], [role='menuitem'], [role='option'], .badge):is(.h-7, .h-8, .h-9, .h-10, .h-11, .h-12) { height: auto; }
+html[lang='ur'] .h-7 { min-height: 1.75rem; }
+html[lang='ur'] .h-8 { min-height: 2rem; }
+html[lang='ur'] .h-9 { min-height: 2.25rem; }
+html[lang='ur'] .h-10 { min-height: 2.5rem; }
+html[lang='ur'] .h-11 { min-height: 2.75rem; }
+html[lang='ur'] .h-12 { min-height: 3rem; }
+/* numbers, codes, phone numbers, CNIC stay LTR inside RTL text */
+.ltr-iso { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+html[lang='ur'] .ltr-iso, html[lang='ur'] [dir='ltr'] { font-family: var(--font-sans); }
+
+/* ---------- Print kit ---------- */
+.print-only { display: none; }
+@page { size: A4; margin: 12mm; }
+@page receipt { size: 80mm auto; margin: 3mm; }
+
+@media print {
+    html, body {
+        background: #fff !important;
+        color: #000 !important;
+        font-size: 10pt;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .no-print, [data-no-print] { display: none !important; }
+    .print-only { display: block !important; }
+    table.print-only { display: table !important; }
+    .print-shell-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    .glass, .glass-scrim { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .print-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.3; }
+    .print-table thead { display: table-header-group; }
+    .print-table tr { break-inside: avoid; }
+    .print-table th, .print-table td { border: 0.25pt solid #8a8a8e; padding: 1.2mm 1.8mm; text-align: start; vertical-align: top; }
+    .print-table th { background: #efeff1 !important; font-weight: 600; }
+    .print-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .print-head { margin-bottom: 4mm; }
+    .print-head h1 { font-size: 14pt; font-weight: 700; margin: 0; }
+    .print-head p { margin: 1mm 0 0; font-size: 8.5pt; color: #333; }
+    /* scoped print: only the .print-scope subtree is printed */
+    html.printing-scoped body *:not(:has(.print-scope)):not(.print-scope):not(.print-scope *) { display: none !important; }
+    html.printing-scoped body *:has(.print-scope) {
+        display: block !important; position: static !important; padding: 0 !important; margin: 0 !important; border: 0 !important;
+        box-shadow: none !important; background: transparent !important; overflow: visible !important; max-width: none !important;
+        width: auto !important; height: auto !important; max-height: none !important; inset: auto !important;
+    }
+    /* receipt (80mm thermal) */
+    html.print-receipt .print-scope { page: receipt; width: 74mm; font-size: 9pt; }
+    /* black & white friendly: no fills, no colour, hairlines stay */
+    html.print-bw * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
+    html.print-bw .print-table th { background: transparent !important; border-bottom-width: 1pt; }
 }
