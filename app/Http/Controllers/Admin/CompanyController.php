@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Company;
 use App\Services\Audit\AuditLogger;
+use App\Support\Validation\Fields;
+use App\Support\Validation\Normalize;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -27,13 +29,14 @@ class CompanyController extends AdminController
     public function update(Request $request): RedirectResponse
     {
         $company = $this->company();
+        Normalize::request($request, ['phone' => 'phone', 'email' => 'email', 'name' => 'text', 'ntn' => 'text']);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'short_name' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9 _.-]+$/'],
             'legal_name' => ['nullable', 'string', 'max:200'],
             'ntn' => ['nullable', 'string', 'max:30'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => Fields::phone(),
+            'email' => Fields::email(),
             'website' => ['nullable', 'url', 'max:190'],
             'address' => ['nullable', 'string', 'max:1000'],
             'city' => ['nullable', 'string', 'max:100'],

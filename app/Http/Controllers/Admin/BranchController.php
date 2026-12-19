@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\RuleViolation;
 use App\Models\Branch;
 use App\Services\Audit\AuditLogger;
+use App\Support\Validation\Fields;
+use App\Support\Validation\Normalize;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,12 +84,13 @@ class BranchController extends AdminController
     {
         $companyId = $this->companyId();
 
+        Normalize::request($request, ['phone' => 'phone', 'email' => 'email', 'code' => 'code', 'name' => 'text']);
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/',
                 Rule::unique('branches', 'code')->where('company_id', $companyId)->whereNull('deleted_at')->ignore($branch?->id)],
             'name' => ['required', 'string', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => Fields::phone(),
+            'email' => Fields::email(),
             'address' => ['nullable', 'string', 'max:1000'],
             'city' => ['nullable', 'string', 'max:100'],
             'is_active' => ['sometimes', 'boolean'],

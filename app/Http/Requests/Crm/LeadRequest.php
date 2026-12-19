@@ -2,13 +2,18 @@
 
 namespace App\Http\Requests\Crm;
 
+use App\Http\Requests\Concerns\NormalizesInput;
 use App\Models\Crm\Lead;
+use App\Support\Tenancy\CurrentTenant;
+use App\Support\Validation\Fields;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /** Quick-add / edit of an inquiry. Whitelisted fields only; programmes and the assignee are re-checked against the tenant in LeadService. */
 class LeadRequest extends FormRequest
 {
+    use NormalizesInput;
+
     public function authorize(): bool
     {
         return true; // route middleware: crm.manage
@@ -19,14 +24,14 @@ class LeadRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:120'],
-            'phone' => ['nullable', 'string', 'max:30', 'required_without:email'],
-            'phone2' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email:rfc', 'max:190'],
+            'phone' => [...Fields::phone(international: true), 'required_without:email'],
+            'phone2' => Fields::phone(international: true),
+            'email' => Fields::email(),
             'source' => ['required', Rule::in(Lead::SOURCES)],
             'preferred_time' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'program_ids' => ['nullable', 'array', 'max:10'],
-            'program_ids.*' => ['uuid', Rule::exists('programs', 'id')->where('company_id', app(\App\Support\Tenancy\CurrentTenant::class)->companyId())],
+            'program_ids.*' => ['uuid', Rule::exists('programs', 'id')->where('company_id', app(CurrentTenant::class)->companyId())],
             'assigned_to' => ['nullable', 'integer'],
             'next_follow_up_on' => ['nullable', 'date'],
             'consent_messages' => ['nullable', 'boolean'],
@@ -40,21 +45,9 @@ class LeadRequest extends FormRequest
         return ['phone.required_without' => __('Enter a mobile number or an e-mail.')];
     }
 
-    protected function prepareForValidation(): void
+    /** Phones become E.164 (overseas numbers keep their + code), e-mail lower-case. @return array<string, string> */
+    protected function normalize(): array
     {
-        $phone = \App\Services\Crm\Phone::normalize($this->input('phone'));
-        $this->merge(['phone' => $this->filled('phone') && $phone === null ? $this->input('phone') : $phone]);
-    }
-
-    /** @return array<string, mixed> */
-    public function after(): array
-    {
-        return [function (\Illuminate\Validation\Validator $v): void {
-            foreach (['phone', 'phone2'] as $f) {
-                if ($this->filled($f) && \App\Services\Crm\Phone::normalize((string) $this->input($f)) === null) {
-                    $v->errors()->add($f, __('This does not look like a valid mobile number.'));
-                }
-            }
-        }];
+        return ['phone' => 'phone_intl', 'phone2' => 'phone_intl', 'email' => 'email', 'name' => 'text'];
     }
 }

@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests\Certificates;
 
+use App\Rules\Cnic;
 use App\Services\Certificates\CertificateData;
 use App\Services\Certificates\CertificateTemplates;
 use App\Services\Certificates\Special\SpecialTypes;
+use App\Support\Validation\Normalize;
+use App\Support\Validation\Pk;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -42,10 +45,17 @@ class SpecialCertificateRequest extends FormRequest
             'name_ur' => ['nullable', 'string', 'max:80'],
             'father' => ['nullable', 'string', 'max:80'],
             'organisation' => ['nullable', 'string', 'max:100'],
-            'cnic' => ['nullable', 'string', 'max:15'],
+            'cnic' => ['nullable', 'string', 'max:15', new Cnic],
             'photo_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'list' => ['required_if:mode,bulk', 'nullable', 'string', 'max:40000'],
         ];
+    }
+
+    /** The certificate prints the CNIC as typed, so a valid one is stored in its printed form 12345-1234567-1. */
+    protected function prepareForValidation(): void
+    {
+        $cnic = Normalize::value('cnic', $this->input('cnic'));
+        $this->merge(['cnic' => is_string($cnic) && preg_match('/^\d{13}$/', $cnic) === 1 ? Pk::displayCnic($cnic) : $cnic]);
     }
 
     /** Event lines shared by every recipient. @return array<string, mixed> */

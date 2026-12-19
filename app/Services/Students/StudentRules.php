@@ -5,13 +5,14 @@ namespace App\Services\Students;
 use App\Enums\ContactKind;
 use App\Enums\Gender;
 use App\Enums\GuardianRelationship;
+use App\Rules\Cnic;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 
 /**
  * Validation rules shared by the admission wizard and the edit screens (whitelisted fields only).
- * Formats: CNIC 12345-1234567-1 (dashes optional, stored as 13 digits); Pakistani mobile 03xx-xxxxxxx (also +92 / 92 forms,
+ * Formats: CNIC / B-Form 12345-1234567-1 (dashes optional, sanity-checked by App\Rules\Cnic, stored as 13 digits); Pakistani mobile 03xx-xxxxxxx (also +92 / 92 forms,
  * stored as E.164 +923xxxxxxxxx); landline +92 + 9-10 digits; e-mail RFC, stored lower-case.
  */
 final class StudentRules
@@ -41,7 +42,7 @@ final class StudentRules
             $prefix.'last_name' => ['nullable', 'string', 'max:60'],
             $prefix.'gender' => ['required', Rule::in(Gender::values())],
             $prefix.'dob' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before:today'],
-            $prefix.'cnic' => ['nullable', 'string', 'regex:'.self::CNIC_REGEX],
+            $prefix.'cnic' => ['nullable', 'string', 'max:15', Cnic::bForm()],
             $prefix.'qualification_id' => ['nullable', 'uuid', self::exists('qualifications')],
             $prefix.'district_id' => ['nullable', 'uuid', self::exists('districts')],
             $prefix.'address' => ['nullable', 'string', 'max:255'],
@@ -79,7 +80,7 @@ final class StudentRules
             $key => ['nullable', 'array', 'max:4'],
             $key.'.*.guardian_id' => ['nullable', 'uuid', self::exists('guardians')],
             $key.'.*.name' => ['required', 'string', 'max:120', 'regex:/\S/'],
-            $key.'.*.cnic' => ['nullable', 'string', 'regex:'.self::CNIC_REGEX],
+            $key.'.*.cnic' => ['nullable', 'string', 'max:15', new Cnic],
             $key.'.*.occupation' => ['nullable', 'string', 'max:80'],
             $key.'.*.relationship' => ['required', Rule::in(GuardianRelationship::values())],
             $key.'.*.is_primary' => ['sometimes', 'boolean'],

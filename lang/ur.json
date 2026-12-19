@@ -1,0 +1,16 @@
+{
+    "Enter a Pakistani mobile number like 0300-1234567.": "پاکستانی موبائل نمبر اس طرح لکھیں: 0300-1234567",
+    "Enter a landline number like 051-1234567.": "لینڈ لائن نمبر اس طرح لکھیں: 051-1234567",
+    "Enter a landline number like 05822-123456.": "لینڈ لائن نمبر اس طرح لکھیں: 05822-123456",
+    "Enter a phone number like 0300-1234567 or 051-1234567.": "فون نمبر اس طرح لکھیں: 0300-1234567 یا 051-1234567",
+    "Enter the CNIC as 12345-1234567-1.": "شناختی کارڈ نمبر اس طرح لکھیں: 12345-1234567-1",
+    "Enter the CNIC / B-Form number as 12345-1234567-1 (13 digits).": "شناختی کارڈ / ب فارم نمبر اس طرح لکھیں: 12345-1234567-1 (13 ہندسے)",
+    "This CNIC number does not look real. Check it against the card.": "یہ شناختی کارڈ نمبر درست نہیں لگتا۔ کارڈ سے ملا کر دیکھیں۔",
+    "Enter a valid e-mail address.": "درست ای میل پتہ لکھیں۔",
+    "Enter a mobile number or an e-mail.": "موبائل نمبر یا ای میل لکھیں۔",
+    "This does not look like a valid mobile number.": "یہ درست موبائل نمبر نہیں لگتا۔",
+    "This number is already entered above.": "یہ نمبر اوپر پہلے سے درج ہے۔",
+    "This e-mail is already entered above.": "یہ ای میل اوپر پہلے سے درج ہے۔",
+    "Another staff profile already has this CNIC.": "یہ شناختی کارڈ نمبر پہلے سے کسی اور اسٹاف پروفائل میں درج ہے۔",
+    "Date of birth must be before the admission date.": "تاریخ پیدائش داخلے کی تاریخ سے پہلے ہونی چاہیے۔"
+}

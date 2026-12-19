@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Services\Audit\AuditLogger;
+use App\Support\Validation\Fields;
+use App\Support\Validation\Normalize;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,10 +37,11 @@ class AccountSettingsController extends Controller
     public function updateProfile(Request $request): RedirectResponse
     {
         $user = $request->user();
+        Normalize::request($request, ['phone' => 'mobile', 'email' => 'email', 'name' => 'text']);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{7,30}$/'],
+            'email' => [...Fields::email(required: true), Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => Fields::mobile(),
             'locale' => ['required', 'in:en,ur'],
         ]);
 
@@ -46,7 +49,7 @@ class AccountSettingsController extends Controller
         $user->forceFill([
             'name' => trim($data['name']),
             'email' => strtolower($data['email']),
-            'phone' => $data['phone'] ?: null,
+            'phone' => ($data['phone'] ?? null) ?: null,
             'locale' => $data['locale'],
         ])->save();
         $request->session()->put('locale', $data['locale']);

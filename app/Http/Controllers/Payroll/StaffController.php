@@ -15,6 +15,8 @@ use App\Services\Payroll\PayrollStaffService;
 use App\Services\Payroll\SecurityLedger;
 use App\Services\Pdf\PdfFactory;
 use App\Support\Flash;
+use App\Support\Validation\Fields;
+use App\Support\Validation\Normalize;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -238,18 +240,19 @@ class StaffController extends PayrollController
     /** @return array<string, mixed> */
     private function profileData(Request $request, ?PayrollProfile $profile = null): array
     {
+        Normalize::request($request, ['phone' => 'phone', 'cnic' => 'cnic', 'name' => 'text', 'bank_account' => 'text']);
         $data = $request->validate([
             'user' => ['nullable', 'uuid'],
             'name' => [Rule::requiredIf(! $request->filled('user') && $profile?->user_id === null), 'nullable', 'string', 'max:120'],
             'designation' => ['nullable', 'string', 'max:80'],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'cnic' => ['nullable', 'string', 'max:15'],
+            'phone' => Fields::phone(),
+            'cnic' => [...Fields::cnic(), Rule::unique('payroll_profiles', 'cnic')->where('company_id', (string) $this->tenant()->companyId())->ignore($profile?->id)],
             'bank_account' => ['nullable', 'string', 'max:60'],
             'joined_on' => ['required', 'date_format:Y-m-d'],
             'left_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:joined_on'],
             'is_active' => ['boolean'],
             'notes' => ['nullable', 'string', 'max:500'],
-        ]);
+        ], ['cnic.unique' => __('Another staff profile already has this CNIC.')]);
         $userId = null;
         if (! empty($data['user']) && $profile === null) {
             $userId = User::query()->forCompany((string) $this->tenant()->companyId())->where('uuid', $data['user'])->value('id') ?? abort(422, __('Staff member not found.'));

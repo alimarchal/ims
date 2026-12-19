@@ -37,7 +37,7 @@ class EnrollmentRequest extends FormRequest
             'concession_reason_id' => ['nullable', 'uuid'],
             'discount_note' => ['nullable', 'string', 'max:255'],
             'payment' => ['nullable', 'array'],
-            'payment.amount' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'payment.amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999'],
             'payment.method' => ['nullable', Rule::in(PaymentMethod::values())],
             'payment.reference' => ['nullable', 'string', 'max:60'],
             'payment.scope' => ['nullable', Rule::in(['first', 'all'])],

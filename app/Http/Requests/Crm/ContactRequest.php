@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests\Crm;
 
+use App\Http\Requests\Concerns\NormalizesInput;
 use App\Models\Crm\MarketingContact;
+use App\Support\Validation\Fields;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ContactRequest extends FormRequest
 {
+    use NormalizesInput;
+
     public function authorize(): bool
     {
         return true; // route middleware: crm.manage
@@ -18,8 +22,8 @@ class ContactRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:120'],
-            'phone' => ['nullable', 'string', 'max:30', 'required_without:email'],
-            'email' => ['nullable', 'email:rfc', 'max:190'],
+            'phone' => [...Fields::phone(international: true), 'required_without:email'],
+            'email' => Fields::email(),
             'source' => ['required', Rule::in(MarketingContact::SOURCES)],
             'notes' => ['nullable', 'string', 'max:500'],
             'tags' => ['nullable', 'array', 'max:15'],
@@ -32,13 +36,15 @@ class ContactRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, mixed> */
-    public function after(): array
+    /** @return array<string, string> */
+    public function messages(): array
     {
-        return [function (\Illuminate\Validation\Validator $v): void {
-            if ($this->filled('phone') && \App\Services\Crm\Phone::normalize((string) $this->input('phone')) === null) {
-                $v->errors()->add('phone', __('This does not look like a valid mobile number.'));
-            }
-        }];
+        return ['phone.required_without' => __('Enter a mobile number or an e-mail.')];
+    }
+
+    /** @return array<string, string> */
+    protected function normalize(): array
+    {
+        return ['phone' => 'phone_intl', 'email' => 'email', 'name' => 'text'];
     }
 }

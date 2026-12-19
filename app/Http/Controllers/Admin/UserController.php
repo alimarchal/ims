@@ -9,6 +9,8 @@ use App\Services\Access\EffectivePermissions;
 use App\Services\Audit\AuditLogger;
 use App\Support\Rbac\PermissionCatalog;
 use App\Support\Rbac\RoleManager;
+use App\Support\Validation\Fields;
+use App\Support\Validation\Normalize;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,9 @@ use Spatie\QueryBuilder\QueryBuilder;
  */
 class UserController extends AdminController
 {
+    /** Input canonicalised before validation: E.164 mobile, lower-case e-mail. */
+    private const NORMALIZE = ['phone' => 'mobile', 'email' => 'email', 'name' => 'text'];
+
     public function index(Request $request): Response
     {
         $users = QueryBuilder::for($this->visibleUsers($request))
@@ -68,10 +73,11 @@ class UserController extends AdminController
     public function store(Request $request): RedirectResponse
     {
         $actor = $request->user();
+        Normalize::request($request, self::NORMALIZE);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => [...Fields::email(required: true), Rule::unique('users', 'email')],
+            'phone' => Fields::mobile(),
             'locale' => ['nullable', 'in:en,ur'],
             'account_type' => ['nullable', 'in:staff,teacher'],
             'password' => ['nullable', 'string', 'min:8', 'max:255'],
@@ -135,10 +141,11 @@ class UserController extends AdminController
     public function update(Request $request, string $user): RedirectResponse
     {
         $model = $this->findUser($request, $user);
+        Normalize::request($request, self::NORMALIZE);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($model->id)],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => [...Fields::email(required: true), Rule::unique('users', 'email')->ignore($model->id)],
+            'phone' => Fields::mobile(),
             'locale' => ['nullable', 'in:en,ur'],
             'is_active' => ['sometimes', 'boolean'],
         ]);

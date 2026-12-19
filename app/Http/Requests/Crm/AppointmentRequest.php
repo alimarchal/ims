@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests\Crm;
 
+use App\Http\Requests\Concerns\NormalizesInput;
 use App\Models\Crm\Appointment;
+use App\Support\Validation\Fields;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AppointmentRequest extends FormRequest
 {
+    use NormalizesInput;
+
     public function authorize(): bool
     {
         return true; // route middleware: appointments.manage
@@ -21,7 +25,7 @@ class AppointmentRequest extends FormRequest
             'lead_id' => ['nullable', 'uuid'],
             'student_id' => ['nullable', 'uuid'],
             'contact_name' => ['nullable', 'string', 'max:120', 'required_without_all:lead_id,student_id'],
-            'contact_phone' => ['nullable', 'string', 'max:30'],
+            'contact_phone' => Fields::phone(international: true),
             'starts_at' => ['required', 'date'],
             'duration_minutes' => ['required', 'integer', 'between:5,600'],
             'staff_id' => ['nullable', 'integer'],
@@ -30,5 +34,11 @@ class AppointmentRequest extends FormRequest
             'remind_before_minutes' => ['nullable', 'integer', 'between:5,10080'],
             'branch_id' => ['nullable', 'uuid'],
         ];
+    }
+
+    /** @return array<string, string> */
+    protected function normalize(): array
+    {
+        return ['contact_phone' => 'phone_intl', 'contact_name' => 'text'];
     }
 }

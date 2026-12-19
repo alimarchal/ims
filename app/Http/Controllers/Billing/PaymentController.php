@@ -83,7 +83,7 @@ class PaymentController extends BillingController
     {
         $data = $request->validate([
             'student_id' => ['required', 'uuid'],
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'method' => ['required', Rule::in(PaymentMethod::values())],
             'reference' => ['nullable', 'string', 'max:60', 'required_if:method,cheque,bank'],
             'received_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -92,7 +92,7 @@ class PaymentController extends BillingController
             'invoice_ids.*' => ['uuid'],
             'allocations' => ['nullable', 'array', 'max:60', 'required_if:mode,manual'],
             'allocations.*.invoice_id' => ['required', 'uuid'],
-            'allocations.*.amount' => ['required', 'numeric', 'min:0'],
+            'allocations.*.amount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999'],
             'include_scheduled' => ['nullable', 'boolean'],
             'use_credit' => ['nullable', 'boolean'],
         ]);
@@ -149,7 +149,7 @@ class PaymentController extends BillingController
     public function refund(Request $request, Payment $payment, PaymentService $payments): RedirectResponse
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'method' => ['required', Rule::in(PaymentMethod::values())],
             'reason' => ['required', 'string', 'min:3', 'max:255'],
         ]);
