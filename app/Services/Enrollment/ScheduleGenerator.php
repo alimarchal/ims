@@ -349,8 +349,9 @@ class ScheduleGenerator
             $invoices[] = $this->invoiceRow('closing', 'closing', __('Certificate'), $closeIssue, $lastEnd, null, $closeLines);
         }
 
-        // running balance like an amortization table (ordered by due date)
-        usort($invoices, fn ($a, $b) => [$a['due_date'], $a['issue_date']] <=> [$b['due_date'], $b['issue_date']]);
+        // running balance like an amortization table: admission first, then courses by date, certificate last
+        $rank = fn (array $i) => match (true) { $i['key'] === 'opening' => 0, $i['key'] === 'closing' => 2, default => 1 };
+        usort($invoices, fn ($a, $b) => [$rank($a), $a['due_date'], $a['issue_date']] <=> [$rank($b), $b['due_date'], $b['issue_date']]);
         $gross = $disc = '0.00';
         foreach ($invoices as $inv) {
             $gross = Money::add($gross, $inv['subtotal']);

@@ -182,7 +182,7 @@ class PaymentService
         $alloc = (string) PaymentAllocation::query()->where('payment_id', $payment->id)->sum('amount');
         $ref = (string) Refund::allBranches()->where('payment_id', $payment->id)->where('status', 'posted')->sum('amount');
 
-        return Money::sub(bcsub((string) $payment->amount, $alloc), $ref, 2);
+        return Money::sub(Money::sub((string) $payment->amount, $alloc), $ref);
     }
 
     /** Total credit (advance) of a student in the current branch. */
