@@ -49,6 +49,13 @@ final class CertificateContext
         'issued_by' => ['Issued by', 'جاری کنندہ'],
         'branch' => ['Campus', 'کیمپس'],
         'tel' => ['Tel', 'فون'],
+        'verify_short' => ['Verify at', 'تصدیق کریں'],
+        'fingerprint' => ['Fingerprint', 'فنگر پرنٹ'],
+        'result' => ['Result', 'نتیجہ'],
+        'obtained' => ['Marks', 'نمبر'],
+        'percent' => ['%', 'فیصد'],
+        'pass' => ['Pass', 'کامیاب'],
+        'fail' => ['Fail', 'ناکام'],
     ];
 
     /** @var array<string, string> */
@@ -61,6 +68,8 @@ final class CertificateContext
         public readonly string $templateKey,
         public readonly bool $bw,
         array $palette,
+        /** @var array<string, mixed> template layout hints (photo slot, security ring, ...) from CertificateTemplates */
+        private readonly array $layout = [],
     ) {
         // text colour for use on dark primary areas (headers, side bars): primary mixed 82% towards white
         $palette['lightMuted'] ??= self::mix($palette['primary'], '#ffffff', 0.82);
@@ -254,7 +263,7 @@ final class CertificateContext
 
     public function microtext(): string
     {
-        $unit = 'IMS-'.$this->d->serialNo.'-'.$this->d->verifyCode.'-'.$this->d->fingerprint();
+        $unit = 'IMS-'.$this->d->serialNo.'-'.$this->d->verifyCode.'-'.$this->fingerprintShort();
 
         return self::e(trim(str_repeat($unit.' · ', 4)));
     }
@@ -337,12 +346,152 @@ final class CertificateContext
 
     public function logo(): ?string
     {
-        return self::imageUri($this->d->logoPath);
+        return AssetPrep::flat($this->d->logoPath, $this->bw) ?? self::imageUri($this->d->logoPath);
     }
 
-    public function photo(): ?string
+    /** Uploaded seal image, else the generated rosette. */
+    public function seal(): string
     {
-        return self::imageUri($this->d->photoPath);
+        $custom = AssetPrep::flat($this->d->sealPath, $this->bw);
+
+        return $custom ?? $this->img(Ornaments::seal($this->c('secondary'), $this->c('primary'), $this->fill('paper')));
+    }
+
+    // -- print options ---------------------------------------------------------------------------------------------
+
+    public function opt(string $key, mixed $default = null): mixed
+    {
+        return $this->d->opt($key, $default);
+    }
+
+    public function qrOn(): bool
+    {
+        return (bool) $this->opt('qr', true);
+    }
+
+    /** "ims.example.pk/c/AB12CD34": the verification link without scheme (short enough to type). */
+    public function verifyShort(): string
+    {
+        return (string) preg_replace('#^https?://#i', '', $this->d->verifyUrl);
+    }
+
+    public function fingerprintShort(): string
+    {
+        return (string) ($this->opt('hmac') ?? $this->d->fingerprint());
+    }
+
+    public function photoOn(): bool
+    {
+        return (bool) $this->opt('photo', false) && $this->d->photoPath !== null && $this->d->photoPath !== '' && $this->photoSlot() !== null;
+    }
+
+    /** @return array{0: float, 1: float, 2: float, 3: float, 4: string}|null x, y, w, h (mm), shape */
+    public function photoSlot(): ?array
+    {
+        $slot = $this->layout['photo'] ?? null;
+
+        if (! is_array($slot)) {
+            return null;
+        }
+
+        [$x, $y, $w, $h] = $slot;
+        $scale = max(0.7, min(1.35, (float) $this->opt('photo_scale', 1.0)));
+        $shape = $this->opt('photo_shape', 'rect') === 'circle' ? 'circle' : 'rect';
+        $w = round($w * $scale, 2);
+        $h = round($h * $scale, 2);
+
+        if ($shape === 'circle') {
+            $h = $w;
+        }
+
+        // keep the right/bottom edge of the slot fixed when it grows
+        return [round($x + ($slot[2] - $w), 2), $y, $w, $h, $shape];
+    }
+
+    /** Body width after making room for the photo column (only designs whose photo sits beside the body). */
+    public function bodyW(float|int $w): float|int
+    {
+        return $this->photoOn() ? $w - (float) ($this->layout['photo_reserve'] ?? 0) : $w;
+    }
+
+    /** Absolutely positioned photo (circle or rectangle) with a thin frame. */
+    public function photoHtml(): string
+    {
+        $slot = $this->photoOn() ? $this->photoSlot() : null;
+
+        if ($slot === null) {
+            return '';
+        }
+
+        [$x, $y, $w, $h, $shape] = $slot;
+        $src = AssetPrep::photo($this->d->photoPath, $w / $h, $shape, $this->bw, (int) round($w / 25.4 * 400));
+
+        if ($src === null) {
+            return '';
+        }
+
+        $ring = $this->c('secondary');
+        $pad = 1.0;
+        $frame = $shape === 'circle'
+            ? 'border:0.5mm solid '.$ring.'; border-radius:'.round(($w + 2 * $pad) / 2, 2).'mm;'
+            : 'border:0.4mm solid '.$ring.';';
+
+        return $this->box($x - $pad, $y - $pad, $w + 2 * $pad, $h + 2 * $pad, $frame)
+            .$this->abs($src, $x, $y, $w, $h);
+    }
+
+    /** Security ring: guilloche band + microtext, drawn in the template's free margin. Empty when switched off. */
+    public function securityHtml(): string
+    {
+        $ring = $this->layout['ring'] ?? null;
+
+        if (! (bool) $this->opt('security', true) || ! is_array($ring)) {
+            return '';
+        }
+
+        [$x, $y, $w, $h] = $ring;
+        $svg = Ornaments::guilloche($w, $h, $this->bw ? '#777777' : $this->c('secondary'), $this->bw ? '#555555' : $this->c('primary'));
+
+        return $this->abs($this->img($svg), $x, $y, $w, $h);
+    }
+
+    /** @return list<array{label: string, value: string}> extra fields in the document locale, already escaped */
+    public function extras(): array
+    {
+        $out = [];
+
+        foreach ($this->d->extras as $x) {
+            $value = trim((string) ($x['value'] ?? ''));
+            $label = (string) ($x['label'] ?? '');
+            $ur = trim((string) ($x['label_ur'] ?? ''));
+
+            if ($value === '' || $label === '') {
+                continue;
+            }
+
+            $lab = match ($this->d->locale) {
+                'ur' => $ur !== '' ? '<span dir="rtl" style="font-family:'.self::URDU.'; font-size:125%;">'.self::e($ur).'</span>' : self::e($label),
+                'bilingual' => $ur !== '' ? self::e($label).' / <span dir="rtl" style="font-family:'.self::URDU.'; font-size:125%;">'.self::e($ur).'</span>' : self::e($label),
+                default => self::e($label),
+            };
+            $out[] = ['label' => $lab, 'value' => $this->v($value)];
+        }
+
+        return $out;
+    }
+
+    /** none | grade | table: how much of the result is printed. */
+    public function resultMode(): string
+    {
+        $m = (string) $this->opt('result_mode', 'grade');
+
+        return in_array($m, ['none', 'grade', 'table'], true) ? $m : 'grade';
+    }
+
+    /** @return list<array<string, string>> */
+    public function results(int $max = 14): array
+    {
+        return array_slice($this->d->results, 0, $max);
     }
 
     /** @return list<array{name: string, title: string, image: ?string}> */
@@ -351,7 +500,7 @@ final class CertificateContext
         $out = [];
 
         foreach (array_slice($this->d->signers, 0, $max) as $s) {
-            $out[] = ['name' => (string) ($s['name'] ?? ''), 'title' => (string) ($s['title'] ?? ''), 'image' => self::imageUri($s['image'] ?? null)];
+            $out[] = ['name' => (string) ($s['name'] ?? ''), 'title' => (string) ($s['title'] ?? ''), 'image' => AssetPrep::flat($s['image'] ?? null, $this->bw) ?? self::imageUri($s['image'] ?? null)];
         }
 
         return $out;

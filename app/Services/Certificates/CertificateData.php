@@ -52,6 +52,13 @@ final readonly class CertificateData
         public ?string $programNameUr = null,
         public ?string $instituteNameUr = null,
         public ?string $titleOverride = null,
+        /** @var list<array{key?: string, label: string, label_ur?: string|null, value: string}> settings-driven extra fields, frozen at issue */
+        public array $extras = [],
+        /** @var array<string, mixed> print options frozen at issue (photo, qr, verify line, watermark, security border, result mode, hmac ...) */
+        public array $opts = [],
+        /** @var list<array{name: string, hours?: string|null, obtained?: string|null, max?: string|null, percent?: string|null, grade?: string|null, result?: string|null}> per-course result rows */
+        public array $results = [],
+        public ?string $sealPath = null,
     ) {
         if (! in_array($locale, self::LOCALES, true)) {
             throw new InvalidArgumentException("Unknown certificate locale [{$locale}].");
@@ -99,7 +106,17 @@ final readonly class CertificateData
             programNameUr: $a['program_name_ur'] ?? null,
             instituteNameUr: $a['institute_name_ur'] ?? null,
             titleOverride: $a['title_override'] ?? null,
+            extras: array_values((array) ($a['extras'] ?? [])),
+            opts: (array) ($a['opts'] ?? []),
+            results: array_values((array) ($a['results'] ?? [])),
+            sealPath: $a['seal_path'] ?? null,
         );
+    }
+
+    /** Print option with a default (opts are frozen into the snapshot, so a reprint repeats them). */
+    public function opt(string $key, mixed $default = null): mixed
+    {
+        return array_key_exists($key, $this->opts) && $this->opts[$key] !== null ? $this->opts[$key] : $default;
     }
 
     public function with(string $property, mixed $value): self

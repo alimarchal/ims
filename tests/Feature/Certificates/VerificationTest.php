@@ -89,7 +89,7 @@ class VerificationTest extends CertificatesTestCase
         $res = $this->getJson('/api/v1/certificates/verify/'.$issue->verify_code)->assertOk();
         $res->assertHeader('Access-Control-Allow-Origin', '*');
         $res->assertJson(['status' => 'valid', 'serial' => $issue->serial, 'holder' => 'Muhammad A** R*** K***', 'programme' => $issue->snapshot['program_name']]);
-        $this->assertEqualsCanonicalizing(['status', 'serial', 'holder', 'programme', 'issued_on', 'campus', 'institute', 'revoked_on'], array_keys($res->json()));
+        $this->assertEqualsCanonicalizing(['status', 'serial', 'holder', 'programme', 'issued_on', 'campus', 'institute', 'revoked_on', 'grade', 'integrity', 'fingerprint'], array_keys($res->json()));
         $this->assertStringNotContainsString('8210112345675', $res->getContent());
         $this->assertStringNotContainsString('Younas', $res->getContent());
     }

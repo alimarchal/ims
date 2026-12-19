@@ -127,4 +127,40 @@ final class Ornaments
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 160" width="100" height="160">'
             .'<polygon points="0,0 100,0 100,160 50,130 0,160" fill="'.$c1.'"/></svg>';
     }
+
+    /**
+     * Guilloche-style security ring (units = mm, viewBox = $w x $h): interlaced sine bands along the four edges of a rectangle, about
+     * 3 mm wide, pure vector hairlines (0.09-0.11 mm). Hard to reproduce on a photocopy because the hairlines merge into a grey tone.
+     */
+    public static function guilloche(float $w, float $h, string $c1, string $c2, float $band = 3.0): string
+    {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '.$w.' '.$h.'" width="'.$w.'" height="'.$h.'">';
+        $waves = [[0.0, 2.6, $c1, 0.11], [M_PI, 2.6, $c1, 0.11], [M_PI / 2, 1.7, $c2, 0.09], [-M_PI / 2, 1.7, $c2, 0.09]];
+        $edges = [
+            [0.0, $band / 2, $w, true],
+            [0.0, $h - $band / 2, $w, true],
+            [$band / 2, 0.0, $h, false],
+            [$w - $band / 2, 0.0, $h, false],
+        ];
+
+        foreach ($edges as [$x0, $y0, $len, $horizontal]) {
+            foreach ($waves as [$phase, $period, $color, $sw]) {
+                $pts = [];
+                $steps = (int) ceil($len / 0.35);
+
+                for ($i = 0; $i <= $steps; $i++) {
+                    $u = $len * $i / $steps;
+                    $off = sin($u / $period * 2 * M_PI + $phase) * ($band / 2 - 0.12);
+                    $pts[] = $horizontal ? round($x0 + $u, 2).','.round($y0 + $off, 2) : round($x0 + $off, 2).','.round($y0 + $u, 2);
+                }
+
+                $svg .= '<polyline points="'.implode(' ', $pts).'" fill="none" stroke="'.$color.'" stroke-width="'.$sw.'" stroke-linejoin="round"/>';
+            }
+        }
+
+        $svg .= '<rect x="0.05" y="0.05" width="'.($w - 0.1).'" height="'.($h - 0.1).'" fill="none" stroke="'.$c2.'" stroke-width="0.12"/>'
+            .'<rect x="'.$band.'" y="'.$band.'" width="'.($w - 2 * $band).'" height="'.($h - 2 * $band).'" fill="none" stroke="'.$c2.'" stroke-width="0.12"/>';
+
+        return $svg.'</svg>';
+    }
 }

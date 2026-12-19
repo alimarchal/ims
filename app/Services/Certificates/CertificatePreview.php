@@ -24,6 +24,24 @@ final class CertificatePreview
         return $dir;
     }
 
+    /** First page of a PDF as PNG bytes at $dpi (null without pdftoppm). */
+    public static function pdfToPng(string $pdf, int $dpi = 72): ?string
+    {
+        if (! self::hasPdftoppm()) {
+            return null;
+        }
+
+        $base = tempnam(sys_get_temp_dir(), 'imspv');
+        file_put_contents($base.'.pdf', $pdf);
+        @exec('pdftoppm -r '.max(20, min(600, $dpi)).' -png -singlefile -f 1 -l 1 '.escapeshellarg($base.'.pdf').' '.escapeshellarg($base).' 2>&1', $o, $code);
+        $png = is_file($base.'.png') ? (string) file_get_contents($base.'.png') : null;
+        @unlink($base);
+        @unlink($base.'.pdf');
+        @unlink($base.'.png');
+
+        return $code === 0 && $png !== null && $png !== '' ? $png : null;
+    }
+
     public static function hasPdftoppm(): bool
     {
         static $has = null;

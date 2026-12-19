@@ -33,6 +33,7 @@ Route::name('certificates.')->group(function () {
         Route::get('/templates/{key}/thumbnail', [TemplateController::class, 'thumbnail'])->middleware('permission:certificates.view')->where('key', '[a-z0-9_-]+')->name('templates.thumbnail');
 
         Route::get('/settings', [SettingsController::class, 'edit'])->middleware('permission:certificates.settings')->name('settings');
+        Route::post('/settings/preview', [SettingsController::class, 'preview'])->middleware(['permission:certificates.settings', 'throttle:40,1'])->name('settings.preview');
         Route::post('/settings', [SettingsController::class, 'update'])->middleware('permission:certificates.settings')->name('settings.update');
         Route::get('/branding/{file}', [SettingsController::class, 'branding'])->middleware('permission:certificates.view')->where('file', '[0-9a-f-]{36}\.(png|jpg|webp)')->name('branding');
 

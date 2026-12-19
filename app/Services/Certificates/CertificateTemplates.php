@@ -8,7 +8,7 @@ use InvalidArgumentException;
  * Registry of the twelve shipped certificate designs. Pure metadata: the Blade view under
  * resources/views/certificates/templates/{key}.blade.php draws each one.
  *
- * @phpstan-type Template array{key: string, name: string, description: string, orientation: 'landscape'|'portrait', view: string, palette: array<string, string>}
+ * @phpstan-type Template array{key: string, name: string, description: string, orientation: 'landscape'|'portrait', view: string, palette: array<string, string>, layout: array<string, mixed>}
  */
 final class CertificateTemplates
 {
@@ -69,11 +69,29 @@ final class CertificateTemplates
                 ['paper' => '#ffffff', 'primary' => '#1f2937', 'secondary' => '#0e7490', 'ink' => '#111827', 'muted' => '#6b7280', 'tint' => '#f8fafc']],
         ];
 
+        // photo = [x, y, w, h] mm of the default slot, photo_reserve = body width given up when a photo is shown,
+        // ring = [x, y, w, h] mm of the security ring (null when the design already carries its own border bands)
+        $layout = [
+            'classic_gold' => ['photo' => [235, 64, 31, 39], 'photo_reserve' => 38, 'ring' => [3.5, 3.5, 290, 203]],
+            'modern_minimal' => ['photo' => [250, 14, 30, 37], 'photo_reserve' => 0, 'ring' => [13, 4, 280, 202]],
+            'royal_blue' => ['photo' => [238, 73, 31, 39], 'photo_reserve' => 38, 'ring' => [10, 50, 277, 150]],
+            'emerald_academic' => ['photo' => [249, 46, 28, 35], 'photo_reserve' => 33, 'ring' => [72.5, 13.5, 211, 183]],
+            'diploma_scroll' => ['photo' => [160, 86, 26, 33], 'photo_reserve' => 31, 'ring' => null],
+            'corporate_slate' => ['photo' => [238, 16, 36, 45], 'photo_reserve' => 0, 'ring' => [76, 4, 217, 202]],
+            'ornate_maroon' => ['photo' => [160, 94, 26, 33], 'photo_reserve' => 31, 'ring' => null],
+            'tech_gradient' => ['photo' => [244, 52, 30, 38], 'photo_reserve' => 38, 'ring' => [4, 48, 277, 158]],
+            'monochrome_print' => ['photo' => [237, 66, 31, 39], 'photo_reserve' => 38, 'ring' => [3.5, 3.5, 290, 203]],
+            'bilingual_urdu_english' => ['photo' => [262, 5, 26, 30], 'photo_reserve' => 0, 'ring' => null],
+            'achievement_ribbon' => ['photo' => [243, 64, 30, 38], 'photo_reserve' => 36, 'ring' => [3, 3, 291, 204]],
+            'simple_letterhead' => ['photo' => [156, 48, 34, 42], 'photo_reserve' => 36, 'ring' => [6, 8, 198, 281]],
+        ];
+
         $out = [];
 
         foreach ($def as [$key, $name, $desc, $orientation, $palette]) {
             $out[$key] = ['key' => $key, 'name' => $name, 'description' => $desc, 'orientation' => $orientation,
-                'view' => 'certificates.templates.'.$key, 'palette' => $palette];
+                'view' => 'certificates.templates.'.$key, 'palette' => $palette,
+                'layout' => ($layout[$key] ?? []) + ['page' => $orientation === 'portrait' ? [210, 297] : [297, 210]]];
         }
 
         return $out;

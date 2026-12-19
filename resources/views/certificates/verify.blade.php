@@ -56,12 +56,20 @@
                 $holder = $mode === 'full' ? (string) $result->holderName : ($mode === 'hidden' ? '' : $result->maskedHolder());
             @endphp
             @if($holder !== '')<div class="row"><dt>Holder</dt><dd>{{ $holder }}</dd></div>@endif
-            <div class="row"><dt>Programme</dt><dd>{{ $result->programName }}</dd></div>
-            <div class="row"><dt>Issued</dt><dd>{{ $fmt($result->issuedOn) }}</dd></div>
-            @if($result->branchName)<div class="row"><dt>Campus</dt><dd>{{ $result->branchName }}</dd></div>@endif
-            @if($result->instituteName)<div class="row"><dt>Issued by</dt><dd>{{ $result->instituteName }}</dd></div>@endif
-            <div class="row"><dt>Serial no.</dt><dd>{{ $result->serialNo }}</dd></div>
+            @if($result->shows('program'))<div class="row"><dt>Programme</dt><dd>{{ $result->programName }}</dd></div>@endif
+            @if($result->shows('issue_date'))<div class="row"><dt>Issued</dt><dd>{{ $fmt($result->issuedOn) }}</dd></div>@endif
+            @if($result->shows('grade') && $result->grade)<div class="row"><dt>Grade</dt><dd>{{ $result->grade }}</dd></div>@endif
+            @if($result->shows('branch') && $result->branchName)<div class="row"><dt>Campus</dt><dd>{{ $result->branchName }}</dd></div>@endif
+            @if($result->shows('institute') && $result->instituteName)<div class="row"><dt>Issued by</dt><dd>{{ $result->instituteName }}</dd></div>@endif
+            @if($result->shows('serial'))<div class="row"><dt>Serial no.</dt><dd>{{ $result->serialNo }}</dd></div>@endif
+            @if($result->fingerprint)<div class="row"><dt>Fingerprint</dt><dd style="font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em">{{ $result->fingerprint }}</dd></div>@endif
         </dl>
+        @if($result->integrity === 'mismatch')
+            <p class="warn">Warning: the stored record of this certificate does not match its security signature. Do not accept it until the institute confirms it.</p>
+        @endif
+        @if($result->downloadUrl)
+            <p class="note" style="padding-bottom:0"><a href="{{ $result->downloadUrl }}" style="display:inline-block;padding:10px 16px;border-radius:12px;background:#0a7d3b;color:#fff;text-decoration:none;font-weight:600">Download verified copy (PDF)</a></p>
+        @endif
         <p class="note">Verification code {{ $result->code }}. @if(($nameMode ?? 'masked') !== 'full')Name is partly hidden to protect the holder's privacy. @endif Compare it with the printed certificate and the holder's identity card.</p>
     @endif
 </main>

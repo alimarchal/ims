@@ -32,7 +32,9 @@ final class VerificationService
         }
 
         $snap = json_decode((string) $row->snapshot, true) ?: [];
-        $mode = (new CertificateSettings($row->company_id, $row->branch_id))->nameDisplay();
+        $settings = new CertificateSettings($row->company_id, $row->branch_id);
+        $mode = $settings->nameDisplay();
+        $integrity = ! isset($snap['hmac']) ? 'unsigned' : (SnapshotSigner::valid($snap) ? 'ok' : 'mismatch');
 
         return [
             'result' => new VerificationResult(
@@ -46,6 +48,11 @@ final class VerificationService
                 instituteName: (string) ($snap['institute_name'] ?? $row->company_name),
                 revokedAt: $row->revoked_at ? CarbonImmutable::parse($row->revoked_at) : null,
                 revokedReason: null, // the internal reason is for staff only
+                grade: isset($snap['grade']) ? (string) $snap['grade'] : null,
+                integrity: $integrity,
+                fingerprint: isset($snap['hmac']) ? SnapshotSigner::short((string) $snap['hmac']) : null,
+                fields: $settings->publicFields(),
+                downloadUrl: ($settings->verifiedCopyEnabled() && $row->revoked_at === null && $integrity !== 'mismatch') ? route('certificates.public.pdf', $code) : null,
             ),
             'name_mode' => $mode,
             'company_id' => $row->company_id,

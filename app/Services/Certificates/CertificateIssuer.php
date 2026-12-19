@@ -40,7 +40,7 @@ final class CertificateIssuer
     }
 
     /** Issue one certificate. */
-    public function issue(Enrollment $enrollment, string $templateKey, string $language, bool $blackAndWhite, User $by, ?CertificateIssue $replacing = null, ?string $replaceReason = null): CertificateIssue
+    public function issue(Enrollment $enrollment, string $templateKey, string $language, bool $blackAndWhite, User $by, ?CertificateIssue $replacing = null, ?string $replaceReason = null, array $overrides = []): CertificateIssue
     {
         if (! CertificateTemplates::exists($templateKey)) {
             throw new RuleViolation('cert_template_unknown', __('Unknown certificate template.'));
@@ -53,7 +53,7 @@ final class CertificateIssuer
         $stored = null;
 
         try {
-            $issue = DB::transaction(function () use ($enrollment, $templateKey, $language, $blackAndWhite, $by, $replacing, $replaceReason, &$stored) {
+            $issue = DB::transaction(function () use ($enrollment, $templateKey, $language, $blackAndWhite, $by, $replacing, $replaceReason, $overrides, &$stored) {
                 $locked = Enrollment::query()->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
 
                 if ($replacing !== null && $replacing->revoked_at === null) {
@@ -64,12 +64,12 @@ final class CertificateIssuer
 
                 $row = $this->templates->ensure($templateKey);
                 $issuedOn = CarbonImmutable::now((string) Setting::lookup('locale.timezone', config('app.timezone', 'UTC')))->startOfDay();
-                $serial = $this->numbers->next('certificate', $locked->branch_id, $issuedOn);
+                $serial = $this->formatSerial($this->numbers->next('certificate', $locked->branch_id, $issuedOn), $locked->branch_id, $issuedOn);
                 $snapshots = new CertificateSnapshot($this->settings);
 
                 for ($attempt = 1; ; $attempt++) {
                     $code = $this->freshCode();
-                    $snapshot = $snapshots->build($locked, ['serial' => $serial, 'code' => $code, 'issued_on' => $issuedOn, 'language' => $language, 'template_key' => $templateKey]);
+                    $snapshot = $snapshots->build($locked, ['serial' => $serial, 'code' => $code, 'issued_on' => $issuedOn, 'language' => $language, 'template_key' => $templateKey, 'freeze' => true] + array_intersect_key($overrides, array_flip(['photo', 'result_mode', 'qr', 'remarks'])));
                     $pdf = $this->renderer->pdf(CertificateSnapshot::toData($snapshot), $templateKey, $blackAndWhite);
 
                     $issue = new CertificateIssue;
@@ -133,13 +133,13 @@ final class CertificateIssuer
      * @param  iterable<Enrollment>  $enrollments
      * @return list<array{enrollment_id: string, ok: bool, serial?: string, issue_id?: string, reason?: string, message?: string}>
      */
-    public function issueMany(iterable $enrollments, string $templateKey, string $language, bool $bw, User $by): array
+    public function issueMany(iterable $enrollments, string $templateKey, string $language, bool $bw, User $by, array $overrides = []): array
     {
         $out = [];
 
         foreach ($enrollments as $e) {
             try {
-                $i = $this->issue($e, $templateKey, $language, $bw, $by);
+                $i = $this->issue($e, $templateKey, $language, $bw, $by, null, null, $overrides);
                 $out[] = ['enrollment_id' => $e->id, 'ok' => true, 'serial' => $i->serial, 'issue_id' => $i->id];
             } catch (RuleViolation $v) {
                 $out[] = ['enrollment_id' => $e->id, 'ok' => false, 'reason' => $v->reason, 'message' => $v->getMessage()];
@@ -159,12 +159,12 @@ final class CertificateIssuer
         });
     }
 
-    public function reissue(CertificateIssue $issue, string $templateKey, string $language, bool $bw, User $by, string $reason): CertificateIssue
+    public function reissue(CertificateIssue $issue, string $templateKey, string $language, bool $bw, User $by, string $reason, array $overrides = []): CertificateIssue
     {
         $old = CertificateIssue::query()->whereKey($issue->id)->firstOrFail();
         $enrollment = Enrollment::query()->whereKey($old->enrollment_id)->firstOrFail();
 
-        return $this->issue($enrollment, $templateKey, $language, $bw, $by, $old, $reason);
+        return $this->issue($enrollment, $templateKey, $language, $bw, $by, $old, $reason, $overrides);
     }
 
     /**
@@ -198,12 +198,12 @@ final class CertificateIssuer
     }
 
     /** Preview PDF for an enrolment before issuing: real data, placeholder serial and code, nothing is stored or numbered. */
-    public function preview(Enrollment $enrollment, string $templateKey, string $language, bool $bw): string
+    public function preview(Enrollment $enrollment, string $templateKey, string $language, bool $bw, array $overrides = []): string
     {
         $issuedOn = CarbonImmutable::now((string) Setting::lookup('locale.timezone', config('app.timezone', 'UTC')))->startOfDay();
         $snapshot = (new CertificateSnapshot($this->settings))->build($enrollment, [
             'serial' => 'PREVIEW-000000', 'code' => 'PREVIEW0', 'issued_on' => $issuedOn, 'language' => $language, 'template_key' => $templateKey,
-        ]);
+        ] + array_intersect_key($overrides, array_flip(['photo', 'result_mode', 'qr', 'remarks'])));
 
         return $this->renderer->pdf(CertificateSnapshot::toData($snapshot), $templateKey, $bw);
     }
@@ -225,6 +225,22 @@ final class CertificateIssuer
         if ($why === 'revoke') {
             $this->audit->log('certificate.revoked', $issue, ['serial' => $issue->serial, 'reason' => $reason]);
         }
+    }
+
+    /** Applies the institute's serial pattern ({prefix}{n} by default) to the number the numbering service handed out. */
+    private function formatSerial(string $raw, string $branchId, CarbonImmutable $on): string
+    {
+        $format = $this->settings->serialFormat();
+
+        if ($format === '{prefix}{n}' && $this->settings->serialPadding() === 6) {
+            return $raw;
+        }
+
+        preg_match('/^(.*?)(\d+)$/', $raw, $m);
+        $prefix = $m[1] ?? '';
+        $n = str_pad((string) (int) ($m[2] ?? 0), $this->settings->serialPadding(), '0', STR_PAD_LEFT);
+
+        return mb_substr(strtr($format, ['{prefix}' => $prefix, '{yy}' => $on->format('y'), '{yyyy}' => $on->format('Y'), '{n}' => $n]), 0, 30);
     }
 
     private function freshCode(): string

@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Services\Certificates\Assessment\ResultCalculator;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Builds the legal snapshot (what is printed, frozen at issue time) and turns a stored snapshot back into render data.
@@ -19,7 +20,7 @@ final class CertificateSnapshot
     public function __construct(private readonly CertificateSettings $settings) {}
 
     /**
-     * @param  array{serial: string, code: string, issued_on: CarbonInterface, language: string, template_key: string}  $meta
+     * @param  array{serial: string, code: string, issued_on: CarbonInterface, language: string, template_key: string, photo?: ?bool, result_mode?: ?string, qr?: ?bool, remarks?: ?string}  $meta
      * @return array<string, mixed>
      */
     public function build(Enrollment $enrollment, array $meta): array
@@ -49,8 +50,25 @@ final class CertificateSnapshot
 
         $phones = array_values(array_filter([$branch->phone, $company->phone]));
 
-        return [
-            'v' => 1,
+        $defs = $this->settings->extraFields($meta['template_key']);
+        $extras = $defs === [] ? [] : ExtraFields::resolve($defs, $enrollment, $student, $branch, $done, ['grade' => $program['grade'], 'percent' => $program['percent'], 'remarks' => $meta['remarks'] ?? '']);
+        $mode = $meta['result_mode'] ?? $this->settings->resultMode($enrollment->program_id);
+        $photoOn = $meta['photo'] ?? $this->settings->photoDefault($enrollment->program_id);
+        $photoRef = $photoOn ? $this->photoRef($enrollment, (bool) ($meta['freeze'] ?? false)) : null;
+        $style = $this->settings->photoStyle($meta['template_key']);
+        $rows = $mode === 'table' ? $done->map(function (EnrollmentItem $i) use ($calc) {
+            $r = $calc->course($i);
+
+            return [
+                'name' => $i->course->name, 'hours' => $i->course->credit_hours === null ? null : (string) $i->course->credit_hours,
+                'obtained' => $r ? (string) (float) $r['obtained'] : null, 'max' => $r ? (string) (float) $r['max'] : null,
+                'percent' => $r ? number_format($r['percent'], 1, '.', '') : null, 'grade' => $r['grade'] ?? null,
+                'result' => $r ? ($r['passed'] ? 'Pass' : 'Fail') : null,
+            ];
+        })->values()->all() : [];
+
+        $snapshot = [
+            'v' => 2,
             'holder_name' => $student->full_name,
             'serial_no' => $meta['serial'],
             'verify_code' => $meta['code'],
@@ -76,13 +94,60 @@ final class CertificateSnapshot
             'registration_text' => $this->settings->registrationText(),
             'locale' => $meta['language'],
             'template_key' => $meta['template_key'],
+            'extras' => $extras,
+            'results' => $rows,
+            'photo_path' => $photoRef,
+            'seal_path' => $this->settings->sealRef(),
+            'opts' => [
+                'photo' => $photoRef !== null,
+                'photo_shape' => $style['shape'],
+                'photo_scale' => $style['scale'],
+                'qr' => $meta['qr'] ?? $this->settings->qrOn(),
+                'verify_line' => $this->settings->verifyLineOn(),
+                'security' => $this->settings->securityBorder(),
+                'watermark' => $this->settings->watermark(),
+                'result_mode' => $mode,
+            ],
         ];
+
+        return SnapshotSigner::seal($snapshot);
+    }
+
+    /** Current student photo as a stored-file reference ("disk:path"), or null. */
+    private function photoRef(Enrollment $e, bool $freeze): ?string
+    {
+        $doc = DB::table('student_documents')->where('company_id', $e->company_id)->where('student_id', $e->student_id)->where('kind', 'photo')
+            ->orderByDesc('created_at')->first(['disk', 'path']);
+
+        if (! $doc) {
+            return null;
+        }
+
+        $ref = $doc->disk.':'.$doc->path;
+
+        if (! $freeze) {
+            return $ref;
+        }
+
+        // an issued certificate keeps its own copy: replacing the student's photo later must not change a reprint
+        $disk = \App\Services\Students\StudentFiles::disk($doc->disk);
+
+        if (! $disk->exists($doc->path)) {
+            return null;
+        }
+
+        $copy = 'certificates/'.$e->company_id.'/photos/'.\Illuminate\Support\Str::uuid().'.'.(pathinfo($doc->path, PATHINFO_EXTENSION) ?: 'jpg');
+        Storage::disk('local')->put($copy, (string) $disk->get($doc->path));
+
+        return 'local:'.$copy;
     }
 
     /** Stored snapshot -> engine value object (asset references resolved to absolute paths; missing files are skipped). */
     public static function toData(array $snapshot): CertificateData
     {
         $snapshot['logo_path'] = CertificateSettings::resolve($snapshot['logo_path'] ?? null);
+        $snapshot['photo_path'] = CertificateSettings::resolve($snapshot['photo_path'] ?? null);
+        $snapshot['seal_path'] = CertificateSettings::resolve($snapshot['seal_path'] ?? null);
         $snapshot['signers'] = array_map(
             fn ($s) => ['name' => (string) ($s['name'] ?? ''), 'title' => $s['title'] ?? null, 'image' => CertificateSettings::resolve($s['image'] ?? null)],
             (array) ($snapshot['signers'] ?? []),

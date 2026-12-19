@@ -50,11 +50,22 @@ final class CertificateRenderer
         );
 
         try {
-            $mpdf = $this->mpdf($landscape);
+            $wmText = trim((string) $data->opt('watermark', ''));
+            // PDF/A-1b forbids transparency, which a watermark needs: a watermarked certificate is a normal (still font-embedded) PDF
+            $mpdf = $this->mpdf($landscape, $wmText === '');
             $mpdf->SetTitle($data->serialNo.' - '.$data->holderName);
             $mpdf->SetAuthor($data->instituteName);
             $mpdf->SetSubject($data->programName.' | verify: '.$data->verifyUrl);
-            $mpdf->SetKeywords($data->serialNo.', '.$data->verifyCode.', '.$data->fingerprint());
+            $mpdf->SetKeywords($data->serialNo.', '.$data->verifyCode.', '.($data->opt('hmac') ?? $data->fingerprint()));
+            $mpdf->SetCreator('IMS Certificate Engine (vector PDF, embedded fonts)');
+
+            $wm = trim((string) $data->opt('watermark', ''));
+            if ($wm !== '') {
+                $mpdf->SetWatermarkText(mb_substr($wm, 0, 40), $blackAndWhite ? 0.07 : 0.06);
+                $mpdf->showWatermarkText = true;
+                $mpdf->watermark_font = CertificateContext::SANS;
+            }
+
             $mpdf->WriteHTML($html);
 
             return $mpdf->Output('', 'S');
@@ -73,7 +84,7 @@ final class CertificateRenderer
             $data = $data->with('locale', 'bilingual');
         }
 
-        $ctx = new CertificateContext($data, $templateKey, $blackAndWhite, $tpl['palette']);
+        $ctx = new CertificateContext($data, $templateKey, $blackAndWhite, $tpl['palette'], $tpl['layout']);
         $ctx->setQr(CertificateQr::svg($data->verifyUrl, $ctx->c('ink')));
 
         return $this->views()->make($tpl['view'], ['t' => $ctx, 'd' => $data, 'tpl' => $tpl])->render();
@@ -90,7 +101,7 @@ final class CertificateRenderer
         return (int) preg_match_all('#/Type\s*/Page(?![a-zA-Z])#', $pdf);
     }
 
-    private function mpdf(bool $landscape): Mpdf
+    private function mpdf(bool $landscape, bool $pdfa = true): Mpdf
     {
         $tmp = $this->tempDir ?? self::defaultTempDir();
 
@@ -126,6 +137,8 @@ final class CertificateRenderer
             'simpleTables' => false,
             'packTableData' => false,
             'allow_charset_conversion' => false,
+            'PDFA' => $pdfa,
+            'PDFAauto' => $pdfa,
         ]);
 
         $m->SetCompression(true);

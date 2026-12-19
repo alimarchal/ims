@@ -1,7 +1,8 @@
 @php
     $o = ($o ?? []) + ['qr' => 24, 'seal' => 26, 'sigW' => 45, 'stack' => false, 'sealOn' => true, 'info' => true];
     $d = $t->d;
-    $seal = $t->img(\App\Services\Certificates\Ornaments::seal($t->c('secondary'), $t->c('primary'), $t->fill('paper')));
+    $seal = $t->seal();
+    if (! $t->qrOn()) { $o['qr'] = 0; }
     $signers = $t->signers(3);
     if (! $signers) { $signers = [['name' => '', 'title' => '', 'image' => null]]; }
     $sigWidth = $o['sigW'];

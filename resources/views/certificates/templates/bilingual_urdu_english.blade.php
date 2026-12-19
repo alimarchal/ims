@@ -2,7 +2,8 @@
     $d = $t->d; // locale is forced to "bilingual" by the renderer for this design
     $fit = fn ($txt, $base, $n) => $t->fit($txt, $base, $n);
     [$courses, $hidden] = $t->courses(8);
-    $facts = array_filter([['duration', $d->duration ? $t->v($d->duration) : null], ['period', $t->period() !== '' ? $t->ltr($t->period()) : null], ['grade', $d->grade ? $t->v($d->grade) : null], ['percentage', $d->percentage ? $t->v($d->percentage) : null]], fn ($f) => $f[1]);
+    $rm = $t->resultMode(); $extra = $t->extras();
+    $facts = array_filter([['duration', $d->duration ? $t->v($d->duration) : null], ['period', $t->period() !== '' ? $t->ltr($t->period()) : null], ['grade', $d->grade && $rm !== 'none' ? $t->v($d->grade) : null], ['percentage', $d->percentage && $rm !== 'none' ? $t->v($d->percentage) : null]], fn ($f) => $f[1]);
 @endphp
 <html><head><meta charset="utf-8">@include('certificates.blocks.css')</head>
 <body>
@@ -24,12 +25,13 @@
     <div style="width:70%; margin-left:15%; border-top:0.35mm solid {{ $t->c('secondary') }}; height:0.1mm; font-size:1pt;">&nbsp;</div>
 </div>
 {{-- two columns --}}
-<div class="abs" style="left:20mm; top:94mm; width:257mm; height:56mm; overflow:hidden;">
+<div class="abs" style="left:20mm; top:94mm; width:257mm; height:60mm; overflow:hidden;">
 <table style="width:100%;"><tr>
     <td style="width:124mm; padding-right:3mm; vertical-align:top;">
         <div style="font-size:9.5pt; font-style:italic; color:{{ $t->c('muted') }};">{!! $t->en('completed') !!}</div>
         <div style="font-size:{{ $fit($d->programName, 16, 34) }}pt; font-weight:bold; line-height:1.25;">{!! $t->v($d->programName) !!}</div>
         <table style="margin-top:2mm;">@foreach($facts as [$k, $val])<tr><td style="width:24mm; font-family:certsans; font-size:7.4pt; color:{{ $t->c('muted') }}; padding:0.5mm 0;">{!! $t->en($k) !!}</td><td style="font-family:certsans; font-size:8.8pt; font-weight:bold; padding:0.5mm 0;">{!! $val !!}</td></tr>@endforeach</table>
+        @if($extra)<table style="margin-top:1mm;">@foreach(array_slice($extra, 0, 3) as $x)<tr><td style="font-family:certsans; font-size:7pt; color:{{ $t->c('muted') }}; padding:0.3mm 3mm 0.3mm 0;">{!! $x['label'] !!}</td><td style="font-family:certsans; font-size:8pt; font-weight:bold; padding:0.3mm 0;"><span dir="ltr">{!! $x['value'] !!}</span></td></tr>@endforeach</table>@endif
         @if($d->fatherName)<div style="font-family:certsans; font-size:7.8pt; padding-top:1.5mm; color:{{ $t->c('muted') }};">{!! $t->en('child_of') !!}: <b style="color:{{ $t->c('ink') }};">{!! $t->v($d->fatherName) !!}</b></div>@endif
         @if($d->admissionNo)<div style="font-family:certsans; font-size:7.8pt; color:{{ $t->c('muted') }};">{!! $t->en('admission_no') !!}: <b style="color:{{ $t->c('ink') }};">{{ $d->admissionNo }}</b>@if($d->cnicMasked) &nbsp; {!! $t->en('cnic') !!}: <b style="color:{{ $t->c('ink') }};">{{ $d->cnicMasked }}</b>@endif</div>@endif
     </td>
@@ -45,4 +47,5 @@
 </div>
 <div class="abs" style="left:20mm; top:152mm; width:257mm;">@include('certificates.blocks.bottom', ['o' => ['seal' => 24]])</div>
 <div class="abs" style="left:20mm; top:183mm; width:257mm;">@include('certificates.blocks.footer')</div>
+@include('certificates.blocks.overlay')
 </body></html>

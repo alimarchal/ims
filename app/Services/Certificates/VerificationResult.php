@@ -27,7 +27,19 @@ final readonly class VerificationResult
         public ?string $instituteName = null,
         public ?DateTimeInterface $revokedAt = null,
         public ?string $revokedReason = null,
+        public ?string $grade = null,
+        /** ok = signed and intact, mismatch = stored record no longer matches its signature, unsigned = issued before signing existed */
+        public string $integrity = 'unsigned',
+        public ?string $fingerprint = null,
+        /** @var list<string> fields the institute allows on the public page (program, issue_date, branch, serial, grade, institute) */
+        public array $fields = ['program', 'issue_date', 'branch', 'serial', 'institute'],
+        public ?string $downloadUrl = null,
     ) {}
+
+    public function shows(string $field): bool
+    {
+        return in_array($field, $this->fields, true);
+    }
 
     public static function notFound(string $code = ''): self
     {

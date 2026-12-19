@@ -174,12 +174,144 @@ final class CertificateSettings
 
         [$disk, $path] = explode(':', $ref, 2);
 
-        if (! in_array($disk, ['local', 'public'], true) || $path === '' || str_contains($path, '..')) {
+        if (! in_array($disk, ['local', 'public'], true) && ! ($disk === 'private' && config('filesystems.disks.private') !== null) || $path === '' || str_contains($path, '..')) {
             return null;
         }
 
         $storage = Storage::disk($disk);
 
         return $storage->exists($path) ? $storage->path($path) : null;
+    }
+
+    // -- print options (extra fields, photo, verification, security) -------------------------------------------------
+
+    /**
+     * Extra certificate fields the institute chose, in print order, for one design.
+     *
+     * @return list<array{key: string, source: string, label_en: string, label_ur: string, text: string}>
+     */
+    public function extraFields(?string $templateKey = null): array
+    {
+        $out = [];
+
+        foreach ((array) $this->get('certificates.extra_fields', []) as $f) {
+            if (! is_array($f) || ! ($f['show'] ?? true)) {
+                continue;
+            }
+
+            $scope = array_values(array_filter((array) ($f['templates'] ?? []), 'is_string'));
+
+            if ($templateKey !== null && $scope !== [] && ! in_array($templateKey, $scope, true)) {
+                continue;
+            }
+
+            $source = (string) ($f['source'] ?? '');
+
+            if (! isset(ExtraFields::CATALOG[$source])) {
+                continue;
+            }
+
+            $out[] = [
+                'key' => (string) ($f['key'] ?? $source),
+                'source' => $source,
+                'label_en' => trim((string) ($f['label_en'] ?? '')) ?: ExtraFields::CATALOG[$source][0],
+                'label_ur' => trim((string) ($f['label_ur'] ?? '')) ?: ExtraFields::CATALOG[$source][1],
+                'text' => trim((string) ($f['text'] ?? '')),
+            ];
+        }
+
+        return array_slice($out, 0, 8);
+    }
+
+    /** Raw definitions for the settings screen (hidden ones included). @return list<array<string, mixed>> */
+    public function extraFieldDefinitions(): array
+    {
+        return array_values(array_filter((array) $this->get('certificates.extra_fields', []), 'is_array'));
+    }
+
+    public function photoDefault(?string $programId = null): bool
+    {
+        if ($programId !== null) {
+            $v = $this->get('certificates.program_photo.'.$programId);
+
+            if ($v === 'on' || $v === 'off') {
+                return $v === 'on';
+            }
+        }
+
+        return (bool) $this->get('certificates.photo_default', false);
+    }
+
+    /** @return array{shape: string, scale: float} photo look for one design (per-design override, else the global setting) */
+    public function photoStyle(string $templateKey): array
+    {
+        $own = (array) (((array) $this->get('certificates.photo_templates', []))[$templateKey] ?? []);
+        $shape = (string) ($own['shape'] ?? $this->get('certificates.photo_shape', 'rect'));
+        $scale = (float) ($own['scale'] ?? $this->get('certificates.photo_scale', 1.0));
+
+        return ['shape' => $shape === 'circle' ? 'circle' : 'rect', 'scale' => max(0.7, min(1.35, $scale))];
+    }
+
+    public function qrOn(): bool
+    {
+        return (bool) $this->get('certificates.qr_on', true);
+    }
+
+    public function verifyLineOn(): bool
+    {
+        return (bool) $this->get('certificates.verify_line', true);
+    }
+
+    public function securityBorder(): bool
+    {
+        return (bool) $this->get('certificates.security_border', true);
+    }
+
+    public function watermark(): string
+    {
+        return mb_substr(trim((string) $this->get('certificates.watermark', '')), 0, 40);
+    }
+
+    /** none | grade | table, per programme with a global default. */
+    public function resultMode(?string $programId = null): string
+    {
+        $v = $programId !== null ? $this->get('certificates.program_result_mode.'.$programId) : null;
+        $v = is_string($v) && in_array($v, ['none', 'grade', 'table'], true) ? $v : (string) $this->get('certificates.result_mode', 'grade');
+
+        return in_array($v, ['none', 'grade', 'table'], true) ? $v : 'grade';
+    }
+
+    /** Pattern for the printed serial: {prefix} = institute-year prefix from the numbering service, {yy}, {yyyy}, {n} = counter. */
+    public function serialFormat(): string
+    {
+        $f = trim((string) $this->get('certificates.serial_format', '{prefix}{n}'));
+
+        return ($f !== '' && str_contains($f, '{n}') && (str_contains($f, '{prefix}') || str_contains($f, '{yy}') || str_contains($f, '{yyyy}'))) ? mb_substr($f, 0, 40) : '{prefix}{n}';
+    }
+
+    public function serialPadding(): int
+    {
+        return max(3, min(9, (int) $this->get('certificates.serial_padding', 6)));
+    }
+
+    /** Fields the public verification page may show next to the verdict. @return list<string> */
+    public function publicFields(): array
+    {
+        $all = ['program', 'issue_date', 'branch', 'serial', 'grade', 'institute'];
+        $v = $this->get('certificates.verify_fields', ['program', 'issue_date', 'branch', 'serial', 'institute']);
+
+        return array_values(array_intersect($all, array_map('strval', (array) $v)));
+    }
+
+    public function verifiedCopyEnabled(): bool
+    {
+        return (bool) $this->get('certificates.verified_copy', false);
+    }
+
+    public function sealRef(): ?string
+    {
+        $v = $this->get('certificates.seal');
+
+        return is_string($v) && $v !== '' ? $v : null;
     }
 }

@@ -147,20 +147,29 @@ class SettingsController extends CertificatesController
             'certificates.signers' => $signers,
             'certificates.logo' => $logo,
             'certificates.seal' => $seal,
-            'certificates.extra_fields' => $extraFields,
-            'certificates.photo_default' => (bool) $d['photo_default'],
-            'certificates.photo_shape' => $d['photo_shape'],
-            'certificates.photo_scale' => (float) $d['photo_scale'],
-            'certificates.qr_on' => (bool) $d['qr_on'],
-            'certificates.verify_line' => (bool) $d['verify_line'],
-            'certificates.security_border' => (bool) $d['security_border'],
-            'certificates.watermark' => trim((string) ($d['watermark'] ?? '')),
-            'certificates.result_mode' => $d['result_mode'],
-            'certificates.serial_format' => trim((string) ($d['serial_format'] ?? '')) ?: '{prefix}{n}',
-            'certificates.serial_padding' => (int) $d['serial_padding'],
-            'certificates.verify_fields' => array_values($d['verify_fields'] ?? []),
-            'certificates.verified_copy' => (bool) $d['verified_copy'],
         ];
+
+        // the "Fields and print" tab is optional in the payload: only what was sent is written
+        $print = [
+            'extra_fields' => ['certificates.extra_fields', fn () => $extraFields],
+            'photo_default' => ['certificates.photo_default', fn () => (bool) $d['photo_default']],
+            'photo_shape' => ['certificates.photo_shape', fn () => $d['photo_shape']],
+            'photo_scale' => ['certificates.photo_scale', fn () => (float) $d['photo_scale']],
+            'qr_on' => ['certificates.qr_on', fn () => (bool) $d['qr_on']],
+            'verify_line' => ['certificates.verify_line', fn () => (bool) $d['verify_line']],
+            'security_border' => ['certificates.security_border', fn () => (bool) $d['security_border']],
+            'watermark' => ['certificates.watermark', fn () => trim((string) ($d['watermark'] ?? ''))],
+            'result_mode' => ['certificates.result_mode', fn () => $d['result_mode']],
+            'serial_format' => ['certificates.serial_format', fn () => trim((string) ($d['serial_format'] ?? '')) ?: '{prefix}{n}'],
+            'serial_padding' => ['certificates.serial_padding', fn () => (int) $d['serial_padding']],
+            'verify_fields' => ['certificates.verify_fields', fn () => array_values($d['verify_fields'] ?? [])],
+            'verified_copy' => ['certificates.verified_copy', fn () => (bool) $d['verified_copy']],
+        ];
+        foreach ($print as $field => [$key, $make]) {
+            if ($request->has($field) || ($field === 'extra_fields' && $request->has('photo_default'))) {
+                $values[$key] = $make();
+            }
+        }
 
         $programIds = Program::query()->pluck('id')->all();
         foreach ((array) ($d['program_photo'] ?? []) as $pid => $v) {

@@ -60,7 +60,7 @@ class CertificateRendererTest extends TestCase
 
         $this->assertStringContainsString('data:image/svg+xml;base64,', $html);
         $this->assertStringContainsString($data->serialNo, $html);
-        $this->assertStringContainsString($data->verifyUrl, $html);
+        $this->assertStringContainsString('ims.example.pk/c/AB12CD34', $html);  // printed "Verify at" line (scheme-less)
         $this->assertStringContainsString($data->verifyCode, $html);
         $this->assertStringContainsString($data->fingerprint(), $html);
 

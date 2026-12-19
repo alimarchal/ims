@@ -6,6 +6,7 @@ import { FileDrop } from '@/components/form';
 import { LANGUAGES, type Language, type Option } from '@/components/certificates/types';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
+import PrintTab, { type CatalogItem, type ExtraField, type ProgramPrint } from './PrintTab';
 
 interface Settings {
     require_fee_clearance: boolean;
@@ -24,11 +25,26 @@ interface Settings {
     logo_url: string | null;
     company_logo: boolean;
     signers: { name: string; title: string; image_url: string | null }[];
+    seal_url: string | null;
+    serial_format: string;
+    serial_padding: number;
+    verify_fields: string[];
+    verified_copy: boolean;
+    extra_fields: ExtraField[];
+    photo_default: boolean;
+    photo_shape: 'rect' | 'circle';
+    photo_scale: number;
+    qr_on: boolean;
+    verify_line: boolean;
+    security_border: boolean;
+    watermark: string;
+    result_mode: 'none' | 'grade' | 'table';
+    programs: ProgramPrint[];
 }
 
-type Tab = 'branding' | 'rules' | 'verify';
+type Tab = 'branding' | 'print' | 'rules' | 'verify';
 
-export default function CertificateSettings({ settings: s, templates }: { settings: Settings; templates: Option[] }) {
+export default function CertificateSettings({ settings: s, templates, extra_catalog }: { settings: Settings; templates: Option[]; extra_catalog: CatalogItem[] }) {
     const { t } = useT();
     const [tab, setTab] = useState<Tab>('branding');
     const form = useForm({
@@ -47,6 +63,23 @@ export default function CertificateSettings({ settings: s, templates }: { settin
         logo: null as File | null,
         remove_logo: false,
         signers: s.signers.map((x) => ({ name: x.name, title: x.title, image: null as File | null, remove_image: false })),
+        extra_fields: s.extra_fields,
+        photo_default: s.photo_default,
+        photo_shape: s.photo_shape,
+        photo_scale: s.photo_scale,
+        qr_on: s.qr_on,
+        verify_line: s.verify_line,
+        security_border: s.security_border,
+        watermark: s.watermark,
+        result_mode: s.result_mode,
+        serial_format: s.serial_format,
+        serial_padding: String(s.serial_padding),
+        verify_fields: s.verify_fields,
+        verified_copy: s.verified_copy,
+        program_photo: {} as Record<string, string>,
+        program_result_mode: {} as Record<string, string>,
+        seal: null as File | null,
+        remove_seal: false,
     });
     const err = form.errors as Record<string, string | undefined>;
 
@@ -57,11 +90,13 @@ export default function CertificateSettings({ settings: s, templates }: { settin
             preserveScroll: true,
             onSuccess: () => {
                 form.setData('logo', null);
+                form.setData('seal', null);
                 form.setData('signers', form.data.signers.map((x) => ({ ...x, image: null, remove_image: false })));
             },
             onError: (errors) => {
                 const keys = Object.keys(errors);
                 if (keys.some((k) => ['logo', 'registration_text'].includes(k) || k.startsWith('signers'))) setTab('branding');
+                else if (keys.some((k) => k.startsWith('extra_fields') || ['watermark', 'seal', 'serial_format', 'serial_padding', 'verify_fields'].includes(k))) setTab('print');
                 else if (keys.some((k) => ['verification_base_url', 'verify_name_display', 'digest_recipients'].includes(k))) setTab('verify');
                 else setTab('rules');
             },
@@ -72,13 +107,13 @@ export default function CertificateSettings({ settings: s, templates }: { settin
         form.setData('signers', form.data.signers.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
     return (
-        <AppLayout title={t('cert.set.title')} subtitle={t('cert.set.subtitle')} narrow>
+        <AppLayout title={t('cert.set.title')} subtitle={t('cert.set.subtitle')} narrow={tab !== 'print'}>
             <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
                 <Tabs<Tab>
                     label={t('cert.set.title')}
                     value={tab}
                     onChange={setTab}
-                    tabs={[{ key: 'branding', label: t('cert.set.branding') }, { key: 'rules', label: t('cert.set.rules') }, { key: 'verify', label: t('cert.set.verify') }]}
+                    tabs={[{ key: 'branding', label: t('cert.set.branding') }, { key: 'print', label: t('cert.set.print') }, { key: 'rules', label: t('cert.set.rules') }, { key: 'verify', label: t('cert.set.verify') }]}
                 />
 
                 {tab === 'branding' ? (
@@ -113,6 +148,18 @@ export default function CertificateSettings({ settings: s, templates }: { settin
                             ))}
                         </Card>
                     </>
+                ) : null}
+
+                {tab === 'print' ? (
+                    <PrintTab
+                        data={form.data}
+                        setData={(k, v) => form.setData(k as never, v as never)}
+                        errors={err}
+                        catalog={extra_catalog}
+                        templates={templates}
+                        programs={s.programs}
+                        sealUrl={s.seal_url}
+                    />
                 ) : null}
 
                 {tab === 'rules' ? (
