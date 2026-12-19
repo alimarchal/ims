@@ -113,7 +113,8 @@ async function bookVisit(p) {
     await p.waitForTimeout(900);
     await p.locator('main button:visible').filter({ hasText: FREE_SLOT }).first().click();
     await type(p, /Full name/, 'Sana Iqbal');
-    await type(p, /Mobile number/, '03211234567');
+    // a new number each run: one number may hold only one upcoming visit
+    await type(p, /Mobile number/, `0321${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`);
 }
 
 /** Submits a public form; after a few forms from one connection the page asks a small sum (anti-spam), so answer it (each reload brings a new sum and token). */
@@ -140,6 +141,9 @@ async function register(p) {
     await type(p, /Mobile number/, '03451234567');
     await p.getByLabel(/Send me updates/).check();
 }
+
+/** Helpers for other shot lists (the English guide reuses the same pages and actions). */
+export { B, L, NAVL, T, F, PH, OWNER, RECEPTION, ACCOUNTANT, TEACHER };
 
 export const SHOTS = [
     // ---- first steps

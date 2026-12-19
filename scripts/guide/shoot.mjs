@@ -1,22 +1,32 @@
 /**
- * Annotated screenshots for the Urdu user guide, the pitch and the README (docs/screenshots/guide/*.png).
+ * Annotated screenshots for the user guides, the pitch and the README.
  *
- *   BASE_URL=http://127.0.0.1:8000 node scripts/guide/shoot.mjs            # every shot
- *   BASE_URL=... ONLY=01,02 node scripts/guide/shoot.mjs                   # some shots (id prefixes)
+ *   BASE_URL=http://127.0.0.1:8000 node scripts/guide/shoot.mjs                 # Urdu guide set -> docs/screenshots/guide/*.png
+ *   BASE_URL=... GUIDE=en node scripts/guide/shoot.mjs                          # English guide set -> docs/screenshots/guide-en/*.png
+ *                                                                               #   plus clean copies -> docs/screenshots/clean/*.png
+ *                                                                               #   plus the legend of every picture -> guide-en/legends.json
+ *   BASE_URL=... ONLY=01,02 node scripts/guide/shoot.mjs                        # some shots (id prefixes)
  *
- * Needs a server on a database filled by `php artisan ims:demo` and `php artisan ims:accounting:backfill --demo-users`.
+ * Needs a server on a database filled by `php artisan ims:demo`, `php artisan ims:accounting:backfill --demo-users` and
+ * `php scripts/guide/seed_extras.php`.
  * Fails (exit 1) on any browser console error, page error or HTTP 5xx, so the guide never shows a broken page.
  */
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { drawMarks, clearMarks } from './annotate.mjs';
-import { SHOTS } from './shots.mjs';
 
+const EN = process.env.GUIDE === 'en';
+const { SHOTS } = await import(EN ? './shots-en.mjs' : './shots.mjs');
 const root = new URL('../..', import.meta.url).pathname;
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
-const out = join(root, 'docs/screenshots/guide');
-mkdirSync(out, { recursive: true });
+const out = join(root, EN ? 'docs/screenshots/guide-en' : 'docs/screenshots/guide');
+const cleanOut = EN ? join(root, 'docs/screenshots/clean') : null;
+const scale = Number(process.env.SCALE ?? (EN ? 2 : 1));
+const style = EN ? 'print' : 'classic';
+for (const d of [out, cleanOut].filter(Boolean)) mkdirSync(d, { recursive: true });
+const legendFile = join(out, 'legends.json');
+const legends = EN && existsSync(legendFile) ? JSON.parse(readFileSync(legendFile, 'utf8')) : {};
 const only = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const executablePath = [process.env.CHROME_PATH, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'].find((p) => p && existsSync(p));
 
@@ -27,7 +37,7 @@ const issues = [];
 
 async function contextFor(user, shot) {
     const vp = shot.mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: shot.width ?? 1440, height: shot.height ?? 900 } };
-    const opts = { deviceScaleFactor: shot.mobile ? 2 : 1, locale: 'en-US', timezoneId: 'Asia/Karachi', ...vp, permissions: ['camera'] };
+    const opts = { deviceScaleFactor: shot.mobile ? Math.max(2, scale) : scale, locale: 'en-US', timezoneId: 'Asia/Karachi', ...vp, permissions: ['camera'] };
     if (!user) return browser.newContext(opts);
     if (!states.has(user)) {
         const ctx = await browser.newContext(opts);
@@ -40,6 +50,20 @@ async function contextFor(user, shot) {
         await ctx.close();
     }
     return browser.newContext({ ...opts, storageState: states.get(user) });
+}
+
+/** A mark is a locator fn / CSS selector, or [target, at], or { t, at, see, label } (English set). */
+function parseMark(m) {
+    if (Array.isArray(m)) return { t: m[0], at: m[1] };
+    if (typeof m === 'object' && m && 't' in m) return m;
+    return { t: m };
+}
+
+async function setLocale(page, locale) {
+    await page.evaluate(async (locale) => {
+        const token = decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) ?? [])[1] ?? '');
+        await fetch('/locale', { method: 'POST', headers: { 'X-XSRF-TOKEN': token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ locale }) });
+    }, locale);
 }
 
 for (const shot of SHOTS) {
@@ -56,45 +80,45 @@ for (const shot of SHOTS) {
     try {
         await page.goto(base + (typeof shot.path === 'function' ? shot.path(shared) : shot.path), { waitUntil: 'networkidle', timeout: 45000 });
         if (shot.locale === 'ur') {
-            await page.evaluate(async () => {
-                const token = decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) ?? [])[1] ?? '');
-                await fetch('/locale', { method: 'POST', headers: { 'X-XSRF-TOKEN': token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ locale: 'ur' }) });
-            });
+            await setLocale(page, 'ur');
             await page.reload({ waitUntil: 'networkidle' });
         }
         if (shot.act) await shot.act(page, shared);
         await page.waitForTimeout(shot.wait ?? 500);
         const marks = [];
-        for (const [i, m] of (shot.marks ?? []).entries()) {
-            const [target, at] = Array.isArray(m) ? m : [m];
+        const legend = [];
+        let n = 0;
+        for (const [i, raw] of (shot.marks ?? []).entries()) {
+            const m = parseMark(raw);
             try {
-                const loc = (typeof target === 'string' ? page.locator(target) : await target(page)).first();
+                const loc = (typeof m.t === 'string' ? page.locator(m.t) : await m.t(page)).first();
                 await loc.waitFor({ state: 'visible', timeout: 4000 });
                 const box = await loc.boundingBox();
-                if (box) marks.push({ box, n: i + 1, at });
+                if (!box) throw new Error('no box');
+                n = EN ? n + 1 : i + 1; // the Urdu text refers to the list position
+                marks.push({ box, n, at: m.at, see: !!m.see });
+                legend.push({ n, see: !!m.see, label: m.label ?? '' });
             } catch {
-                console.log(`   ! ${shot.id}: mark ${i + 1} not found`);
-                marks.push(null);
+                console.log(`   ! ${shot.id}: mark "${m.label ?? '?'}" not found`);
+                issues.push(`${shot.id}: mark "${m.label ?? '?'}" not found`);
             }
         }
-        await drawMarks(page, marks.filter(Boolean));
+        if (cleanOut) await page.screenshot({ path: join(cleanOut, `${shot.id}.png`), fullPage: !!shot.full });
+        await drawMarks(page, marks, style);
         await page.screenshot({ path: join(out, `${shot.id}.png`), fullPage: !!shot.full });
         await clearMarks(page);
-        console.log(`ok ${shot.id}${marks.includes(null) ? ' (some marks missing)' : ''}`);
+        if (EN) legends[shot.id] = { title: shot.title ?? '', marks: legend, mobile: !!shot.mobile };
+        console.log(`ok ${shot.id} (${legend.length} marks)`);
     } catch (e) {
         console.log(`FAIL ${shot.id}: ${e.message.split('\n')[0]}`);
         issues.push(`${shot.id}: ${e.message.split('\n')[0]}`);
     }
-    if (shot.locale === 'ur') {
-        await page.evaluate(async () => {
-            const token = decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) ?? [])[1] ?? '');
-            await fetch('/locale', { method: 'POST', headers: { 'X-XSRF-TOKEN': token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ locale: 'en' }) });
-        });
-    }
+    if (shot.locale === 'ur') await setLocale(page, 'en');
     await ctx.close();
 }
 
 await browser.close();
+if (EN) writeFileSync(legendFile, JSON.stringify(Object.fromEntries(Object.entries(legends).sort()), null, 1) + '\n');
 if (issues.length) {
     console.log(`\n${issues.length} issue(s):\n  ${issues.join('\n  ')}`);
     process.exitCode = 1;
