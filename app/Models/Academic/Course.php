@@ -2,7 +2,12 @@
 
 namespace App\Models\Academic;
 
+use App\Enums\CourseCategory;
+use App\Enums\DurationUnit;
+use App\Enums\RoomKind;
 use App\Models\Concerns\BelongsToCompany;
+use App\Services\Calendar\WorkingCalendar;
+use Carbon\CarbonImmutable;
 use App\Models\Fee\FeeRate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -27,6 +32,13 @@ class Course extends Model
         'name',
         'name_ur',
         'credit_hours',
+        'category',
+        'duration_value',
+        'duration_unit',
+        'hours_per_day',
+        'room_kind',
+        'nvqf_level',
+        'software_version',
         'is_active',
     ];
 
@@ -34,6 +46,11 @@ class Course extends Model
     {
         return [
             'credit_hours' => 'integer',
+            'category' => CourseCategory::class,
+            'duration_value' => 'integer',
+            'duration_unit' => DurationUnit::class,
+            'hours_per_day' => 'decimal:1',
+            'room_kind' => RoomKind::class,
             'is_active' => 'boolean',
         ];
     }
@@ -54,9 +71,51 @@ class Course extends Model
         return $query->where('is_active', true);
     }
 
-    /** Working days one run takes at the given pace: ceil(credit_hours / hours_per_day). */
+    public function defaultTeachers(): HasMany
+    {
+        return $this->hasMany(CourseTeacher::class)->orderBy('sort');
+    }
+
+    public function hasFixedDuration(): bool
+    {
+        return $this->duration_value !== null && $this->duration_unit !== null;
+    }
+
+    /** Daily class hours of a run: the course's own fixed hours, else the pace's. */
+    public function dailyHours(PacePlan $pace): float
+    {
+        return $this->hours_per_day !== null ? (float) $this->hours_per_day : (float) $pace->hours_per_day;
+    }
+
+    /**
+     * Working days one run takes. Pace-driven courses: ceil(credit_hours / daily hours). Fixed-length courses in working days:
+     * duration_value. (Weeks / months depend on the start date: use runEnd().)
+     */
     public function runDays(PacePlan $pace): int
     {
-        return (int) ceil($this->credit_hours / (float) $pace->hours_per_day);
+        if ($this->hasFixedDuration() && $this->duration_unit === DurationUnit::Days) {
+            return $this->duration_value;
+        }
+
+        return (int) ceil($this->credit_hours / $this->dailyHours($pace));
+    }
+
+    /**
+     * Last class day of a run starting on $start (a working day). Fixed weeks/months: the last working day before
+     * start + N weeks/months (calendar span, e.g. 1 month from 4 Jan ends on 3 Feb or the working day before it);
+     * everything else: runDays() working days.
+     */
+    public function runEnd(PacePlan $pace, WorkingCalendar $calendar, CarbonImmutable $start): CarbonImmutable
+    {
+        if ($this->hasFixedDuration() && $this->duration_unit !== DurationUnit::Days) {
+            $limit = $this->duration_unit === DurationUnit::Weeks
+                ? $start->addWeeks($this->duration_value)->subDay()
+                : $start->addMonthsNoOverflow($this->duration_value)->subDay();
+            $end = $calendar->isWorkingDay($limit) ? $limit : $calendar->previousWorkingDay($limit);
+
+            return $end->lt($start) ? $start : $end;
+        }
+
+        return $calendar->runEnd($start, $this->runDays($pace));
     }
 }

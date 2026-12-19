@@ -20,11 +20,8 @@ final class ItemAccess
         $q = EnrollmentItem::query()->whereHas('enrollment');
 
         if (! $user->can('marks.any_teacher')) {
-            $q->where(function (Builder $w) use ($user): void {
-                $w->where('enrollment_items.teacher_id', $user->id)
-                    ->orWhere(fn (Builder $n) => $n->whereNull('enrollment_items.teacher_id')
-                        ->whereHas('enrollment', fn (Builder $e) => $e->where('enrollments.teacher_id', $user->id)));
-            });
+            // lead (item teacher, else the enrolment's teacher) or co-teacher of the run
+            $q->whereIn('enrollment_items.id', \App\Services\Enrollment\TeacherLinks::itemIds((int) $user->id));
         }
 
         return $q;

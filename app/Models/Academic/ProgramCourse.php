@@ -27,18 +27,28 @@ class ProgramCourse extends Pivot
         'program_id',
         'course_id',
         'sequence',
+        'elective_group_id',
+        'duration_value',
+        'duration_unit',
     ];
 
     protected function casts(): array
     {
         return [
             'sequence' => 'integer',
+            'duration_value' => 'integer',
+            'duration_unit' => \App\Enums\DurationUnit::class,
         ];
     }
 
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    public function electiveGroup(): BelongsTo
+    {
+        return $this->belongsTo(ProgramElectiveGroup::class, 'elective_group_id');
     }
 
     public function course(): BelongsTo

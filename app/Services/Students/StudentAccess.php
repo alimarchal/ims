@@ -37,10 +37,12 @@ final class StudentAccess
                 ->whereColumn('e.student_id', 'students.id')
                 ->whereColumn('e.company_id', 'students.company_id')
                 ->where(function (QueryBuilder $w) use ($teacherId): void {
+                    // lead or co-teacher of any run (enrollment_item_teacher_links), or the enrolment's default teacher
                     $w->where('e.teacher_id', $teacherId)
-                        ->orWhereExists(fn (QueryBuilder $i) => $i->selectRaw('1')->from('enrollment_items as ei')
-                            ->whereColumn('ei.enrollment_id', 'e.id')->whereColumn('ei.company_id', 'e.company_id')
-                            ->where('ei.teacher_id', $teacherId));
+                        ->orWhereExists(fn (QueryBuilder $i) => $i->selectRaw('1')->from('enrollment_item_teacher_links as l')
+                            ->join('enrollment_items as ei', 'ei.id', '=', 'l.enrollment_item_id')
+                            ->whereColumn('ei.enrollment_id', 'e.id')->whereColumn('l.company_id', 'e.company_id')
+                            ->where('l.teacher_id', $teacherId));
                 });
         });
     }

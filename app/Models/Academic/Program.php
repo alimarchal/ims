@@ -29,6 +29,10 @@ class Program extends Model
         'name_ur',
         'kind',
         'duration_months',
+        'category',
+        'billing_mode',
+        'nvqf_level',
+        'note',
         'is_active',
     ];
 
@@ -37,6 +41,8 @@ class Program extends Model
         return [
             'kind' => ProgramKind::class,
             'duration_months' => 'integer',
+            'category' => \App\Enums\CourseCategory::class,
+            'billing_mode' => \App\Enums\BillingMode::class,
             'is_active' => 'boolean',
         ];
     }
@@ -44,12 +50,17 @@ class Program extends Model
     public function courses(): BelongsToMany
     {
         return $this->belongsToMany(Course::class, 'program_courses')->using(ProgramCourse::class)
-            ->withPivot(['id', 'company_id', 'sequence'])->withTimestamps()->orderByPivot('sequence');
+            ->withPivot(['id', 'company_id', 'sequence', 'elective_group_id', 'duration_value', 'duration_unit'])->withTimestamps()->orderByPivot('sequence');
     }
 
     public function programCourses(): HasMany
     {
         return $this->hasMany(ProgramCourse::class)->orderBy('sequence');
+    }
+
+    public function electiveGroups(): HasMany
+    {
+        return $this->hasMany(ProgramElectiveGroup::class)->orderBy('sort');
     }
 
     public function enrollments(): HasMany

@@ -26,6 +26,8 @@ final class SchedulePlan implements Arrayable, JsonSerializable
      * @param  list<string>  $warnings
      */
     public function __construct(
+        public readonly string $branchId,
+        public readonly ?array $clash,
         public readonly array $program,
         public readonly array $pace,
         public readonly int $slotCount,
@@ -67,6 +69,7 @@ final class SchedulePlan implements Arrayable, JsonSerializable
             'full' => $this->full,
             'suggestion' => $this->suggestion,
             'warnings' => $this->warnings,
+            'clash' => $this->clash,
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services\Enrollment;
 
 use App\Services\Billing\Money;
+use App\Enums\BillingMode;
 use App\Enums\EnrollmentItemStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\FeeKind;
@@ -10,6 +11,7 @@ use App\Exceptions\RuleViolation;
 use App\Models\Academic\Course;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
+use App\Models\Academic\EnrollmentItemTeacher;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
 use App\Models\Academic\Room;
@@ -59,6 +61,7 @@ class ScheduleGenerator
         private readonly InvoiceService $invoices,
         private readonly AuditLogger $audit,
         private readonly CurrentTenant $tenant,
+        private readonly StudentTimetable $timetable,
     ) {}
 
     /**
@@ -82,6 +85,8 @@ class ScheduleGenerator
     {
         $actor ??= $this->tenant->user();
 
+        $input['student_id'] = $student->id;
+
         return DbRules::guard(fn () => DB::transaction(function () use ($student, $input, $actor) {
             // lock the room first: concurrent bookings of the same room queue here, then the plan sees committed seats
             if (! empty($input['room_id'])) {
@@ -92,8 +97,11 @@ class ScheduleGenerator
 
             if (! empty($input['room_id'])) {
                 foreach ($plan->items as $item) {
-                    $this->capacity->assertAvailable($input['room_id'], $input['slot_id'], $item['starts_on'], $item['ends_on'], $plan->slotCount,
+                    $this->capacity->assertAvailable($input['room_id'], $input['slot_id'], $item['starts_on'], $item['ends_on'], $item['slot_count'],
                         $input['exclude_enrollment_id'] ?? null, ['course' => $item['course']]);
+                    // concurrent programmes are fine, two classes at the same time are not
+                    $this->timetable->assertFree($student->id, $plan->branchId, $input['room_id'], $input['slot_id'], $item['slot_count'],
+                        $item['starts_on'], $item['ends_on'], $input['exclude_enrollment_id'] ?? null, ['course' => $item['course']]);
                 }
             }
 
@@ -123,11 +131,17 @@ class ScheduleGenerator
             foreach ($plan->items as $item) {
                 $row = EnrollmentItem::query()->create([
                     'enrollment_id' => $enrollment->id, 'course_id' => $item['course_id'], 'sequence' => $item['sequence'],
-                    'room_id' => $item['room_id'], 'slot_id' => $item['slot_id'], 'slot_count' => $plan->slotCount,
-                    'teacher_id' => $input['teacher_id'] ?? null, 'starts_on' => $item['starts_on'], 'ends_on' => $item['ends_on'],
+                    'room_id' => $item['room_id'], 'slot_id' => $item['slot_id'], 'slot_count' => $item['slot_count'],
+                    'teacher_id' => $item['lead_teacher_id'], 'starts_on' => $item['starts_on'], 'ends_on' => $item['ends_on'],
                     'status' => EnrollmentItemStatus::Planned->value,
                 ]);
                 $itemIds[$item['sequence']] = $row->id;
+                $leadId = $item['lead_teacher_id'] ?? ($input['teacher_id'] ?? null);
+                foreach ($item['teachers'] as $t) {
+                    if (! $t['lead'] && $t['id'] !== $leadId) {
+                        EnrollmentItemTeacher::query()->create(['enrollment_item_id' => $row->id, 'teacher_id' => $t['id'], 'role' => $t['role']]);
+                    }
+                }
             }
 
             $discountIds = [];
@@ -200,13 +214,24 @@ class ScheduleGenerator
         // ---- courses in program order (optionally a subset, e.g. the remaining courses after a transfer)
         /** @var Collection<int, Course> $courses */
         $courses = $program->courses()->get();
+        foreach ($courses as $c) {
+            // a course may have its own length inside this programme
+            if ($c->pivot->duration_value !== null) {
+                $c->duration_value = (int) $c->pivot->duration_value;
+                $c->duration_unit = $c->pivot->duration_unit;
+            }
+        }
         if (! empty($in['course_ids'])) {
             $wanted = array_flip($in['course_ids']);
             $courses = $courses->filter(fn (Course $c) => isset($wanted[$c->id]))->values();
+        } else {
+            $courses = self::chooseElectives($program, $courses, $in['elective_course_ids'] ?? null, $lockSchemes);
         }
         if ($courses->isEmpty()) {
             throw new RuleViolation('program_empty', __('This program has no courses yet. Add courses to it in the catalogue first.'));
         }
+
+        $warnings = [];
 
         // ---- seat
         $roomId = $in['room_id'] ?? null;
@@ -216,43 +241,82 @@ class ScheduleGenerator
         }
 
         $slotCount = 1;
-        $slotLabel = null;
+        $room = $slot = null;
         if ($slotId !== null) {
             $room = Room::allBranches()->where('branch_id', $branchId)->findOrFail($roomId);
             $slot = TimeSlot::allBranches()->where('branch_id', $branchId)->findOrFail($slotId);
             $slotCount = $this->capacity->slotCountFor($pace, $slot);
-            $covered = $this->capacity->coveredSlotIds($branchId, $slot->id, $slotCount);
-            $last = $this->capacity->branchSlots($branchId)->firstWhere('id', end($covered));
-            $slotLabel = substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $last->ends_at, 0, 5);
-            unset($room);
         }
+        $label = function (int $count) use ($branchId, $slot): string {
+            $covered = $this->capacity->coveredSlotIds($branchId, $slot->id, $count);
+            $last = $this->capacity->branchSlots($branchId)->firstWhere('id', end($covered));
 
-        // ---- course runs on working days
+            return substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $last->ends_at, 0, 5);
+        };
+
+        // ---- teachers: an explicit choice leads every run; otherwise each course's default teachers (sort 1 leads)
+        $explicitTeacher = $in['teacher_id'] ?? null;
+        $defaults = \App\Models\Academic\CourseTeacher::query()->whereIn('course_id', $courses->pluck('id'))
+            ->join('users', 'users.id', '=', 'course_teachers.teacher_id')->where('users.is_active', true)
+            ->orderBy('course_teachers.sort')->get(['course_teachers.course_id', 'course_teachers.teacher_id', 'course_teachers.role', 'users.name'])
+            ->groupBy('course_id');
+        $explicitName = $explicitTeacher ? User::query()->whereKey($explicitTeacher)->value('name') : null;
+
+        // ---- course runs on working days (fixed-length courses use their own length, pace courses credit hours / daily hours)
         $items = [];
         $cursor = $calendar->firstWorkingDayFrom($joining);
         $full = false;
         $suggestion = null;
+        $clash = null;
+        $studentId = $in['student_id'] ?? null;
 
         foreach ($courses->values() as $i => $course) {
-            $days = $course->runDays($pace);
             $start = $cursor;
-            $end = $calendar->runEnd($start, $days);
+            $end = $course->runEnd($pace, $calendar, $start);
+            $days = $calendar->workingDaysBetween($start, $end);
             $free = null;
+            $itemSlots = $slot !== null ? $this->capacity->slotCountForHours($course->dailyHours($pace), $slot) : 1;
+
+            if ($room !== null && $course->room_kind !== null && $room->kind !== $course->room_kind) {
+                throw new RuleViolation('room_kind_mismatch', __(':course needs a :kind; :room is a :actual. Pick another room.', [
+                    'course' => $course->name, 'kind' => $course->room_kind->value, 'room' => $room->name, 'actual' => $room->kind->value ?? (string) $room->kind]));
+            }
 
             if ($slotId !== null) {
-                $free = $this->capacity->freeSeats($roomId, $slotId, $start, $end, $slotCount, $in['exclude_enrollment_id'] ?? null);
+                $free = $this->capacity->freeSeats($roomId, $slotId, $start, $end, $itemSlots, $in['exclude_enrollment_id'] ?? null);
                 if ($free === 0 && ! $full) {
                     $full = true;
-                    $suggestion = $this->capacity->suggest($branchId, $roomId, $slotId, $start, $end, $slotCount, $in['exclude_enrollment_id'] ?? null);
+                    $suggestion = $this->capacity->suggest($branchId, $roomId, $slotId, $start, $end, $itemSlots, $in['exclude_enrollment_id'] ?? null);
                 }
+                if ($studentId !== null && $clash === null) {
+                    $clash = $this->timetable->clash($studentId, $branchId, $slotId, $itemSlots, $start->toDateString(), $end->toDateString(), $in['exclude_enrollment_id'] ?? null);
+                }
+            }
+
+            $teachers = [];
+            if ($explicitTeacher) {
+                $teachers[] = ['id' => (int) $explicitTeacher, 'name' => $explicitName, 'role' => null, 'lead' => true];
+            }
+            foreach ($defaults->get($course->id, collect()) as $d) {
+                if ((int) $d->teacher_id === (int) $explicitTeacher) {
+                    continue;
+                }
+                $teachers[] = ['id' => (int) $d->teacher_id, 'name' => $d->name, 'role' => $d->role, 'lead' => $teachers === []];
             }
 
             $items[] = [
                 'sequence' => $i + 1, 'course_id' => $course->id, 'course_code' => $course->code, 'course' => $course->name, 'course_ur' => $course->name_ur,
                 'credit_hours' => $course->credit_hours, 'days' => $days, 'starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString(),
-                'room_id' => $roomId, 'slot_id' => $slotId, 'time' => $slotLabel, 'free_seats' => $free,
+                'room_id' => $roomId, 'slot_id' => $slotId, 'slot_count' => $itemSlots, 'time' => $slot !== null ? $label($itemSlots) : null, 'free_seats' => $free,
+                'fixed_length' => $course->hasFixedDuration() ? $course->duration_value.' '.$course->duration_unit->value : null,
+                'teachers' => $teachers, 'lead_teacher_id' => $teachers[0]['id'] ?? null,
             ];
             $cursor = $calendar->nextWorkingDay($end);
+        }
+        if ($clash !== null) {
+            $warnings[] = __('Time clash: this student already attends :course at :time (:from to :to). Pick another slot.', [
+                'course' => $clash['course'], 'time' => $clash['time'],
+                'from' => CarbonImmutable::parse($clash['starts_on'])->format('d-M-Y'), 'to' => CarbonImmutable::parse($clash['ends_on'])->format('d-M-Y')]);
         }
 
         // ---- discounts
@@ -281,8 +345,10 @@ class ScheduleGenerator
         };
 
         $invoices = [];
-        $warnings = [];
         $optional = [];
+
+        // single billing mode (short courses): every fee in ONE invoice, issued today, due on the first class
+        $single = $program->billing_mode === BillingMode::Single;
 
         // opening invoice
         $openIssue = $enrolledOn;
@@ -309,7 +375,7 @@ class ScheduleGenerator
         $tuitionTypes = $types->filter(fn (FeeType $t) => $t->kind === FeeKind::Tuition);
         foreach ($items as $item) {
             $start = CarbonImmutable::parse($item['starts_on']);
-            $issue = $start->subDays($settings->invoiceLeadDays());
+            $issue = $single ? $enrolledOn : $start->subDays($settings->invoiceLeadDays());
             $issue = $issue->lt($enrolledOn) ? $enrolledOn : $issue;
             $course = $courses->firstWhere('id', $item['course_id']);
             $lines = [];
@@ -329,7 +395,7 @@ class ScheduleGenerator
 
         // closing invoice (certificate / diploma / exam ...)
         $lastEnd = CarbonImmutable::parse(end($items)['ends_on']);
-        $closeIssue = $lastEnd->subDays($settings->closingLeadDays());
+        $closeIssue = $single ? $enrolledOn : $lastEnd->subDays($settings->closingLeadDays());
         $closeIssue = $closeIssue->lt($enrolledOn) ? $enrolledOn : $closeIssue;
         $closeLines = [];
         foreach ($types as $type) {
@@ -353,7 +419,22 @@ class ScheduleGenerator
             $invoices[] = $this->invoiceRow('closing', 'closing', __('Certificate'), $closeIssue, $lastEnd, null, $closeLines);
         }
 
+        if ($single && $invoices !== []) {
+            $firstStart = CarbonImmutable::parse($items[0]['starts_on']);
+            $lines = array_merge(...array_map(fn ($inv) => $inv['lines'], $invoices));
+            $invoices = [$this->invoiceRow('opening', 'opening', __('Course fee'), $enrolledOn, $firstStart->lt($enrolledOn) ? $enrolledOn : $firstStart, null, $lines)];
+        }
+
         // running balance like an amortization table: admission first, then courses by date, certificate last
+        // a due date never falls on a weekly off day or holiday: it moves to the next working day
+        foreach ($invoices as &$inv) {
+            $inv['due_date'] = $calendar->firstWorkingDayFrom($inv['due_date'])->toDateString();
+            if ($inv['issue_date'] > $inv['due_date']) {
+                $inv['issue_date'] = $inv['due_date'];
+            }
+        }
+        unset($inv);
+
         $rank = fn (array $i) => match (true) { $i['key'] === 'opening' => 0, $i['key'] === 'closing' => 2, default => 1 };
         usort($invoices, fn ($a, $b) => [$rank($a), $a['due_date'], $a['issue_date']] <=> [$rank($b), $b['due_date'], $b['issue_date']]);
         $gross = $disc = '0.00';
@@ -389,6 +470,8 @@ class ScheduleGenerator
         }
 
         return new SchedulePlan(
+            branchId: $branchId,
+            clash: $clash,
             program: ['id' => $program->id, 'code' => $program->code, 'name' => $program->name, 'name_ur' => $program->name_ur],
             pace: ['id' => $pace->id, 'code' => $pace->code, 'name' => $pace->name, 'name_ur' => $pace->name_ur, 'hours_per_day' => (string) $pace->hours_per_day],
             slotCount: $slotCount,
@@ -406,6 +489,39 @@ class ScheduleGenerator
             suggestion: $suggestion,
             warnings: $warnings,
         );
+    }
+
+    /**
+     * Required courses + the chosen electives, in programme order. Each elective group needs min..max choices. Without a
+     * choice ($chosen null) a preview takes the first `min_select` courses of each group; saving ($strict) insists on a choice.
+     *
+     * @param  Collection<int, Course>  $courses
+     * @param  list<string>|null  $chosen
+     * @return Collection<int, Course>
+     */
+    public static function chooseElectives(Program $program, Collection $courses, ?array $chosen, bool $strict): Collection
+    {
+        if (! $courses->contains(fn (Course $c) => $c->pivot->elective_group_id !== null)) {
+            return $courses->values();
+        }
+        $groups = \App\Models\Academic\ProgramElectiveGroup::query()->where('program_id', $program->id)->orderBy('sort')->get();
+        if ($chosen === null && $strict) {
+            throw new RuleViolation('electives_required', __('This programme has optional courses: choose them first.'));
+        }
+        $pick = [];
+        foreach ($groups as $g) {
+            $options = $courses->filter(fn (Course $c) => $c->pivot->elective_group_id === $g->id)->pluck('id')->all();
+            $selected = $chosen === null ? array_slice($options, 0, $g->min_select) : array_values(array_intersect($options, $chosen));
+            if (count($selected) < $g->min_select || count($selected) > $g->max_select) {
+                throw new RuleViolation('electives_invalid', $g->min_select === $g->max_select
+                    ? __('Choose exactly :n course(s) in ":group".', ['n' => $g->min_select, 'group' => $g->name])
+                    : __('Choose :min to :max courses in ":group".', ['min' => $g->min_select, 'max' => $g->max_select, 'group' => $g->name]));
+            }
+            array_push($pick, ...$selected);
+        }
+        $pick = array_flip($pick);
+
+        return $courses->filter(fn (Course $c) => $c->pivot->elective_group_id === null || isset($pick[$c->id]))->values();
     }
 
     /**

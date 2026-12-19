@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ScheduleRebuilder
 {
-    public function __construct(private readonly CapacityService $capacity, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly CapacityService $capacity, private readonly AuditLogger $audit, private readonly StudentTimetable $timetable) {}
 
     public function shiftFrom(Enrollment $enrollment, CarbonInterface $from, ?string $reason = null, bool $manual = false): int
     {
@@ -55,8 +55,6 @@ class ScheduleRebuilder
             $firstPlanned = true;
 
             foreach ($items as $item) {
-                $days = $item->course->runDays($e->pacePlan);
-
                 if (in_array($item->status, [EnrollmentItemStatus::Done, EnrollmentItemStatus::Skipped], true)) {
                     $cursor = self::max($cursor, $calendar->nextWorkingDay($item->ends_on));
 
@@ -65,7 +63,7 @@ class ScheduleRebuilder
 
                 if ($item->status === EnrollmentItemStatus::Running) {
                     if ($item->ends_on->gte($from)) {
-                        $end = $calendar->runEnd($item->starts_on, $days);
+                        $end = $item->course->runEnd($e->pacePlan, $calendar, CarbonImmutable::parse($item->starts_on->toDateString()));
                         if (! $end->equalTo($item->ends_on)) {
                             $moved[] = [$item, $item->starts_on, $end];
                         }
@@ -97,7 +95,7 @@ class ScheduleRebuilder
                     $start = $calendar->firstWorkingDayFrom(self::max($cursor, $item->starts_on));
                 }
 
-                $end = $calendar->runEnd($start, $days);
+                $end = $item->course->runEnd($e->pacePlan, $calendar, $start);
                 if (! $start->equalTo($item->starts_on) || ! $end->equalTo($item->ends_on)) {
                     $moved[] = [$item, $start, $end];
                 }
@@ -112,6 +110,8 @@ class ScheduleRebuilder
             foreach ($moved as [$item, $start, $end]) {
                 if ($manual && $item->room_id !== null) {
                     $this->capacity->assertAvailable($item->room_id, $item->slot_id, $start, $end, $item->slot_count, $e->id, ['course' => $item->course->name]);
+                    $this->timetable->assertFree($e->student_id, $e->branch_id, $item->room_id, $item->slot_id, $item->slot_count,
+                        $start->toDateString(), $end->toDateString(), $e->id, ['course' => $item->course->name]);
                 }
                 $item->forceFill(['starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString()])->save();
             }

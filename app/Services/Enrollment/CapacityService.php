@@ -53,7 +53,13 @@ class CapacityService
     /** Consecutive slots a pace needs per day when it starts in $slot: ceil(hours_per_day * 60 / slot minutes). */
     public function slotCountFor(PacePlan $pace, TimeSlot $slot): int
     {
-        return max(1, (int) ceil(((float) $pace->hours_per_day * 60) / self::slotMinutes($slot)));
+        return $this->slotCountForHours((float) $pace->hours_per_day, $slot);
+    }
+
+    /** Consecutive slots for a daily class length (a course with its own fixed hours per day). */
+    public function slotCountForHours(float $hoursPerDay, TimeSlot $slot): int
+    {
+        return max(1, (int) ceil(($hoursPerDay * 60) / self::slotMinutes($slot)));
     }
 
     /**

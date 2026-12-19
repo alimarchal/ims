@@ -483,7 +483,7 @@ class DashboardService
             $q->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
         }
         if ($teacher !== null) {
-            $q->whereRaw('coalesce(ei.teacher_id, e.teacher_id) = ?', [$teacher]);
+            $q->whereIn('ei.id', \App\Services\Enrollment\TeacherLinks::itemIds($teacher, $s->companyId));
         }
 
         return $q->selectRaw(

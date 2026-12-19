@@ -50,6 +50,7 @@ class Student extends Model
         'referral_source_id',
         'admission_type_id',
         'computer_knowledge_id',
+        'certification_required_id',
     ];
 
     protected function casts(): array

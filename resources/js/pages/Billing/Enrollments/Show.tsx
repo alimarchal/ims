@@ -8,7 +8,7 @@ import { DateText, InvoiceStatus, Money, PrintMenu, SimpleTable, Totals, type St
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
 
-interface Item { id: string; sequence: number; course: string; course_ur: string | null; code: string; starts_on: string; ends_on: string; status: string; room: string | null; time: string | null; hours: number; teacher: string | null }
+interface Item { id: string; sequence: number; course: string; course_ur: string | null; code: string; starts_on: string; ends_on: string; status: string; room: string | null; time: string | null; hours: number; teacher: string | null; co_teachers?: string[]; moved_reason?: string | null }
 interface InvoiceRow { id: string; number: string | null; status: string; issue_date: string; due_date: string; for: string; amount: string; discount: string; total: string; paid: string; balance: string; remaining_after: string; overdue: boolean }
 interface Props {
     enrollment: {
@@ -62,11 +62,11 @@ export default function EnrollmentShow({ enrollment: e, invoices, totals, create
                             <tr key={i.id}>
                                 <td className="text-ink-3 tabular-nums">{i.sequence}</td>
                                 <td><span className="font-medium">{locale === 'ur' && i.course_ur ? i.course_ur : i.course}</span> <span className="ltr-iso text-[12px] text-ink-3">{i.code}</span></td>
-                                <td><DateText value={i.starts_on} /></td>
+                                <td><DateText value={i.starts_on} />{i.moved_reason ? <div className="text-[11px] text-warning" data-testid="moved-hint">{t('billing.movedBy')}: {i.moved_reason.replace(/^holiday: /, '')}</div> : null}</td>
                                 <td><DateText value={i.ends_on} /></td>
                                 <td className="ltr-iso tabular-nums">{i.time ? `${i.time}${i.hours > 1 ? ` ×${i.hours}` : ''}` : '—'}</td>
                                 <td>{i.room ?? <span className="text-ink-3">{t('billing.seats.unassigned')}</span>}</td>
-                                <td>{i.teacher ?? '—'}</td>
+                                <td>{i.teacher ?? '—'}{i.co_teachers?.length ? <div className="text-[12px] text-ink-3">+ {i.co_teachers.join(', ')}</div> : null}</td>
                                 <td><StatusPill status={i.status} /></td>
                             </tr>
                         ))}

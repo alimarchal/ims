@@ -62,6 +62,10 @@ class LookupSeeder extends Seeder
             'friend' => ['Friend / family', 'دوست / خاندان'], 'alumni' => ['Former student', 'سابق طالب علم'], 'banner' => ['Banner / flyer', 'بینر / اشتہار'],
             'other' => ['Other', 'دیگر'],
         ],
+        'certification_required' => [
+            'institute' => ['Institute certificate', 'ادارے کا سرٹیفکیٹ'], 'ajk_tevta' => ['AJK-TEVTA', 'اے جے کے ٹیوٹا'],
+            'navttc' => ['NAVTTC', 'نیوٹیک'], 'none' => ['Not required', 'ضرورت نہیں'],
+        ],
         'concession_reason' => [
             'merit' => ['Merit', 'میرٹ'], 'sibling' => ['Sibling studying', 'بہن / بھائی زیر تعلیم'], 'orphan' => ['Orphan', 'یتیم'],
             'deserving' => ['Financial need', 'مالی ضرورت'], 'staff_family' => ['Staff family', 'عملے کا خاندان'], 'promotion' => ['Promotion / coupon', 'پروموشن'],

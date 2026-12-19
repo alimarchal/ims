@@ -12,7 +12,8 @@ import { api, HttpError } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
 import type { I18nLabel } from '@/types/core';
 
-interface ProgramOpt { id: string; code: string; name: string; name_ur: string | null; kind: string; months: number | null; courses: number }
+interface ElectiveGroup { id: string; name: string; min: number; max: number; courses: { id: string; name: string }[] }
+interface ProgramOpt { id: string; code: string; name: string; name_ur: string | null; kind: string; months: number | null; courses: number; electives?: ElectiveGroup[] }
 interface PaceOpt { id: string; code: string; name: string; name_ur: string | null; hours_per_day: string }
 interface Scheme { id: string; name: string; type: string; value: string; requires_approval: boolean; kinds: string[] }
 interface SeatSlot { slot_id: string; label: string; starts_at: string; ends_at: string; taken: number; free: number; bookable: boolean }
@@ -46,6 +47,7 @@ export default function EnrollmentCreate(props: Props) {
     const [seat, setSeat] = useState<{ room_id: string; slot_id: string } | null>(null);
     const [noSeat, setNoSeat] = useState(false);
     const [teacher, setTeacher] = useState('');
+    const [electives, setElectives] = useState<string[]>([]);
     const [schemeIds, setSchemeIds] = useState<string[]>([]);
     const [coupon, setCoupon] = useState('');
     const [extras, setExtras] = useState<string[]>([]);
@@ -80,7 +82,8 @@ export default function EnrollmentCreate(props: Props) {
         room_id: noSeat ? null : seat?.room_id ?? null, slot_id: noSeat ? null : seat?.slot_id ?? null, teacher_id: teacher || null,
         discount_scheme_ids: schemeIds, coupon_code: coupon.trim() || null, extra_fee_type_ids: extras, price_lock: priceLock,
         concession_reason_id: reason || null, discount_note: note.trim() || null,
-    }), [student, programId, paceId, joining, seat, noSeat, teacher, schemeIds, coupon, extras, priceLock, reason, note]);
+        ...(programs.find((p) => p.id === programId)?.electives?.length ? { elective_course_ids: electives } : {}),
+    }), [student, programId, paceId, joining, seat, noSeat, teacher, schemeIds, coupon, extras, priceLock, reason, note, electives, programs]);
     const [plan, setPlan] = useState<Plan | null>(null);
     const [planError, setPlanError] = useState<HttpError | null>(null);
     const [planning, setPlanning] = useState(false);
@@ -156,6 +159,10 @@ export default function EnrollmentCreate(props: Props) {
             validate: async () => {
                 if (!student) { await dialog.alert({ title: t('billing.enrol.needStudent') }); return false; }
                 if (!programId) { await dialog.alert({ title: t('billing.enrol.needProgram') }); return false; }
+                for (const g of programs.find((p) => p.id === programId)?.electives ?? []) {
+                    const n = g.courses.filter((c) => electives.includes(c.id)).length;
+                    if (n < g.min || n > g.max) { await dialog.alert({ title: t('billing.electives'), message: `${g.name}: ${t('billing.electives.pick', { min: g.min, max: g.max })}` }); return false; }
+                }
                 return true;
             },
             render: () => (
@@ -165,9 +172,23 @@ export default function EnrollmentCreate(props: Props) {
                         {student ? <p className="text-[13px] text-ink-3">{student.admission_no}{student.phone ? ` · ${student.phone}` : ''}</p> : null}
                     </Card>
                     <Card>
-                        <RadioGroup label={t('billing.col.program')} variant="cards" columns={2} value={programId} onChange={setProgramId}
+                        <RadioGroup label={t('billing.col.program')} variant="cards" columns={2} value={programId} onChange={(v) => { setProgramId(v); setElectives([]); }}
                             options={programs.map((p) => ({ value: p.id, label: name(p), description: `${p.code} · ${t('billing.enrol.courses', { n: p.courses })}${p.months ? ` · ${t('billing.enrol.months', { n: p.months })}` : ''}` }))} />
                     </Card>
+                    {(programs.find((p) => p.id === programId)?.electives ?? []).length ? (
+                        <Card className="flex flex-col gap-3" data-testid="electives">
+                            <div><h3 className="font-semibold text-ink">{t('billing.electives')}</h3><p className="text-[13px] text-ink-3">{t('billing.electives.hint')}</p></div>
+                            {programs.find((p) => p.id === programId)!.electives!.map((g) => (
+                                <fieldset key={g.id} className="flex flex-col gap-1">
+                                    <legend className="text-[13px] font-medium text-ink-2">{g.name} · {t('billing.electives.pick', { min: g.min, max: g.max })}</legend>
+                                    {g.courses.map((c) => (
+                                        <Checkbox key={c.id} label={c.name} checked={electives.includes(c.id)}
+                                            onChange={(e) => setElectives((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))} />
+                                    ))}
+                                </fieldset>
+                            ))}
+                        </Card>
+                    ) : null}
                 </div>
             ),
         },

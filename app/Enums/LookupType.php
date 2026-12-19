@@ -9,6 +9,7 @@ enum LookupType: string
     case ComputerKnowledge = 'computer_knowledge';
     case ReferralSource = 'referral_source';
     case ConcessionReason = 'concession_reason';
+    case CertificationRequired = 'certification_required';
 
     public function label(): string
     {
@@ -17,6 +18,7 @@ enum LookupType: string
             self::ComputerKnowledge => __('Computer knowledge'),
             self::ReferralSource => __('Referral source'),
             self::ConcessionReason => __('Concession reason'),
+            self::CertificationRequired => __('Certification required'),
         };
     }
 

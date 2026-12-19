@@ -44,8 +44,7 @@ class EnrollmentController extends BillingController
         $scheduleOnly = ! $user->can('enrollments.view');
 
         $rows = QueryBuilder::for(Enrollment::query()->with(['student:id,admission_no,first_name,last_name', 'program:id,code,name', 'pacePlan:id,code,name']))
-            ->when($scheduleOnly, fn ($q) => $q->where(fn ($w) => $w->where('teacher_id', $user->id)
-                ->orWhereIn('id', EnrollmentItem::query()->select('enrollment_id')->where('teacher_id', $user->id))))
+            ->when($scheduleOnly, fn ($q) => $q->whereIn('id', \App\Services\Enrollment\TeacherLinks::enrollmentIds((int) $user->id)))
             ->allowedFilters([
                 AllowedFilter::callback('q', fn ($q, $v) => $q->whereIn('student_id', Student::query()->select('id')->search((string) $v))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) (is_string($v) ? explode(',', $v) : $v), ['active', 'completed', 'dropped', 'frozen', 'transferred']))),
@@ -81,9 +80,12 @@ class EnrollmentController extends BillingController
         return Inertia::render('Billing/Enrollments/Create', [
             'student' => $student,
             'branch_ready' => $branchId !== null,
-            'programs' => Program::query()->where('is_active', true)->withCount('programCourses')->orderBy('name')->get()
+            'programs' => Program::query()->where('is_active', true)->withCount('programCourses')
+                ->with(['electiveGroups.programCourses.course:id,name'])->orderBy('name')->get()
                 ->map(fn (Program $p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'name_ur' => $p->name_ur, 'kind' => $p->kind->value,
-                    'months' => $p->duration_months, 'courses' => $p->program_courses_count]),
+                    'months' => $p->duration_months, 'courses' => $p->program_courses_count,
+                    'electives' => $p->electiveGroups->map(fn ($g) => ['id' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select,
+                        'courses' => $g->programCourses->map(fn ($pc) => ['id' => $pc->course_id, 'name' => $pc->course->name])->values()->all()])->values()->all()]),
             'paces' => PacePlan::query()->active()->get()->map(fn (PacePlan $p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name,
                 'name_ur' => $p->name_ur, 'hours_per_day' => (string) $p->hours_per_day]),
             'teachers' => $this->teachers($branchId),
@@ -182,6 +184,11 @@ class EnrollmentController extends BillingController
             'teacher:id,uuid,name', 'creator:id,name', 'discounts.scheme:id,name,code',
             'items' => fn ($q) => $q->with(['course:id,code,name,name_ur,credit_hours', 'room:id,name', 'slot:id,label,starts_at,ends_at', 'teacher:id,name'])]);
 
+        $moved = self::movedByCalendar($enrollment);
+        $coTeachers = \App\Models\Academic\EnrollmentItemTeacher::query()->whereIn('enrollment_item_id', $enrollment->items->pluck('id'))
+            ->join('users', 'users.id', '=', 'enrollment_item_teachers.teacher_id')
+            ->get(['enrollment_item_teachers.enrollment_item_id', 'enrollment_item_teachers.role', 'users.name'])->groupBy('enrollment_item_id');
+
         $invoices = $money ? Invoice::query()->where('enrollment_id', $enrollment->id)->with('lines:id,invoice_id,description,enrollment_item_id,sort')
             ->orderBy('due_date')->orderBy('issue_date')->get() : collect();
 
@@ -218,6 +225,8 @@ class EnrollmentController extends BillingController
                     'starts_on' => $i->starts_on->toDateString(), 'ends_on' => $i->ends_on->toDateString(), 'status' => $i->status->value,
                     'room' => $i->room?->name, 'time' => $i->slot ? substr((string) $i->slot->starts_at, 0, 5) : null, 'hours' => $i->slot_count,
                     'teacher' => $i->teacher?->name,
+                    'co_teachers' => $coTeachers->get($i->id, collect())->map(fn ($t) => $t->name.($t->role ? ' ('.$t->role.')' : ''))->values()->all(),
+                    'moved_reason' => ($m = $moved[$i->course->code] ?? null) !== null && $m['starts_on'] === $i->starts_on->toDateString() ? $m['reason'] : null,
                 ])->all(),
             ],
             'invoices' => $rows,
@@ -257,6 +266,27 @@ class EnrollmentController extends BillingController
         return PdfFactory::inline($docs->schedule($enrollment, $request->boolean('bw')), 'schedule-'.$enrollment->student->admission_no.'.pdf');
     }
 
+    /**
+     * Course code => last automatic (calendar) move of its run: the schedule shows "moved due to holiday: <name>" while the run
+     * still has the dates of that move.
+     *
+     * @return array<string, array{reason: string, starts_on: string}>
+     */
+    private static function movedByCalendar(Enrollment $enrollment): array
+    {
+        $rows = DB::table('activity_log')->where('subject_type', $enrollment->getMorphClass())->where('subject_id', $enrollment->id)
+            ->where('event', 'schedule.calendar_shift')->orderBy('id')->limit(50)->pluck('properties');
+        $out = [];
+        foreach ($rows as $json) {
+            $p = json_decode((string) $json, true) ?: [];
+            foreach ($p['runs'] ?? [] as $run) {
+                $out[$run[0]] = ['reason' => (string) ($p['reason'] ?? ''), 'starts_on' => (string) $run[1]];
+            }
+        }
+
+        return $out;
+    }
+
     /** A teacher (schedule.view only) sees only enrolments they teach. */
     private function assertScheduleAccess(Request $request, Enrollment $enrollment): void
     {
@@ -264,7 +294,8 @@ class EnrollmentController extends BillingController
         if ($user->can('enrollments.view')) {
             return;
         }
-        $teaches = $enrollment->teacher_id === $user->id || EnrollmentItem::query()->where('enrollment_id', $enrollment->id)->where('teacher_id', $user->id)->exists();
+        $teaches = $enrollment->teacher_id === $user->id
+            || EnrollmentItem::query()->where('enrollment_id', $enrollment->id)->whereIn('id', \App\Services\Enrollment\TeacherLinks::itemIds((int) $user->id))->exists();
         abort_unless($teaches, 403);
     }
 

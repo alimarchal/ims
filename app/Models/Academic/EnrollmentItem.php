@@ -73,6 +73,12 @@ class EnrollmentItem extends Model
         return $this->belongsTo(User::class, 'teacher_id');
     }
 
+    /** Co-teachers (the lead is teacher_id). */
+    public function coTeachers(): HasMany
+    {
+        return $this->hasMany(EnrollmentItemTeacher::class);
+    }
+
     public function marks(): HasMany
     {
         return $this->hasMany(EnrollmentMark::class);
