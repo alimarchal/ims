@@ -14,6 +14,7 @@ export interface StudentOptions {
     referral_sources: Opt[];
     admission_types: Opt[];
     computer_knowledge: Opt[];
+    certification_required?: Opt[];
     branches: Opt[];
     programs: Opt[];
 }
@@ -109,6 +110,8 @@ export interface StudentDetail {
     blood_group: LabelRef | null;
     referral_source: LabelRef | null;
     admission_type: LabelRef | null;
+    certification_required?: LabelRef | null;
+    applied_program_ids?: string[];
     computer_knowledge: LabelRef | null;
     photo_url: string | null;
     contacts: ContactRow[];

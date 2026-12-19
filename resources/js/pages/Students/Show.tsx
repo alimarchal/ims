@@ -183,6 +183,7 @@ function Overview({ student, can, onGuardians }: { student: StudentDetail; can: 
                         { label: t('students.person.bloodGroup'), value: v(student.blood_group) },
                         { label: t('students.person.computerKnowledge'), value: v(student.computer_knowledge) },
                         { label: t('students.person.admissionType'), value: v(student.admission_type) },
+                        { label: t('students.person.certificationRequired'), value: v(student.certification_required ?? null) },
                         { label: t('students.person.referral'), value: v(student.referral_source) },
                         { label: t('students.person.address'), value: student.address || '—' },
                         { label: t('students.createdBy'), value: student.created_by || '—' },

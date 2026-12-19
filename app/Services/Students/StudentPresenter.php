@@ -32,7 +32,7 @@ final class StudentPresenter
         return [
             'status:id,code,label_en,label_ur,color', 'branch:id,name,code,address,city,phone', 'qualification:id,name,name_ur',
             'district:id,name,name_ur', 'bloodGroup:id,code', 'referralSource:id,label_en,label_ur', 'admissionType:id,label_en,label_ur',
-            'computerKnowledge:id,label_en,label_ur', 'creator:id,name',
+            'computerKnowledge:id,label_en,label_ur', 'certificationRequired:id,label_en,label_ur', 'appliedPrograms:id,student_id,program_id', 'creator:id,name',
             'contactPoints' => fn ($q) => $q->orderBy('kind')->orderByDesc('is_primary')->orderBy('created_at'),
             'contactPoints.phoneNetwork:id,name',
             'studentGuardians' => $primaryFirst,
@@ -100,6 +100,8 @@ final class StudentPresenter
             'referral_source' => self::label($s->referralSource),
             'admission_type' => self::label($s->admissionType),
             'computer_knowledge' => self::label($s->computerKnowledge),
+            'certification_required' => self::label($s->certificationRequired),
+            'applied_program_ids' => $s->appliedPrograms->pluck('program_id')->values()->all(),
             'photo_url' => $photo ? self::documentUrl($s, $photo) : null,
             'contacts' => $s->contactPoints->map(fn (ContactPoint $c) => self::contact($c))->values()->all(),
             'guardians' => $s->studentGuardians->filter(fn ($sg) => $sg->guardian !== null)->map(fn ($sg) => [
@@ -183,6 +185,7 @@ final class StudentPresenter
             'referral_sources' => $map($lookups->get('referral_source', [])),
             'admission_types' => $map($lookups->get('admission_type', [])),
             'computer_knowledge' => $map($lookups->get('computer_knowledge', [])),
+            'certification_required' => $map($lookups->get('certification_required', [])),
             'branches' => $tenant->withoutTenancy(fn () => Branch::query()->whereIn('id', $accessible)->orderByDesc('is_main')->orderBy('name')->get(['id', 'name', 'code']))
                 ->map(fn ($b) => ['value' => $b->id, 'en' => $b->name, 'ur' => $b->name, 'code' => $b->code])->all(),
             'programs' => $withPrograms ? Program::query()->orderBy('name')->get(['id', 'code', 'name'])

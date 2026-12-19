@@ -95,6 +95,17 @@ class Student extends Model
         return $this->belongsTo(Lookup::class, 'admission_type_id');
     }
 
+    public function certificationRequired(): BelongsTo
+    {
+        return $this->belongsTo(Lookup::class, 'certification_required_id');
+    }
+
+    /** Legacy "Applied for" ticks of the admission form (interest only; enrolments are separate). */
+    public function appliedPrograms(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(StudentAppliedProgram::class);
+    }
+
     public function computerKnowledge(): BelongsTo
     {
         return $this->belongsTo(Lookup::class, 'computer_knowledge_id');

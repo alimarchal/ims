@@ -30,6 +30,8 @@ export default function StudentsEdit({ student, options, today }: Props) {
         admission_type_id: student.admission_type?.id ?? '',
         computer_knowledge_id: student.computer_knowledge?.id ?? '',
         referral_source_id: student.referral_source?.id ?? '',
+        certification_required_id: student.certification_required?.id ?? '',
+        applied_program_ids: student.applied_program_ids ?? [],
     });
     const submit = () => {
         form.transform(({ branch_id: _b, ...d }) => d);

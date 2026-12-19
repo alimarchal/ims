@@ -147,7 +147,7 @@ export default function StudentsCreate({ options, branch_required, today }: Prop
         }
     };
 
-    const lookup = (list: StudentOptions[keyof StudentOptions], id: string) => pick(list.find((o) => o.value === id)) || '—';
+    const lookup = (list: StudentOptions[keyof StudentOptions], id: string) => pick((list ?? []).find((o) => o.value === id)) || '—';
     const filledContacts = contacts.filter((c) => c.value);
 
     const steps: WizardStep[] = useMemo(

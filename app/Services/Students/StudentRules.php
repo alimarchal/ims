@@ -50,6 +50,9 @@ final class StudentRules
             $prefix.'referral_source_id' => ['nullable', 'uuid', self::lookup('referral_source')],
             $prefix.'admission_type_id' => ['nullable', 'uuid', self::lookup('admission_type')],
             $prefix.'computer_knowledge_id' => ['nullable', 'uuid', self::lookup('computer_knowledge')],
+            $prefix.'certification_required_id' => ['nullable', 'uuid', self::lookup('certification_required')],
+            $prefix.'applied_program_ids' => ['sometimes', 'array', 'max:30'],
+            $prefix.'applied_program_ids.*' => ['uuid', 'distinct', self::exists('programs')],
         ];
     }
 

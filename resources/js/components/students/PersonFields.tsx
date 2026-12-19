@@ -1,4 +1,4 @@
-import { Input, SegmentedControl, Select, Textarea } from '@/components/ui';
+import { Checkbox, Input, SegmentedControl, Select, Textarea } from '@/components/ui';
 import { CnicInput, DateInput, FormSection, FullRow } from '@/components/form';
 import { useT } from '@/lib/i18n';
 import type { Opt, StudentOptions } from '@/components/students/types';
@@ -18,11 +18,15 @@ export interface PersonData {
     admission_type_id: string;
     computer_knowledge_id: string;
     referral_source_id: string;
+    certification_required_id: string;
+    /** Legacy "Applied for" ticks (interest; enrolments are made separately). */
+    applied_program_ids: string[];
 }
 
 export const emptyPerson = (today: string): PersonData => ({
     first_name: '', last_name: '', gender: 'male', dob: '', cnic: '', admitted_on: today, branch_id: '', qualification_id: '', district_id: '',
     blood_group_id: '', address: '', admission_type_id: '', computer_knowledge_id: '', referral_source_id: '',
+    certification_required_id: '', applied_program_ids: [],
 });
 
 interface Props {
@@ -76,7 +80,24 @@ export function PersonFields({ data, set, errors, options, today, branchRequired
                     <Select label={t('students.person.bloodGroup')} value={data.blood_group_id} placeholder={t('students.choose')} options={opts(options.blood_groups)} error={errors.blood_group_id} onChange={(e) => set('blood_group_id', e.target.value)} />
                     <Select label={t('students.person.computerKnowledge')} value={data.computer_knowledge_id} placeholder={t('students.choose')} options={opts(options.computer_knowledge)} error={errors.computer_knowledge_id} onChange={(e) => set('computer_knowledge_id', e.target.value)} />
                     <Select label={t('students.person.admissionType')} value={data.admission_type_id} placeholder={t('students.choose')} options={opts(options.admission_types)} error={errors.admission_type_id} onChange={(e) => set('admission_type_id', e.target.value)} />
+                    {options.certification_required?.length ? (
+                        <Select label={t('students.person.certificationRequired')} value={data.certification_required_id} placeholder={t('students.choose')} options={opts(options.certification_required)} error={errors.certification_required_id} onChange={(e) => set('certification_required_id', e.target.value)} />
+                    ) : null}
                     <Select label={t('students.person.referral')} value={data.referral_source_id} placeholder={t('students.choose')} options={opts(options.referral_sources)} error={errors.referral_source_id} onChange={(e) => set('referral_source_id', e.target.value)} />
+                    {options.programs?.length ? (
+                        <FullRow>
+                            <fieldset>
+                                <legend className="mb-1.5 text-[13px] font-medium text-ink-2">{t('students.person.appliedFor')}</legend>
+                                <p className="mb-2 text-[12px] text-ink-3">{t('students.person.appliedForHint')}</p>
+                                <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3" data-testid="applied-for">
+                                    {options.programs.map((p) => (
+                                        <Checkbox key={p.value} label={pick(p)} checked={data.applied_program_ids.includes(p.value)}
+                                            onChange={(e) => set('applied_program_ids', e.target.checked ? [...data.applied_program_ids, p.value] : data.applied_program_ids.filter((x) => x !== p.value))} />
+                                    ))}
+                                </div>
+                            </fieldset>
+                        </FullRow>
+                    ) : null}
                     <FullRow>
                         <Textarea label={t('students.person.address')} value={data.address} maxLength={255} rows={2} error={errors.address} onChange={(e) => set('address', e.target.value)} />
                     </FullRow>

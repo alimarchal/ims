@@ -63,6 +63,7 @@ final class StudentService
             $this->history($student, $status->id, __('Admitted'), $user);
             $this->writeContacts($student, $contacts);
             $this->writeGuardians($student, $data['guardians'] ?? []);
+            $this->writeAppliedPrograms($student, $data['applied_program_ids'] ?? []);
 
             foreach (['photo' => StudentDocumentKind::Photo, 'cnic_front' => StudentDocumentKind::CnicFront, 'cnic_back' => StudentDocumentKind::CnicBack] as $key => $kind) {
                 if (($files[$key] ?? null) instanceof UploadedFile) {
@@ -94,6 +95,9 @@ final class StudentService
             $student->cnic = $cnic;
             $dirty = array_keys($student->getDirty());
             $this->saveGuarded(fn () => $student->save());
+            if (array_key_exists('applied_program_ids', $data) && $this->writeAppliedPrograms($student, (array) $data['applied_program_ids'])) {
+                $dirty[] = 'applied_program_ids';
+            }
 
             if ($dirty !== []) {
                 $this->audit->log('student.updated', $student, ['fields' => $dirty, 'old' => array_intersect_key($before, array_flip($dirty))]);
@@ -218,6 +222,22 @@ final class StudentService
     /* ---------------------------------------------------------------- helpers */
 
     /** @return array<string, mixed> */
+    /** Replace the "Applied for" ticks; true when they changed. @param list<string> $ids */
+    private function writeAppliedPrograms(Student $student, array $ids): bool
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids))));
+        $have = $student->appliedPrograms()->pluck('program_id')->all();
+        if (array_diff($ids, $have) === [] && array_diff($have, $ids) === []) {
+            return false;
+        }
+        $student->appliedPrograms()->whereNotIn('program_id', $ids ?: ['00000000-0000-0000-0000-000000000000'])->delete();
+        foreach (array_diff($ids, $have) as $id) {
+            $student->appliedPrograms()->create(['program_id' => $id]);
+        }
+
+        return true;
+    }
+
     private function personAttributes(array $data): array
     {
         $out = [];
