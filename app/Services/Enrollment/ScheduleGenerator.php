@@ -564,6 +564,12 @@ class ScheduleGenerator
         $coupon = strtoupper(trim((string) ($in['coupon_code'] ?? '')));
         $date = $on->toDateString();
 
+        // promotions hook (offers & coupons module): an offer's coupon code becomes that offer's scheme after its own rules pass
+        if (($promoScheme = \App\Services\Promotions\CouponGuard::resolve($in, $on, $lock)) !== null) {
+            $ids[] = $promoScheme;
+            $coupon = '';
+        }
+
         $query = DiscountScheme::query()->with('feeKinds')->where(function ($q) use ($ids, $coupon) {
             $q->whereIn('id', $ids ?: ['00000000-0000-0000-0000-000000000000']);
             if ($coupon !== '') {
