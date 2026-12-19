@@ -39,8 +39,9 @@ class StreamController extends Controller
                 while (ob_get_level() > 0) {
                     @ob_end_flush();
                 }
+                // per-request limit for the long-held connection; never in tests (it would arm a timer for the whole PHPUnit run)
+                set_time_limit($hold + 10);
             }
-            set_time_limit($hold + 10);
 
             echo "retry: 3000\n\n";
             $this->flush();
