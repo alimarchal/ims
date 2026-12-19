@@ -1,0 +1,2122 @@
+{
+ "01-login": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Type your e-mail address"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Type your password"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Sign in"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Switch the language (English / Urdu)"
+   }
+  ],
+  "mobile": false
+ },
+ "02-dashboard-owner": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Switch branch, or All branches (head office)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Search screens and actions (Ctrl K)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Language: English / اردو"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Notifications (red dot = unread)"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Find a student, invoice, receipt or certificate"
+   },
+   {
+    "n": 6,
+    "see": true,
+    "label": "Menu: shows only what your role may use"
+   }
+  ],
+  "mobile": false
+ },
+ "03-dashboard-reception": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Today's admissions"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Cash collected today (yours below)"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Overdue fees and invoices"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Students to call, oldest due first"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "Classes that start today"
+   }
+  ],
+  "mobile": false
+ },
+ "04-dashboard-teacher": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Your classes today"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Students you teach today"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Time, course, room and students of each class"
+   }
+  ],
+  "mobile": false
+ },
+ "05-dashboard-urdu": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Language switch: the whole app turns right-to-left"
+   }
+  ],
+  "mobile": false
+ },
+ "06-phone-dashboard": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Bottom bar: the main tasks one tap away"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Full menu"
+   }
+  ],
+  "mobile": true
+ },
+ "10-branches": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New branch"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Open a branch to edit address, phone, bank"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Branches page in the menu"
+   }
+  ],
+  "mobile": false
+ },
+ "11-users-new": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Name, e-mail and phone"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Language of this user"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Role(s) and branches"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Create (blank password = one-time temporary password)"
+   }
+  ],
+  "mobile": false
+ },
+ "12-roles": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New role"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Open a role to see its permissions"
+   }
+  ],
+  "mobile": false
+ },
+ "13-role-matrix": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Search permissions"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Only granted: hide the rest"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Select all in a group"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Make a copy of this role"
+   }
+  ],
+  "mobile": false
+ },
+ "14-settings": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Applies to: whole institute or one branch"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Weekly off days"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "First month of the financial year"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Save"
+   }
+  ],
+  "mobile": false
+ },
+ "15-setup-checklist": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Branches"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Courses"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Fee rates"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Calendar"
+   }
+  ],
+  "mobile": false
+ },
+ "16-company": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Full name of the institute (printed on receipts and certificates)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Short name (certificate serial numbers start with it)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Phone number"
+   }
+  ],
+  "mobile": false
+ },
+ "17-audit": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Filter by event (auth, payment, offer ...)"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Who did what, and when"
+   }
+  ],
+  "mobile": false
+ },
+ "20-courses": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New course"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Filters, columns, saved views, export and print"
+   }
+  ],
+  "mobile": false
+ },
+ "21-program": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "How the courses run (one at a time by default)"
+   }
+  ],
+  "mobile": false
+ },
+ "22-rooms": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New room (name, type, seats)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Room rules: which course in which room"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Time slots of the day"
+   }
+  ],
+  "mobile": false
+ },
+ "23-calendar": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Load the national holidays"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Add a holiday"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Weekly off days"
+   }
+  ],
+  "mobile": false
+ },
+ "24-fee-rates": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Revise fees (many at once)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "New rate"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Change one price from a date"
+   }
+  ],
+  "mobile": false
+ },
+ "25-fee-revision": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Four steps: what, who, preview, confirm"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "New amount"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Or a percent change"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "26-discounts": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New discount or scholarship"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Coupon code typed on the form"
+   }
+  ],
+  "mobile": false
+ },
+ "27-pace-plans": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New pace plan"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Hours per day; sets the length of each course"
+   }
+  ],
+  "mobile": false
+ },
+ "30-students": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New admission"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Search: name, mobile, admission no., CNIC"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Filters"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Export (CSV)"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Print"
+   }
+  ],
+  "mobile": false
+ },
+ "31-admission-person": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Step 1 of 5: the student"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "First and last name"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Gender"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "CNIC / B-form (format checked)"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "32-admission-contacts": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Step 2: contacts"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Mobile (format and network detected)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "WhatsApp / SMS consent"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Add another mobile"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "33-admission-photo": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Keep the face inside the frame"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Capture"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Or upload a file"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Switch camera"
+   }
+  ],
+  "mobile": false
+ },
+ "34-student-profile": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "More: profile PDF, ID card, status, transfer"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Enrolments & fees"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Documents"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Enrol in a programme"
+   }
+  ],
+  "mobile": false
+ },
+ "35-id-cards": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Sample card"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Design"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Orientation"
+   }
+  ],
+  "mobile": false
+ },
+ "40-enrol-program": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "The student"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Choose the programme"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "41-enrol-seat": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Pace: regular, fast track, crash"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Joining date"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Click a free seat (number = free seats)"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Or assign the seat later"
+   }
+  ],
+  "mobile": false
+ },
+ "42-enrol-discounts": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Tick a discount that applies"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Type a coupon code and check it"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Price lock for the whole programme"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Extra fees (board, exam)"
+   }
+  ],
+  "mobile": false
+ },
+ "43-enrol-schedule": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Course schedule: dates of each course"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Fee schedule: date and amount of each instalment"
+   }
+  ],
+  "mobile": false
+ },
+ "44-enrol-payment": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "First fee now"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Or another amount"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Payment method"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Confirm enrolment"
+   }
+  ],
+  "mobile": false
+ },
+ "45-enrol-done": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Receipt for an 80 mm thermal printer"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Receipt on A4"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Print the schedule for the student"
+   }
+  ],
+  "mobile": false
+ },
+ "46-enrolment-show": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Print schedule"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Statement of this enrolment"
+   }
+  ],
+  "mobile": false
+ },
+ "50-collect": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Find the student"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "What is due"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Oldest first, or choose amounts"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Amount received"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Payment method"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Receive payment"
+   }
+  ],
+  "mobile": false
+ },
+ "51-today-desk": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Group by teacher, class, time or programme"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Overdue only"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Call"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "WhatsApp with a ready message"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Remind"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Will pay on (promise date)"
+   },
+   {
+    "n": 7,
+    "see": false,
+    "label": "Collect"
+   },
+   {
+    "n": 8,
+    "see": false,
+    "label": "Collection sheet (A4)"
+   }
+  ],
+  "mobile": false
+ },
+ "52-fee-day": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Previous / next day"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Due or paid"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "One hour or all hours"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Print all"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Send to students"
+   }
+  ],
+  "mobile": false
+ },
+ "53-invoices": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Filters: status, dates, branch"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Search an invoice or student"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Scheduled: issued on its date automatically"
+   }
+  ],
+  "mobile": false
+ },
+ "54-receipt": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Print"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Send by WhatsApp / e-mail"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Void (reason required)"
+   }
+  ],
+  "mobile": false
+ },
+ "55-daybook": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Close the day (count the cash drawer)"
+   }
+  ],
+  "mobile": false
+ },
+ "56-defaulters": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Filters: days late, branch, programme"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "More actions per student"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Export"
+   }
+  ],
+  "mobile": false
+ },
+ "57-promotions": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New offer"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Send the offer by WhatsApp / SMS / e-mail"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Performance report"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "An offer with its shared coupon code"
+   }
+  ],
+  "mobile": false
+ },
+ "58-remind-dialog": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Channel (count = students who agreed)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Send"
+   }
+  ],
+  "mobile": false
+ },
+ "59-remind-sent": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Last reminder shown on each student"
+   }
+  ],
+  "mobile": false
+ },
+ "60-matrix-teachers": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Report: teachers, capacity, classes & labs, courses"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Previous / next day"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Filters"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Print (A4)"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "CSV"
+   }
+  ],
+  "mobile": false
+ },
+ "61-matrix-capacity": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Big = free places, small = used / total"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Free places per hour"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Places per teacher per hour"
+   }
+  ],
+  "mobile": false
+ },
+ "62-matrix-rooms": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Each class / lab with its seats"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Colour key: free, almost full, full"
+   }
+  ],
+  "mobile": false
+ },
+ "63-reports": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Fee collection"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Defaulters and ageing"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Course profitability"
+   }
+  ],
+  "mobile": false
+ },
+ "64-business": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "This month"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Financial year (or other period)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Print"
+   }
+  ],
+  "mobile": false
+ },
+ "65-builder": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "What to report on"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "List of rows"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Or summary with totals"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Add a condition"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Save and run"
+   }
+  ],
+  "mobile": false
+ },
+ "66-reminders": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Planned reminders"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Rules"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "By student"
+   }
+  ],
+  "mobile": false
+ },
+ "67-teacher-reports": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Report type"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Period"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Show the student names"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Print / CSV"
+   }
+  ],
+  "mobile": false
+ },
+ "70-messages": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New message"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Waiting to be sent"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Failed (with reason; resend)"
+   }
+  ],
+  "mobile": false
+ },
+ "71-compose": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Who: branch, programme, fee status, student status"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Continue: write, preview, send"
+   }
+  ],
+  "mobile": false
+ },
+ "72-templates": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Open a template to edit its wording"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Each template in English and Urdu"
+   }
+  ],
+  "mobile": false
+ },
+ "73-rules": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Add rule (e.g. 3 days before the due date)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Edit a rule; the switch turns it on / off"
+   }
+  ],
+  "mobile": false
+ },
+ "74-providers": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Send a test"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Save settings (channels, quiet hours)"
+   }
+  ],
+  "mobile": false
+ },
+ "80-online-settings": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Online registration"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Appointment booking"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Course list"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Fields on the registration form"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Save settings"
+   }
+  ],
+  "mobile": false
+ },
+ "81-online-links": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New campaign link"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Copy the short link"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Copy WhatsApp text"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "QR & poster"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Pause"
+   }
+  ],
+  "mobile": false
+ },
+ "82-public-register": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Public form opened from the campaign link"
+   }
+  ],
+  "mobile": true
+ },
+ "83-public-register-filled": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Full name"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Gender"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Mobile number"
+   }
+  ],
+  "mobile": true
+ },
+ "84-public-register-sent": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Saved as pending (under review)"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Reference number to check the status"
+   }
+  ],
+  "mobile": true
+ },
+ "85-public-book": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Day (holidays closed)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Time (places left shown)"
+   }
+  ],
+  "mobile": true
+ },
+ "86-public-book-done": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Visit booked"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Visitor can change the time"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "or cancel"
+   }
+  ],
+  "mobile": true
+ },
+ "87-online-inbox": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Registrations"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Bookings"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Pending count"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Open a registration"
+   }
+  ],
+  "mobile": false
+ },
+ "88-online-review": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Approve & admit"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Reject (with reason)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Edit"
+   }
+  ],
+  "mobile": false
+ },
+ "89-crm-leads": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New inquiry"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Follow up today"
+   }
+  ],
+  "mobile": false
+ },
+ "8a-crm-appointments": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New appointment"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Day view"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Week view"
+   }
+  ],
+  "mobile": false
+ },
+ "90-attendance": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Present"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Absent (or leave / late)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Mark the rest present"
+   }
+  ],
+  "mobile": false
+ },
+ "91-marks": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Search a student"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Filters: course, status, period"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Open a row to enter marks"
+   }
+  ],
+  "mobile": false
+ },
+ "92-cert-eligible": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Tick the students"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Issue certificates"
+   }
+  ],
+  "mobile": false
+ },
+ "93-cert-design": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Choose a design"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Bilingual Urdu-English design"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "94-cert-language": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "English"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Bilingual"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "95-cert-issued": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Serial number of each certificate"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Print"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "All issued certificates"
+   }
+  ],
+  "mobile": false
+ },
+ "96-certificates": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Issue certificates"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Special certificate (workshop, award)"
+   }
+  ],
+  "mobile": false
+ },
+ "97-cert-verify": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Type the serial number to verify"
+   }
+  ],
+  "mobile": false
+ },
+ "a0-payroll": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Make payroll (month)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "People and how they are paid"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Absences"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Reports"
+   }
+  ],
+  "mobile": false
+ },
+ "a1-accounting": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Money in (other income)"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Money out (expense)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Cash ⇄ bank"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Journal voucher"
+   }
+  ],
+  "mobile": false
+ },
+ "a2-money-out": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Expense type"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Amount"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Cash or bank"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Save voucher"
+   }
+  ],
+  "mobile": false
+ },
+ "a3-fin-reports": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Trial balance"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Income statement"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Receivables ageing"
+   }
+  ],
+  "mobile": false
+ },
+ "a4-payroll-run": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Net pay of the month"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Paid on (blank = not paid yet)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Pay everyone (cash or bank)"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Payslips, summary sheet, CSV"
+   }
+  ],
+  "mobile": false
+ },
+ "a5-payroll-person": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "How paid: the pay rules"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Add or change pay (from a date)"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Each rule with its start date"
+   }
+  ],
+  "mobile": false
+ },
+ "a6-income-statement": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Filters: period, branch"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Income and expense by account"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Net profit (or loss) of the period"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "PDF / CSV"
+   }
+  ],
+  "mobile": false
+ },
+ "b0-appearance": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Light / dark / system"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Language"
+   }
+  ],
+  "mobile": false
+ },
+ "b1-notification-sounds": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Play the success sound"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Play the urgent sound"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Mute these types"
+   }
+  ],
+  "mobile": false
+ },
+ "b2-notifications": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "New booking, registration, payment ..."
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Mark all as read"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Sound and alerts"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Filters"
+   }
+  ],
+  "mobile": false
+ },
+ "c1-marks-fees": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Marks & fees tab"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Status of each enrolment"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Change status: freeze, inactive, re-join, drop, complete"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Marks per course: who entered them and when"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "Result: percentage and grade"
+   }
+  ],
+  "mobile": false
+ },
+ "c2-freeze": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Effective date"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Expected return (optional)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Reason (required, kept in the history)"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Runs are paused, seats released"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "Future fees go on hold"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Confirm"
+   }
+  ],
+  "mobile": false
+ },
+ "c3-rejoin": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Return date"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "New dates of each course (held fees follow them)"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Paused becomes planned again; the seat is booked"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Confirm"
+   }
+  ],
+  "mobile": false
+ },
+ "c4-timeline": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Timeline tab"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Show: status changes, payments, marks ..."
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Print history (A4 PDF)"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Each change with reason, who and when"
+   }
+  ],
+  "mobile": false
+ },
+ "c5-lifecycle-report": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Students by status: active, frozen, completed ..."
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Enrolments by status"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Who left or came back, with reason"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Follow-up list: days since, expected back"
+   }
+  ],
+  "mobile": false
+ },
+ "c6-my-classes": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Pending work count"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Mark attendance for today's class"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Pending: attendance, marks, retakes, endings"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "My payslips"
+   }
+  ],
+  "mobile": false
+ },
+ "c7-class": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Today's attendance"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Enter marks"
+   }
+  ],
+  "mobile": false
+ },
+ "c8-teacher-permissions": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "One card per teacher"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Switch on or off (saved at once, logged)"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Role default, or changed for this teacher"
+   }
+  ],
+  "mobile": false
+ }
+}
