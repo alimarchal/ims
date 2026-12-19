@@ -297,13 +297,15 @@ function StudentsTab({ students, can, onEdit }: { students: StudentSetting[]; ca
                     <ul className="divide-y divide-line">
                         {students.map((s) => (
                             <li key={s.student_id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                                <div className="min-w-0 flex-1">
-                                    <Link href={`/students/${s.student_id}`} className="font-medium hover:underline">{s.student}</Link><bdi className="ms-1.5 text-[12px] text-ink-3">{s.admission_no}</bdi>
+                                <div className="min-w-0 flex-1 basis-52">
+                                    <Link href={`/students/${s.student_id}`} className="font-medium hover:underline">{s.student}</Link><bdi className="ms-1.5 whitespace-nowrap text-[12px] text-ink-3">{s.admission_no}</bdi>
                                     {s.note ? <p className="text-[12px] text-ink-3">{s.note}</p> : null}
                                 </div>
+                                <div className="ms-auto flex items-center gap-2">
                                 {s.muted ? <Badge tone="warning" icon={<VolumeX className="size-3.5" aria-hidden />}>{s.muted_until ? t('reporting.rem.mutedUntil', { date: formatDate(s.muted_until) }) : t('reporting.rem.muted')}</Badge> : null}
                                 {s.channels ? <span className="flex gap-1">{s.channels.map((c) => <ChannelBadge key={c} channel={c} />)}</span> : null}
                                 {can ? <IconButton label={t('reporting.rem.edit')} onClick={() => onEdit(s)} icon={<Pencil className="size-4" />} /> : null}
+                                </div>
                             </li>
                         ))}
                     </ul>
