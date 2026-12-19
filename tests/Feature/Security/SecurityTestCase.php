@@ -65,6 +65,7 @@ abstract class SecurityTestCase extends CoreTestCase
         $other = $this->institute('Other Institute', 'OTHER');
         $this->otherCompany = $other['company'];
         $this->otherOwner = $other['owner'];
+        \Database\Seeders\LookupSeeder::seedFor($this->otherCompany->id);
 
         $this->params = $this->resolveParams();
     }
