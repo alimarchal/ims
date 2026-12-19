@@ -36,6 +36,7 @@ return [
         ['group' => 'academics', 'key' => 'programs', 'label' => ['en' => 'Programs', 'ur' => 'پروگرام'], 'href' => '/academics/programs', 'icon' => 'programs', 'permission' => 'catalog.manage', 'order' => 40],
         ['group' => 'academics', 'key' => 'pace-plans', 'label' => ['en' => 'Pace plans', 'ur' => 'رفتار کے پلان'], 'href' => '/academics/pace-plans', 'icon' => 'schedule', 'permission' => 'catalog.manage', 'order' => 50],
         ['group' => 'academics', 'key' => 'rooms', 'label' => ['en' => 'Rooms & slots', 'ur' => 'کمرے اور اوقات'], 'href' => '/academics/rooms', 'icon' => 'rooms', 'permission' => 'catalog.manage', 'order' => 60],
+        ['group' => 'academics', 'key' => 'import', 'label' => ['en' => 'Import / export', 'ur' => 'امپورٹ / ایکسپورٹ'], 'href' => '/academics/import', 'icon' => 'templates', 'permission' => 'catalog.manage', 'order' => 70],
         ['group' => 'academics', 'key' => 'calendar', 'label' => ['en' => 'Calendar', 'ur' => 'کیلنڈر'], 'href' => '/calendar', 'icon' => 'calendar', 'permission' => 'calendar.view', 'order' => 20],
         ['group' => 'fees', 'key' => 'fee-rates', 'label' => ['en' => 'Fee rates', 'ur' => 'فیس کے ریٹ'], 'href' => '/fees/rates', 'icon' => 'fee_rates', 'permission' => 'fees.view', 'order' => 10],
         ['group' => 'fees', 'key' => 'fee-revisions', 'label' => ['en' => 'Fee revisions', 'ur' => 'فیس نظرثانی'], 'href' => '/fees/revisions', 'icon' => 'revisions', 'permission' => 'fees.revise', 'order' => 20],
