@@ -2,30 +2,35 @@
 
 namespace App\Http\Controllers\Billing;
 
-use App\Services\Billing\Money;
 use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
 use App\Exceptions\RuleViolation;
 use App\Http\Requests\Billing\EnrollmentRequest;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
+use App\Models\Academic\EnrollmentItemTeacher;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
 use App\Models\Billing\Invoice;
+use App\Models\Billing\Payment;
 use App\Models\Fee\DiscountScheme;
 use App\Models\Lookup\Lookup;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
-use App\Enums\PaymentMethod;
 use App\Services\Billing\BillingDocuments;
+use App\Services\Billing\Money;
 use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Enrollment\ScheduleRebuilder;
+use App\Services\Enrollment\TeacherLinks;
 use App\Services\Pdf\PdfFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -44,11 +49,11 @@ class EnrollmentController extends BillingController
         $scheduleOnly = ! $user->can('enrollments.view');
 
         $rows = QueryBuilder::for(Enrollment::query()->with(['student:id,admission_no,first_name,last_name', 'program:id,code,name', 'pacePlan:id,code,name']))
-            ->when($scheduleOnly, fn ($q) => $q->whereIn('id', \App\Services\Enrollment\TeacherLinks::enrollmentIds((int) $user->id)))
+            ->when($scheduleOnly, fn ($q) => $q->whereIn('id', TeacherLinks::enrollmentIds((int) $user->id)))
             ->allowedFilters([
                 AllowedFilter::callback('q', fn ($q, $v) => $q->whereIn('student_id', Student::query()->select('id')->search((string) $v))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) (is_string($v) ? explode(',', $v) : $v), ['active', 'completed', 'dropped', 'frozen', 'transferred']))),
-                AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('program_id', array_filter((array) (is_string($v) ? explode(',', $v) : $v), fn ($id) => \Illuminate\Support\Str::isUuid($id)))),
+                AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('program_id', array_filter((array) (is_string($v) ? explode(',', $v) : $v), fn ($id) => Str::isUuid($id)))),
                 AllowedFilter::callback('enrolled_from', fn ($q, $v) => $q->where('enrolled_on', '>=', $v)),
                 AllowedFilter::callback('enrolled_to', fn ($q, $v) => $q->where('enrolled_on', '<=', $v)),
             ])
@@ -71,7 +76,7 @@ class EnrollmentController extends BillingController
     {
         $branchId = $this->tenant()->branchId();
         $student = null;
-        if ($request->filled('student') && \Illuminate\Support\Str::isUuid((string) $request->query('student'))) {
+        if ($request->filled('student') && Str::isUuid((string) $request->query('student'))) {
             $s = Student::query()->find($request->query('student'));
             $student = $s ? $this->studentCard($s) : null;
         }
@@ -96,6 +101,11 @@ class EnrollmentController extends BillingController
                 ->map(fn ($l) => ['value' => $l->id, 'label' => ['en' => $l->label_en, 'ur' => $l->label_ur ?? $l->label_en]]),
             'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'today' => $today,
+            // prefill from an approved online registration (or any link): coupon text and programme id, both re-checked on save
+            'prefill' => [
+                'coupon' => preg_match('/^[A-Za-z0-9-]{1,40}$/', (string) $request->query('coupon')) ? strtoupper((string) $request->query('coupon')) : null,
+                'program' => Str::isUuid((string) $request->query('program')) ? (string) $request->query('program') : null,
+            ],
             'can' => ['approve_discount' => $request->user()->can('enrollments.approve_discount'), 'collect' => $request->user()->can('payments.collect')],
         ]);
     }
@@ -185,7 +195,7 @@ class EnrollmentController extends BillingController
             'items' => fn ($q) => $q->with(['course:id,code,name,name_ur,credit_hours', 'room:id,name', 'slot:id,label,starts_at,ends_at', 'teacher:id,name'])]);
 
         $moved = self::movedByCalendar($enrollment);
-        $coTeachers = \App\Models\Academic\EnrollmentItemTeacher::query()->whereIn('enrollment_item_id', $enrollment->items->pluck('id'))
+        $coTeachers = EnrollmentItemTeacher::query()->whereIn('enrollment_item_id', $enrollment->items->pluck('id'))
             ->join('users', 'users.id', '=', 'enrollment_item_teachers.teacher_id')
             ->get(['enrollment_item_teachers.enrollment_item_id', 'enrollment_item_teachers.role', 'users.name'])->groupBy('enrollment_item_id');
 
@@ -239,7 +249,7 @@ class EnrollmentController extends BillingController
             ] : null,
             'created' => (bool) $request->query('created'),
             'last_payment' => $request->query('created') && $money
-                ? \App\Models\Billing\Payment::query()->where('student_id', $enrollment->student_id)->where('created_at', '>=', now()->subMinutes(10))->latest('created_at')->value('id')
+                ? Payment::query()->where('student_id', $enrollment->student_id)->where('created_at', '>=', now()->subMinutes(10))->latest('created_at')->value('id')
                 : null,
             'can' => [
                 'shift' => $user->can('schedule.shift') && $enrollment->status->value === 'active',
@@ -250,7 +260,7 @@ class EnrollmentController extends BillingController
         ]);
     }
 
-    public function shift(Request $request, Enrollment $enrollment, ScheduleRebuilder $rebuilder): \Illuminate\Http\RedirectResponse
+    public function shift(Request $request, Enrollment $enrollment, ScheduleRebuilder $rebuilder): RedirectResponse
     {
         $data = $request->validate(['from' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now()->subDays(7)->toDateString()], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
         $n = $rebuilder->shiftFrom($enrollment, CarbonImmutable::parse($data['from']), $data['reason'], manual: true);
@@ -295,7 +305,7 @@ class EnrollmentController extends BillingController
             return;
         }
         $teaches = $enrollment->teacher_id === $user->id
-            || EnrollmentItem::query()->where('enrollment_id', $enrollment->id)->whereIn('id', \App\Services\Enrollment\TeacherLinks::itemIds((int) $user->id))->exists();
+            || EnrollmentItem::query()->where('enrollment_id', $enrollment->id)->whereIn('id', TeacherLinks::itemIds((int) $user->id))->exists();
         abort_unless($teaches, 403);
     }
 

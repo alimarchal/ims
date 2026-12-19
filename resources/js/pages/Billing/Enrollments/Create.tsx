@@ -31,6 +31,7 @@ interface Props {
     reasons: { value: string; label: I18nLabel }[];
     methods: Option[];
     today: string;
+    prefill?: { coupon: string | null; program: string | null };
     can: { approve_discount: boolean; collect: boolean };
 }
 
@@ -42,7 +43,7 @@ export default function EnrollmentCreate(props: Props) {
     const dialog = useDialog();
     const [step, setStep] = useState(0);
     const [student, setStudent] = useState<StudentRef | null>(initial);
-    const [programId, setProgramId] = useState(programs.length === 1 ? programs[0]!.id : '');
+    const [programId, setProgramId] = useState(programs.find((p) => p.id === props.prefill?.program)?.id ?? (programs.length === 1 ? programs[0]!.id : ''));
     const [paceId, setPaceId] = useState(paces.find((p) => p.code === 'regular')?.id ?? paces[0]?.id ?? '');
     const [joining, setJoining] = useState(today);
     const [seat, setSeat] = useState<{ room_id: string; slot_id: string } | null>(null);
@@ -50,7 +51,7 @@ export default function EnrollmentCreate(props: Props) {
     const [teacher, setTeacher] = useState('');
     const [electives, setElectives] = useState<string[]>([]);
     const [schemeIds, setSchemeIds] = useState<string[]>([]);
-    const [coupon, setCoupon] = useState('');
+    const [coupon, setCoupon] = useState(props.prefill?.coupon ?? '');
     const [extras, setExtras] = useState<string[]>([]);
     const [priceLock, setPriceLock] = useState(false);
     const [reason, setReason] = useState('');

@@ -33,6 +33,8 @@ test('staff approve: the student is admitted, the inquiry admitted and enrolment
     $res = $this->actingAs($manager)->post("/online/{$reg->id}/approve");
     $student = DB::table('students')->where('company_id', $c->id)->where('first_name', 'Ayesha')->sole();
     $res->assertRedirect(route('enrollments.create', ['student' => $student->id, 'coupon' => 'SUMMER-10']));
+    $this->actingAs($manager)->get($res->headers->get('Location'))->assertOk()
+        ->assertInertia(fn ($p) => $p->where('prefill.coupon', 'SUMMER-10')->where('student.id', $student->id));
 
     $after = DB::table('online_registrations')->where('id', $reg->id)->sole();
     expect($after->status)->toBe('approved')->and($after->student_id)->toBe($student->id)->and((int) $after->reviewed_by)->toBe($manager->id)
