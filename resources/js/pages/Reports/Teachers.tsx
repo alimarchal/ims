@@ -109,7 +109,7 @@ function Body({ view, data }: { view: View; data: Props['data'] }) {
                 >
                     {g.rows.map((r) => (
                         <tr key={r.teacher}>
-                            <td className="font-medium">{r.teacher}</td>
+                            <td className="whitespace-nowrap font-medium">{r.teacher}</td>
                             {g.slots.map((s) => <td key={s} className={`text-center tabular-nums ${r.cells[s] ? '' : 'text-ink-4'}`}>{r.cells[s] ?? '·'}</td>)}
                             <td className="text-end font-semibold tabular-nums">{r.total}</td>
                         </tr>
@@ -125,7 +125,7 @@ function Body({ view, data }: { view: View; data: Props['data'] }) {
                 <SimpleTable head={<tr><th>{t('treports.teacher')}</th><th>{t('treports.students')}</th><th>{t('treports.running')}</th><th>{t('treports.completed')}</th><th>{t('treports.runs')}</th><th>{t('treports.courses')}</th><th>{t('treports.slots')}</th><th>{t('treports.hoursPerDay')}</th></tr>}
                     foot={<tr><td>{t('treports.total')}</td><td className="tabular-nums">{rs.reduce((a, r) => a + r.students, 0)}</td><td colSpan={6} /></tr>}>
                     {rs.map((r) => (
-                        <tr key={r.teacher}><td className="font-medium">{r.teacher}</td><td className="tabular-nums">{r.students}</td><td className="tabular-nums">{r.running}</td><td className="tabular-nums">{r.completed}</td><td className="tabular-nums">{r.runs}</td><td className="tabular-nums">{r.courses}</td><td className="tabular-nums">{r.slots}</td><td className="tabular-nums">{r.hours_per_day}</td></tr>
+                        <tr key={r.teacher}><td className="whitespace-nowrap font-medium">{r.teacher}</td><td className="tabular-nums">{r.students}</td><td className="tabular-nums">{r.running}</td><td className="tabular-nums">{r.completed}</td><td className="tabular-nums">{r.runs}</td><td className="tabular-nums">{r.courses}</td><td className="tabular-nums">{r.slots}</td><td className="tabular-nums">{r.hours_per_day}</td></tr>
                     ))}
                 </SimpleTable>
             </Card>
@@ -180,7 +180,7 @@ function TeacherCard({ row }: { row: TeacherRow }) {
                 {row.slots.map((s) => (
                     <Fragment key={s.time}>
                         <tr>
-                            <td className="font-medium tabular-nums">{s.time}</td><td>{s.courses.join(', ')}</td><td>{s.rooms.join(', ') || '—'}</td>
+                            <td className="whitespace-nowrap font-medium tabular-nums">{s.time}</td><td>{s.courses.join(', ')}</td><td>{s.rooms.join(', ') || '—'}</td>
                             <td className="text-end font-semibold tabular-nums">{s.students}</td><td className="text-end tabular-nums">{s.running}</td><td className="text-end tabular-nums">{s.completed}</td>
                             <td className="text-end">
                                 <button type="button" className="min-h-11 px-2 text-[13px] text-accent hover:underline" onClick={() => setOpen(open === s.time ? null : s.time)} aria-expanded={open === s.time}>

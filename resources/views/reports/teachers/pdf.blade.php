@@ -13,7 +13,7 @@
     .title { font-size: 11pt; font-weight: bold; margin-top: 2pt; }
     .rule { border-bottom: 0.6pt solid #000; margin: 4pt 0 6pt; }
     table.grid { width: 100%; border-collapse: collapse; }
-    table.grid th, table.grid td { border: 0.4pt solid #555; padding: 2.5pt 4pt; vertical-align: top; }
+    table.grid th, table.grid td { border: 0.5pt solid #444; padding: 2.5pt 4pt; vertical-align: top; }
     table.grid th { font-size: 7.5pt; text-align: left; border-bottom: 0.8pt solid #000; }
     .r { text-align: right; } .c { text-align: center; }
     tr.total td { font-weight: bold; border-top: 0.9pt solid #000; }
