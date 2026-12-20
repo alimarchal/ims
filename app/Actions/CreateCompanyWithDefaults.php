@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Rbac\DefaultRoles;
 use App\Support\Tenancy\CurrentTenant;
+use Database\Seeders\LookupSeeder;
 use Database\Seeders\TechnicalCatalogSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -92,6 +93,9 @@ class CreateCompanyWithDefaults
             foreach ($defaults['settings'] as $key => $value) {
                 Setting::put($key, $value, companyId: $company->id);
             }
+
+            // districts, qualifications, phone networks and the student statuses admission needs
+            LookupSeeder::seedFor($company->id);
 
             app(AuditLogger::class)->log('company.created', $company, ['owner' => $email], companyId: $company->id);
 

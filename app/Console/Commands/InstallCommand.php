@@ -77,6 +77,9 @@ class InstallCommand extends Command
             }
         }
 
+        // repair: institutes created by an older installer have no lookups (student statuses), which blocks admission
+        Company::query()->pluck('id')->each(fn ($id) => \Database\Seeders\LookupSeeder::seedFor((string) $id));
+
         if (Company::query()->exists()) {
             // books for every institute now (idempotent repair on re-runs); the queued hook would do it once a worker runs
             $this->components->task('Accounting books', fn () => Artisan::call('ims:accounting:provision') === 0);
