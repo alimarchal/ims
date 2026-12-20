@@ -39,7 +39,11 @@
     "autoload-dev": {
         "psr-4": {
             "Tests\\": "tests/"
-        }
+        },
+        "exclude-from-classmap": [
+            "tests/Feature/",
+            "tests/Unit/"
+        ]
     },
     "scripts": {
         "setup": [
