@@ -62,3 +62,20 @@ test('pending fees move along even when their fee type was switched off', functi
         ->where('i.branch_id', $this->branchB->id)->where('i.student_id', $s->id)->orderBy('f.code')->pluck('f.code')->all();
     $this->assertSame(['diploma', 'tuition', 'tuition'], $lines, 'each pending fee once, with its own fee type');
 });
+
+test('the old branch can still open its lists and documents after the student moved away', function () {
+    $s = $this->student();
+    [$e, $p] = $this->as($this->branchA, function () use ($s) {
+        $e = app(ScheduleGenerator::class)->create($s, $this->input(['joining_date' => '2027-03-15']), $this->owner);
+
+        return [$e, app(PaymentService::class)->collect($s, ['amount' => '800', 'method' => 'cash', 'mode' => 'auto', 'include_scheduled' => true], $this->owner)];
+    });
+    $invoice = $this->as($this->branchA, fn () => Invoice::query()->where('student_id', $s->id)->where('status', '!=', 'scheduled')->firstOrFail());
+    DB::table('students')->where('id', $s->id)->update(['branch_id' => $this->branchB->id]);
+    event(new StudentTransferred($s->id, $this->branchA->id, $this->branchB->id, $this->company->id, $this->branchB->id));
+
+    $desk = $this->cashier('branch_manager');
+    foreach (['/enrollments', '/invoices', '/payments', "/enrollments/{$e->id}", "/invoices/{$invoice->id}", "/payments/{$p->id}"] as $url) {
+        $this->actingAs($desk)->get($url)->assertOk()->assertSee($s->admission_no);
+    }
+});

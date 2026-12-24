@@ -4,6 +4,7 @@ namespace App\Models\Student;
 
 use App\Models\Branch;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Scopes\BranchScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -39,7 +40,7 @@ class StudentTransfer extends Model
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withoutGlobalScope(BranchScope::class)->withTrashed(); // the student may have moved to another branch since
     }
 
     public function fromBranch(): BelongsTo
