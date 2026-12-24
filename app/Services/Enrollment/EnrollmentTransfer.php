@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  *  - At the new branch a new enrolment continues with the remaining courses (same program, pace, price lock and discounts), from
  *    the later of today and the next planned start, WITHOUT a room/slot (the new branch assigns a seat) and without a second
  *    admission fee. Its fee schedule is priced with the new branch's rates; fees that were on the removed invoices are charged even
- *    when their fee type was switched off meanwhile.
+ *    when their fee type was switched off meanwhile. A fee billed before the move is not charged again.
  *  - The student's advance follows (PaymentService::moveCredit): it first settles what the old branch issued, the rest pays the new fees.
  */
 class EnrollmentTransfer
@@ -68,6 +68,12 @@ class EnrollmentTransfer
                 $closingPending = ! Invoice::query()->where('enrollment_id', $e->id)->whereNotIn('status', ['scheduled', 'void'])
                     ->whereIn('id', InvoiceLine::query()->select('invoice_lines.invoice_id')->join('fee_types', 'fee_types.id', '=', 'invoice_lines.fee_type_id')
                         ->whereIn('fee_types.kind', ['diploma', 'exam', 'other']))->exists();
+                // nor is a course: its bill was issued here, or (no line at all) by the branch the student came from earlier
+                $bills = InvoiceLine::query()->join('invoices', 'invoices.id', '=', 'invoice_lines.invoice_id')->whereIn('invoice_lines.enrollment_item_id', $planned->pluck('id'))
+                    ->get(['invoice_lines.enrollment_item_id as item', 'invoices.status as state'])->groupBy('item');
+                $billed = $planned->filter(fn ($i) => ! isset($bills[$i->id]) || $bills[$i->id]->whereNotIn('state', ['scheduled', 'void'])->isNotEmpty());
+                // a "one invoice" programme billed elsewhere: its certificate was on that invoice too
+                $closingPending = $closingPending && ! ($scheduled->isEmpty() && $billed->contains(fn ($i) => ! isset($bills[$i->id])));
 
                 $manual = self::manualDiscount($e, $scheduled->pluck('id')->all());
                 $pendingTypes = InvoiceLine::query()->whereIn('invoice_id', $scheduled->pluck('id'))->distinct()->pluck('fee_type_id')->all();
@@ -86,7 +92,7 @@ class EnrollmentTransfer
                     $carry[] = [
                         'was' => $was, 'return_on' => $e->expected_return_on?->toDateString(),
                         'program_id' => $e->program_id, 'pace_plan_id' => $e->pace_plan_id, 'teacher_id' => null,
-                        'course_ids' => $planned->pluck('course_id')->all(), 'first_start' => $planned->first()->starts_on->toDateString(),
+                        'course_ids' => $planned->pluck('course_id')->all(), 'billed_course_ids' => $billed->pluck('course_id')->all(), 'first_start' => $planned->first()->starts_on->toDateString(),
                         'price_locked_as_of' => $e->price_locked_as_of?->toDateString(),
                         'discount_scheme_ids' => $e->discounts->pluck('discount_scheme_id')->filter()->values()->all(), 'manual_discount' => $manual, 'charge_closing' => $closingPending, 'fee_type_ids' => $pendingTypes,
                         'from_enrollment' => $e->id,
@@ -104,7 +110,7 @@ class EnrollmentTransfer
                 $today = CarbonImmutable::today()->toDateString();
                 $enrollment = $this->generator->create($student, [
                     'program_id' => $c['program_id'], 'pace_plan_id' => $c['pace_plan_id'], 'branch_id' => $toBranchId,
-                    'joining_date' => max($today, $c['first_start']), 'enrolled_on' => $today, 'course_ids' => $c['course_ids'],
+                    'joining_date' => max($today, $c['first_start']), 'enrolled_on' => $today, 'course_ids' => $c['course_ids'], 'billed_course_ids' => $c['billed_course_ids'],
                     'price_locked_as_of' => $c['price_locked_as_of'], 'discount_scheme_ids' => $c['discount_scheme_ids'], 'manual_discount' => $c['manual_discount'],
                     'charge_registration' => false, 'charge_closing' => $c['charge_closing'], 'skip_discount_checks' => true, 'carried_fee_type_ids' => $c['fee_type_ids'],
                     'leave_unissued' => $c['was'] !== EnrollmentStatus::Active,

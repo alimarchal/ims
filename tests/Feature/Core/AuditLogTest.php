@@ -25,6 +25,7 @@ test('every event the program writes has a sentence', function () {
 
     $this->assertSame([], array_values(array_unique($unknown)), 'add these to App\Services\Audit\AuditVocabulary');
     $this->assertSame('Ayesha changed the fee type Tuition', AuditVocabulary::sentence('fee_type.updated', 'Ayesha', 'Tuition')['en']);
+    $this->assertSame('Ayesha moved the advance of a student to another branch RCT-1', AuditVocabulary::sentence('payment.advance_moved', 'Ayesha', 'RCT-1')['en']);
     $this->assertStringContainsString('نے', AuditVocabulary::sentence('fee_type.updated', 'عائشہ', 'Tuition')['ur']);
 });
 

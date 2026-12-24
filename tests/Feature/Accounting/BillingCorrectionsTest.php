@@ -13,6 +13,7 @@ use App\Services\Billing\InvoiceService;
 use App\Services\Billing\LateFeeService;
 use App\Services\Billing\PaymentService;
 use App\Services\Billing\StudentLedger;
+use App\Services\Lifecycle\StudentHistory;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -89,6 +90,7 @@ test('an issued invoice gets another due date, which decides about late fees', f
 
     $set('2027-03-20', '')->assertSessionHasErrors('reason');
     $set('2027-02-01')->assertSessionHas('rule');
+    $set('2072-03-20')->assertSessionHasErrors('due_date');
     $set('2027-03-20')->assertSessionHas('success');
     expect($i->refresh()->due_date->toDateString())->toBe('2027-03-20')->and(DB::table('activity_log')->where('event', 'invoice.due_date_changed')->count())->toBe(1)
         ->and($this->as($this->branchA, fn () => app(LateFeeService::class)->applyForCurrentBranch('2027-03-20')))->toBe(0)
@@ -152,6 +154,27 @@ test('a closed day is opened again by those who may, corrected and closed once m
         ->and($day['last_closed'])->toStartWith('2027-03-01')
         ->and(DB::table('activity_log')->where('event', 'cashbook.reopened')->count())->toBe(2);
     expect(fn () => DB::table('cash_closings')->whereNull('reopened_at')->update(['counted_cash' => 5]))->toThrow(QueryException::class);
+});
+
+test('while the books of this month are closed nothing is cancelled that they could not follow', function () {
+    $i = ($this->fined)('250');
+    [, $id] = $this->billed($this->branchA, '2000');
+    $r = $this->as($this->branchA, fn () => app(PaymentService::class)->refund(Payment::query()->findOrFail($id), '300', 'cash', 'left course', $this->owner));
+    $this->bridge()->closePeriod($this->company->id, '2027-03');
+
+    foreach ([
+        fn () => app(PaymentService::class)->voidRefund($r, 'mistake', $this->owner),
+        fn () => app(PaymentService::class)->void(Payment::query()->where('student_id', $i->student_id)->sole(), 'mistake', $this->owner),
+        fn () => app(InvoiceService::class)->waiveFine($i, null, 'mistake'),
+    ] as $change) {
+        expect(fn () => $this->as($this->branchA, $change))->toThrow(RuleViolation::class, '03-2027 are closed');
+    }
+    ($this->sound)();
+
+    // the next month is open: what was cancelled is booked there
+    $this->travelTo('2027-04-02 10:00:00');
+    $this->as($this->branchA, fn () => app(PaymentService::class)->voidRefund($r, 'mistake', $this->owner));
+    ($this->sound)();
 });
 
 test('the advance follows a student to the new branch and pays the fees there', function () {
@@ -232,4 +255,29 @@ test('moved advance is no collection in any figure and no method a cashier can c
     $this->get("/payments/{$in->id}")->assertOk()->assertInertia(fn ($p) => $p->where('payment.method_label', 'Moved from another branch')->where('can.void', true)->etc());
     $this->get('/payments')->assertOk()->assertSee($in->number);
     $this->get("/payments/{$in->id}/pdf")->assertOk();
+
+    // the student's history: one payment of 800; the move is not a payment and a refund of 300
+    $events = collect(app(StudentHistory::class)->timeline($s->refresh(), $this->owner)['rows'] ?? app(StudentHistory::class)->timeline($s, $this->owner));
+    expect($events->where('type', 'payment')->pluck('amount')->all())->toBe(['800.00']);
+});
+
+test('money work locks the student before invoices and receipts, like a transfer does', function () {
+    [$s, $id] = $this->billed($this->branchA, '800');
+    $locks = [];
+    DB::listen(function ($q) use (&$locks) {
+        if (preg_match('/from "?(\w+)"?.* for (update|key share)$/i', $q->sql, $m)) {
+            $locks[] = $m[1];
+        }
+    });
+    $service = app(PaymentService::class);
+    foreach ([
+        fn () => $service->collect($s, ['amount' => '10', 'method' => 'cash', 'use_credit' => true], $this->owner),
+        fn () => $service->applyCredit($s),
+        fn () => $service->refund(Payment::query()->findOrFail($id), '10', 'cash', 'left', $this->owner),
+        fn () => $service->void(Payment::query()->where('amount', '10')->sole(), 'wrong', $this->owner),
+    ] as $work) {
+        $locks = [];
+        $this->as($this->branchA, $work);
+        expect($locks[0] ?? null)->toBe('students');
+    }
 });

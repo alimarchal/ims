@@ -2,6 +2,7 @@
 
 namespace App\Services\Lifecycle;
 
+use App\Enums\PaymentMethod;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Student\Student;
@@ -109,14 +110,16 @@ final class StudentHistory
         }
 
         if (in_array('payment', $types, true) && $enr === null) {
+            // advance that moved between branches is no payment or refund: the transfer itself is in the history
             $rows = DB::table('payments as p')->leftJoin('users as u', 'u.id', '=', 'p.received_by')->where('p.company_id', $cid)->where('p.student_id', $sid)
+                ->where('p.method', '<>', PaymentMethod::Transfer->value)
                 ->orderByDesc('p.received_on')->limit(200)->get(['p.id', 'p.number', 'p.amount', 'p.method', 'p.status', 'p.received_on', 'p.created_at', 'u.name as by']);
             foreach ($rows as $r) {
                 $events[] = ['type' => 'payment', 'event' => $r->status === 'void' ? 'payment_void' : 'payment', 'at' => self::iso($r->created_at), 'date' => $r->received_on, 'by' => $r->by,
                     'number' => $r->number, 'amount' => (string) $r->amount, 'method' => $r->method, 'href' => '/payments/'.$r->id];
             }
             $rows = DB::table('refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')->leftJoin('users as u', 'u.id', '=', 'r.created_by')
-                ->where('r.company_id', $cid)->where('p.student_id', $sid)->where('r.status', 'posted')->limit(100)
+                ->where('r.company_id', $cid)->where('p.student_id', $sid)->where('r.status', 'posted')->where('r.method', '<>', PaymentMethod::Transfer->value)->limit(100)
                 ->get(['r.number', 'r.amount', 'r.refunded_on', 'r.created_at', 'u.name as by']);
             foreach ($rows as $r) {
                 $events[] = ['type' => 'payment', 'event' => 'refund', 'at' => self::iso($r->created_at), 'date' => $r->refunded_on, 'by' => $r->by, 'number' => $r->number, 'amount' => (string) $r->amount];

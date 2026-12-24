@@ -139,7 +139,8 @@ class InvoiceController extends BillingController
 
     public function dueDate(Request $request, Invoice $invoice, InvoiceService $service): RedirectResponse
     {
-        $data = $request->validate(['due_date' => ['required', 'date_format:Y-m-d'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
+        // a mistyped year would hide the invoice from every overdue list
+        $data = $request->validate(['due_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.today()->addYear()->toDateString()], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
         $service->changeDueDate($invoice, $data['due_date'], $data['reason']);
 
         return back()->with('success', __('Due date changed.'));

@@ -6,10 +6,12 @@ use App\Exceptions\RuleViolation;
 use App\Models\Billing\Payment;
 use App\Models\Payroll\PayrollRun;
 use App\Services\Billing\PaymentService;
+use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Payroll\CarryForward;
 use App\Services\Payroll\PayrollCalculator;
 use App\Services\Payroll\PayrollRunService;
 use App\Services\Payroll\PayrollSettings;
+use App\Services\Students\StudentService;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Support\Facades\DB;
 
@@ -465,3 +467,37 @@ test('a teacher with an own percent for a student keeps the share when somebody 
     $may = $this->newRun($this->branchA, '2027-05');
     $this->assertSame([[], []], [$this->items($may, $p), $this->items($may, $other)]);
 });
+
+test('the share of an advance counted at the old branch goes back there and is paid once at the new branch', function (string $basis) {
+    $this->tuition('2000');
+    PayrollSettings::save($this->company->id, $basis, ['tuition']);
+    $salary = $this->c('base_salary', ['amount' => '9000']);
+    [$x, $px] = $this->teacherOn('50', [$salary]);
+    $y = $this->teacher($this->branchB);
+    $py = $this->profile($this->branchB, $y);
+    $this->saveSetup($py, [$this->c('fee_share', ['percent' => '40']), $salary]);
+    $this->actingAs($this->owner);
+    $s = $this->student($this->branchA);
+    $this->as($this->branchA, function () use ($s, $x) {
+        app(ScheduleGenerator::class)->create($s, $this->input(['joining_date' => '2027-03-22', 'teacher_id' => $x->id, 'room_id' => null, 'slot_id' => null]), $this->owner);
+        app(PaymentService::class)->collect($s, ['amount' => '4800', 'method' => 'cash', 'mode' => 'auto', 'include_scheduled' => true], $this->owner);
+    });
+    $pay = function (string $month) use ($px, $py) {
+        return array_map(function (array $of) use ($month) {
+            $run = $this->newRun($of[0], $month);
+            app(PayrollRunService::class)->post($run, $this->owner, DB::table('payroll_run_lines')->where('run_id', $run->id)->pluck('id')->all());
+
+            return array_diff_key($this->items($run, $of[1]), ['base' => 1]);
+        }, [[$this->branchA, $px], [$this->branchB, $py]]);
+    };
+
+    $this->today('2027-03-31');
+    $this->assertEquals([['share' => '2000.00'], []], $pay('2027-03'), 'two courses of 2000 x 50%');
+    $this->today('2027-04-05');
+    app(StudentService::class)->transfer($s->refresh(), $this->branchB->id, '2027-04-05', 'Moved house', $this->owner);
+    DB::table('enrollment_items')->whereIn('enrollment_id', DB::table('enrollments')->select('id')->where('branch_id', $this->branchB->id))->update(['teacher_id' => $y->id, 'updated_at' => now()]);
+    $this->today('2027-04-30');
+    $this->assertEquals([['clawback' => '2000.00'], ['share' => '1600.00']], $pay('2027-04'), 'back at the old branch, 4000 x 40% at the new one');
+    $this->today('2027-05-31');
+    $this->assertEquals([[], []], $pay('2027-05'), 'never twice');
+})->with(['collected', 'completed']);

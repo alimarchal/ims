@@ -68,6 +68,7 @@ class PaymentService
             $branchId = $this->tenant->branchId() ?? throw new RuleViolation('branch_required', __('Pick a branch first (top bar): a receipt belongs to one branch.'));
             $this->assertDayOpen($branchId, $receivedOn);
             $this->assertMonthOpen($receivedOn);
+            $this->waitForTransfer($student->id);
 
             $mode = $d['mode'] ?? 'auto';
             $candidates = $this->lockOpenInvoices($student, (bool) ($d['include_scheduled'] ?? false) || $mode === 'manual', $mode === 'manual' ? null : $d['invoice_ids'] ?? null);
@@ -104,6 +105,7 @@ class PaymentService
     public function applyCredit(Student $student, ?array $invoiceIds = null): string
     {
         return DbRules::guard(fn () => DB::transaction(function () use ($student, $invoiceIds) {
+            $this->waitForTransfer($student->id);
             $candidates = $this->lockOpenInvoices($student, $invoiceIds !== null, $invoiceIds);
 
             return $this->spendCredit($student, $candidates);
@@ -118,6 +120,7 @@ class PaymentService
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($payment, $reason, $actor) {
+            $this->waitForTransfer($payment->student_id);
             /** @var Payment $p */
             $p = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             if ($p->status === PaymentStatus::Void) {
@@ -127,6 +130,7 @@ class PaymentService
             if (! $moved) {   // moved advance is no cash of a day
                 $this->assertDayOpen($p->branch_id, $p->received_on);
             }
+            $this->assertMonthOpen(CarbonImmutable::today());   // the books cancel it with an entry of today
             $posted = Refund::allBranches()->where('payment_id', $p->id)->where('status', PaymentStatus::Posted->value)->get();
             if ($posted->contains('method', PaymentMethod::Transfer)) {
                 throw new RuleViolation('credit_moved', __('The advance of this receipt moved to another branch with the student. That branch must void its receipt ":n" first.',
@@ -161,6 +165,7 @@ class PaymentService
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($payment, $amount, $method, $reason, $actor) {
+            $this->waitForTransfer($payment->student_id);
             /** @var Payment $p */
             $p = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             if ($p->status !== PaymentStatus::Posted) {
@@ -204,6 +209,7 @@ class PaymentService
                     ['n' => (string) Payment::allBranches()->where('from_refund_id', $refund->id)->value('number')]));
             }
             $this->assertDayOpen($refund->branch_id, $refund->refunded_on);
+            $this->assertMonthOpen(CarbonImmutable::today());
 
             return $this->markRefundVoid($refund->id, $reason, $actor);
         }));
@@ -291,6 +297,18 @@ class PaymentService
         }
     }
 
+    /** Money dated in a closed accounting month could never be posted to the books. */
+    public function assertMonthOpen(CarbonImmutable|string $date): void
+    {
+        $date = CarbonImmutable::parse($date);
+        $closed = DB::table('accounting_periods')->where('status', '!=', 'open')
+            ->where('company_id', DB::table('companies')->select('accounting_company_id')->where('id', $this->tenant->companyId()))
+            ->whereDate('start_date', '<=', $date->toDateString())->whereDate('end_date', '>=', $date->toDateString())->exists();
+        if ($closed) {
+            throw new RuleViolation('month_closed', __('The accounts of :month are closed. Use a later date or ask the owner to reopen the month.', ['month' => $date->format('m-Y')]));
+        }
+    }
+
     // ------------------------------------------------------------------ internals
 
     private function markRefundVoid(string $refundId, string $reason, ?User $actor): Refund
@@ -312,16 +330,10 @@ class PaymentService
         return (string) DB::table('branches')->where('id', $id)->value('name');
     }
 
-    /** Money dated in a closed accounting month could never be posted to the books. */
-    private function assertMonthOpen(CarbonImmutable|string $date): void
+    /** A transfer of the student locks the student first, then invoices and receipts: money work queues behind it instead of crossing it (deadlock). */
+    private function waitForTransfer(string $studentId): void
     {
-        $date = CarbonImmutable::parse($date);
-        $closed = DB::table('accounting_periods')->where('status', '!=', 'open')
-            ->where('company_id', DB::table('companies')->select('accounting_company_id')->where('id', $this->tenant->companyId()))
-            ->whereDate('start_date', '<=', $date->toDateString())->whereDate('end_date', '>=', $date->toDateString())->exists();
-        if ($closed) {
-            throw new RuleViolation('month_closed', __('The accounts of :month are closed. Use a later date or ask the owner to reopen the month.', ['month' => $date->format('m-Y')]));
-        }
+        DB::select('SELECT 1 FROM students WHERE id = ? FOR KEY SHARE', [$studentId]);
     }
 
     /** @return Collection<int, Invoice> locked, oldest due first */

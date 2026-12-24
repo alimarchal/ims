@@ -251,6 +251,8 @@ class InvoiceService
                 throw new RuleViolation('waive_amount', __('Enter an amount up to Rs :n.', ['n' => number_format((float) $most, 2)]));
             }
 
+            app(PaymentService::class)->assertMonthOpen(CarbonImmutable::today());   // the books take it back with an entry of today
+
             $old = (string) $locked->total;
             $left = $waive;
             $fines = InvoiceLine::query()->where('invoice_id', $locked->id)->whereIn('fee_type_id', FeeType::query()->select('id')->where('kind', FeeKind::Fine->value))
