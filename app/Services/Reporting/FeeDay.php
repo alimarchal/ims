@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Enums\PaymentMethod;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Student\Student;
@@ -109,7 +110,7 @@ final class FeeDay
                 ->join('students as s', 's.id', '=', 'p.student_id')
                 ->leftJoinLateral(sprintf($runOfDay, 'p', 'e2.student_id = p.student_id', ''), 'it')
                 ->addBinding($d, 'join')
-                ->where('p.status', 'posted')->where('p.received_on', $d)
+                ->where('p.status', 'posted')->where('p.received_on', $d)->where('p.method', '<>', PaymentMethod::Transfer->value)
                 ->get(['p.id', 'p.number', 'p.amount', DB::raw('0 as balance'), 'p.status', 'p.student_id', 'p.branch_id', 'p.method', 's.admission_no',
                     DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', 'it.slot_ids', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
                 ->map(fn ($r) => (array) $r + ['type' => 'receipt']);

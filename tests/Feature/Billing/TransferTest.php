@@ -31,7 +31,7 @@ test('unissued schedule moves to the new branch and issued invoices stay', funct
         $left = Invoice::query()->where('student_id', $s->id)->get();
         $this->assertCount(1, $left, 'only the issued admission invoice stays at the old branch');
         $this->assertSame('paid', $left[0]->status->value);
-        $this->assertSame('300.00', app(PaymentService::class)->credit($s), 'the advance returns to credit at the old branch');
+        $this->assertSame('0.00', app(PaymentService::class)->credit($s), 'the advance moved along');
     });
 
     $this->as($this->branchB, function () use ($s) {
@@ -42,6 +42,7 @@ test('unissued schedule moves to the new branch and issued invoices stay', funct
         $this->assertCount(3, $invoices, 'two courses + certificate, no second admission fee');
         $this->assertSame(['scheduled', 'scheduled', 'scheduled'], $invoices->map(fn ($i) => $i->status->value)->all());
         $this->assertSame('2027-03-15', $invoices[0]->due_date->toDateString());
+        $this->assertSame(['300.00', '0.00', '0.00'], $invoices->map(fn ($i) => (string) $i->paid_amount)->all(), 'the advance pays the first fee here');
     });
 });
 

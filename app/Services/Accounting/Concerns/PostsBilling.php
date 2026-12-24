@@ -17,6 +17,7 @@ use Alimarchal\LaravelChartOfAccounts\Services\PartyPaymentService;
 use Alimarchal\LaravelChartOfAccounts\Services\PartyService;
 use Alimarchal\LaravelChartOfAccounts\Support\Money;
 use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
@@ -38,6 +39,7 @@ use Illuminate\Support\Str;
  *  payment  : PartyPayment receipt to cash (method cash) or bank, allocations mirror payment_allocations exactly.
  *  refund   : refund document (Dr student receivable / Cr refunds clearing) settled from the receipt's unapplied credit,
  *             + entry Dr refunds clearing / Cr cash|bank.
+ *  advance that moves with a student: a refund and a receipt whose money account is ims.branch_clearing instead of cash or bank.
  */
 trait PostsBilling
 {
@@ -157,9 +159,10 @@ trait PostsBilling
                 }
 
                 $cash = in_array($refund->method->value, ChartMap::CASH_METHODS, true);
+                $moved = $refund->method === PaymentMethod::Transfer;
                 $entry = app(JournalEntryService::class)->create([
-                    'branch_id' => $branch->id, 'entry_date' => $date, 'voucher_type_id' => $this->voucherTypeId($cash ? 'CPV' : 'BPV', $branch),
-                    'reference' => $refund->number, 'description' => 'Refund '.$refund->number.' paid — '.$party->name,
+                    'branch_id' => $branch->id, 'entry_date' => $date, 'voucher_type_id' => $this->voucherTypeId($moved ? 'JV' : ($cash ? 'CPV' : 'BPV'), $branch),
+                    'reference' => $refund->number, 'description' => $moved ? $refund->reason.' — '.$party->name : 'Refund '.$refund->number.' paid — '.$party->name,
                     'origin_module' => 'receivables', 'source_document_type' => 'refund', 'source_document_number' => $refund->number, 'source_document_date' => $date,
                     'idempotency_key' => 'refund:'.$refund->id.':cash',
                     'lines' => [
@@ -477,6 +480,10 @@ trait PostsBilling
     {
         if (in_array($method, ChartMap::CASH_METHODS, true)) {
             return $this->roleAccount('cash');
+        }
+
+        if ($method === PaymentMethod::Transfer->value) {
+            return $this->roleAccount('ims.branch_clearing');
         }
 
         if ($bankAccountId !== null && ($gl = BankAccount::query()->whereKey($bankAccountId)->value('chart_of_account_id')) !== null) {

@@ -89,6 +89,8 @@ class InvoiceController extends BillingController
                 'edit' => $editable && $user->can('invoices.create'),
                 'issue' => $editable && $user->can('invoices.create'),
                 'void' => $invoice->status !== InvoiceStatus::Void && $user->can('invoices.void'),
+                'due_date' => in_array($invoice->status, [InvoiceStatus::Issued, InvoiceStatus::Partial], true) && $user->can('invoices.void'),
+                'waive' => $user->can('invoices.void') ? InvoiceService::waivable($invoice) : '0.00',
                 'collect' => in_array($invoice->status, [InvoiceStatus::Issued, InvoiceStatus::Partial, InvoiceStatus::Scheduled], true) && $user->can('payments.collect'),
             ],
         ]);
@@ -125,6 +127,22 @@ class InvoiceController extends BillingController
         $service->void($invoice, $data['reason'], $request->user());
 
         return back()->with('success', __('Invoice voided.'));
+    }
+
+    public function waiveFine(Request $request, Invoice $invoice, InvoiceService $service): RedirectResponse
+    {
+        $data = $request->validate(['amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $waived = $service->waiveFine($invoice, (string) $data['amount'], $data['reason']);
+
+        return back()->with('success', __('Late fee of Rs :n waived.', ['n' => number_format((float) $waived, 2)]));
+    }
+
+    public function dueDate(Request $request, Invoice $invoice, InvoiceService $service): RedirectResponse
+    {
+        $data = $request->validate(['due_date' => ['required', 'date_format:Y-m-d'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $service->changeDueDate($invoice, $data['due_date'], $data['reason']);
+
+        return back()->with('success', __('Due date changed.'));
     }
 
     public function pdf(Request $request, Invoice $invoice, BillingDocuments $docs): HttpResponse

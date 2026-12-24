@@ -319,6 +319,11 @@ trait ProvisionsBooks
 
         if ($account === null && isset(ChartMap::ROLES[$role])) {
             $account = ChartOfAccount::query()->where('account_code', ChartMap::ROLES[$role])->first();
+
+            if ($account === null) {   // an account newer than this institute's chart
+                app(ChartTemplateService::class)->apply('institute');
+                $account = ChartOfAccount::query()->where('account_code', ChartMap::ROLES[$role])->first();
+            }
         }
 
         if ($account === null && in_array($role, ['cash', 'bank'], true)) {

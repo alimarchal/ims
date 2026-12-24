@@ -30,6 +30,8 @@ Route::prefix('invoices')->name('invoices.')->group(function () {
     Route::put('/{invoice}', [InvoiceController::class, 'update'])->middleware('permission:invoices.create')->whereUuid('invoice')->name('update');
     Route::post('/{invoice}/issue', [InvoiceController::class, 'issue'])->middleware('permission:invoices.create')->whereUuid('invoice')->name('issue');
     Route::post('/{invoice}/void', [InvoiceController::class, 'void'])->middleware('permission:invoices.void')->whereUuid('invoice')->name('void');
+    Route::post('/{invoice}/waive-fine', [InvoiceController::class, 'waiveFine'])->middleware('permission:invoices.void')->whereUuid('invoice')->name('waive-fine');
+    Route::post('/{invoice}/due-date', [InvoiceController::class, 'dueDate'])->middleware('permission:invoices.void')->whereUuid('invoice')->name('due-date');
     Route::get('/{invoice}/pdf', [InvoiceController::class, 'pdf'])->middleware('permission:invoices.view')->whereUuid('invoice')->name('pdf');
 });
 
@@ -42,6 +44,7 @@ Route::prefix('payments')->name('payments.')->group(function () {
     Route::get('/{payment}', [PaymentController::class, 'show'])->middleware('permission:payments.view')->whereUuid('payment')->name('show');
     Route::post('/{payment}/void', [PaymentController::class, 'void'])->middleware('permission:payments.void')->whereUuid('payment')->name('void');
     Route::post('/{payment}/refund', [PaymentController::class, 'refund'])->middleware('permission:payments.refund')->whereUuid('payment')->name('refund');
+    Route::post('/{payment}/refunds/{refund}/void', [PaymentController::class, 'voidRefund'])->middleware('permission:payments.void')->whereUuid(['payment', 'refund'])->name('refunds.void');
     Route::post('/{payment}/attachments', [PaymentAttachmentController::class, 'store'])->middleware(['permission:payments.collect', 'throttle:60,1'])->whereUuid('payment')->name('attachments.store');
     Route::get('/{payment}/attachments/{attachment}', [PaymentAttachmentController::class, 'show'])->middleware('permission:payments.view|payments.collect')->whereUuid(['payment', 'attachment'])->name('attachments.show');
     Route::get('/{payment}/pdf', [PaymentController::class, 'pdf'])->middleware('permission:payments.view|payments.collect')->whereUuid('payment')->name('pdf');
@@ -57,5 +60,6 @@ Route::prefix('billing')->name('billing.')->group(function () {
 Route::prefix('cashbook')->name('cashbook.')->group(function () {
     Route::get('/', [CashBookController::class, 'index'])->middleware('permission:cashbook.view')->name('index');
     Route::post('/close', [CashBookController::class, 'close'])->middleware('permission:cashbook.close')->name('close');
+    Route::post('/reopen', [CashBookController::class, 'reopen'])->middleware('permission:cashbook.reopen')->name('reopen');
     Route::get('/pdf', [CashBookController::class, 'pdf'])->middleware('permission:cashbook.view')->name('pdf');
 });

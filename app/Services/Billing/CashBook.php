@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Day book of one branch: receipts and refunds of a business day, totals by method and by cashier, expected cash in the drawer,
- * and the end-of-day close (counted cash, difference). After closing, that day (and earlier) is frozen for receipts/refunds.
+ * and the end-of-day close (counted cash, difference). After closing, that day (and earlier) is frozen for receipts/refunds until
+ * somebody with cashbook.reopen opens it again. Advance that moved in or out with a student is no money of the day: it is left out.
  */
 class CashBook
 {
@@ -23,14 +24,14 @@ class CashBook
     /** @return array<string, mixed> */
     public function day(string $branchId, string $date): array
     {
-        $payments = Payment::allBranches()->where('branch_id', $branchId)->where('received_on', $date)
+        $payments = Payment::allBranches()->where('branch_id', $branchId)->where('received_on', $date)->where('method', '<>', PaymentMethod::Transfer->value)
             ->with(['student:id,admission_no,first_name,last_name', 'receiver:id,name'])
             ->orderBy('number')->get();
-        $refunds = Refund::allBranches()->where('branch_id', $branchId)->where('refunded_on', $date)
+        $refunds = Refund::allBranches()->where('branch_id', $branchId)->where('refunded_on', $date)->where('method', '<>', PaymentMethod::Transfer->value)
             ->with(['payment:id,number,student_id', 'creator:id,name'])->orderBy('number')->get();
 
         $byMethod = [];
-        foreach (PaymentMethod::cases() as $m) {
+        foreach (PaymentMethod::real() as $m) {
             $byMethod[$m->value] = ['method' => $m->value, 'label' => $m->label(), 'count' => 0, 'received' => '0.00', 'refunded' => '0.00', 'net' => '0.00'];
         }
         $byCashier = [];
@@ -60,7 +61,9 @@ class CashBook
         }
         unset($m);
 
-        $closing = CashClosing::allBranches()->with('closer:id,name')->where('branch_id', $branchId)->where('business_date', $date)->first();
+        $closings = CashClosing::allBranches()->with(['closer:id,name', 'reopener:id,name'])->where('branch_id', $branchId)->where('business_date', $date)->orderBy('created_at')->get();
+        $closing = $closings->firstWhere('reopened_at', null);
+        $lastClosed = CashClosing::allBranches()->active()->where('branch_id', $branchId)->max('business_date');
 
         return [
             'date' => $date,
@@ -81,7 +84,9 @@ class CashBook
             'closing' => $closing ? ['counted_cash' => (string) $closing->counted_cash, 'expected_cash' => (string) $closing->expected_cash,
                 'difference' => (string) $closing->difference, 'note' => $closing->note, 'closed_by' => $closing->closer?->name,
                 'closed_at' => $closing->created_at?->toIso8601String()] : null,
-            'last_closed' => CashClosing::allBranches()->where('branch_id', $branchId)->max('business_date'),
+            'reopened' => $closings->whereNotNull('reopened_at')->map(fn (CashClosing $c) => ['counted_cash' => (string) $c->counted_cash, 'closed_by' => $c->closer?->name,
+                'by' => $c->reopener?->name, 'at' => $c->reopened_at?->toIso8601String(), 'reason' => $c->reopen_reason])->values()->all(),
+            'last_closed' => $lastClosed,
         ];
     }
 
@@ -109,6 +114,33 @@ class CashBook
             $this->audit->log('cashbook.closed', $c, ['date' => $day->toDateString(), 'expected' => $c->expected_cash, 'counted' => $c->counted_cash]);
 
             return $c->refresh();
+        }));
+    }
+
+    /**
+     * Open a closed day again. Only the last closed day: an earlier one would stay frozen by the days after it. The old closing is kept
+     * as history; the day is closed again with a new count.
+     */
+    public function reopen(string $branchId, string $date, string $reason, User $actor): CashClosing
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new RuleViolation('reason_required', __('A reason is required.'));
+        }
+
+        return DbRules::guard(fn () => DB::transaction(function () use ($branchId, $date, $reason, $actor) {
+            $closed = CashClosing::allBranches()->active()->where('branch_id', $branchId)->orderByDesc('business_date')->lockForUpdate()->first();
+            if ($closed === null || $closed->business_date->toDateString() < $date) {
+                throw new RuleViolation('day_not_closed', __('This day is not closed.'));
+            }
+            if ($closed->business_date->toDateString() > $date) {
+                throw new RuleViolation('later_day_closed', __('Open :date first: it was closed after this day.', ['date' => $closed->business_date->format('d-M-Y')]));
+            }
+
+            $closed->forceFill(['reopened_at' => now(), 'reopened_by' => $actor->id, 'reopen_reason' => mb_substr($reason, 0, 255)])->save();
+            $this->audit->log('cashbook.reopened', $closed, ['date' => $date, 'counted' => $closed->counted_cash, 'reason' => $reason]);
+
+            return $closed;
         }));
     }
 }

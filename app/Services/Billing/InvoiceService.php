@@ -27,6 +27,9 @@ use Illuminate\Support\Facades\DB;
  */
 class InvoiceService
 {
+    /** End of the text of a fine line of which a part was waived. */
+    private const WAIVED = '/ \(Rs ([\d,.]+) waived\)$/';
+
     public function __construct(
         private readonly NumberSequenceService $numbers,
         private readonly AuditLogger $audit,
@@ -158,9 +161,8 @@ class InvoiceService
             }
 
             $old = (string) $locked->total;
-            if (! $due->isSameDay($locked->due_date)) {   // a due date set by hand is this invoice's own: courses that move do not change it
-                $closed = WorkingCalendar::for($locked->company_id, $locked->branch_id)->isHoliday($due);
-                $locked->forceFill(['due_anchor' => $due->toDateString(), 'due_offset' => $closed ? null : 0, 'due_late_since' => null]);
+            if (! $due->isSameDay($locked->due_date)) {
+                $locked->forceFill(self::ownDueDate($locked, $due));
             }
             $locked->forceFill(['issue_date' => $issue->toDateString(), 'due_date' => $due->toDateString()])->save();
 
@@ -221,6 +223,104 @@ class InvoiceService
 
             return $line;
         }));
+    }
+
+    /**
+     * Waive (part of) the late fine of an issued invoice. The fine line stays with what is left of it, so the nightly run does not add a
+     * new one. A fine that is paid already cannot be waived.
+     *
+     * @param  string|null  $amount  null = all that is unpaid
+     * @return string the amount waived
+     */
+    public function waiveFine(Invoice $invoice, ?string $amount, string $reason): string
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new RuleViolation('reason_required', __('A reason is required.'));
+        }
+
+        return DbRules::guard(fn () => DB::transaction(function () use ($invoice, $amount, $reason) {
+            /** @var Invoice $locked */
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            $most = self::waivable($locked);
+            if (Money::cmp($most, '0') <= 0) {
+                throw new RuleViolation('no_fine', __('This invoice has no unpaid late fee.'));
+            }
+            $waive = $amount === null ? $most : PaymentService::money($amount);
+            if (Money::cmp($waive, '0') <= 0 || Money::cmp($waive, $most) > 0) {
+                throw new RuleViolation('waive_amount', __('Enter an amount up to Rs :n.', ['n' => number_format((float) $most, 2)]));
+            }
+
+            $old = (string) $locked->total;
+            $left = $waive;
+            $fines = InvoiceLine::query()->where('invoice_id', $locked->id)->whereIn('fee_type_id', FeeType::query()->select('id')->where('kind', FeeKind::Fine->value))
+                ->orderByDesc('sort')->get();
+            foreach ($fines as $line) {
+                $gross = Money::mul((string) $line->unit_amount, (int) $line->qty);
+                $take = Money::cmp($gross, $left) > 0 ? $left : $gross;
+                if (Money::cmp($take, '0') <= 0) {
+                    continue;
+                }
+                $before = preg_match(self::WAIVED, $line->description, $m) ? str_replace(',', '', $m[1]) : '0';
+                $line->fill(['qty' => 1, 'unit_amount' => Money::sub($gross, $take),
+                    'description' => mb_substr((string) preg_replace(self::WAIVED, '', $line->description), 0, 130).' (Rs '.number_format((float) Money::add($before, $take), 2).' waived)'])->save();
+                $left = Money::sub($left, $take);
+            }
+
+            $locked->refresh();
+            $this->audit->log('invoice.fine_waived', $locked, ['number' => $locked->number, 'amount' => $waive, 'reason' => $reason]);
+            event(new InvoiceRepriced($locked->id, $old, (string) $locked->total, $locked->company_id, $locked->branch_id));
+
+            return $waive;
+        }));
+    }
+
+    /** The part of the late fine that can still be waived: never more than the student still owes on the invoice. */
+    public static function waivable(Invoice $invoice): string
+    {
+        if (! in_array($invoice->status, [InvoiceStatus::Issued, InvoiceStatus::Partial], true)) {
+            return '0.00';
+        }
+
+        return Money::cmp((string) $invoice->fine_total, (string) $invoice->balance) < 0 ? (string) $invoice->fine_total : (string) $invoice->balance;
+    }
+
+    /** Give an issued, unpaid invoice another due date (the student asked for time, or the date was wrong). */
+    public function changeDueDate(Invoice $invoice, string $date, string $reason): Invoice
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new RuleViolation('reason_required', __('A reason is required.'));
+        }
+
+        return DbRules::guard(fn () => DB::transaction(function () use ($invoice, $date, $reason) {
+            /** @var Invoice $locked */
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, [InvoiceStatus::Issued, InvoiceStatus::Partial], true)) {
+                throw new RuleViolation('invoice_not_open', __('Only an issued invoice that is not fully paid can get another due date.'));
+            }
+            $due = CarbonImmutable::parse($date)->startOfDay();
+            if ($due->lt($locked->issue_date)) {
+                throw new RuleViolation('invoice_dates', __('The due date cannot be before the issue date.'));
+            }
+            if ($due->isSameDay($locked->due_date)) {
+                return $locked;
+            }
+
+            $old = $locked->due_date->toDateString();
+            $locked->forceFill(['due_date' => $due->toDateString()] + self::ownDueDate($locked, $due))->save();
+            $this->audit->log('invoice.due_date_changed', $locked, ['number' => $locked->number, 'old' => $old, 'new' => $due->toDateString(), 'reason' => $reason]);
+
+            return $locked;
+        }));
+    }
+
+    /** A due date set by hand is this invoice's own: courses that move do not change it. @return array<string, mixed> */
+    private static function ownDueDate(Invoice $invoice, CarbonImmutable $due): array
+    {
+        $closed = WorkingCalendar::for($invoice->company_id, $invoice->branch_id)->isHoliday($due);
+
+        return ['due_anchor' => $due->toDateString(), 'due_offset' => $closed ? null : 0, 'due_late_since' => null];
     }
 
     public static function isFine(FeeType $type): bool

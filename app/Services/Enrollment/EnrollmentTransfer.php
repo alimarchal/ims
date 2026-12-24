@@ -13,6 +13,7 @@ use App\Models\Billing\InvoiceLine;
 use App\Models\Billing\PaymentAllocation;
 use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
+use App\Services\Billing\PaymentService;
 use App\Services\Lifecycle\LifecycleService;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -23,15 +24,16 @@ use Illuminate\Support\Facades\DB;
  * A student moved to another branch (StudentTransferred). Rule:
  *  - ISSUED invoices (and their receipts) stay with the branch that issued them (its books, its cash).
  *  - At the old branch every open enrolment becomes `transferred`; its not-started course runs are `skipped` and its not-yet-issued
- *    (scheduled) invoices are removed (any advance allocated to them goes back to the receipt as credit, refundable there).
+ *    (scheduled) invoices are removed (any advance allocated to them goes back to the receipt as credit).
  *  - At the new branch a new enrolment continues with the remaining courses (same program, pace, price lock and discounts), from
  *    the later of today and the next planned start, WITHOUT a room/slot (the new branch assigns a seat) and without a second
  *    admission fee. Its fee schedule is priced with the new branch's rates; fees that were on the removed invoices are charged even
  *    when their fee type was switched off meanwhile.
+ *  - The student's advance follows (PaymentService::moveCredit): it first settles what the old branch issued, the rest pays the new fees.
  */
 class EnrollmentTransfer
 {
-    public function __construct(private readonly ScheduleGenerator $generator, private readonly LifecycleService $lifecycle, private readonly CurrentTenant $tenant, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly ScheduleGenerator $generator, private readonly LifecycleService $lifecycle, private readonly PaymentService $payments, private readonly CurrentTenant $tenant, private readonly AuditLogger $audit) {}
 
     /** @return list<string> ids of the new enrolments */
     public function handle(string $companyId, string $studentId, string $fromBranchId, string $toBranchId): array
@@ -41,7 +43,12 @@ class EnrollmentTransfer
         }
 
         // one transaction for both sides: if the new branch cannot take the enrolment, the old one is not closed either
-        return DB::transaction(fn () => $this->move($companyId, $studentId, $fromBranchId, $toBranchId));
+        return DB::transaction(function () use ($companyId, $studentId, $fromBranchId, $toBranchId) {
+            $created = $this->move($companyId, $studentId, $fromBranchId, $toBranchId);
+            $this->payments->moveCredit($companyId, $studentId, $fromBranchId, $toBranchId, Auth::user());
+
+            return $created;
+        });
     }
 
     /** @return list<string> */

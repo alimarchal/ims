@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Ban, HandCoins, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Ban, CalendarClock, HandCoins, HeartHandshake, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
-import { Button, Card, DescriptionList, IconButton, Input, LinkButton, Modal, Select, useDialog } from '@/components/ui';
+import { Button, Card, DescriptionList, IconButton, Input, LinkButton, Modal, Select, Textarea, useDialog } from '@/components/ui';
 import { DateText, InvoiceStatus, Money, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
 import { PrintMenu } from '@/components/print';
 import { discountText } from '@/components/billing/plan';
@@ -18,12 +18,13 @@ interface Invoice {
     void_reason: string | null; voided_by: string | null; voided_at: string | null; created_by: string | null;
     lines: Line[]; payments: { id: string; number: string | null; date: string | null; method: string | null; status: string | null; amount: string }[];
 }
-interface Props { invoice: Invoice; fee_types: Option[]; can: { edit: boolean; issue: boolean; void: boolean; collect: boolean } }
+interface Props { invoice: Invoice; fee_types: Option[]; can: { edit: boolean; issue: boolean; void: boolean; collect: boolean; due_date: boolean; waive: string } }
 
 export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
     const { t } = useT();
     const dialog = useDialog();
     const [edit, setEdit] = useState(false);
+    const [fix, setFix] = useState<'due' | 'waive' | null>(null);
 
     const issue = async () => {
         const r = await dialog.confirm({ title: t('billing.invoice.issueNow'), description: t('billing.invoice.issueHint'), confirmLabel: t('billing.invoice.issue') });
@@ -44,6 +45,8 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
             {i.number ? <SendMenu type="invoice" id={i.id} /> : null}
             {can.edit ? <Button variant="secondary" icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(true)}>{t('common.edit')}</Button> : null}
             {can.issue ? <Button variant="tinted" icon={<Send className="size-4" aria-hidden />} onClick={() => void issue()}>{t('billing.invoice.issue')}</Button> : null}
+            {can.due_date ? <Button variant="secondary" icon={<CalendarClock className="size-4" aria-hidden />} onClick={() => setFix('due')}>{t('billing.due.change')}</Button> : null}
+            {Number(can.waive) > 0 ? <Button variant="secondary" icon={<HeartHandshake className="size-4" aria-hidden />} onClick={() => setFix('waive')}>{t('billing.waive')}</Button> : null}
             {can.void ? <Button variant="danger-ghost" icon={<Ban className="size-4" aria-hidden />} onClick={() => void voidIt()}>{t('billing.void')}</Button> : null}
         </div>
     );
@@ -105,7 +108,52 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
                 ) : null}
             </div>
             {can.edit && edit ? <EditModal open onClose={() => setEdit(false)} invoice={i} feeTypes={fee_types} /> : null}
+            {can.due_date && fix === 'due' ? <DueDateModal onClose={() => setFix(null)} invoice={i} fined={Number(can.waive) > 0} /> : null}
+            {fix === 'waive' ? <WaiveModal onClose={() => setFix(null)} id={i.id} most={can.waive} /> : null}
         </AppLayout>
+    );
+}
+
+function DueDateModal({ onClose, invoice, fined }: { onClose: () => void; invoice: Invoice; fined: boolean }) {
+    const { t } = useT();
+    const [date, setDate] = useState(invoice.due_date);
+    const [reason, setReason] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const save = () => {
+        setBusy(true);
+        router.post(`/invoices/${invoice.id}/due-date`, { due_date: date, reason }, { preserveScroll: true, onError: (e) => setErrors(e as Record<string, string>), onSuccess: onClose, onFinish: () => setBusy(false) });
+    };
+    return (
+        <Modal open onClose={onClose} title={t('billing.due.change')} description={t('billing.due.hint')} size="sm"
+            footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!date || date === invoice.due_date || reason.trim().length < 3} onClick={save}>{t('common.save')}</Button></>}>
+            <div className="flex flex-col gap-3">
+                <DateInput label={t('billing.due.new')} value={date} min={invoice.issue_date} onChange={setDate} error={errors.due_date} />
+                <Textarea label={t('billing.reason')} rows={2} value={reason} maxLength={255} onChange={(e) => setReason(e.target.value)} error={errors.reason} required />
+                {fined ? <p className="rounded-[12px] bg-warning-soft px-3 py-2 text-[13px] text-warning">{t('billing.due.fined')}</p> : null}
+            </div>
+        </Modal>
+    );
+}
+
+function WaiveModal({ onClose, id, most }: { onClose: () => void; id: string; most: string }) {
+    const { t } = useT();
+    const [amount, setAmount] = useState(String(Number(most)));
+    const [reason, setReason] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const save = () => {
+        setBusy(true);
+        router.post(`/invoices/${id}/waive-fine`, { amount, reason }, { preserveScroll: true, onError: (e) => setErrors(e as Record<string, string>), onSuccess: onClose, onFinish: () => setBusy(false) });
+    };
+    return (
+        <Modal open onClose={onClose} title={t('billing.waive')} description={t('billing.waive.hint', { amount: Number(most).toLocaleString() })} size="sm"
+            footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={Number(amount) <= 0 || Number(amount) > Number(most) || reason.trim().length < 3} onClick={save}>{t('billing.waive.do')}</Button></>}>
+            <div className="flex flex-col gap-3">
+                <MoneyInput label={t('billing.amount')} value={amount} onChange={setAmount} error={errors.amount} />
+                <Textarea label={t('billing.reason')} rows={2} value={reason} maxLength={255} onChange={(e) => setReason(e.target.value)} error={errors.reason} required />
+            </div>
+        </Modal>
     );
 }
 

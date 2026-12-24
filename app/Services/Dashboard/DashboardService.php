@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboard;
 
+use App\Enums\PaymentMethod;
 use App\Models\User;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
@@ -258,7 +259,7 @@ class DashboardService
             ->selectRaw("date_trunc('month', i.due_date)::date as m, sum(i.total) as due, sum(i.paid_amount) as paid")
             ->groupByRaw('1')->get()->keyBy(fn ($r) => (string) $r->m);
 
-        $pay = $s->q('payments as p')->where('p.status', 'posted')->where('p.received_on', '>=', $start->toDateString())->where('p.received_on', '<=', $s->today->toDateString())
+        $pay = $s->q('payments as p')->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->where('p.received_on', '>=', $start->toDateString())->where('p.received_on', '<=', $s->today->toDateString())
             ->selectRaw(
                 "date_trunc('month', p.received_on)::date as m, p.method, sum(p.amount) as amt, count(*) as n,
                  coalesce(sum(p.amount) filter (where p.received_on = ?::date), 0) as today_amt, count(*) filter (where p.received_on = ?::date) as today_n,
@@ -506,7 +507,7 @@ class DashboardService
 
     private function refundsMonth(DashboardScope $s): string
     {
-        return $this->dec($s->q('refunds as rf')->where('rf.status', 'posted')->where('rf.refunded_on', '>=', $s->monthStart()->toDateString())->sum('rf.amount'));
+        return $this->dec($s->q('refunds as rf')->where('rf.status', 'posted')->where('rf.method', '<>', PaymentMethod::Transfer->value)->where('rf.refunded_on', '>=', $s->monthStart()->toDateString())->sum('rf.amount'));
     }
 
     private function discountsMonth(DashboardScope $s): string
@@ -531,7 +532,7 @@ class DashboardService
         $inv = $s->across('invoices as i')->where('i.status', '<>', 'void')
             ->selectRaw("i.branch_id, coalesce(sum(i.total) filter (where i.due_date >= ?::date and i.due_date <= (date_trunc('month', ?::date) + interval '1 month - 1 day')::date), 0) as due,
                 coalesce(sum(i.balance) filter (where i.status in ('issued', 'partial') and i.due_date < ?::date), 0) as overdue", [$m, $m, $t])->groupBy('i.branch_id');
-        $pay = $s->across('payments as p')->where('p.status', 'posted')->where('p.received_on', '>=', $m)
+        $pay = $s->across('payments as p')->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->where('p.received_on', '>=', $m)
             ->selectRaw('p.branch_id, coalesce(sum(p.amount), 0) as collected')->groupBy('p.branch_id');
 
         return $s->c('branches as b')->whereIn('b.id', $s->branchIds)->where('b.is_active', true)

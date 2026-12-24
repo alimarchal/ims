@@ -357,6 +357,7 @@ return [
                 ['4110', '4100', 'INCOME', 'Diploma and Certificate Fee Income'],
                 ['4111', '4100', 'INCOME', 'Course Material Income'],
                 ['4205', '4200', 'INCOME', 'Other Income'],
+                ['1190', '1100', 'ASSET', 'Student Advances with Other Branches', false, ['line' => 'BS-RECEIVABLES']],
                 ['2107', '2100', 'LIABILITY', 'Scholarship Fund Payable'],
                 ['2108', '2100', 'LIABILITY', 'Student Refunds Clearing'],
                 ['5116', '5100', 'EXPENSE', 'Teacher Training'],

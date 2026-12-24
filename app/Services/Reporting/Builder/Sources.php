@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting\Builder;
 
+use App\Enums\PaymentMethod;
 use App\Services\Dashboard\DashboardScope;
 use App\Services\Enrollment\ItemSlots;
 use Illuminate\Database\Query\Builder;
@@ -134,7 +135,7 @@ final class Sources
                 ->join('programs as p', 'p.id', '=', 'e.program_id')->leftJoin('pace_plans as pp', 'pp.id', '=', 'e.pace_plan_id')->leftJoin('users as t', 't.id', '=', 'e.teacher_id'),
             'invoices' => $withStudent($scope->q('invoices as i'), 'i.student_id', 'i.branch_id')
                 ->leftJoin('enrollments as e', 'e.id', '=', 'i.enrollment_id')->leftJoin('programs as p', 'p.id', '=', 'e.program_id'),
-            'payments' => $withStudent($scope->q('payments as pay'), 'pay.student_id', 'pay.branch_id')->leftJoin('users as u', 'u.id', '=', 'pay.received_by'),
+            'payments' => $withStudent($scope->q('payments as pay')->where('pay.method', '<>', PaymentMethod::Transfer->value), 'pay.student_id', 'pay.branch_id')->leftJoin('users as u', 'u.id', '=', 'pay.received_by'),
             'classes' => self::items($withStudent($scope->q('enrollments as e'), 'e.student_id', 'e.branch_id')),
             'attendance' => self::items($withStudent($scope->q('enrollments as e'), 'e.student_id', 'e.branch_id'))->join('attendance as a', 'a.enrollment_item_id', '=', 'ei.id'),
             'teachers' => $scope->c('users as u')->whereExists(fn ($w) => $w->selectRaw('1')->from('enrollment_item_teacher_links as l')

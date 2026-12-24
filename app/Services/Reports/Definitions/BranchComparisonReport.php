@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports\Definitions;
 
+use App\Enums\PaymentMethod;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
 use Illuminate\Database\Query\Builder;
@@ -78,7 +79,7 @@ class BranchComparisonReport extends Report
             ->selectRaw("i.branch_id, coalesce(sum(i.total) filter (where i.due_date between ?::date and ?::date), 0) as due,
                 coalesce(sum(i.discount_total) filter (where i.issue_date between ?::date and ?::date), 0) as discounts,
                 coalesce(sum(i.balance) filter (where i.status in ('issued', 'partial') and i.due_date < ?::date), 0) as overdue", [$f, $t, $f, $t, $c->today()->toDateString()])->groupBy('i.branch_id');
-        $pay = $s->across('payments as p')->where('p.status', 'posted')->whereBetween('p.received_on', [$f, $t])
+        $pay = $s->across('payments as p')->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->whereBetween('p.received_on', [$f, $t])
             ->selectRaw('p.branch_id, coalesce(sum(p.amount), 0) as collected')->groupBy('p.branch_id');
 
         // the branch list itself is confined to the viewer's branches, whatever filters were sent

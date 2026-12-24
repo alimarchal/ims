@@ -1,8 +1,8 @@
 {
     "Receipt (:method)": "رسید (:method)",
-    "Invoice, due :date": "انوائس، آخری تاریخ \u2066:date\u2069",
+    "Invoice, due :date": "انوائس، آخری تاریخ ⁦:date⁩",
     "Refund: :reason": "رقم واپسی: :reason",
-    "Moved from another branch": "دوسری برانچ سے منتقل ہوا",
+    "Moved from another branch": "دوسری برانچ سے منتقل",
     "Cash": "نقد",
     "Bank transfer": "بینک ٹرانسفر",
     "Cheque": "چیک",
@@ -326,5 +326,19 @@
     "A sheet may hold at most :n rows. Split the file.": "ایک شیٹ میں زیادہ سے زیادہ :n قطاریں ہو سکتی ہیں۔ فائل کو تقسیم کریں۔",
     "No catalogue data was found. Download the template, fill it in and upload it again.": "فائل میں کوئی ڈیٹا نہیں ملا۔ ٹیمپلیٹ ڈاؤن لوڈ کریں، بھریں اور دوبارہ اپ لوڈ کریں۔",
     "At most :n people at a time.": "ایک وقت میں زیادہ سے زیادہ :n افراد۔",
-    "Your institute requires two-factor sign-in. Set it up to continue.": "آپ کے ادارے میں دو مرحلہ لاگ اِن لازمی ہے۔ آگے بڑھنے کے لیے اسے چالو کریں۔"
+    "Your institute requires two-factor sign-in. Set it up to continue.": "آپ کے ادارے میں دو مرحلہ لاگ اِن لازمی ہے۔ آگے بڑھنے کے لیے اسے چالو کریں۔",
+    "Moved to another branch": "دوسری برانچ میں منتقل",
+    "Refund :n cancelled. The money is the student's advance again.": "واپسی :n منسوخ ہو گئی۔ رقم پھر طالب علم کی پیشگی ہے۔",
+    "This day is not closed.": "یہ دن بند نہیں ہے۔",
+    "Open :date first: it was closed after this day.": "پہلے :date کھولیں، وہ اس دن کے بعد بند ہوا تھا۔",
+    "The day is open again. Close it once more when you are done.": "دن دوبارہ کھل گیا۔ کام کے بعد اسے پھر بند کریں۔",
+    "A refund cannot be edited: cancel it and enter a new one.": "واپسی میں ترمیم نہیں ہو سکتی: اسے منسوخ کر کے نئی درج کریں۔",
+    "This invoice has no unpaid late fee.": "اس انوائس پر کوئی غیر ادا شدہ لیٹ فیس نہیں۔",
+    "Enter an amount up to Rs :n.": "زیادہ سے زیادہ :n روپے لکھیں۔",
+    "Only an issued invoice that is not fully paid can get another due date.": "صرف جاری شدہ انوائس، جو پوری ادا نہ ہوئی ہو، کی آخری تاریخ بدل سکتی ہے۔",
+    "Late fee of Rs :n waived.": ":n روپے لیٹ فیس معاف ہو گئی۔",
+    "Due date changed.": "آخری تاریخ بدل گئی۔",
+    "The advance of this receipt moved to another branch with the student. That branch must void its receipt \":n\" first.": "اس رسید کی پیشگی رقم طالب علم کے ساتھ دوسری برانچ میں جا چکی ہے۔ پہلے وہ برانچ اپنی رسید \":n\" منسوخ کرے۔",
+    "This advance moved to another branch with the student. That branch must void its receipt \":n\" first.": "یہ پیشگی رقم طالب علم کے ساتھ دوسری برانچ میں جا چکی ہے۔ پہلے وہ برانچ اپنی رسید \":n\" منسوخ کرے۔",
+    "Advance moved to :branch": "پیشگی رقم :branch میں منتقل"
 }

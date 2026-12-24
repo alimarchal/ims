@@ -32,6 +32,7 @@ final class DbRules
             'refund_invalid' => __('Only a posted receipt can be refunded.'),
             'refund_void' => __('This refund is already void.'),
             'delete_forbidden' => __('Financial records are voided, never deleted.'),
+            'refund_immutable' => __('A refund cannot be edited: cancel it and enter a new one.'),
             'day_closed' => __('This day is already closed for the branch.'),
             'enrollment_exists' => __('The student already has an open enrolment in this program.'),
             'seat_unavailable' => __('No free seat is left in that room and time slot.'),

@@ -15,13 +15,14 @@ return [
         'schedule.shift' => ['en' => 'Shift a student schedule', 'ur' => 'شیڈول آگے کریں'],
         'invoices.view' => ['en' => 'View invoices', 'ur' => 'انوائس دیکھیں'],
         'invoices.create' => ['en' => 'Edit scheduled invoices and issue them early', 'ur' => 'انوائس بنائیں / ترمیم'],
-        'invoices.void' => ['en' => 'Void invoices', 'ur' => 'انوائس منسوخ کریں'],
+        'invoices.void' => ['en' => 'Void invoices, waive late fees, change due dates', 'ur' => 'انوائس منسوخ کریں، لیٹ فیس معاف کریں، آخری تاریخ بدلیں'],
         'payments.view' => ['en' => 'View receipts', 'ur' => 'رسیدیں دیکھیں'],
         'payments.collect' => ['en' => 'Collect fees (issue receipts)', 'ur' => 'فیس وصول کریں'],
-        'payments.void' => ['en' => 'Void receipts', 'ur' => 'رسید منسوخ کریں'],
+        'payments.void' => ['en' => 'Void receipts and refunds', 'ur' => 'رسید اور رقم واپسی منسوخ کریں'],
         'payments.refund' => ['en' => 'Refund advances', 'ur' => 'رقم واپس کریں'],
         'cashbook.view' => ['en' => 'View the day book', 'ur' => 'روزنامچہ دیکھیں'],
         'cashbook.close' => ['en' => 'Close the cash book of a day', 'ur' => 'دن کا کیش بند کریں'],
+        'cashbook.reopen' => ['en' => 'Open a closed day again', 'ur' => 'بند دن دوبارہ کھولیں'],
     ],
 
     'roles' => [

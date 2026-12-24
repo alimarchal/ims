@@ -12,11 +12,11 @@ import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 interface Payment {
-    id: string; number: string; student: StudentRef; received_on: string; method: string; amount: string; reference: string | null; status: string;
+    id: string; number: string; student: StudentRef; received_on: string; method: string; method_label: string; amount: string; reference: string | null; status: string;
     cashier: string | null; created_at: string | null; void_reason: string | null; voided_by: string | null; unallocated: string;
     allocations: { invoice_id: string; number: string | null; due_date: string | null; status: string | null; amount: string }[];
     attachments: { id: string; name: string; mime: string; size: number; at: string | null; by: string | null; url: string }[];
-    refunds: { id: string; number: string; date: string; method: string; amount: string; reason: string; status: string; by: string | null }[];
+    refunds: { id: string; number: string; date: string; method_label: string; amount: string; reason: string; status: string; by: string | null; void_reason: string | null; voided_by: string | null; can_void: boolean }[];
 }
 interface Props { payment: Payment; methods: Option[]; can: { attach: boolean; void: boolean; refund: boolean } }
 
@@ -25,11 +25,15 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
     const dialog = useDialog();
     const [refund, setRefund] = useState(false);
     const [attach, setAttach] = useState(false);
-    const label = (m: string) => methods.find((x) => x.value === m)?.label ?? m;
 
     const voidIt = async () => {
-        const r = await dialog.confirm({ title: t('billing.receipt.voidTitle', { number: p.number }), description: t('billing.receipt.voidHint'), confirmLabel: t('billing.void'), danger: true, reason: { label: t('billing.reason'), required: true, minLength: 3 } });
+        const r = await dialog.confirm({ title: t('billing.receipt.voidTitle', { number: p.number }), description: p.method === 'transfer' ? t('billing.receipt.voidMovedHint') : t('billing.receipt.voidHint'), confirmLabel: t('billing.void'), danger: true, reason: { label: t('billing.reason'), required: true, minLength: 3 } });
         if (r.confirmed) router.post(`/payments/${p.id}/void`, { reason: r.reason }, { preserveScroll: true });
+    };
+
+    const voidRefund = async (r: Payment['refunds'][number]) => {
+        const a = await dialog.confirm({ title: t('billing.refund.cancelTitle', { number: r.number }), description: t('billing.refund.cancelHint', { amount: Number(r.amount).toLocaleString() }), confirmLabel: t('billing.refund.cancel'), danger: true, reason: { label: t('billing.reason'), required: true, minLength: 3 } });
+        if (a.confirmed) router.post(`/payments/${p.id}/refunds/${r.id}/void`, { reason: a.reason }, { preserveScroll: true });
     };
 
     const actions = (
@@ -57,7 +61,7 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
                         { label: t('billing.col.amount'), value: <Money value={p.amount} strong /> },
                         { label: t('billing.col.status'), value: <StatusPill status={p.status} /> },
                         { label: t('billing.col.date'), value: <DateText value={p.received_on} /> },
-                        { label: t('billing.method'), value: `${label(p.method)}${p.reference ? ` · ${p.reference}` : ''}` },
+                        { label: t('billing.method'), value: `${p.method_label}${p.reference ? ` · ${p.reference}` : ''}` },
                         { label: t('billing.cashier'), value: `${p.cashier ?? '—'}${p.created_at ? ` · ${formatDate(p.created_at, true)}` : ''}` },
                         { label: t('billing.credit'), value: <Money value={p.unallocated} /> },
                     ]} />
@@ -80,14 +84,16 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
                 {p.refunds.length > 0 ? (
                     <Card>
                         <h2 className="mb-2 text-[15px] font-semibold">{t('billing.refunds')}</h2>
-                        <SimpleTable head={<tr><th>{t('billing.col.number')}</th><th>{t('billing.col.date')}</th><th>{t('billing.method')}</th><th>{t('billing.reason')}</th><th className="!text-end">{t('billing.col.amount')}</th></tr>}>
+                        <SimpleTable head={<tr><th>{t('billing.col.number')}</th><th>{t('billing.col.date')}</th><th>{t('billing.method')}</th><th>{t('billing.reason')}</th><th>{t('billing.col.status')}</th><th className="!text-end">{t('billing.col.amount')}</th><th /></tr>}>
                             {p.refunds.map((r) => (
-                                <tr key={r.id}>
+                                <tr key={r.id} className={r.status === 'void' ? 'opacity-60' : undefined}>
                                     <td className="ltr-iso">{r.number}</td>
                                     <td><DateText value={r.date} /></td>
-                                    <td>{label(r.method)}</td>
-                                    <td>{r.reason}<span className="block text-[12px] text-ink-3">{r.by}</span></td>
+                                    <td>{r.method_label}</td>
+                                    <td>{r.reason}<span className="block text-[12px] text-ink-3">{r.by}</span>{r.void_reason ? <span className="block text-[12px] text-danger">{t('billing.refund.cancelled')}: {r.void_reason} · {r.voided_by}</span> : null}</td>
+                                    <td><StatusPill status={r.status} /></td>
                                     <td className="text-end"><Money value={r.amount} /></td>
+                                    <td className="text-end">{r.can_void ? <Button size="sm" variant="danger-ghost" onClick={() => void voidRefund(r)}>{t('billing.refund.cancel')}</Button> : null}</td>
                                 </tr>
                             ))}
                         </SimpleTable>

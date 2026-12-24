@@ -289,7 +289,7 @@ const en = {
     'students.transfer.reasonRequired': 'Write a short reason',
     'students.transfer.beforeAdmission': 'Cannot be before the admission date',
     'students.transfer.noFuture': 'The student moves at once. Choose today or an earlier date.',
-    'students.transfer.openEnrolments': 'The student has {n} open enrolment(s). Issued invoices and fees paid in advance stay with this branch (the advance as credit); the remaining courses and later fees continue at the new branch, which assigns a seat.',
+    'students.transfer.openEnrolments': 'The student has {n} open enrolment(s). The remaining courses and later fees continue at the new branch, which assigns a seat. Issued invoices stay with this branch. Fees paid in advance first settle those; the rest moves along and pays the new fees.',
     'students.transfer.confirm': 'Transfer student',
 
     'students.archive.title': 'Archive this student?',
