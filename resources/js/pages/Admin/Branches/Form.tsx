@@ -19,7 +19,7 @@ interface Branch {
     is_active: boolean;
 }
 
-export default function BranchForm({ branch }: { branch: Branch | null }) {
+export default function BranchForm({ record: branch }: { record: Branch | null }) {
     const { t } = useT();
     const form = useForm({
         code: branch?.code ?? '',

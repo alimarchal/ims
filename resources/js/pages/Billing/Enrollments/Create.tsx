@@ -10,7 +10,7 @@ import { PlanView, type Plan, type Suggestion } from '@/components/billing/plan'
 import { hoursFrom, revalidate, SeatMap, tapHour, type Seat, type Seats } from '@/components/billing/SeatMap';
 import { CouponBox } from '@/components/promotions/CouponBox';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatPhone } from '@/lib/format';
 import { api, HttpError } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
 import type { I18nLabel } from '@/types/core';
@@ -126,7 +126,7 @@ export default function EnrollmentCreate(props: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [bodyKey, branch_ready]);
 
-    const first = plan?.invoices[0]?.total ?? '0.00';
+    const first = plan?.invoices.find((i) => Number(i.total) > 0)?.total ?? '0.00'; // a coupon can make the admission free
     const all = plan?.totals.net ?? '0.00';
     useEffect(() => {
         if (scope === 'first') setAmount(String(Math.round(Number(first))));
@@ -201,7 +201,7 @@ export default function EnrollmentCreate(props: Props) {
                 <div className="flex flex-col gap-4">
                     <Card className="flex flex-col gap-3">
                         <StudentPicker value={student} onChange={setStudent} />
-                        {student ? <p className="text-[13px] text-ink-3">{student.admission_no}{student.phone ? ` · ${student.phone}` : ''}</p> : null}
+                        {student ? <p className="text-[13px] text-ink-3">{student.admission_no}{student.phone ? ` · ${formatPhone(student.phone)}` : ''}</p> : null}
                     </Card>
                     <Card>
                         <RadioGroup label={t('billing.col.program')} variant="cards" columns={2} value={programId} onChange={(v) => { setProgramId(v); setElectives([]); }}
@@ -320,7 +320,7 @@ export default function EnrollmentCreate(props: Props) {
             },
             render: () => (planError ? (
                 <Card><EmptyState title={t('billing.enrol.previewFailed')} description={planError.message} /></Card>
-            ) : plan ? (
+            ) : plan && !planning ? (
                 <div className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-2 text-[14px]">
                         <span className="font-semibold">{student?.name}</span>

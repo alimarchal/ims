@@ -28,8 +28,6 @@ export interface AlertOptions {
     message?: ReactNode;
     tone?: DialogTone;
     okLabel?: string;
-    /** Small grey code line (e.g. the business `reason`), helps support. */
-    code?: string | null;
 }
 
 export interface DialogApi {
@@ -113,9 +111,8 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                     title: title ?? (err instanceof HttpError && err.status === 0 ? t('errors.networkTitle') : t('errors.title')),
                     message: errorMessage(err),
                     tone: levelForFailure(classifyFailure(err)) === 'warning' ? 'warning' : 'danger',
-                    code: err instanceof HttpError ? err.reason : null,
                 }),
-            rule: (r) => alert({ title: t('errors.ruleTitle'), message: r.message, tone: 'warning', code: r.reason }),
+            rule: (r) => alert({ title: t('errors.ruleTitle'), message: r.message, tone: 'warning' }),
         };
     }, [push]);
 
@@ -192,7 +189,6 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                     </Button>
                 }
             >
-                {o.code ? <p className="text-center text-[11px] text-ink-3"><span className="ltr-iso font-mono">{o.code}</span></p> : null}
             </Modal>
         );
     }

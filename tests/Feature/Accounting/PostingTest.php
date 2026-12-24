@@ -4,12 +4,14 @@ namespace Tests\Feature\Accounting;
 
 use App\Events\Billing\InvoiceIssued;
 use App\Events\Billing\PaymentPosted;
+use App\Exceptions\RuleViolation;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Fee\DiscountScheme;
 use App\Models\Fee\FeeType;
 use App\Services\Billing\InvoiceService;
 use App\Services\Billing\PaymentService;
+use App\Services\Catalog\HolidayService;
 use App\Services\Enrollment\ScheduleGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -66,6 +68,17 @@ test('invoice and receipt post balanced entries in their branch', function () {
     $this->assertSame('unchanged', $this->bridge()->syncInvoice($this->company->id, $invoice->id));
     $this->assertSame('unchanged', $this->bridge()->syncPayment($this->company->id, $paymentId));
     $this->assertSame($count, DB::table('accounting_journal_entries')->count());
+});
+
+test('receivables ageing uses the due date billing shows, also after a closed day moved it', function () {
+    [$s] = $this->billed($this->branchA, '100');   // admission fee of 500 due Saturday 6 March
+    $bucket = fn () => collect($this->actingAs($this->owner)->get('/accounting/reports/receivables?to=2027-03-07')->assertOk()->inertiaProps('result.rows'))->sole();
+    $this->assertSame(['0.00', '400.00'], [$bucket()['not_due'], $bucket()['days_1_30']]);
+
+    $this->as($this->branchA, fn () => app(HolidayService::class)->create(['date' => '2027-03-06', 'name' => 'Rain', 'kind' => 'custom']));
+    $this->assertSame('2027-03-08', DB::table('invoices')->where('student_id', $s->id)->min('due_date'));
+    $this->assertSame(['400.00', '0.00'], [$bucket()['not_due'], $bucket()['days_1_30']]);
+    $this->assertSame([], $this->bridge()->verify($this->company->id)['problems']);
 });
 
 test('void receipt and invoice are reversed', function () {
@@ -162,3 +175,16 @@ trait PostingTestHelpers
         return number_format((float) $row->b, 2, '.', '');
     }
 }
+
+test('a closed month refuses receipts and books a back-dated invoice today', function () {
+    $this->billed($this->branchA);
+    $this->bridge()->closePeriod($this->company->id, '2027-02');
+    $s = $this->student($this->branchA, 'Late');
+    $this->as($this->branchA, fn () => app(ScheduleGenerator::class)->create($s, $this->input(['joining_date' => '2027-02-15', 'room_id' => null, 'slot_id' => null]), $this->owner));
+    $pay = fn (string $on) => $this->as($this->branchA, fn () => app(PaymentService::class)->collect($s, ['amount' => '100', 'method' => 'cash', 'mode' => 'auto', 'received_on' => $on], $this->owner));
+
+    expect(fn () => $pay('2027-02-20'))->toThrow(RuleViolation::class, '02-2027');
+    $pay('2027-03-01');
+    expect((string) DB::table('invoices')->where('student_id', $s->id)->whereNotNull('number')->min('issue_date'))->toStartWith('2027-02')
+        ->and($this->bridge()->verify($this->company->id)['problems'])->toBe([]);
+});

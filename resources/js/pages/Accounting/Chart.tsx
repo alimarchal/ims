@@ -3,8 +3,10 @@ import { useForm } from '@inertiajs/react';
 import { CalendarRange, Plus, Search } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Input, LinkButton, Modal, Select } from '@/components/ui';
 import { Amount, ScopePicker, scopeName, type Can, type ScopeProps } from '@/components/accounting/parts';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
+import { formatMoney } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 interface Account { code: string; name: string; type: string | null; depth: number; is_group: boolean; is_active: boolean; control: string | null; balance: string }
@@ -26,7 +28,11 @@ export default function Chart({ accounts, groups, can, ...scope }: Props) {
 
     return (
         <AppLayout title={t('accounting.chart')} subtitle={scopeName(t, scope) || t('accounting.chart.subtitle')}
-            actions={<div className="flex flex-wrap gap-2"><ScopePicker scope={scope} path="/accounting/chart" />{can.periods ? <LinkButton href="/accounting/periods" icon={<CalendarRange className="size-4" aria-hidden />}>{t('accounting.periods')}</LinkButton> : null}{can.chart ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)} data-testid="add-account">{t('accounting.chart.add')}</Button> : null}</div>}>
+            actions={<div className="flex flex-wrap gap-2"><ScopePicker scope={scope} path="/accounting/chart" /><PagePrint title={t('accounting.chart')} period={scopeName(t, scope) || undefined} disabled={rows.length === 0}
+                filters={[{ key: 'q', label: t('catalog.search'), type: 'text' }]} values={q ? { q } : {}} sections={() => [section(rows, [
+                    { header: t('accounting.chart.name'), text: (a) => `${'· '.repeat(q ? 0 : a.depth)}${a.name}` }, { header: t('accounting.chart.code'), text: (a) => a.code },
+                    { header: t('catalog.status'), text: (a) => (a.is_active ? '' : t('accounting.chart.inactive')) }, { header: t('accounting.chart.balance'), end: true, text: (a) => formatMoney(a.balance) },
+                ])]} />{can.periods ? <LinkButton href="/accounting/periods" icon={<CalendarRange className="size-4" aria-hidden />}>{t('accounting.periods')}</LinkButton> : null}{can.chart ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)} data-testid="add-account">{t('accounting.chart.add')}</Button> : null}</div>}>
             <Card flush>
                 <div className="border-b border-line p-4">
                     <Input label={t('accounting.chart.search')} hideLabel type="search" placeholder={t('accounting.chart.search')} leading={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} fieldClassName="lg:max-w-md" />

@@ -1,4 +1,4 @@
-// Renders one HTML file to an A4 PDF with Chromium (used by build_en.py).
+// Renders one HTML file to an A4 PDF with Chromium (used by build_guide.py).
 //   node scripts/guide/pdf-en.mjs in.html out.pdf [--bare]
 // Without --bare: the page's own @page margins, a PDF outline from the headings, tagged PDF.
 // With --bare: zero margins (used for the running header/footer overlay).

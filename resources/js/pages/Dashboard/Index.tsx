@@ -1,5 +1,7 @@
 import { Banknote, CalendarPlus, CircleAlert, GraduationCap, HandCoins, Receipt, UserPlus, Users, Wallet, Award, Percent, Undo2, BookOpen } from 'lucide-react';
-import { Stat } from '@/components/ui';
+import type { ComponentProps } from 'react';
+import { usePage } from '@inertiajs/react';
+import { Stat as KitStat } from '@/components/ui';
 import { Can } from '@/lib/permissions';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatNumber } from '@/lib/format';
@@ -10,19 +12,26 @@ import {
     AdmissionsTrend, AgeingCard, AiInsightsCard, BranchTable, ClassesCard, DistrictCard, DuesCard, FeesChart, GenderAgeCard, MethodCard,
     NewReturningCard, OccupancyCard, StudentsStatusCard, TopCard, UpcomingCard, monthStart, rq, num, useMethodLabel,
 } from '@/components/dashboard/sections';
-import { ChartCard } from '@/components/dashboard/ChartCard';
+import { ChartCard, useReportHref } from '@/components/dashboard/ChartCard';
 import { HBarChart } from '@/components/dashboard/charts/HBarChart';
 import type { DashboardData } from '@/components/dashboard/types';
+import type { SharedProps } from '@/types/core';
 
 const GRID = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4';
 const CARDS = 'mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0';
 
+function Stat(props: ComponentProps<typeof KitStat>) {
+    return <KitStat {...props} href={useReportHref(props.href)} />;
+}
+
 export default function DashboardIndex({ dashboard: d, ai }: { dashboard: DashboardData; ai: boolean }) {
     const { t, locale } = useT();
-    const subtitleKey = `dashboard.subtitle.${d.kind}` as const;
+    const branch = usePage<SharedProps>().props.branch.current;
+    // head office with one branch chosen sees that branch only
+    const subtitle = d.kind === 'owner' && branch ? t('dashboard.subtitle.branch', { name: branch.name }) : t(`dashboard.subtitle.${d.kind}` as const);
 
     return (
-        <AppLayout title={t('dashboard.title')} subtitle={`${t(subtitleKey)} · ${formatDate(d.today)}`}>
+        <AppLayout title={t('dashboard.title')} subtitle={`${subtitle} · ${formatDate(d.today)}`}>
             <Can perm="search.use">
                 <GlobalSearchBox className="mb-4 max-w-xl" />
             </Can>

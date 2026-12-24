@@ -3,6 +3,7 @@ import type en from '@/lib/i18n/dashboard.en';
 
 const ur: Dict<typeof en> = {
     'dashboard.title': 'ڈیش بورڈ',
+    'dashboard.subtitle.branch': '{name} کا خلاصہ',
     'dashboard.subtitle.owner': 'تمام برانچوں کا خلاصہ',
     'dashboard.subtitle.manager': 'آپ کی برانچ کا خلاصہ',
     'dashboard.subtitle.accountant': 'واجبات اور وصولیاں',

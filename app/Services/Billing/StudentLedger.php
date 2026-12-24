@@ -17,9 +17,10 @@ use App\Models\Student\Student;
 class StudentLedger
 {
     /**
+     * @param  string|null  $locale  'en' for the printed statement, which is in English
      * @return array{rows: list<array<string, mixed>>, upcoming: list<array<string, mixed>>, totals: array<string, string>}
      */
-    public function statement(Student $student): array
+    public function statement(Student $student, ?string $locale = null): array
     {
         $rows = [];
 
@@ -37,7 +38,7 @@ class StudentLedger
                 continue;
             }
             $rows[] = ['date' => $i->issue_date->toDateString(), 'kind' => 'invoice', 'id' => $i->id, 'number' => $i->number,
-                'text' => __('Invoice, due :date', ['date' => $i->due_date->format('d-M-Y')]), 'debit' => (string) $i->total, 'credit' => '0.00',
+                'text' => __('Invoice, due :date', ['date' => $i->due_date->format('d-M-Y')], $locale), 'debit' => (string) $i->total, 'credit' => '0.00',
                 'status' => $i->status->value];
         }
 
@@ -45,7 +46,7 @@ class StudentLedger
             ->orderBy('received_on')->orderBy('id')->get(['id', 'number', 'received_on', 'method', 'amount', 'reference']);
         foreach ($payments as $p) {
             $rows[] = ['date' => $p->received_on->toDateString(), 'kind' => 'payment', 'id' => $p->id, 'number' => $p->number,
-                'text' => __('Receipt (:method)', ['method' => $p->method->label()]).($p->reference ? ' '.$p->reference : ''),
+                'text' => __('Receipt (:method)', ['method' => $p->method->label($locale)], $locale).($p->reference ? ' '.$p->reference : ''),
                 'debit' => '0.00', 'credit' => (string) $p->amount, 'status' => 'posted'];
         }
 
@@ -54,7 +55,7 @@ class StudentLedger
             ->get(['id', 'number', 'refunded_on', 'amount', 'reason']);
         foreach ($refunds as $r) {
             $rows[] = ['date' => $r->refunded_on->toDateString(), 'kind' => 'refund', 'id' => $r->id, 'number' => $r->number,
-                'text' => __('Refund: :reason', ['reason' => $r->reason]), 'debit' => (string) $r->amount, 'credit' => '0.00', 'status' => 'posted'];
+                'text' => __('Refund: :reason', ['reason' => $r->reason], $locale), 'debit' => (string) $r->amount, 'credit' => '0.00', 'status' => 'posted'];
         }
 
         usort($rows, fn ($a, $b) => [$a['date'], $a['kind'] === 'invoice' ? 0 : 1] <=> [$b['date'], $b['kind'] === 'invoice' ? 0 : 1]);

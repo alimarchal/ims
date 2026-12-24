@@ -153,6 +153,7 @@ class ScheduleGenerator
                     'enrollment_id' => $enrollment->id, 'course_id' => $item['course_id'], 'sequence' => $item['sequence'],
                     'room_id' => $item['room_id'], 'slot_id' => $item['slot_id'], 'slot_count' => $item['slot_count'], 'slot_ids' => $item['slot_ids'],
                     'teacher_id' => $item['lead_teacher_id'], 'starts_on' => $item['starts_on'], 'ends_on' => $item['ends_on'],
+                    'planned_from' => $item['planned_from'], 'length_value' => $item['length_value'], 'length_unit' => $item['length_unit'],
                     'status' => EnrollmentItemStatus::Planned->value,
                 ]);
                 $itemIds[$item['sequence']] = $row->id;
@@ -181,6 +182,7 @@ class ScheduleGenerator
             foreach ($plan->invoices as $inv) {
                 $invoice = new Invoice(['student_id' => $student->id, 'enrollment_id' => $enrollment->id, 'issue_date' => $inv['issue_date'], 'due_date' => $inv['due_date']]);
                 $invoice->branch_id = $enrollment->branch_id;
+                $invoice->due_anchor = $inv['key'] === 'opening' && ! array_filter($inv['lines'], fn ($l) => $l['item_sequence']) ? $inv['due_date'] : null; // the admission fee has its own date
                 $invoice->created_by = $actor?->id;
                 $invoice->save();
 
@@ -195,7 +197,7 @@ class ScheduleGenerator
                     $l->save();
                 }
 
-                if (CarbonImmutable::parse($inv['issue_date'])->lte($today)) {
+                if (CarbonImmutable::parse($inv['issue_date'])->lte($today) && ! ($input['leave_unissued'] ?? false)) {
                     $this->invoices->issue($invoice);
                 }
             }
@@ -334,6 +336,7 @@ class ScheduleGenerator
             }
             $end = $course->runEnd($pace, $calendar, $start);
             $days = $calendar->workingDaysBetween($start, $end);
+            [$length, $unit] = $course->runLength($pace);
             $free = null;
             $itemSlots = $slot !== null ? $this->capacity->slotCountForHours($course->dailyHours($pace), $slot) : 1;
             $hours = ['slot_id' => null, 'slot_count' => $itemSlots, 'slot_ids' => null];
@@ -380,6 +383,7 @@ class ScheduleGenerator
             $items[] = [
                 'sequence' => $i + 1, 'course_id' => $course->id, 'course_code' => $course->code, 'course' => $course->name, 'course_ur' => $course->name_ur,
                 'credit_hours' => $course->credit_hours, 'days' => $days, 'starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString(),
+                'planned_from' => $parallel || $i === 0 ? $start->toDateString() : null, 'length_value' => $length, 'length_unit' => $unit->value,
                 'room_id' => $itemRoom?->id, 'room' => $itemRoom?->name, 'room_moved' => $itemRoom?->id !== $roomId, ...$hours,
                 'time' => $room !== null ? $this->itemSlots->label($branchId, (object) $hours) : null, 'free_seats' => $free,
                 'fixed_length' => $course->hasFixedDuration() ? $course->duration_value.' '.$course->duration_unit->value : null,

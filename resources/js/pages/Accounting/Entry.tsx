@@ -83,7 +83,7 @@ export default function AccountingEntry(props: Props) {
                     tabs={[{ key: 'in', label: t('accounting.moneyIn') }, { key: 'out', label: t('accounting.moneyOut') }, { key: 'transfer', label: t('accounting.transfer') },
                         ...(props.can_journal ? [{ key: 'journal' as Kind, label: t('accounting.journal') }] : [])]} />
             ) : null}
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
             <Form onSubmit={submit}>
                 <Card className="flex flex-col gap-5">
                     {kind === 'in' || kind === 'out' ? (
@@ -169,7 +169,7 @@ export default function AccountingEntry(props: Props) {
                     <Button type="submit" variant="primary" loading={form.processing} disabled={kind === 'journal' && (debit !== credit || debit === 0)} data-testid="save-entry">{t('accounting.save')}</Button>
                 </FormActions>
             </Form>
-            <aside className="grid gap-5 md:grid-cols-2 xl:sticky xl:top-20 xl:grid-cols-1">
+            <aside className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:sticky xl:top-20 xl:grid-cols-1">
                 <VoucherPreview posting={posting} date={form.data.date} description={form.data.description} branch={branches.find((b) => b.id === form.data.branch_id)?.name ?? null} />
                 {props.recent ? <RecentEntries rows={props.recent} today={props.today} /> : null}
             </aside>

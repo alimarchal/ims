@@ -17,9 +17,13 @@ import {
     type ContactDraft, type DuplicateMatch, type GuardianDraft, type StudentDetail, type StudentOptions,
 } from '@/components/students/types';
 
+/** An inquiry that becomes an admission (LeadService::prefill); `referral` is a code, `programs` a comma list of ids. */
+export type AdmissionPrefill = Partial<Record<'first_name' | 'last_name' | 'mobile' | 'email' | 'branch_id' | 'referral' | 'programs' | 'lead', string>>;
+
 interface Props {
     options: StudentOptions;
     today: string;
+    prefill?: AdmissionPrefill | null;
     branchRequired?: boolean;
     /** Given = edit that student with the same steps; otherwise this is a new admission. */
     student?: StudentDetail;
@@ -62,17 +66,22 @@ const personFrom = (s: StudentDetail): PersonData => ({
 });
 
 /** Admission / edit wizard: person -> contacts -> guardians -> photo & CNIC -> review. */
-export function StudentWizard({ options, today, branchRequired = false, student, canContacts = true, canDocuments = true }: Props) {
+export function StudentWizard({ options, today, prefill, branchRequired = false, student, canContacts = true, canDocuments = true }: Props) {
     const { t, pick } = useT();
     const dialog = useDialog();
     const toast = useToast();
     const editing = student !== undefined;
     const [initial] = useState(() => {
-        const contacts = !student ? [blankContact('mobile', true)] : student.contacts.length ? student.contacts.map(contactFromRow) : [blankContact('mobile', true)];
+        const contacts = !student ? [{ ...blankContact('mobile', true), value: prefill?.mobile ?? '' }, ...(prefill?.email ? [{ ...blankContact('email', true), value: prefill.email }] : [])] : student.contacts.length ? student.contacts.map(contactFromRow) : [blankContact('mobile', true)];
         return { contacts, guardians: student ? student.guardians.map(guardianFromRow) : [] };
     });
     const [step, setStep] = useState(0);
-    const [person, setPerson] = useState<PersonData>(() => (student ? personFrom(student) : emptyPerson(today)));
+    const [person, setPerson] = useState<PersonData>(() => (student ? personFrom(student) : {
+        ...emptyPerson(today),
+        first_name: prefill?.first_name ?? '', last_name: prefill?.last_name ?? '', branch_id: prefill?.branch_id ?? '',
+        referral_source_id: options.referral_sources.find((r) => r.code === prefill?.referral)?.value ?? '',
+        applied_program_ids: prefill?.programs?.split(',').filter((id) => options.programs?.some((x) => x.value === id)) ?? [],
+    }));
     const [contacts, setContacts] = useState<ContactDraft[]>(initial.contacts);
     const [guardians, setGuardians] = useState<GuardianDraft[]>(initial.guardians);
     const [docs, setDocs] = useState<DocState>({ photo: undefined, cnic_front: undefined, cnic_back: undefined });
@@ -119,9 +128,11 @@ export function StudentWizard({ options, today, branchRequired = false, student,
     };
     /** Editing: only what is new on this record can collide. */
     const newCnic = () => (editing && person.cnic === (student.cnic ?? '') ? '' : person.cnic);
+    /** Mobiles and landlines: the server compares both. */
+    const numbers = () => contactPayload(contacts).filter((c) => c.kind !== 'email').map((c) => c.value);
     const newPhones = () => {
         const had = new Set(student?.contacts.map((c) => c.value) ?? []);
-        return contactPayload(contacts).filter((c) => c.kind === 'mobile' && !had.has(c.value)).map((c) => c.value);
+        return numbers().filter((n) => !had.has(n));
     };
 
     const personErrors = () => {
@@ -173,7 +184,7 @@ export function StudentWizard({ options, today, branchRequired = false, student,
             void dialog.alert({ title: t('students.v.fixTitle'), message: Object.values(errs).slice(0, 3).join(' '), tone: 'warning' });
         } else if (e instanceof HttpError && (e.reason === 'duplicate_cnic' || e.reason === 'duplicate_phone')) {
             goTo(e.reason === 'duplicate_cnic' ? 'person' : 'contacts');
-            const ok = await checkDuplicates(person.cnic, contactPayload(contacts).filter((c) => c.kind === 'mobile').map((c) => c.value));
+            const ok = await checkDuplicates(person.cnic, numbers());
             if (ok) confirmed.current = true;
             else void dialog.rule({ reason: e.reason, message: e.message });
         } else if (e instanceof HttpError && e.reason) {

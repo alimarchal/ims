@@ -77,6 +77,14 @@ LATIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .,:;/&()'\"+\-–⇄→×@#%_=*?!]*[A
 SKIP = {"pre", "code", "script", "style", "bdi", "title"}
 
 
+def _isolate(m: re.Match) -> str:
+    """A closing bracket that belongs to the Urdu text around the run, as in `محفوظ کریں (Save)`, stays outside."""
+    run, tail = m.group(0), ""
+    while run.endswith(")") and run.count(")") > run.count("("):
+        run, tail = run[:-1], ")" + tail
+    return f'<bdi dir="ltr">{run}</bdi>{tail}'
+
+
 def bidi_isolate(html: str) -> str:
     """Wrap Latin runs of text nodes (not inside pre/code/script/style) in <bdi dir="ltr">."""
     out, depth = [], 0
@@ -89,7 +97,7 @@ def bidi_isolate(html: str) -> str:
         elif depth > 0 or not part.strip():
             out.append(part)
         else:
-            out.append(LATIN.sub(lambda m: '<bdi dir="ltr">%s</bdi>' % m.group(0), part))
+            out.append(LATIN.sub(_isolate, part))
     return "".join(out)
 
 

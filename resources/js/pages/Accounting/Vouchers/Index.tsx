@@ -32,7 +32,7 @@ export default function VouchersIndex({ vouchers, can, ...scope }: Props) {
         ), value: (v) => v.type },
         { key: 'description', header: t('accounting.col.description'), wrap: true, cell: (v) => <span className="line-clamp-2">{v.description}</span>, value: (v) => v.description },
         { key: 'branch', header: t('accounting.col.branch'), show: 'lg', cell: (v) => v.branch ?? '—', value: (v) => v.branch },
-        { key: 'amount', header: t('accounting.col.amount'), align: 'end', card: 'badge', cell: (v) => <Amount value={v.amount} strong />, value: (v) => v.amount },
+        { key: 'amount', header: t('accounting.col.amount'), align: 'end', card: 'badge', cell: (v) => <Amount value={v.amount} strong />, value: (v) => v.amount, total: (v) => v.amount },
     ];
 
     return (

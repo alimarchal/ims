@@ -3,6 +3,7 @@ import type { Keys } from '@/lib/i18n/registry';
 /** Dashboard, reports and global search. */
 const en = {
     'dashboard.title': 'Dashboard',
+    'dashboard.subtitle.branch': '{name} at a glance',
     'dashboard.subtitle.owner': 'All branches at a glance',
     'dashboard.subtitle.manager': 'Your branch at a glance',
     'dashboard.subtitle.accountant': 'Receivables and collections',

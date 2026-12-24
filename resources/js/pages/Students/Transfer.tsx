@@ -59,6 +59,7 @@ export default function StudentsTransfer({ student, branches, today }: Props) {
             validate: () => {
                 const e: Record<string, string> = {};
                 if (!date) e.effective_on = t('students.v.required');
+                else if (date > today) e.effective_on = t('students.transfer.noFuture');
                 else if (date < student.admitted_on) e.effective_on = t('students.transfer.beforeAdmission');
                 if (reason.trim().length < 3) e.reason = t('students.transfer.reasonRequired');
                 return Object.keys(e).length ? fail(e) : true;
@@ -67,7 +68,7 @@ export default function StudentsTransfer({ student, branches, today }: Props) {
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <Card>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <DateInput label={t('students.transfer.effective')} value={date} min={student.admitted_on} required error={errors.effective_on} onChange={setDate} />
+                        <DateInput label={t('students.transfer.effective')} value={date} min={student.admitted_on} max={today} required error={errors.effective_on} onChange={setDate} />
                         <div className="sm:col-span-2">
                             <Textarea label={t('students.transfer.reason')} value={reason} rows={3} maxLength={255} required error={errors.reason} onChange={(e) => setReason(e.target.value)} />
                         </div>

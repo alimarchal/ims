@@ -62,6 +62,8 @@ return [
             'finance.fiscal_year_start_month' => 7,      // July (Pakistan fiscal year)
             'billing.manual_discount_enabled' => true,   // typed-in discount at enrolment (besides the discount schemes)
             'billing.manual_discount_max_percent' => 100, // highest manual discount, percent of the fee
+            'billing.holiday_moves_due' => true,         // a holiday added later moves fee dates with the courses
+            'billing.holiday_returns_due' => true,       // ... and removing it brings them back
             'security.password_max_age_days' => 0,       // 0 = never expires
             'security.two_factor_required' => false,
         ],

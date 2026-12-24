@@ -185,6 +185,8 @@ trait RouteMatrixTestHelpers
     /** Routes that only need a signed-in user (own account, own notifications, branch switch, the role-aware dashboard). */
     private const SIGNED_IN_ONLY = [
         'account/', 'notifications', 'settings', 'profile', 'branch/switch', 'logout', 'dashboard',
+        'help/', // the user guide, the same for everybody
+        'print/list', // puts a table the user already has on paper, reads no records
     ];
 
     /**

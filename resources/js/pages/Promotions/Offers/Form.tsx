@@ -44,9 +44,19 @@ export default function OfferForm({ offer, branches, programs, courses, designs 
     const toggleKind = (k: string, on: boolean) => form.setData('fee_kinds', on ? [...d.fee_kinds, k] : d.fee_kinds.filter((x) => x !== k));
     const err = (k: string) => (form.errors as Record<string, string | undefined>)[k];
 
+    /** What the first step needs, told on that step; the server checks everything again. */
+    const checkOffer = () => {
+        const need = t('promotions.form.needed');
+        const errs = Object.fromEntries((['name', 'value', 'valid_from', 'valid_to'] as const).filter((k) => !d[k].trim()).map((k) => [k, need]));
+        if (d.valid_from && d.valid_to && d.valid_to < d.valid_from) errs.valid_to = t('promotions.form.order');
+        form.clearErrors();
+        form.setError(errs);
+        return Object.keys(errs).length === 0;
+    };
+
     const steps = [
         {
-            key: 'offer', title: t('promotions.form.step.offer'),
+            key: 'offer', title: t('promotions.form.step.offer'), validate: checkOffer,
             render: () => (
                 <div className="grid gap-4 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
                 <Card className="flex flex-col gap-4">

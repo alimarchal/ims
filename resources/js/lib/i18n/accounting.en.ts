@@ -151,7 +151,6 @@ const en = {
     'accounting.asOf': 'As of {d}',
     'accounting.period': '{from} to {to}',
     'accounting.exportCsv': 'CSV',
-    'accounting.exportPdf': 'PDF',
     'accounting.chooseAccount': 'Choose an account in Filters to see its ledger.',
     'accounting.noRows': 'Nothing in this period',
     'accounting.col.code': 'Code',

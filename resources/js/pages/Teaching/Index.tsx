@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { AlarmClock, CalendarCheck, CalendarDays, ClipboardList, GraduationCap, NotebookPen, RotateCcw, Users, Wallet } from 'lucide-react';
 import { Badge, Card, EmptyState, LinkButton, Stat } from '@/components/ui';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -80,7 +81,13 @@ export default function TeachingIndex({ today, classes, students, pending, can }
 
     return (
         <AppLayout title={t('teach.title')} subtitle={t('teach.subtitle', { date: formatDate(today) })}
-            actions={can.payslip ? <LinkButton href="/payroll/my" icon={<Wallet className="size-4" aria-hidden />}>{t('teach.payslip')}</LinkButton> : null}>
+            actions={<>
+                <PagePrint title={t('teach.timetable')} disabled={classes.length === 0} sections={() => [section(sorted, [
+                    { header: t('teach.col.course'), text: (c) => c.course }, { header: t('teach.col.time'), text: (c) => `${time(c.starts_at)}${c.ends_at ? `–${time(c.ends_at)}` : ''}` }, { header: t('teach.col.room'), text: (c) => c.room },
+                    { header: t('teach.col.dates'), text: (c) => (c.first_day ? `${formatDate(c.first_day)} – ${formatDate(c.last_day)}` : '') }, { header: t('teach.col.students'), end: true, text: (c) => c.running + c.planned },
+                ])]} />
+                {can.payslip ? <LinkButton href="/payroll/my" icon={<Wallet className="size-4" aria-hidden />}>{t('teach.payslip')}</LinkButton> : null}
+            </>}>
             <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Stat label={t('teach.stat.classes')} value={classes.length} icon={<GraduationCap className="size-4" aria-hidden />} />
                 <Stat label={t('teach.stat.today')} value={todays.length} icon={<CalendarDays className="size-4" aria-hidden />} />

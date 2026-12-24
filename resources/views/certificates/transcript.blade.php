@@ -33,14 +33,15 @@
             @endforeach
         @endif
         @foreach ($c['tries'] as $a)
-            <tr class="part"><td>&nbsp;&nbsp;&nbsp;<i>{!! $L['attempt'] !!} {{ $a['no'] }} ({{ $a['at'] }})</i></td><td></td><td></td><td class="num">{{ $a['percent'] }}</td><td></td><td class="num bad">{!! $L['fail'] !!} {{ $a['grade'] }}</td></tr>
+            <tr class="part"><td>&nbsp;&nbsp;&nbsp;<i>{!! $L['attempt'] !!} {{ $a['no'] }} <bdo dir="ltr">({{ $a['at'] }})</bdo></i></td><td></td><td></td><td class="num">{{ $a['percent'] }}</td><td></td><td class="num bad">{!! $L['fail'] !!} {{ $a['grade'] }}</td></tr>
         @endforeach
     @endforeach
 </table>
 <br>
+@php($open = $program_result['missing'] > 0)
 <table class="box" width="100%"><tr>
     <td width="40%"><b>{!! $L['overall'] !!}</b></td>
-    <td>@if ($program_result['percent'] !== null) {{ rtrim(rtrim(number_format($program_result['percent'], 2), '0'), '.') }}% &nbsp; {!! $L['grade'] !!}: <b>{{ $program_result['grade'] }}</b> @if ($mode === 'gpa') &nbsp; {!! $L['gpa'] !!}: <b>{{ number_format($program_result['gpa'], 2) }}</b> @endif &nbsp; <b class="{{ $program_result['passed'] ? '' : 'bad' }}">{!! $program_result['passed'] ? $L['pass'] : $L['fail'] !!}</b>@else {!! $L['pending'] !!} @endif</td>
+    <td>@if ($program_result['percent'] !== null) {{ rtrim(rtrim(number_format($program_result['percent'], 2), '0'), '.') }}% &nbsp; {!! $L['grade'] !!}: <b>{{ $program_result['grade'] }}</b> @if ($mode === 'gpa') &nbsp; {!! $L['gpa'] !!}: <b>{{ number_format($program_result['gpa'], 2) }}</b> @endif &nbsp; {{-- courses without marks yet: no final "Pass" --}}<b class="{{ $open || $program_result['passed'] ? '' : 'bad' }}">{!! $open ? $L['pending'] : ($program_result['passed'] ? $L['pass'] : $L['fail']) !!}</b>@else {!! $L['pending'] !!} @endif</td>
 </tr></table>
 <br><br><br>
 <table width="100%"><tr><td width="35%" class="sig">{!! $L['principal'] !!}</td><td></td><td width="25%" class="sig">{!! $L['date'] !!}<br><span dir="ltr">{{ now()->format('d-M-Y') }}</span></td></tr></table>

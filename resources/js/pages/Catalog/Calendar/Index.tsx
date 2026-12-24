@@ -1,26 +1,32 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
-import { CalendarCheck, ChevronLeft, ChevronRight, Download, Plus, Settings2 } from 'lucide-react';
+import { CalendarCheck, ChevronLeft, ChevronRight, DoorClosed, DoorOpen, Download, Plus, Settings2 } from 'lucide-react';
 import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Input, Modal, Select, Switch, useDialog } from '@/components/ui';
 import { DateInput } from '@/components/form';
 import { FormModal, kindKey, nm, useDeleter } from '@/components/catalog/parts';
+import { useDebounced } from '@/hooks/useDebounced';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { formatDate, isoDate } from '@/lib/format';
+import { api } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 interface Br { id: string; name: string; code: string }
 interface Holiday { id: string; date: string; name: string; name_ur: string | null; kind: string; is_closed: boolean; branch: Br | null; estimate: boolean }
-interface Props { year: number; holidays: Holiday[]; weekly_off: number[]; kinds: string[]; branches: Br[]; branch_id: string | null; can: { manage: boolean; all_branches: boolean } }
+interface Today { date: string; weekly_off: boolean; holiday: { id: string; name: string; name_ur: string | null; kind: string; is_closed: boolean; branch_id: string | null } | null }
+interface Change { action: 'save' | 'delete' | 'load'; holiday_id?: string; year?: number; date?: string; is_closed?: boolean; branch_id?: string | null }
+interface Props { today: Today; year: number; holidays: Holiday[]; weekly_off: number[]; kinds: string[]; branches: Br[]; branch_id: string | null; can: { manage: boolean; all_branches: boolean } }
 
 const kindTone: Record<string, string> = {
     public: 'bg-accent-solid text-white',
     religious: 'bg-success-solid text-white',
     custom: 'bg-warning text-white',
 };
+/** One line about whose class and fee dates a change would move; nothing is saved. '' when it cannot be worked out (saving then shows the error). */
+const effectOf = (change: Change) => api.post<{ message: string }>('/calendar/preview', change).then((r) => r.message, () => '');
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export default function CalendarIndex({ year, holidays, weekly_off, kinds, branches, branch_id, can }: Props) {
+export default function CalendarIndex({ year, holidays, weekly_off, kinds, branches, branch_id, can, today: now }: Props) {
     const { t, locale, isRtl } = useT();
     const dialog = useDialog();
     const del = useDeleter();
@@ -31,13 +37,50 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
     const byDate = useMemo(() => new Map(holidays.map((h) => [h.date, h])), [holidays]);
     const form = useForm({ date: '', name: '', name_ur: '', kind: 'custom', is_closed: true, branch_id: branch_id ?? '' });
     const existing = editing && 'id' in editing ? editing : null;
+
+    // the effect on the students is shown before saving
+    const [effect, setEffect] = useState({ of: '', line: '' });
+    const { date, is_closed, branch_id: scope } = form.data;
+    const changes = editing !== null && date !== '' && (existing ? existing.date !== date || existing.is_closed !== is_closed : is_closed);
+    const wanted = changes ? JSON.stringify({ action: 'save', holiday_id: existing?.id, date, is_closed, branch_id: scope || null }) : '';
+    const change = useDebounced(wanted, 300);
+    useEffect(() => {
+        let current = true;
+        if (change) void effectOf(JSON.parse(change) as Change).then((line) => { if (current) setEffect({ of: change, line }); });
+        return () => { current = false; };
+    }, [change]);
+    const remove = async (h: Holiday) => {
+        setEditing(null);
+        const line = h.is_closed ? await effectOf({ action: 'delete', holiday_id: h.id }) : '';
+        void del(`/calendar/holidays/${h.id}`, nm(h, isRtl), { description: `${t('catalog.cal.deleteBody')} ${line}`.trim() });
+    };
+
+    // "Closed today" / "Open again"
+    const closed = now.holiday?.is_closed ? now.holiday : null;
+    const branchName = (id: string | null) => branches.find((b) => b.id === id)?.name ?? t('catalog.cal.allBranches');
+    const toggleToday = async () => {
+        setBusy(true);
+        const same = now.holiday && now.holiday.branch_id === branch_id ? now.holiday : null; // a day that is in the calendar already, but open
+        const drop = closed?.kind === 'custom';
+        const line = await effectOf(drop ? { action: 'delete', holiday_id: closed.id } : { action: 'save', holiday_id: (closed ?? same)?.id, date: now.date, is_closed: !closed, branch_id });
+        setBusy(false);
+        const r = await dialog.confirm({
+            title: closed ? t('catalog.cal.openTitle') : t('catalog.cal.closeTitle'), confirmLabel: closed ? t('catalog.cal.openAgain') : t('catalog.cal.closedToday'),
+            description: `${branchName(closed ? closed.branch_id : branch_id)}, ${formatDate(now.date)}. ${line}`.trim(),
+        });
+        if (!r.confirmed) return;
+        const o = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
+        const row = closed ?? same;
+        if (drop) router.delete(`/calendar/holidays/${closed.id}`, o);
+        else if (row) router.put(`/calendar/holidays/${row.id}`, { date: now.date, name: row.name, name_ur: row.name_ur, kind: row.kind, is_closed: !closed }, o);
+        else router.post('/calendar/holidays', { date: now.date, name: 'Institute closed', name_ur: 'ادارہ بند', kind: 'custom', is_closed: true, branch_id }, o);
+    };
     const loc = locale === 'ur' ? 'ur-PK' : 'en-GB';
     const monthName = (m: number) => new Date(year, m, 1).toLocaleDateString(loc, { month: 'long' });
-    const go = (y: number) => router.get('/calendar', { year: y }, { preserveScroll: true, only: ['year', 'holidays', 'weekly_off'] });
+    const go = (y: number) => router.get('/calendar', { year: y }, { preserveScroll: true, only: ['year', 'holidays', 'weekly_off', 'today'] });
     const today = isoDate(new Date());
 
-    const openDay = (date: string) => {
-        const h = byDate.get(date);
+    const openDay = (date: string, h = byDate.get(date)) => { // one day can have two rows: all branches and one branch
         form.clearErrors();
         if (h) form.setData({ date: h.date, name: h.name, name_ur: h.name_ur ?? '', kind: h.kind, is_closed: h.is_closed, branch_id: h.branch?.id ?? '' });
         else form.setData({ date, name: '', name_ur: '', kind: 'custom', is_closed: true, branch_id: branch_id ?? '' });
@@ -49,7 +92,10 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
         if (existing) form.put(`/calendar/holidays/${existing.id}`, o); else form.post('/calendar/holidays', o);
     };
     const loadPk = async () => {
-        const r = await dialog.confirm({ title: t('catalog.cal.loadTitle', { year }), description: t('catalog.cal.loadBody'), confirmLabel: t('catalog.cal.load', { year }) });
+        setBusy(true);
+        const line = await effectOf({ action: 'load', year, branch_id });
+        setBusy(false);
+        const r = await dialog.confirm({ title: t('catalog.cal.loadTitle', { year }), description: `${t('catalog.cal.loadBody')} ${line}`.trim(), confirmLabel: t('catalog.cal.load', { year }) });
         if (!r.confirmed) return;
         setBusy(true);
         router.post('/calendar/load-pakistan', { year, branch_id: branch_id }, { preserveScroll: true, onFinish: () => setBusy(false) });
@@ -77,6 +123,11 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
                     </span>
                     {can.manage ? (
                         <>
+                            {!now.weekly_off && (can.all_branches || (closed ? closed.branch_id !== null : branch_id !== null)) ? (
+                                <Button icon={closed ? <DoorOpen className="size-4" aria-hidden /> : <DoorClosed className="size-4" aria-hidden />} disabled={busy} onClick={() => void toggleToday()} data-testid="toggle-today">
+                                    {closed ? t('catalog.cal.openAgain') : t('catalog.cal.closedToday')}
+                                </Button>
+                            ) : null}
                             <Button icon={<Settings2 className="size-4" aria-hidden />} onClick={() => { setOff(weekly_off); setOffOpen(true); }} data-testid="weekly-off">{t('catalog.cal.weeklyOff')}</Button>
                             <Button icon={<Download className="size-4" aria-hidden />} loading={busy} onClick={() => void loadPk()} data-testid="load-pk">{t('catalog.cal.load', { year })}</Button>
                             <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openDay(`${year}-${pad(new Date().getMonth() + 1)}-${pad(new Date().getDate())}`)} data-testid="new-holiday">{t('catalog.cal.add')}</Button>
@@ -148,7 +199,7 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
                                 {can.manage ? (
                                     <span className="flex gap-1">
                                         {h.estimate ? <Button size="sm" variant="tinted" onClick={() => router.post(`/calendar/holidays/${h.id}/confirm`, {}, { preserveScroll: true })}>{t('catalog.cal.confirm')}</Button> : null}
-                                        <Button size="sm" variant="ghost" onClick={() => openDay(h.date)}>{t('common.edit')}</Button>
+                                        <Button size="sm" variant="ghost" onClick={() => openDay(h.date, h)}>{t('common.edit')}</Button>
                                     </span>
                                 ) : null}
                             </li>
@@ -170,7 +221,8 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
                         options={[{ value: '', label: t('catalog.cal.allBranches') }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} onChange={(e) => form.setData('branch_id', e.target.value)} />
                 ) : null}
                 <Switch label={t('catalog.cal.closed')} description={t('catalog.cal.closedHint')} checked={form.data.is_closed} onChange={(v) => form.setData('is_closed', v)} />
-                {existing ? <Button variant="danger-ghost" onClick={() => { setEditing(null); void del(`/calendar/holidays/${existing.id}`, existing.name, { description: t('catalog.cal.deleteBody') }); }}>{t('common.delete')}</Button> : null}
+                <p className="min-h-5 text-[13px] text-ink-2" role="status" data-testid="holiday-effect">{effect.of === wanted ? effect.line : ''}</p>
+                {existing ? <Button variant="danger-ghost" onClick={() => void remove(existing)}>{t('common.delete')}</Button> : null}
             </FormModal>
 
             <Modal open={offOpen} onClose={() => setOffOpen(false)} title={t('catalog.cal.weeklyOff')} description={t('catalog.cal.weeklyOffHint')} footer={<><Button variant="ghost" onClick={() => setOffOpen(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={saveOff} data-testid="save-off">{t('common.save')}</Button></>}>

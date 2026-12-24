@@ -256,13 +256,45 @@ html[lang='ur'] .h-12 { min-height: 3rem; }
 @layer base { .ltr-iso { display: inline-block; } } /* in a layer, so that `block` or `hidden` on the same element wins */
 html[lang='ur'] .ltr-iso, html[lang='ur'] [dir='ltr'] { font-family: var(--font-sans); }
 
-/* ---------- Print kit ---------- */
-.print-only { display: none; }
+/* ---------- Help dialog (components/shell/HelpDialog): text built from docs/guides by scripts/guide/build_help.py ---------- */
+.help-dialog { height: 92dvh; }
+@media (min-width: 640px) { .help-dialog { width: min(1180px, 94vw); height: min(90dvh, 960px); max-height: none; padding-bottom: 0; } }
+.help-dialog > [data-modal-body] { display: flex; padding: 0; overflow: hidden; }
+.help-text { color: var(--text-2); font-size: 16px; line-height: 1.8; overflow-wrap: break-word; }
+.help-text > * { margin-block: 1.1em; }
+.help-text strong { color: var(--text); font-weight: 600; }
+.help-text a { color: var(--accent); }
+.help-text a:hover { text-decoration: underline; }
+.help-text code { padding: 0.1em 0.4em; border-radius: 6px; background: var(--surface-3); font-size: 0.88em; }
+.help-text ol:not(.legend) { list-style: decimal; padding-inline-start: 1.7em; }
+.help-text ul { list-style: disc; padding-inline-start: 1.5em; }
+.help-text li { margin-block: 0.55em; }
+.help-text li::marker { color: var(--text-3); }
+.help-text table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 15px; }
+.help-text :is(th, td) { min-width: 7em; padding: 0.65em 0.9em; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; }
+.help-text th { color: var(--text); background: var(--surface-3); font-weight: 600; }
+.help-text figure { margin-block: 1.6em; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
+.help-text figure button { display: block; width: 100%; cursor: zoom-in; }
+.help-text figure img { width: 100%; height: auto; }
+.help-text figure.phone img { width: auto; max-width: 100%; max-height: 640px; margin-inline: auto; }
+.help-text figcaption { padding: 0.8em 1.1em 0; color: var(--text); font-weight: 600; font-size: 14px; }
+.help-text .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 1.5em; padding: 0.4em 1.1em 0.9em; font-size: 14.5px; }
+.help-text .legend li { display: flex; align-items: flex-start; gap: 0.7em; margin-block: 0.4em; }
+.help-text :is(.legend .b, .ref) { display: inline-grid; flex: none; place-items: center; min-width: 1.75em; height: 1.75em; padding-inline: 0.35em; border-radius: 1em; font: 600 12.5px/1 var(--font-sans); }
+.help-text .legend .do { background: #b91c1c; color: #fff; }
+.help-text .legend .see { border: 2px dashed #1d4ed8; border-radius: 5px; background: #fff; color: #1d4ed8; }
+.help-text .ref { border: 1.5px solid var(--border-strong); color: var(--text); }
+html[lang='ur'] .help-text { font-size: 17px; line-height: 2.5; }
+html[lang='ur'] .help-text :is(p, li, td, th, figcaption) { line-height: 2.5; }
+html[lang='ur'] .help-text .legend li { align-items: center; }
+html[lang='ur'] .help-title { padding-block: 0.3em; line-height: 2.2; }
+html[lang='ur'] .help-text bdi { font-family: var(--font-sans); font-size: 0.88em; }
+
+/* ---------- The browser's own print of a page (documents and lists are PDFs, see components/print) ---------- */
 @page {
     size: A4; margin: 12mm 12mm 15mm;
     @bottom-right { content: counter(page) ' / ' counter(pages); font: 7.5pt sans-serif; color: #000; }
 }
-@page receipt { size: 80mm auto; margin: 3mm; @bottom-right { content: none; } }
 
 @media print {
     /* paper is always black on white, also when the screen is in dark mode */
@@ -279,40 +311,8 @@ html[lang='ur'] .ltr-iso, html[lang='ur'] [dir='ltr'] { font-family: var(--font-
         print-color-adjust: exact;
     }
     .no-print, [data-no-print] { display: none !important; }
-    .print-only { display: block !important; }
-    table.print-only { display: table !important; }
     .print-shell-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; }
     .glass, .glass-scrim { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-    .print-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.3; }
-    .print-table thead { display: table-header-group; }
-    .print-table tr { break-inside: avoid; }
-    .print-table th, .print-table td { border: 0; border-bottom: 0.25pt solid #aaa; padding: 1.1mm 1.4mm; text-align: start; vertical-align: top; }
-    .print-table thead th { border-block: 0.75pt solid #000; font-weight: 600; vertical-align: bottom; }
-    .print-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    /* totals: one rule above, double rule under the figures */
-    .print-table tfoot { display: table-row-group; }
-    .print-table tfoot td { border-top: 0.75pt solid #000; border-bottom: 0; font-weight: 700; }
-    .print-table tfoot :is(td.num, td.text-end) { border-bottom: 2.25pt double #000; }
-    .print-head { display: flex; justify-content: space-between; gap: 8mm; margin-bottom: 4mm; padding-bottom: 2.5mm; border-bottom: 1pt solid #000; break-after: avoid; }
-    .print-head .print-inst { font-size: 14pt; font-weight: 700; margin: 0; }
-    .print-head .print-title { text-align: end; }
-    .print-head .print-period { font-size: 9.5pt; font-weight: 600; }
-    .print-head h1 { font-size: 13pt; font-weight: 700; margin: 0; }
-    .print-head p { margin: 0.5mm 0 0; font-size: 8.5pt; color: #000; }
-    .print-sign { display: flex; gap: 10mm; margin-top: 18mm; break-inside: avoid; }
-    .print-sign span { flex: 1; border-top: 0.75pt solid #000; padding-top: 1mm; text-align: center; font-size: 8.5pt; }
-    /* scoped print: only the .print-scope subtree is printed */
-    html.printing-scoped body *:not(:has(.print-scope)):not(.print-scope):not(.print-scope *) { display: none !important; }
-    html.printing-scoped body *:has(.print-scope) {
-        display: block !important; position: static !important; padding: 0 !important; margin: 0 !important; border: 0 !important;
-        box-shadow: none !important; background: transparent !important; overflow: visible !important; max-width: none !important;
-        width: auto !important; height: auto !important; max-height: none !important; inset: auto !important;
-    }
-    /* receipt (80mm thermal) */
-    html.print-receipt .print-scope { page: receipt; width: 74mm; font-size: 9pt; }
-    /* black & white friendly: no fills, no colour, hairlines stay */
-    html.print-bw * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
-    html.print-bw .print-table th { background: transparent !important; border-bottom-width: 1pt; }
 }
 
 /* touch screens (tablet entry at the counter): checkboxes/radios get a 24px hit target (WCAG 2.5.8) */

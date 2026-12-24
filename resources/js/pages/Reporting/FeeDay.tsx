@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { FileText, List, Printer, Receipt, Send } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, MenuItem, MenuLabel, MenuSeparator, Modal, Popover, SegmentedControl, Skeleton, buttonClass, useToast, type SelectOption } from '@/components/ui';
-import { PdfPreview } from '@/components/print';
+import { Send } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Modal, SegmentedControl, Skeleton, useDialog, useToast, type SelectOption } from '@/components/ui';
+import { PrintMenu } from '@/components/print';
 import { Toolbar } from '@/components/catalog/Toolbar';
 import type { FilterDef } from '@/components/datalist';
 import { DayStepper, Kpis, query } from '@/components/reporting/parts';
@@ -32,28 +32,15 @@ type Docs = 'all' | 'invoices' | 'receipts';
 
 export default function FeeDayPage({ applied, rows, hours, totals, options, can, max }: Props) {
     const { t } = useT();
-    const toast = useToast();
     const [find, setFind] = useState('');
-    const [busy, setBusy] = useState(false);
     const [picked, setPicked] = useState<Set<string>>(new Set());
-    const [pdf, setPdf] = useState<string | null>(null);
     const [send, setSend] = useState(false);
     useEffect(() => setPicked(new Set()), [rows]);
     const go = (next: Record<string, string>) => router.get(`/reporting/fee-day?${query({}, next)}`, {}, { preserveScroll: true });
     const setFilter = (k: string, v: string) => { go({ ...applied, [k]: v }); };
     const qs = query({}, applied);
-    // one request for the whole selection: the ids go in the body, the server answers with a short link to ONE PDF
-    const print = async (docs: Docs, format: 'a4' | 'thermal') => {
-        setBusy(true);
-        try {
-            const job = await api.post<{ url: string }>('/reporting/fee-day/print', { docs, format, ids: picked.size ? [...picked] : null, filter: applied });
-            setPdf(job.url);
-        } catch (e) {
-            toast.error(e instanceof Error ? e.message : t('common.error'));
-        } finally {
-            setBusy(false);
-        }
-    };
+    // one request for the whole selection: the ids go in the body, the server answers with a short link to ONE PDF (A4 pages or 80 mm slips)
+    const prepare = async (docs: Docs) => (await api.post<{ url: string }>('/reporting/fee-day/print', { docs, format: 'a4', ids: picked.size ? [...picked] : null, filter: applied })).url;
     const groups = useMemo(() => {
         const m = new Map<string, Row[]>();
         const q = find.trim().toLowerCase();
@@ -85,26 +72,14 @@ export default function FeeDayPage({ applied, rows, hours, totals, options, can,
             actions={
                 <div className="flex gap-2">
                     {can.send && rows.length ? <Button variant="secondary" icon={<Send className="size-4" aria-hidden />} onClick={() => setSend(true)} data-testid="feeday-send">{picked.size ? t('reporting.feeday.sendN', { n: picked.size }) : t('reporting.feeday.send')}</Button> : null}
-                    <Popover label={t('reporting.print')} role="menu" align="end" trigger={(p) => (
-                        <button {...p} type="button" className={buttonClass('primary')} disabled={rows.length === 0 || busy} aria-busy={busy} data-testid="feeday-print">
-                            <Printer className="size-4" aria-hidden />{busy ? t('reporting.feeday.preparing') : picked.size ? t('reporting.feeday.printN', { n: picked.size }) : t('reporting.feeday.printAll')}
-                        </button>
-                    )}>
-                        {({ close }) => (
-                            <>
-                                {(['a4', 'thermal'] as const).map((format) => (
-                                    <Fragment key={format}>
-                                        <MenuLabel>{t(format === 'a4' ? 'reporting.feeday.a4' : 'reporting.feeday.slips')}</MenuLabel>
-                                        {([['all', 'reporting.feeday.both'], ['invoices', 'reporting.feeday.invoicesOnly'], ['receipts', 'reporting.feeday.receiptsOnly']] as const).map(([docs, label]) => (
-                                            <MenuItem key={docs} icon={format === 'a4' ? <FileText className="size-4" aria-hidden /> : <Receipt className="size-4" aria-hidden />} onClick={() => { close(); void print(docs, format); }}>{t(label)}</MenuItem>
-                                        ))}
-                                        <MenuSeparator />
-                                    </Fragment>
-                                ))}
-                                <MenuItem icon={<List className="size-4" aria-hidden />} onClick={() => { setPdf(`/reporting/fee-day/list?${qs}`); close(); }}>{t('reporting.feeday.list')}</MenuItem>
-                            </>
-                        )}
-                    </Popover>
+                    <PrintMenu title={t('reporting.feeday.title')} variant="primary" color={false} disabled={rows.length === 0}
+                        label={picked.size ? t('reporting.feeday.printN', { n: picked.size }) : t('reporting.feeday.printAll')}
+                        docs={[
+                            { label: t('reporting.feeday.both'), url: () => prepare('all') },
+                            { label: t('reporting.feeday.invoicesOnly'), url: () => prepare('invoices') },
+                            { label: t('reporting.feeday.receiptsOnly'), url: () => prepare('receipts') },
+                            { label: t('reporting.feeday.list'), url: `/reporting/fee-day/list?${qs}` },
+                        ]} />
                 </div>
             }
         >
@@ -195,7 +170,6 @@ export default function FeeDayPage({ applied, rows, hours, totals, options, can,
                     </Card>
                 )}
             </div>
-            <PdfPreview open={pdf !== null} onClose={() => setPdf(null)} title={t('reporting.feeday.title')} src={pdf} />
             {can.send ? <SendModal open={send} onClose={() => setSend(false)} applied={applied} ids={picked.size ? [...picked] : null} /> : null}
         </AppLayout>
     );
@@ -214,6 +188,7 @@ function HourChip({ on, onClick, label, n }: { on: boolean; onClick: () => void;
 function SendModal({ open, onClose, applied, ids }: { open: boolean; onClose: () => void; applied: Record<string, string>; ids: string[] | null }) {
     const { t } = useT();
     const toast = useToast();
+    const dialog = useDialog();
     const [channel, setChannel] = useState<Channel>('whatsapp');
     const [docs, setDocs] = useState<Docs>('all');
     const [preview, setPreview] = useState<{ documents: number; students: number; reachable: number; no_consent: number } | null>(null);
@@ -229,6 +204,8 @@ function SendModal({ open, onClose, applied, ids }: { open: boolean; onClose: ()
             const r = await api.post<{ queued: number; skipped: number }>('/reporting/fee-day/send', { channel, docs, ids, filter: applied });
             toast.success(t('reporting.feeday.sent', { n: r.queued, s: r.skipped }));
             onClose();
+        } catch (e) {
+            await dialog.error(e);
         } finally {
             setBusy(false);
         }

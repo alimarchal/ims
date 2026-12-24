@@ -178,8 +178,6 @@ const en = {
     'billing.priceLockOff': 'Rates on each invoice date',
     'billing.print': 'Print',
     'billing.print80': 'Receipt 80 mm (thermal)',
-    'billing.printA4': 'A4',
-    'billing.printBw': 'A4 black & white',
     'billing.reason': 'Reason',
     'billing.receipt': 'Receipt',
     'billing.receipt.appliedTo': 'Paid against',

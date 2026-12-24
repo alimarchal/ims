@@ -80,6 +80,10 @@ class IssueController extends CertificatesController
     public function store(IssueCertificatesRequest $request): JsonResponse
     {
         $enrollments = Enrollment::query()->whereIn('id', $request->validated('enrollments'))->get();
+        if (! app()->runningUnitTests()) {
+            set_time_limit(300); // one PDF per student, up to 50
+        }
+
         $results = $this->issuer->issueMany($enrollments, $request->validated('template'), $request->validated('language'), $request->boolean('bw'), $this->user($request), $request->overrides());
 
         // ids the caller sent that this user cannot see (other branch/company) are reported as not found, never as "exists elsewhere"

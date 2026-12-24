@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Eye, Printer, X } from 'lucide-react';
-import { Button, Card, Checkbox, Input, SegmentedControl, Select, Switch, Textarea, Wizard, useDialog, type WizardStep } from '@/components/ui';
+import { Button, Card, Checkbox, Input, Modal, SegmentedControl, Select, Switch, Textarea, Wizard, useDialog, type WizardStep } from '@/components/ui';
 import { CnicInput } from '@/components/form';
 import { PdfPreview } from '@/components/print';
 import { TemplatePicker } from '@/components/certificates/TemplatePicker';
@@ -36,7 +36,7 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
     const [mode, setMode] = useState<Mode>('manual');
     const [picked, setPicked] = useState<Picked[]>([]);
     const [q, setQ] = useState('');
-    const [hits, setHits] = useState<Picked[]>([]);
+    const [hits, setHits] = useState<Picked[] | null>(null);
     const [name, setName] = useState('');
     const [nameUr, setNameUr] = useState('');
     const [father, setFather] = useState('');
@@ -57,7 +57,7 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
 
     useEffect(() => { setTemplate(types.find((x) => x.key === type)?.template ?? template); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [type]);
     useEffect(() => {
-        if (mode !== 'student' || q.trim().length < 2) { setHits([]); return; }
+        if (mode !== 'student' || q.trim().length < 2) { setHits(null); return; }
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => { api.get<{ data: Picked[] }>('/certificates/special/students', { q }).then((r) => setHits(r.data)).catch(() => setHits([])); }, 250);
         return () => { if (timer.current) clearTimeout(timer.current); };
@@ -70,6 +70,8 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
         const put = (k: string, v: string | number | boolean | undefined | null) => { if (v !== undefined && v !== null && v !== '') f.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v)); };
         put('type', type); put('template', template); put('language', language); put('bw', bw); put('photo', photo); put('mode', mode);
         (Object.keys(ev) as (keyof typeof ev)[]).forEach((k) => put(k, ev[k]));
+        if (shown.length === 0) f.append('fields', '');
+        shown.forEach((k, i) => put(`fields[${i}]`, k));
         signerRows.forEach((s, i) => { put(`signers[${i}][name]`, s.name); put(`signers[${i}][title]`, s.title); });
         if (mode === 'student') picked.forEach((p, i) => put(`student_ids[${i}]`, p.id));
         if (mode === 'manual') { put('name', name); put('name_ur', nameUr); put('father', father); put('organisation', organisation); put('cnic', cnic); if (photoFile) f.append('photo_file', photoFile); }
@@ -78,7 +80,7 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
     };
 
     const recipientsOk = mode === 'student' ? picked.length > 0 : mode === 'manual' ? name.trim() !== '' : list.trim() !== '';
-    const count = mode === 'student' ? picked.length : mode === 'manual' ? 1 : list.split(/\r?\n/).filter((l) => l.trim() !== '').length;
+    const count = mode === 'student' ? picked.length : mode === 'manual' ? 1 : list.split(/\r?\n/).filter((l, i) => l.trim() !== '' && !(i === 0 && /^"?(name|full name|student|recipient)"?\s*([,;|\t]|$)/i.test(l.trim()))).length;
 
     const showPreview = async () => {
         try {
@@ -120,7 +122,8 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
                     {mode === 'student' ? (
                         <Card className="flex flex-col gap-3">
                             <Input fieldClassName="max-w-xl" label={t('cert.sp.studentSearch')} value={q} onChange={(e) => setQ(e.target.value)} />
-                            {hits.length > 0 ? (
+                            {hits?.length === 0 ? <p className="text-[13px] text-ink-3">{t('combo.none')}</p> : null}
+                            {hits?.length ? (
                                 <ul className="max-w-xl divide-y divide-line rounded-xl bg-surface-2">
                                     {hits.map((h) => (
                                         <li key={h.id}><button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-[14px] hover:bg-hover" onClick={() => { if (!picked.some((p) => p.id === h.id)) setPicked([...picked, h]); setQ(''); }}>
@@ -211,22 +214,24 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
         <AppLayout title={t('cert.sp.title')} subtitle={t('cert.sp.subtitle')} backHref="/certificates">
             <Wizard steps={steps} onFinish={finish} finishLabel={t('cert.sp.finish', { n: count })} busy={busy} onCancel={() => router.get('/certificates')} />
             <PdfPreview open={preview !== null} onClose={() => setPreview(null)} title={ev.title} src={preview} />
-            {done ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <Card className="max-h-[80vh] w-full max-w-lg overflow-auto">
-                        <h2 className="mb-2 text-[17px] font-semibold">{t('cert.issue.doneTitle', { n: done.issued })}</h2>
-                        <ul className="divide-y divide-line">
-                            {done.results.map((r) => (
-                                <li key={r.row} className="flex items-center gap-2 py-2 text-[14px]">
-                                    <span className="min-w-0 flex-1"><span className="block truncate font-medium text-ink">{r.name}</span><span className={r.ok ? 'ltr-iso text-[12px] text-ink-3' : 'text-[12px] text-danger'}>{r.ok ? r.serial : r.message}</span></span>
-                                    {r.ok && r.issue_id ? <a className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-active px-3 text-[13px] font-medium text-ink hover:bg-hover" href={`/certificates/${r.issue_id}/pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" aria-hidden /> {t('print.title')}</a> : null}
-                                </li>
-                            ))}
-                        </ul>
-                        <div className="mt-3 flex justify-end"><Button variant="primary" onClick={() => router.get('/certificates')}>{t('cert.issue.toRegister')}</Button></div>
-                    </Card>
-                </div>
-            ) : null}
+            <Modal
+                open={done !== null}
+                onClose={() => router.get('/certificates')}
+                dismissible={false}
+                hideClose
+                size="md"
+                title={t('cert.issue.doneTitle', { n: done?.issued ?? 0 })}
+                footer={<Button variant="primary" onClick={() => router.get('/certificates')}>{t('cert.issue.toRegister')}</Button>}
+            >
+                <ul className="divide-y divide-line">
+                    {done?.results.map((r) => (
+                        <li key={r.row} className="flex items-center gap-2 py-2.5 text-[14px]">
+                            <span className="min-w-0 flex-1"><span className="block truncate font-medium text-ink">{r.name}</span><span className={r.ok ? 'ltr-iso text-[12px] text-ink-3' : 'text-[12px] text-danger'}>{r.ok ? r.serial : r.message}</span></span>
+                            {r.ok && r.issue_id ? <a className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-active px-3 text-[13px] font-medium text-ink hover:bg-hover" href={`/certificates/${r.issue_id}/pdf`} target="_blank" rel="noreferrer"><Printer className="size-4" aria-hidden /> {t('print.title')}</a> : null}
+                        </li>
+                    ))}
+                </ul>
+            </Modal>
         </AppLayout>
     );
 }

@@ -34,9 +34,10 @@ class BranchController extends AdminController
         ]);
     }
 
+    /** The page gets the branch as `record`: the shared prop `branch` feeds the menu and the branch switcher. */
     public function create(): Response
     {
-        return Inertia::render('Admin/Branches/Form', ['branch' => null]);
+        return Inertia::render('Admin/Branches/Form', ['record' => null]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -61,7 +62,7 @@ class BranchController extends AdminController
         $this->ensureVisible($request, $branch);
 
         return Inertia::render('Admin/Branches/Form', [
-            'branch' => $branch->only(['id', 'code', 'name', 'phone', 'email', 'address', 'city', 'is_main', 'is_active']),
+            'record' => $branch->only(['id', 'code', 'name', 'phone', 'email', 'address', 'city', 'is_main', 'is_active']),
         ]);
     }
 

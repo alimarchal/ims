@@ -48,7 +48,7 @@ final class ShareCalculator
     /** First day of the window, moved back to the day an earlier payroll of an unfinished month was worked out. */
     private string $open = '';
 
-    /** Moment the previous payroll was worked out (at latest the start of the window); null = first payroll of the branch. */
+    /** Moment the previous payroll was worked out: it saw everything entered before; null = first payroll of the branch. */
     private ?string $since = null;
 
     /** @var Collection<int, object> earlier payrolls of the branch: starts_on, share_from, ends_on, basis, computed_at */
@@ -70,7 +70,7 @@ final class ShareCalculator
         $this->earlier = $earlier ?? collect();
         [$this->open, $this->since] = [$from, null];
         if ($this->earlier->isNotEmpty()) {
-            $this->since = min($from.' 00:00:00', (string) ($this->earlier->last()->computed_at ?? $from.' 00:00:00'));
+            $this->since = (string) ($this->earlier->last()->computed_at ?? $from.' 00:00:00');
             $this->open = min($from, substr($this->since, 0, 10));
         }
 
@@ -407,19 +407,19 @@ final class ShareCalculator
     private function loadBooks(array $lineIds): void
     {
         [$this->books, $this->beforeBill] = [[], []];
-        $maybe = [];     // piece => key => true: whole fee by a student rule: the only teacher of the class, or somebody outside
+        $maybe = [];     // piece => key => row: whole fee by a student rule: the only teacher of the class, or somebody outside
         $sure = [];      // piece => true: a teacher of the class was counted (or left out) by an ordinary rule or a part
         foreach (array_chunk($lineIds, 1000) as $chunk) {
             $rows = DB::table('payroll_share_basis as b')->leftJoin('payroll_rules as pr', 'pr.id', '=', 'b.rule_id')
-                ->join('payroll_runs as br', 'br.id', '=', 'b.run_id')
+                ->join('payroll_runs as br', 'br.id', '=', 'b.run_id')->leftJoin('invoice_lines as bl', 'bl.id', '=', 'b.invoice_line_id')
                 ->where('b.company_id', $this->companyId)->where('b.branch_id', $this->branchId)->whereIn('b.invoice_line_id', $chunk)
                 ->where(fn ($q) => $q->where('b.counted', true)->orWhere(fn ($w) => $w->where('b.left_out', true)
                     ->whereExists(fn ($x) => $x->selectRaw('1')->from('payroll_runs as r')->whereColumn('r.id', 'b.run_id')->where('r.status', '<>', 'draft'))))
-                ->orderBy('b.created_at')->orderBy('b.id')->get(['b.*', 'pr.student_id as picked', 'br.basis']);
+                ->orderBy('b.created_at')->orderBy('b.id')->get(['b.*', 'pr.student_id as picked', 'br.basis', 'bl.enrollment_item_id as item']);
             foreach ($rows as $r) {
                 $piece = self::pieceOf($r);
                 if ($r->picked !== null && (float) $r->weight_share >= 1) {
-                    $maybe[$piece][$r->source_key] = $r->invoice_line_id;
+                    $maybe[$piece][$r->source_key] = $r;
                 } else {
                     $sure[$piece] = true;
                 }
@@ -439,12 +439,14 @@ final class ShareCalculator
             }
             $this->noteLate($rows);
         }
-        foreach ($maybe as $piece => $keys) {
-            if (isset($sure[$piece])) {
-                foreach ($keys as $key => $line) {
-                    if (isset($this->books[$line][$key])) {
-                        $this->books[$line][$key]['outside'] = true;
-                    }
+        foreach ($maybe as $piece => $rows) {
+            // the whole fee goes to one teacher at most: of several people it is the one who teaches the class, all others are outside
+            $rows = collect($rows);
+            $own = isset($sure[$piece]) ? null : ($rows->count() === 1 ? $rows->first() : ($rows->first(fn (object $r) => $r->item !== null
+                && in_array($r->profile_id, array_column($this->teachersOf($this->companyId, $r->item), 'profile'), true)) ?? $rows->first()));
+            foreach ($rows as $key => $r) {
+                if ($r !== $own && isset($this->books[$r->invoice_line_id][$key])) {
+                    $this->books[$r->invoice_line_id][$key]['outside'] = true;
                 }
             }
         }

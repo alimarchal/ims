@@ -61,6 +61,7 @@ test('pace plan rooms and slots', function () {
     $this->actingAs($u)->post('/academics/rooms', ['name' => 'Lab 9', 'kind' => 'lab', 'capacity' => 30])->assertSessionHas('success');
     $this->assertSame($this->branch->id, Room::query()->where('name', 'Lab 9')->value('branch_id'));
     $this->actingAs($u)->post('/academics/rooms', ['name' => 'Lab 9', 'kind' => 'lab', 'capacity' => 0])->assertSessionHasErrors('capacity');
+    $this->actingAs($u)->post('/academics/rooms', ['name' => 'lab 9', 'kind' => 'lab', 'capacity' => 10])->assertSessionHasErrors('name'); // same name in this branch
 
     // slots of a branch never overlap (friendly modal)
     $this->actingAs($u)->post('/academics/slots', ['label' => 'Late', 'starts_at' => '19:00', 'ends_at' => '20:00'])->assertSessionHas('success');

@@ -17,7 +17,6 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Fee\DiscountScheme;
 use App\Models\Lookup\Lookup;
-use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Billing\BillingDocuments;
@@ -32,6 +31,7 @@ use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Enrollment\ScheduleRebuilder;
 use App\Services\Enrollment\TeacherLinks;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -59,7 +59,7 @@ class EnrollmentController extends BillingController
         $rows = QueryBuilder::for(Enrollment::query()->with(['student:id,admission_no,first_name,last_name', 'program:id,code,name', 'pacePlan:id,code,name', 'teacher:id,name', 'branch:id,code'])->withExists('discounts'))
             ->when($scheduleOnly, fn ($q) => $q->whereIn('id', TeacherLinks::enrollmentIds((int) $user->id)))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->whereIn('student_id', Student::query()->select('id')->search((string) $v))),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->whereIn('student_id', StudentAccess::ofDocuments()->select('id')->search((string) $v))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), ['active', 'completed', 'dropped', 'frozen', 'transferred', 'inactive']))),
                 AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('program_id', self::uuids($v))),
                 AllowedFilter::callback('pace', fn ($q, $v) => $q->whereIn('pace_plan_id', self::uuids($v))),
@@ -150,8 +150,7 @@ class EnrollmentController extends BillingController
             return response()->json(['data' => []]);
         }
         $rows = Student::query()->search($q)->orderBy('first_name')->limit(12)->get(['id', 'admission_no', 'first_name', 'last_name', 'branch_id']);
-        $phones = ContactPoint::query()->whereIn('student_id', $rows->pluck('id'))->where('kind', 'mobile')
-            ->orderByDesc('is_primary')->get(['student_id', 'value'])->unique('student_id')->pluck('value', 'student_id');
+        $phones = StudentAccess::phones($rows->pluck('id'));
 
         return response()->json(['data' => $rows->map(fn (Student $s) => self::student($s) + ['phone' => $phones[$s->id] ?? null])->all()]);
     }
@@ -217,7 +216,7 @@ class EnrollmentController extends BillingController
             $enrollment = $generator->create($student, $input, $request->user());
             $payment = null;
             if ($amount > 0) {
-                $invoiceIds = Invoice::query()->where('enrollment_id', $enrollment->id)->orderBy('due_date')->orderBy('issue_date')->pluck('id');
+                $invoiceIds = Invoice::query()->where('enrollment_id', $enrollment->id)->where('balance', '>', 0)->orderBy('due_date')->orderBy('issue_date')->orderBy('id')->pluck('id');
                 $payment = $payments->collect($student, [
                     'amount' => $amount, 'method' => $pay['method'] ?? 'cash', 'reference' => $pay['reference'] ?? null,
                     'mode' => 'auto', 'include_scheduled' => true,
@@ -252,7 +251,7 @@ class EnrollmentController extends BillingController
             ->get(['enrollment_item_teachers.enrollment_item_id', 'enrollment_item_teachers.role', 'users.name'])->groupBy('enrollment_item_id');
 
         $invoices = $money ? Invoice::query()->where('enrollment_id', $enrollment->id)->with('lines:id,invoice_id,description,enrollment_item_id,sort')
-            ->orderBy('due_date')->orderBy('issue_date')->get() : collect();
+            ->orderBy('due_date')->orderBy('issue_date')->orderBy('id')->get() : collect();
 
         $remaining = '0.00';
         foreach ($invoices as $i) {
@@ -289,7 +288,7 @@ class EnrollmentController extends BillingController
                     'room' => $i->room?->name, 'time' => $hours->label($enrollment->branch_id, $i), 'hours' => $i->slot_count,
                     'teacher' => $i->teacher?->name,
                     'co_teachers' => $coTeachers->get($i->id, collect())->map(fn ($t) => $t->name.($t->role ? ' ('.$t->role.')' : ''))->values()->all(),
-                    'moved_reason' => ($m = $moved[$i->course->code] ?? null) !== null && $m['starts_on'] === $i->starts_on->toDateString() ? $m['reason'] : null,
+                    'moved_reason' => $moved[$i->course->code.'|'.$i->starts_on->toDateString().'|'.$i->ends_on->toDateString()] ?? null,
                 ])->all(),
             ],
             'invoices' => $rows,
@@ -316,7 +315,7 @@ class EnrollmentController extends BillingController
     public function shift(Request $request, Enrollment $enrollment, ScheduleRebuilder $rebuilder): RedirectResponse
     {
         $data = $request->validate(['from' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now()->subDays(7)->toDateString()], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
-        $n = $rebuilder->shiftFrom($enrollment, CarbonImmutable::parse($data['from']), $data['reason'], manual: true);
+        $n = $rebuilder->shiftFrom($enrollment, CarbonImmutable::parse($data['from']), $data['reason']);
 
         return back()->with('success', trans_choice(':n course moved.|:n courses moved.', $n, ['n' => $n]));
     }
@@ -326,24 +325,24 @@ class EnrollmentController extends BillingController
         $this->assertScheduleAccess($request, $enrollment);
         $enrollment->load('student:id,admission_no,first_name,last_name,branch_id');
 
-        return PdfFactory::inline($docs->schedule($enrollment, $request->boolean('bw')), 'schedule-'.$enrollment->student->admission_no.'.pdf');
+        return PdfFactory::inline($docs->schedule($enrollment, $request->boolean('bw'), PdfFactory::paper($request->query('format'))), 'schedule-'.$enrollment->student->admission_no.'.pdf');
     }
 
     /**
-     * Course code => last automatic (calendar) move of its run: the schedule shows "moved due to holiday: <name>" while the run
-     * still has the dates of that move.
+     * "Course code|first day|last day" => why the calendar moved the run there: the schedule shows "moved due to holiday: <name>" while
+     * the run has exactly these dates.
      *
-     * @return array<string, array{reason: string, starts_on: string}>
+     * @return array<string, string>
      */
     private static function movedByCalendar(Enrollment $enrollment): array
     {
         $rows = DB::table('activity_log')->where('subject_type', $enrollment->getMorphClass())->where('subject_id', $enrollment->id)
-            ->where('event', 'schedule.calendar_shift')->orderBy('id')->limit(50)->pluck('properties');
+            ->where('event', 'schedule.calendar_shift')->orderByDesc('id')->limit(50)->pluck('properties');
         $out = [];
         foreach ($rows as $json) {
             $p = json_decode((string) $json, true) ?: [];
             foreach ($p['runs'] ?? [] as $run) {
-                $out[$run[0]] = ['reason' => (string) ($p['reason'] ?? ''), 'starts_on' => (string) $run[1]];
+                $out[$run[0].'|'.$run[1].'|'.$run[2]] ??= (string) ($p['reason'] ?? '');
             }
         }
 
@@ -366,7 +365,7 @@ class EnrollmentController extends BillingController
     private function studentCard(Student $s): array
     {
         return self::student($s) + [
-            'phone' => ContactPoint::query()->where('student_id', $s->id)->where('kind', 'mobile')->orderByDesc('is_primary')->value('value'),
+            'phone' => StudentAccess::phone($s->id),
         ];
     }
 

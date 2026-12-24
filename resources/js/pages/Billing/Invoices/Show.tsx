@@ -3,7 +3,8 @@ import { Link, router } from '@inertiajs/react';
 import { Ban, HandCoins, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
 import { Button, Card, DescriptionList, IconButton, Input, LinkButton, Modal, Select, useDialog } from '@/components/ui';
-import { DateText, InvoiceStatus, Money, PrintMenu, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
+import { DateText, InvoiceStatus, Money, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
+import { PrintMenu } from '@/components/print';
 import { discountText } from '@/components/billing/plan';
 import { SendMenu } from '@/components/documents/SendMenu';
 import AppLayout from '@/layouts/AppLayout';
@@ -94,7 +95,7 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
                                 <tr key={p.id} className={p.status === 'void' ? 'opacity-50' : undefined}>
                                     <td><Link href={`/payments/${p.id}`} className="ltr-iso font-medium text-accent hover:underline">{p.number}</Link></td>
                                     <td><DateText value={p.date} /></td>
-                                    <td className="capitalize">{p.method}</td>
+                                    <td>{p.method}</td>
                                     <td><InvoiceStatus status={p.status ?? ''} /></td>
                                     <td className="text-end"><Money value={p.amount} /></td>
                                 </tr>
@@ -103,7 +104,7 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
                     </Card>
                 ) : null}
             </div>
-            {can.edit ? <EditModal open={edit} onClose={() => setEdit(false)} invoice={i} feeTypes={fee_types} /> : null}
+            {can.edit && edit ? <EditModal open onClose={() => setEdit(false)} invoice={i} feeTypes={fee_types} /> : null}
         </AppLayout>
     );
 }

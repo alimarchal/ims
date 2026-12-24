@@ -6,9 +6,10 @@ import { DateInput, MoneyInput } from '@/components/form';
 import { useInertiaList, type FilterDef } from '@/components/datalist';
 import { FormModal, Money, nm, statusFilter } from '@/components/catalog/parts';
 import { Toolbar } from '@/components/catalog/Toolbar';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 import type { PageMeta } from '@/types/core';
 
@@ -78,6 +79,15 @@ export default function FeeRates({ groups, meta, options, today, can }: Props) {
             title={t('catalog.rates')} subtitle={t('catalog.rates.hint')}
             actions={
                 <>
+                    <PagePrint title={t('catalog.rates')} filters={filterDefs} values={list.query.filters} disabled={groups.length === 0} sections={async () => {
+                        const all = (await list.fetchAll?.(groups, meta, 3000)) ?? groups;
+                        return [section(all.flatMap((g) => g.rates.map((r) => ({ g, r }))), [
+                            { header: t('catalog.rate.feeType'), text: ({ g }) => nm(g.fee_type, isRtl) }, { header: t('catalog.rate.appliesTo'), text: ({ g }) => targetName(g) }, { header: t('catalog.rate.pace'), text: ({ g }) => g.pace?.name },
+                            { header: t('catalog.rate.branch'), text: ({ g }) => g.branch?.name ?? t('catalog.cal.allBranches') }, { header: t('catalog.status'), text: ({ r }) => t(`catalog.rate.${r.status}`) },
+                            { header: t('catalog.rate.from'), text: ({ r }) => formatDate(r.effective_from) }, { header: t('catalog.slot.to'), text: ({ r }) => (r.effective_to ? formatDate(r.effective_to) : '') },
+                            { header: t('catalog.rate.amount'), end: true, text: ({ r }) => formatMoney(r.amount) },
+                        ])];
+                    }} />
                     {can.revise ? <Link href="/fees/revisions/new" className="inline-flex"><Button icon={<TrendingUp className="size-4" aria-hidden />} data-testid="revise-fees">{t('catalog.rev.start')}</Button></Link> : null}
                     {can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openNew()} data-testid="new-rate">{t('catalog.rate.new')}</Button> : null}
                 </>

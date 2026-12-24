@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Landmark, ListOrdered, Printer, Scale, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
-import { Button, Card, LinkButton, SegmentedControl } from '@/components/ui';
-import { PdfPreview } from '@/components/print';
+import { BookOpen, Landmark, ListOrdered, Scale, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Card, LinkButton, SegmentedControl } from '@/components/ui';
+import { PrintMenu } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -22,7 +22,6 @@ function range(p: Preset, fiscal: number): { from: string; to: string } {
 export default function ReportsIndex({ reports, fiscal_start }: { reports: string[]; fiscal_start: number }) {
     const { t } = useT();
     const [preset, setPreset] = useState<Preset>('month');
-    const [pdf, setPdf] = useState<string | null>(null);
     const period = useMemo(() => range(preset, fiscal_start), [preset, fiscal_start]);
     const qs = `filter[from]=${period.from}&filter[to]=${period.to}`;
     const groups = [
@@ -57,7 +56,7 @@ export default function ReportsIndex({ reports, fiscal_start }: { reports: strin
                                         </div>
                                         <div className="mt-auto flex gap-2">
                                             <LinkButton href={`/accounting/reports/${r}?${qs}`} variant="tinted" className="flex-1" aria-label={`${t('accounting.reports.open')}: ${name}`} data-testid={`open-${r}`}>{t('accounting.reports.open')}</LinkButton>
-                                            {r !== 'general-ledger' ? <Button icon={<Printer className="size-4" aria-hidden />} onClick={() => setPdf(`/accounting/reports/${r}/export.pdf?${qs}`)} aria-label={`${t('accounting.reports.print')}: ${name}`}>{t('accounting.reports.print')}</Button> : null}
+                                            {r !== 'general-ledger' ? <PrintMenu url={`/accounting/reports/${r}/export.pdf?${qs}`} title={name} label={t('accounting.reports.print')} orient color={false} /> : null}
                                         </div>
                                     </Card>
                                 );
@@ -66,7 +65,6 @@ export default function ReportsIndex({ reports, fiscal_start }: { reports: strin
                     </section>
                 ))}
             </div>
-            <PdfPreview open={pdf !== null} onClose={() => setPdf(null)} title={t('accounting.reports')} src={pdf} />
         </AppLayout>
     );
 }

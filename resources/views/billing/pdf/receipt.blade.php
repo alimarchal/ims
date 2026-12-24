@@ -8,7 +8,7 @@
 <table class="meta" width="100%">
     <tr>
         <td width="18%" class="muted">Date</td><td width="40%">{{ $payment->received_on->format('d-M-Y') }}</td>
-        <td width="18%" class="muted">Method</td><td>{{ $payment->method->label() }}@if ($payment->reference) ({{ $payment->reference }})@endif</td>
+        <td width="18%" class="muted">Method</td><td>{{ $payment->method->label('en') }}@if ($payment->reference) ({{ $payment->reference }})@endif</td>
     </tr>
     <tr><td class="muted">Received by</td><td>{{ $payment->receiver?->name }}</td><td class="muted">Status</td>
         <td class="bold {{ $payment->status->value === 'void' ? 'void' : '' }}">{{ strtoupper($payment->status->label()) }}</td></tr>

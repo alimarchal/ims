@@ -4,9 +4,11 @@ import { BarChart3, Megaphone, Plus, Send, Ticket } from 'lucide-react';
 import { Button, Card, EmptyState, LinkButton, Stat } from '@/components/ui';
 import { FilterBar, type FilterDef } from '@/components/datalist';
 import { StatusBadge, ValueLabel, type OfferCard } from '@/components/promotions/parts';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
+import { Can } from '@/lib/permissions';
 
 interface Props {
     offers: OfferCard[];
@@ -27,7 +29,16 @@ export default function OffersIndex({ offers, totals, can }: Props) {
 
     const actions = (
         <>
-            <LinkButton href="/reports/promotions" icon={<BarChart3 className="size-4" aria-hidden />}>{t('promotions.report')}</LinkButton>
+            <PagePrint title={t('promotions.title')} filters={[...filters, { key: 'q', label: t('catalog.search'), type: 'text' }]} values={values} disabled={rows.length === 0} sections={() => [section(rows, [
+                { header: t('promotions.title'), text: (o) => o.name }, { header: t('promotions.filter.status'), text: (o) => t(`promotions.status.${o.status}` as MessageKey) },
+                { header: t('catalog.disc.value'), text: (o) => (o.type === 'percent' ? `${Number(o.value)}%` : formatMoney(o.value)) },
+                { header: t('life.report.period'), text: (o) => `${o.valid_from ? formatDate(o.valid_from) : '…'} – ${o.valid_to ? formatDate(o.valid_to) : '…'}` },
+                { header: t('promotions.m.coupons'), end: true, text: (o) => o.stats.coupons }, { header: t('promotions.m.reached'), end: true, text: (o) => o.stats.people }, { header: t('promotions.m.redeemed'), end: true, text: (o) => o.stats.redeemed },
+                { header: t('promotions.m.saved'), text: (o) => formatMoney(o.stats.discount), total: (o) => o.stats.discount },
+            ])]} />
+            <Can perm="reports.view">
+                <LinkButton href="/reports/promotions" icon={<BarChart3 className="size-4" aria-hidden />}>{t('promotions.report')}</LinkButton>
+            </Can>
             {can.send ? <LinkButton href="/promotions/send" icon={<Send className="size-4" aria-hidden />}>{t('promotions.send')}</LinkButton> : null}
             {can.manage ? <LinkButton href="/promotions/offers/create" variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('promotions.new')}</LinkButton> : null}
         </>

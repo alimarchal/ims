@@ -7,6 +7,7 @@ use App\Http\Middleware\PreventDuplicateSubmissions;
 use App\Models\Academic\Enrollment;
 use App\Models\Student\Student;
 use App\Models\User;
+use App\Services\Billing\PaymentService;
 use App\Services\Collections\DeskQuery;
 use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ScheduleGenerator;
@@ -56,6 +57,25 @@ test('bulk freeze goes through the enrolments, skips the rest with a reason and 
     $r = $this->change($body)->assertOk()->json();
     expect([$r['done'], $r['skipped']])->toBe([0, 4]);
     expect(DB::table('lifecycle_events')->where('enrollment_id', $e->id)->where('event', 'frozen')->count())->toBe(1);
+});
+
+test('a student with an open enrolment cannot be archived, after dropping he can', function () {
+    [$ali] = $this->enrolled('Ali');
+    $this->as($this->branchA, fn () => app(PaymentService::class)->collect($ali, ['amount' => '20000', 'method' => 'cash', 'mode' => 'auto', 'include_scheduled' => true], $this->owner));
+    $archive = fn () => $this->actingAs($this->manager)->deleteJson("/students/{$ali->id}", ['reason' => 'Left the city']);
+
+    $archive()->assertUnprocessable()->assertJsonPath('reason', 'student_enrolled');
+    $this->change(['student_ids' => [$ali->id], 'action' => 'drop', 'reason' => 'Left'])->assertOk();
+    $archive()->assertRedirect('/students');
+});
+
+test('dropping says how much of the fees paid in advance becomes credit', function () {
+    [$ali] = $this->enrolled('Ali');
+    $this->as($this->branchA, fn () => app(PaymentService::class)->collect($ali, ['amount' => '20000', 'method' => 'cash', 'mode' => 'auto', 'include_scheduled' => true], $this->owner));
+    $future = DB::table('invoices')->where('student_id', $ali->id)->where('status', 'scheduled')->sum('paid_amount');
+
+    $r = $this->preview(['student_ids' => [$ali->id], 'action' => 'drop'])->assertOk()->json('result');
+    expect((float) $future)->toBeGreaterThan(0)->and((float) $r['credit'])->toBe((float) $future);
 });
 
 test('freeze and inactive free every held hour everywhere at once, re-join needs the seat', function (string $action) {

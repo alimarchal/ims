@@ -151,7 +151,6 @@ const ur: Dict<typeof en> = {
     'accounting.asOf': 'بتاریخ {d}',
     'accounting.period': '{from} تا {to}',
     'accounting.exportCsv': 'CSV',
-    'accounting.exportPdf': 'PDF',
     'accounting.chooseAccount': 'لیجر دیکھنے کے لیے فلٹرز میں کھاتہ منتخب کریں۔',
     'accounting.noRows': 'اس مدت میں کچھ نہیں',
     'accounting.col.code': 'کوڈ',

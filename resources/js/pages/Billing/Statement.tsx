@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { HandCoins, Plus } from 'lucide-react';
 import { Card, EmptyState, LinkButton } from '@/components/ui';
-import { DateText, Money, PrintMenu, SimpleTable, Totals, type StudentRef } from '@/components/billing/parts';
+import { DateText, Money, SimpleTable, Totals, type StudentRef } from '@/components/billing/parts';
+import { PrintMenu } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { useT, type MessageKey } from '@/lib/i18n';
 

@@ -7,6 +7,7 @@ use App\Enums\StudentStatusCode;
 use App\Events\Students\StudentAdmitted;
 use App\Events\Students\StudentTransferred;
 use App\Exceptions\RuleViolation;
+use App\Models\Academic\Enrollment;
 use App\Models\Branch;
 use App\Models\Lookup\StudentStatus;
 use App\Models\Student\ContactPoint;
@@ -225,6 +226,11 @@ final class StudentService
 
         if ($dues > 0) {
             throw new RuleViolation('student_has_dues', __('This student still owes Rs :amount. Settle or void the invoices before archiving.', ['amount' => number_format($dues)]));
+        }
+
+        // an open enrolment would keep its seat and go on making invoices for a student nobody can open any more
+        if (Enrollment::allBranches()->where('student_id', $student->id)->open()->exists()) {
+            throw new RuleViolation('student_enrolled', __('This student still has an open enrolment. Drop or complete it before archiving, so that the seat and later fees are released.'));
         }
 
         DB::transaction(function () use ($student, $reason) {

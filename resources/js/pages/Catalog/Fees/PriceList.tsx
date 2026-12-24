@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { DateInput } from '@/components/form';
-import { PrintButton } from '@/components/print/PrintButton';
-import { PrintHeader } from '@/components/print/PrintHeader';
+import { PrintMenu, prepareList, tableSections } from '@/components/print';
 import { Button, Card, EmptyState, SegmentedControl } from '@/components/ui';
-import type { FilterDef } from '@/components/datalist';
+import { EMPTY_QUERY, describeFilters, type FilterDef } from '@/components/datalist';
 import { Money, kindKey, nm } from '@/components/catalog/parts';
 import { Toolbar } from '@/components/catalog/Toolbar';
 import AppLayout from '@/layouts/AppLayout';
@@ -33,8 +32,8 @@ function readFilters(): Record<string, string> {
     return out;
 }
 
-const th = 'border-b border-line px-3 py-2 text-start text-[12px] font-semibold uppercase tracking-wide text-ink-3 print:border-black print:text-black';
-const td = 'border-b border-line px-3 py-2 text-[14px] print:border-gray-400 print:py-1 print:text-[9pt]';
+const th = 'border-b border-line px-3 py-2 text-start text-[12px] font-semibold uppercase tracking-wide text-ink-3';
+const td = 'border-b border-line px-3 py-2 text-[14px]';
 
 export default function PriceList({ list: all, categories, program_kinds }: Props) {
     const { t, isRtl } = useT();
@@ -68,23 +67,27 @@ export default function PriceList({ list: all, categories, program_kinds }: Prop
     }, [all, f, show]);
     const empty = !list.general.length && !list.courses.length && !list.programs.length;
     const { show: _show, ...panel } = f;
+    const sheet = useRef<HTMLDivElement>(null);
+    const prepare = () => prepareList({
+        title, period: t('catalog.price.asOf', { date: formatDate(list.date) }), note: t('catalog.price.note'),
+        details: describeFilters({ ...EMPTY_QUERY, filters: panel }, filters, undefined, t('common.yes')).map((x) => `${x.label}: ${x.value}`),
+        sections: sheet.current ? tableSections(sheet.current) : [],
+    });
 
     return (
         <AppLayout title={title} subtitle={t('catalog.price.asOf', { date: formatDate(list.date) })}
-            actions={<PrintButton title={title} scoped />}>
+            actions={<PrintMenu title={title} url={prepare} orient disabled={empty} />}>
             <Toolbar id="price-list" filters={filters} value={panel} onChange={set} searchKey="q" searchPlaceholder={t('catalog.price.searchHint')}>
                 <div className="max-w-full overflow-x-auto"><SegmentedControl label={t('catalog.price.show')} value={show} onChange={(v) => visit(all.date, v === 'all' ? panel : { ...panel, show: v })}
                     options={(['all', 'general', 'courses', 'programs'] as const).map((v) => ({ value: v, label: t(`catalog.price.show.${v}`) }))} /></div>
                 <span className="w-44 max-sm:w-full"><DateInput label={t('catalog.price.date')} hideLabel value={all.date} onChange={(v) => v && visit(v, f)} /></span>
             </Toolbar>
-            <div className="print-scope">
-                <div className="print-only"><PrintHeader title={title} subtitle={t('catalog.price.asOf', { date: formatDate(list.date) })} /></div>
-
+            <div ref={sheet}>
                 {list.general.length ? (
-                    <Card flush className="mb-5 overflow-hidden print:shadow-none">
-                        <h2 className="px-4 pt-4 text-[16px] font-semibold text-ink sm:px-5 print:px-0">{t('catalog.price.general')}</h2>
+                    <Card flush className="mb-5 overflow-hidden">
+                        <h2 className="px-4 pt-4 text-[16px] font-semibold text-ink sm:px-5">{t('catalog.price.general')}</h2>
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[280px]">
+                            <table data-print-heading={t('catalog.price.general')} className="w-full min-w-[280px]">
                                 <thead><tr><th className={th}>{t('catalog.price.item')}</th><th className={`${th} text-end`}>{t('catalog.rate.amount')}</th></tr></thead>
                                 <tbody>{list.general.map((g) => (
                                     <tr key={g.name}>
@@ -98,10 +101,10 @@ export default function PriceList({ list: all, categories, program_kinds }: Prop
                 ) : null}
 
                 {empty ? <Card><EmptyState title={t('catalog.price.none')} description={t('catalog.rooms.noneHint')} action={<Button onClick={() => visit(all.date, {})}>{t('filters.clearAll')}</Button>} /></Card> : null}
-                {list.courses.length ? <Card flush className="mb-5 overflow-hidden print:shadow-none">
-                    <h2 className="px-4 pt-4 text-[16px] font-semibold text-ink sm:px-5 print:px-0">{t('catalog.price.courses')}</h2>
+                {list.courses.length ? <Card flush className="mb-5 overflow-hidden">
+                    <h2 className="px-4 pt-4 text-[16px] font-semibold text-ink sm:px-5">{t('catalog.price.courses')}</h2>
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[480px]">
+                        <table data-print-heading={t('catalog.price.courses')} className="w-full min-w-[480px]">
                             <thead><tr>
                                 <th className={th}>{t('catalog.course.name')}</th>
                                 <th className={`${th} text-end`}>{t('catalog.course.hours')}</th>
@@ -122,10 +125,10 @@ export default function PriceList({ list: all, categories, program_kinds }: Prop
                 </Card> : null}
 
                 {list.programs.length ? (
-                    <Card flush className="overflow-hidden print:shadow-none">
-                        <h2 className="px-4 pt-4 text-[16px] font-semibold text-ink sm:px-5 print:px-0">{t('catalog.price.programs')}</h2>
+                    <Card flush className="overflow-hidden">
+                        <h2 className="px-4 pt-4 text-[16px] font-semibold text-ink sm:px-5">{t('catalog.price.programs')}</h2>
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[480px]">
+                            <table data-print-heading={t('catalog.price.programs')} className="w-full min-w-[480px]">
                                 <thead><tr>
                                     <th className={th}>{t('catalog.program.name')}</th>
                                     <th className={`${th} text-end`}>{t('catalog.program.courses')}</th>
@@ -142,10 +145,9 @@ export default function PriceList({ list: all, categories, program_kinds }: Prop
                                 ))}</tbody>
                             </table>
                         </div>
-                        <p className="px-4 pb-3 pt-2 text-[12px] text-ink-3 sm:px-5 print:px-0">{t('catalog.price.programNote')}</p>
+                        <p className="px-4 pb-3 pt-2 text-[12px] text-ink-3 sm:px-5">{t('catalog.price.programNote')}</p>
                     </Card>
                 ) : null}
-                <p className="print-only mt-3 text-[8pt]">{t('catalog.price.note')}</p>
             </div>
         </AppLayout>
     );

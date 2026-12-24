@@ -6,6 +6,7 @@ import { BottomTabs } from '@/components/shell/BottomTabs';
 import { Breadcrumbs, type Crumb } from '@/components/shell/Breadcrumbs';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { FlashBridge } from '@/components/shell/FlashBridge';
+import { HelpHost } from '@/components/shell/Help';
 import { OfflineBanner } from '@/components/shell/OfflineBanner';
 import { AppSidebar } from '@/components/shell/Sidebar';
 import { SidebarProvider, useSidebar } from '@/components/shell/SidebarContext';
@@ -128,6 +129,7 @@ function Shell({ title, subtitle, actions, crumbs, backHref, headerActions, chil
                 </div>
             </div>
             <CommandPalette open={palette} onClose={closePalette} nav={nav} />
+            <HelpHost />
         </div>
     );
 }

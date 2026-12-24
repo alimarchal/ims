@@ -70,10 +70,8 @@ test('another institute and other branches stay hidden', function () {
     $auditor = $this->staff($a['company'], ['receptionist'], [$a['branch']]);
     $auditor->givePermissionTo('audit.view');
 
-    foreach (['/admin/audit', '/admin/audit/print'] as $url) {
-        $this->assertStringNotContainsString('Beta course', $this->actingAs($a['owner'])->get($url)->assertOk()->getContent());
-        $this->assertStringNotContainsString('branch.updated', $this->actingAs($auditor)->get($url)->assertOk()->getContent());
-    }
+    $this->assertStringNotContainsString('Beta course', $this->actingAs($a['owner'])->get('/admin/audit')->assertOk()->getContent());
+    $this->assertStringNotContainsString('branch.updated', $this->actingAs($auditor)->get('/admin/audit')->assertOk()->getContent());
     $csv = $this->actingAs($auditor)->get('/admin/audit/export')->assertOk()->streamedContent();
     $this->assertStringNotContainsString('North', $csv);
     $this->assertStringNotContainsString('Beta course', $csv);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { api, HttpError } from '@/lib/http';
+import { api, http, HttpError } from '@/lib/http';
 import type { PageMeta } from '@/types/core';
 import { buildQueryString, parseQuery } from '@/components/datalist/queryString';
 import type { ListController, ListQuery } from '@/components/datalist/types';
@@ -37,7 +37,8 @@ function controller(query: ListQuery, loading: boolean, commit: (next: ListQuery
  *   const list = useInertiaList({ only: ['students'], defaults: { sort: '-admitted_on' } });
  */
 export function useInertiaList(opts: { only?: string[]; defaults?: Defaults } = {}): ListController {
-    const { url } = usePage();
+    const page = usePage();
+    const { url } = page;
     const [path, search = ''] = url.split('?');
     const defaults = useRef(opts.defaults);
     const only = useRef(opts.only);
@@ -61,7 +62,34 @@ export function useInertiaList(opts: { only?: string[]; defaults?: Defaults } = 
     const reload = useCallback(() => {
         router.reload({ only: only.current, onStart: () => setLoading(true), onFinish: () => setLoading(false) });
     }, []);
-    return useMemo(() => controller(query, loading, commit, reload), [query, loading, commit, reload]);
+    const fetchAll = useCallback<NonNullable<ListController['fetchAll']>>(
+        async <T,>(rows: ReadonlyArray<T>, meta: PageMeta | null, max: number) => {
+            type Data = T[] | { data: T[]; meta: PageMeta };
+            const props = page.props as unknown as Record<string, Data | undefined>;
+            const key = Object.keys(props).find((k) => props[k] === rows || (props[k] as { data?: unknown } | undefined)?.data === rows);
+            if (!key || !meta || meta.total <= rows.length) return rows;
+            const read = async (n: number) => {
+                const res = await http<{ props: Record<string, Data> & { meta?: PageMeta } }>('GET', `${path}?${buildQueryString({ ...query, perPage: 100, page: n })}`, {
+                    headers: {
+                        'X-Inertia': 'true', 'X-Inertia-Version': page.version ?? '', 'X-Inertia-Partial-Component': page.component,
+                        'X-Inertia-Partial-Data': 'meta' in props ? `${key},meta` : key,
+                    },
+                });
+                const v = res.props[key] as Data;
+                return Array.isArray(v) ? { data: v, meta: res.props.meta as PageMeta } : v;
+            };
+            const first = await read(1);
+            const all = [...first.data];
+            // a few requests at a time: quick, and never a burst that the server would refuse
+            for (let n = 2; n <= first.meta.last_page && all.length < max; n += 4) {
+                const more = await Promise.all([0, 1, 2, 3].map((i) => n + i).filter((p) => p <= first.meta.last_page).map(read));
+                more.forEach((m) => all.push(...m.data));
+            }
+            return all.slice(0, max);
+        },
+        [page, path, query],
+    );
+    return useMemo(() => ({ ...controller(query, loading, commit, reload), fetchAll }), [query, loading, commit, reload, fetchAll]);
 }
 
 export interface FetchList<T> extends ListController {

@@ -82,6 +82,8 @@ export function FilterFields({ defs, draft, onChange, labels, onLabel, idPrefix 
                 switch (def.type) {
                     case 'text':
                         return <Input key={def.key} id={id} label={def.label} placeholder={def.placeholder} value={draft[def.key] ?? ''} onChange={(e) => set(def.key, e.target.value)} />;
+                    case 'date':
+                        return <Input key={def.key} type="date" dir="ltr" id={id} label={def.label} value={draft[def.key] ?? ''} onChange={(e) => set(def.key, e.target.value)} />;
                     case 'select':
                         return <Select key={def.key} id={id} label={def.label} value={draft[def.key] ?? ''} onChange={(e) => set(def.key, e.target.value)} options={[{ value: '', label: t('filters.any') }, ...def.options]} />;
                     case 'multiselect':

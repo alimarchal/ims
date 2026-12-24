@@ -93,6 +93,22 @@ test('result card pdf and http flow', function () {
     $this->actingAs($this->teacher())->putJson('/certificates/settings/grading', ['mode' => 'gpa', 'programs' => [], 'courses' => [], 'components' => [], 'gpa' => []])->assertForbidden();
 });
 
+test('result card says pending until every course has marks', function () {
+    $fx = $this->finishedEnrollment(opts: ['marks' => 0.7, 'program' => 'DIT']);
+    $overall = function () use ($fx) {
+        $f = tempnam(sys_get_temp_dir(), 'rc');
+        file_put_contents($f, $this->actingAs($this->owner)->get('/marks/result-card/'.$fx['enrollment'])->assertOk()->getContent());
+        preg_match('/Overall result.*/', (string) shell_exec('pdftotext -layout '.escapeshellarg($f).' -'), $m);
+        unlink($f);
+
+        return $m[0] ?? '';
+    };
+    $this->assertStringContainsString('Pass', $overall());
+    DB::table('enrollment_marks')->where('enrollment_item_id', $fx['items'][0])->delete();
+    $this->assertStringNotContainsString('Pass', $overall());
+    $this->assertStringContainsString('Pending', $overall());
+});
+
 test('certificate shows the grade in the programme mode', function () {
     $this->setting('assessment.grading_mode', 'passfail');
     $fx = $this->finishedEnrollment(opts: ['marks' => 0.8]);

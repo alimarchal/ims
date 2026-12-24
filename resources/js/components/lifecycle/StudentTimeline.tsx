@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { ArrowLeftRight, Award, BadgeCheck, CalendarClock, GraduationCap, MessageSquare, NotebookPen, Printer, Upload, Wallet } from 'lucide-react';
+import { ArrowLeftRight, Award, BadgeCheck, CalendarClock, GraduationCap, MessageSquare, NotebookPen, Upload, Wallet } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { Badge, Card, EmptyState, Select, Skeleton, StatusPill } from '@/components/ui';
 import { DateInput } from '@/components/form';
 import { api } from '@/lib/http';
@@ -84,9 +85,7 @@ export function StudentTimeline({ studentId, enrolments, fees, pdfHref }: Props)
                     options={[{ value: '', label: t('life.tl.allEnrolments') }, ...enrolments.map((e) => ({ value: e.id, label: e.program ?? '—' }))]} />
                 <DateInput fieldClassName="min-w-36 flex-1" label={t('life.tl.from')} value={from} onChange={setFrom} />
                 <DateInput fieldClassName="min-w-36 flex-1" label={t('life.tl.to')} value={to} onChange={setTo} />
-                <a href={`${pdfHref}${query ? `?${query}` : ''}`} target="_blank" rel="noopener" className="inline-flex h-11 items-center gap-2 rounded-[11px] bg-accent-soft px-4 text-[15px] font-medium text-accent hover:opacity-90 lg:h-10 lg:text-sm">
-                    <Printer className="size-4" aria-hidden />{t('life.tl.print')}
-                </a>
+                <PrintMenu url={`${pdfHref}${query ? `?${query}` : ''}`} title={t('life.tl.print')} label={t('life.tl.print')} thermal={false} color={false} variant="tinted" />
             </Card>
             <Card>
                 {rows === null ? <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>

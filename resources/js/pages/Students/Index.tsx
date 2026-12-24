@@ -56,7 +56,7 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
         { key: 'branch', header: t('students.col.branch'), show: 'lg', cell: (s) => <Badge>{s.branch}</Badge>, value: (s) => s.branch_name },
         { key: 'district', header: t('students.col.district'), show: 'xl', cell: (s) => (s.district ? pick(s.district) : '—') },
         { key: 'admitted_on', header: t('students.col.admitted'), sortKey: 'admitted_on', cell: (s) => formatDate(s.admitted_on), value: (s) => s.admitted_on },
-        { key: 'dues', header: t('students.col.dues'), align: 'end', cell: (s) => (Number(s.dues) > 0 ? <span className="font-medium text-danger tabular-nums">{formatMoney(s.dues)}</span> : <span className="text-ink-3">—</span>), value: (s) => s.dues },
+        { key: 'dues', header: t('students.col.dues'), align: 'end', cell: (s) => (Number(s.dues) > 0 ? <span className="font-medium text-danger tabular-nums">{formatMoney(s.dues)}</span> : <span className="text-ink-3">—</span>), value: (s) => s.dues, total: (s) => s.dues },
     ];
 
     return (

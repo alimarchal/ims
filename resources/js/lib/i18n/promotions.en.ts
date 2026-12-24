@@ -102,6 +102,8 @@ const en = {
     'promotions.form.step.rules': 'Rules',
     'promotions.form.step.look': 'Card look',
     'promotions.form.name': 'Offer name',
+    'promotions.form.needed': 'Please fill this in.',
+    'promotions.form.order': 'The last day is before the first day.',
     'promotions.form.namePh': 'e.g. Spring admission 20 % off',
     'promotions.form.discount': 'Discount',
     'promotions.form.percent': 'Percent off',

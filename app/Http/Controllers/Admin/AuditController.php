@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Students\ExportController;
-use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Audit\AuditPresenter;
 use App\Services\Audit\AuditTrail;
@@ -15,8 +14,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Audit log of the current institute (branch-locked users see their branches' entries and company-level ones). */
 class AuditController extends AdminController
 {
-    private const PRINT_LIMIT = 1000;
-
     private const EXPORT_LIMIT = 50000;
 
     public function __construct(private readonly AuditTrail $trail, private readonly AuditPresenter $presenter) {}
@@ -39,20 +36,6 @@ class AuditController extends AdminController
             'tiles' => fn () => $this->trail->tiles($user),
             'options' => fn () => $this->trail->options($user),
             'today' => now($this->trail->timezone())->toDateString(),
-        ]);
-    }
-
-    /** Print view of the filtered entries (A4, opens the print dialog). */
-    public function print(Request $request): Response
-    {
-        $user = $this->actor($request);
-        $filters = $this->filters($request);
-        $rows = $this->trail->select($this->trail->filtered($user, $filters))->limit(self::PRINT_LIMIT + 1)->get();
-
-        return Inertia::render('Admin/Audit/Print', [
-            'rows' => $this->presenter->rows($rows->take(self::PRINT_LIMIT), $user, $this->trail->timezone(), details: false),
-            'truncated' => $rows->count() > self::PRINT_LIMIT,
-            'filters' => $this->describe($user, $filters),
         ]);
     }
 
@@ -101,23 +84,5 @@ class AuditController extends AdminController
     {
         return collect((array) $request->query('filter', []))->only(AuditTrail::FILTERS)
             ->filter(fn ($v) => is_string($v) && trim($v) !== '')->map(fn (string $v) => mb_substr(trim($v), 0, 200))->all();
-    }
-
-    /** Applied filters in words for the printed page. @return list<array{key: string, value: string|array}> */
-    private function describe(User $user, array $filters): array
-    {
-        if ($filters === []) {
-            return [];
-        }
-        $options = $this->trail->options($user);
-        $lists = ['user' => 'users', 'area' => 'areas', 'action' => 'actions', 'type' => 'types', 'branch' => 'branches'];
-
-        return collect($filters)->map(function (string $value, string $key) use ($options, $lists) {
-            $picked = isset($lists[$key]) ? collect($options[$lists[$key]])->whereIn('value', explode(',', $value)) : null;
-
-            return ['key' => $key, 'value' => $picked?->isNotEmpty()
-                ? ['en' => $picked->map(fn ($o) => $o['en'] ?? $o['label'])->implode(', '), 'ur' => $picked->map(fn ($o) => $o['ur'] ?? $o['label'])->implode(', ')]
-                : $value];
-        })->values()->all();
     }
 }

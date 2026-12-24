@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Bell, CalendarClock, Check, MessageCircle, Phone, Printer, Wallet, X } from 'lucide-react';
-import { PdfPreview } from '@/components/print';
-import { Badge, Button, Modal, Popover, Switch, Textarea, buttonClass, useToast, type Tone } from '@/components/ui';
+import { Bell, CalendarClock, Check, MessageCircle, Phone, Wallet, X } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
+import { Badge, Button, Modal, Textarea, buttonClass, type Tone } from '@/components/ui';
 import { Money } from '@/components/billing/parts';
 import { cn } from '@/lib/cn';
 import { formatDate, formatNumber, isoDate, relativeTime } from '@/lib/format';
@@ -91,7 +91,6 @@ export function RemindModal({ rows, open, onClose, onDone }: { rows: DeskRow[]; 
 /** "Will pay on <date>" for one student; quick date chips and an optional note. */
 export function PromiseModal({ row, open, onClose }: { row: DeskRow | null; open: boolean; onClose: () => void }) {
     const { t } = useT();
-    const toast = useToast();
     const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); };
     const [date, setDate] = useState(plus(1));
     const [note, setNote] = useState('');
@@ -103,7 +102,7 @@ export function PromiseModal({ row, open, onClose }: { row: DeskRow | null; open
         router.post('/collections/promises', { student_id: row.student_id, invoice_id: row.invoice_id, promised_date: date, note: note || null }, {
             preserveScroll: true, preserveState: true, onFinish: () => setBusy(false),
             onError: (e) => setError(e.promised_date ?? e.note),
-            onSuccess: () => { toast.success(t('collections.promise.title')); setNote(''); onClose(); },
+            onSuccess: onClose,
         });
     };
     return (
@@ -128,12 +127,11 @@ export function StudentCard({ row, can, selected, onSelect, onRemind, onPromise,
     row: DeskRow; can: DeskCan; selected: boolean; onSelect?: (on: boolean) => void; onRemind: (r: DeskRow) => void; onPromise: (r: DeskRow) => void; showTeacher?: boolean; future?: boolean;
 }) {
     const { t } = useT();
-    const toast = useToast();
     const late: { tone: Tone; text: string } = row.days_overdue > 0
         ? { tone: row.days_overdue > 30 ? 'danger' : 'warning', text: t('collections.daysLate', { n: row.days_overdue }) }
         : { tone: 'accent', text: t('collections.dueTodayBadge') };
     const context = [showTeacher ? row.teachers : '', row.rooms, row.slots, row.programs].filter(Boolean).join(' · ');
-    const cancelPromise = () => row.promise_id && router.delete(`/collections/promises/${row.promise_id}`, { preserveScroll: true, preserveState: true, onSuccess: () => toast.success(t('collections.promise.cancel')) });
+    const cancelPromise = () => row.promise_id && router.delete(`/collections/promises/${row.promise_id}`, { preserveScroll: true, preserveState: true });
     return (
         <article className={cn('rounded-2xl bg-surface p-4 shadow-[var(--shadow-sm)] transition', selected && 'ring-2 ring-accent')} data-testid="desk-row">
             <div className="flex items-start gap-3">
@@ -180,40 +178,22 @@ export function StudentCard({ row, can, selected, onSelect, onRemind, onPromise,
     );
 }
 
-/** Collection sheet menu: pick what one page stands for (teacher, class, slot ...) and open the A4 PDF in the preview. */
+/** Collection sheet: pick what one page stands for (teacher, class, slot ...), then the paper in the preview. */
 export function SheetMenu({ date, group, keyValue, only, variant = 'secondary', label }: { date?: string; only?: Record<string, string>; group?: GroupKind; keyValue?: string | null; variant?: 'secondary' | 'primary' | 'ghost' | 'tinted'; label?: string }) {
     const { t } = useT();
-    const [src, setSrc] = useState<string | null>(null);
-    const [bw, setBw] = useState(true);
-    const open = (by: GroupKind | 'none', key?: string | null) => {
+    const address = (by: GroupKind | null) => {
         const p = new URLSearchParams();
         if (date) p.set('date', date);
-        if (by !== 'none') p.set('by', by);
-        if (by !== 'none' && key) p.set('key', key);
-        if (bw) p.set('bw', '1');
+        if (by) p.set('by', by);
+        if (by && by === group && keyValue) p.set('key', keyValue);
         Object.entries(only ?? {}).forEach(([k, v]) => v && p.set(`filter[${k}]`, v));
-        setSrc(`/collections/sheet.pdf?${p.toString()}`);
+        return `/collections/sheet.pdf?${p.toString()}`;
     };
-    const opts: Array<[GroupKind | 'none', string]> = [['teacher', 'collections.group.teacher'], ['room', 'collections.group.room'], ['slot', 'collections.group.slot'], ['program', 'collections.group.program'], ['none', 'collections.sheet.all']];
     return (
-        <>
-            <Popover label={t('collections.sheet.print')} align="end"
-                trigger={(p) => <Button {...p} variant={variant} icon={<Printer className="size-4" aria-hidden />}>{label ?? t('collections.sheet')}</Button>}>
-                {({ close }) => (
-                    <div className="w-72 p-1">
-                        <p className="px-2 pt-1 pb-2 text-[12px] font-medium text-ink-3">{t('collections.sheet.by')}</p>
-                        <div className="grid gap-1">
-                            {opts.map(([by, k]) => (
-                                <button key={by} type="button" className="flex h-11 items-center rounded-[10px] px-3 text-start text-[15px] text-ink hover:bg-hover" onClick={() => { close(); open(by, by === group ? keyValue : null); }}>
-                                    {t(k as 'collections.group.teacher')}{by === group && keyValue ? <span className="ms-2 text-[12px] text-ink-3">(1)</span> : null}
-                                </button>
-                            ))}
-                        </div>
-                        <div className="mt-2 border-t border-line px-1 pt-2"><Switch label={t('collections.sheet.bw')} checked={bw} onChange={setBw} /></div>
-                    </div>
-                )}
-            </Popover>
-            <PdfPreview open={src !== null} onClose={() => setSrc(null)} title={t('collections.sheet')} src={src} />
-        </>
+        <PrintMenu title={t('collections.sheet')} label={label ?? t('collections.sheet')} variant={variant} color={false}
+            docs={[
+                ...(['teacher', 'room', 'slot', 'program'] as const).map((by) => ({ label: `${t(`collections.group.${by}`)}${by === group && keyValue ? ' (1)' : ''}`, url: address(by) })),
+                { label: t('collections.sheet.all'), url: address(null) },
+            ]} />
     );
 }

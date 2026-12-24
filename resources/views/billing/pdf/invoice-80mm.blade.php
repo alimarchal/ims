@@ -25,9 +25,9 @@
 <table width="100%">
     <tr><td>Total</td><td class="right">{{ number_format((float) $invoice->total, 2) }}</td></tr>
     @if ((float) $invoice->paid_amount > 0)<tr><td>Paid</td><td class="right">{{ number_format((float) $invoice->paid_amount, 2) }}</td></tr>@endif
-    <tr><td class="bold" style="font-size: 11pt;">{{ (float) $invoice->balance > 0 ? 'DUE Rs' : 'PAID IN FULL' }}</td><td class="right bold" style="font-size: 11pt;">{{ (float) $invoice->balance > 0 ? number_format((float) $invoice->balance, 2) : '' }}</td></tr>
+    @if ($invoice->status->value !== 'void')<tr><td class="bold" style="font-size: 11pt;">{{ (float) $invoice->balance > 0 ? 'DUE Rs' : 'PAID IN FULL' }}</td><td class="right bold" style="font-size: 11pt;">{{ (float) $invoice->balance > 0 ? number_format((float) $invoice->balance, 2) : '' }}</td></tr>@endif
 </table>
 @if ($invoice->status->value === 'void')<div class="center bold" style="font-size: 12pt;">*** VOID ***</div>@endif
 @if ($qr)<div class="center" style="margin-top: 2mm;"><img src="{{ $qr }}" style="width: 22mm; height: 22mm;"></div>@endif
-<div class="center small">Please pay by the due date. Thank you!</div>
+@if ($invoice->status->value !== 'void')<div class="center small">Please pay by the due date. Thank you!</div>@endif
 </body></html>

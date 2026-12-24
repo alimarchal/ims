@@ -51,7 +51,7 @@ Route::name('certificates.')->group(function () {
 
         Route::get('/verify', [VerifyController::class, 'show'])->middleware(['permission:certificates.verify', 'throttle:60,1'])->name('verify');
 
-        Route::get('/{issue}/pdf', [IssuedController::class, 'pdf'])->middleware(['permission:certificates.view', 'throttle:60,1'])->whereUuid('issue')->name('pdf');
+        Route::get('/{issue}/pdf', [IssuedController::class, 'pdf'])->middleware(['permission:certificates.view', 'throttle:60,1,certificates-pdf'])->whereUuid('issue')->name('pdf');
         Route::post('/{issue}/revoke', [IssuedController::class, 'revoke'])->middleware('permission:certificates.revoke')->whereUuid('issue')->name('revoke');
         Route::post('/{issue}/reissue', [IssuedController::class, 'reissue'])->middleware('permission:certificates.issue')->whereUuid('issue')->name('reissue');
     });

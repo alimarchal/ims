@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { CalendarOff, Settings2, UserPlus } from 'lucide-react';
 import { Button, Card, EmptyState, Input, Modal, SegmentedControl, Skeleton, buttonClass, type SelectOption } from '@/components/ui';
-import { DayStepper, Kpis, PrintMenu, query } from '@/components/reporting/parts';
+import { DayStepper, CsvLink, Kpis, query } from '@/components/reporting/parts';
+import { PrintMenu } from '@/components/print';
 import { Toolbar } from '@/components/catalog/Toolbar';
 import type { FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
@@ -57,8 +58,10 @@ export default function MatrixPage({ view, views, applied, options, own_only, da
         <AppLayout
             title={t('reporting.matrix.title')}
             subtitle={own_only ? t('reporting.matrix.own') : t(`reporting.matrix.sub.${view}` as MessageKey)}
-            actions={can.export ? <PrintMenu title={t(`reporting.matrix.view.${view}` as MessageKey)} pdfBase={`/reporting/matrix/pdf?${qs}`} csvHref={`/reporting/matrix/export?${qs}`}
-                extras={[{ label: t('reporting.matrix.printNames'), params: 'orient=auto&names=1' }]} /> : null}
+            actions={can.export ? <div className="flex gap-2">
+                <PrintMenu title={t(`reporting.matrix.view.${view}` as MessageKey)} url={`/reporting/matrix/pdf?${qs}`} orient thermal={false} color={false} variant="primary" extras={[{ label: t('reporting.matrix.printNames'), params: 'names=1' }]} />
+                <CsvLink href={`/reporting/matrix/export?${qs}`} />
+            </div> : null}
         >
             <div className="space-y-3">
                 <Toolbar id="matrix" filters={filters} value={Object.fromEntries(Object.entries(applied).filter(([k, v]) => k !== 'date' && v && !(own_only && k === 'teacher')))}

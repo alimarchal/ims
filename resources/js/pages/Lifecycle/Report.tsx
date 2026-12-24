@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { Activity, PhoneCall, UserRoundCheck, Users } from 'lucide-react';
 import { Badge, Card, EmptyState, Stat, StatusPill } from '@/components/ui';
 import { FilterBar, type FilterDef } from '@/components/datalist';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -34,7 +35,21 @@ export default function LifecycleReport({ filters, students, enrolments, moves, 
     const days = (d: string) => Math.max(0, Math.round((Date.now() - new Date(`${d}T00:00:00`).getTime()) / 86400000));
 
     return (
-        <AppLayout title={t('life.report.title')} subtitle={t('life.report.subtitle')}>
+        <AppLayout title={t('life.report.title')} subtitle={t('life.report.subtitle')}
+            actions={<PagePrint title={t('life.report.title')} period={`${formatDate(filters.from)} – ${formatDate(filters.to)}`} sections={() => [
+                section(students, [{ header: t('life.report.status'), text: (s) => pick(s) }, { header: t('life.report.student'), end: true, text: (s) => s.n }], t('life.report.students')),
+                section(ENROLMENT_ORDER, [{ header: t('life.report.status'), text: (s) => t(`life.st.${s}` as MessageKey) }, { header: t('life.tl.type.enrolment'), end: true, text: (s) => enrolments[s] ?? 0 }], t('life.report.enrolments')),
+                section(MOVE_ORDER, [{ header: t('life.report.event'), text: (m) => t(`life.ev.${m}` as MessageKey) }, { header: t('life.report.moves'), end: true, text: (m) => moves[m] ?? 0 }], t('life.report.moves')),
+                section(recent, [
+                    { header: t('life.report.student'), text: (r) => `${r.student}\n${r.admission_no}` }, { header: t('life.report.event'), text: (r) => t(`life.ev.${r.event}` as MessageKey) }, { header: t('life.report.date'), text: (r) => formatDate(r.date) },
+                    { header: t('life.report.program'), text: (r) => [r.program, r.reason].filter(Boolean).join('\n') }, { header: t('life.report.by'), text: (r) => r.by },
+                ], t('life.report.recent')),
+                section(follow_up, [
+                    { header: t('life.report.student'), text: (r) => `${r.student}\n${r.admission_no}` }, { header: t('life.report.status'), text: (r) => t(`life.st.${r.status}` as MessageKey) },
+                    { header: t('life.report.date'), text: (r) => `${formatDate(r.since)}\n${t('life.report.days', { n: days(r.since) })}` },
+                    { header: t('life.report.returnOn'), text: (r) => (r.return_on ? formatDate(r.return_on) : '') }, { header: t('life.report.program'), text: (r) => r.program },
+                ], t('life.report.followUp')),
+            ]} />}>
             <Card className="mb-5">
                 <FilterBar
                     id="lifecycle"

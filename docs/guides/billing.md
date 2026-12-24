@@ -54,9 +54,31 @@ The enrolment is a five-step wizard. You can also start it from a student's page
 It shows the course runs (room, time, teacher, status) and the fee schedule with what is paid, what is left and what is
 overdue. From here you can collect a fee, print the schedule, open the student's statement, and (managers only)
 **Shift schedule**: courses that have not started move to a new start date, unpaid fees move with them, and a reason is
-required. If a holiday is added to the calendar later, the schedules move automatically in the same way.
+required. When a day is closed or opened in the calendar later, the schedules follow by themselves (see below).
 
 ![Enrolment page](../screenshots/billing/06-enrollment-show-1440.png)
+
+### Closed days and the fee schedule
+
+Add a holiday, or press **Closed today** on the calendar page, and the schedule moves later. Delete it, switch it off, move it to
+another date or press **Open again**, and the schedule comes back. Before saving, one line says how many students are concerned.
+
+Dates are never moved "by one day": they are worked out again from what was planned, so any order of adding and removing ends the same.
+
+1. **Amounts never change.** Paid and void invoices never move. Issued and part-paid ones: only the due date, never before the issue date.
+2. **A course that has begun** keeps its first day, its end moves. It never ends before its last attendance. Finished courses stay.
+3. **Later courses** move with the one before them. Nothing comes back to a day before today.
+4. **A person's decision wins**: a joining date, *Shift schedule*, re-join, transfer or a due date typed by hand is the new plan.
+5. **Coming back never makes a student late.** If the old due date has gone by meanwhile, the fee is due today at the latest. Only a fee
+   that was already late before the day was closed returns to its old date.
+6. **Late fines already charged stay as they are.** The message says how many; waive them by hand if you want to.
+7. **Seat taken meanwhile**: that course keeps the later dates (newest enrolment first) and the office gets a notification.
+   Moving later is never refused; rooms that become too full are named in the message.
+8. **Frozen enrolments** are left alone; their dates are worked out on re-join.
+9. **Settings > General settings > Working days** has two switches (both on): move fee dates when a holiday is added, bring them back when
+   it is removed. Off: the courses still follow the calendar, the due dates stay.
+10. Holidays of one branch only concern that branch. Every change is in the audit log.
+11. **New weekly off days count from the day you save them.** Classes already held on such a day stay counted.
 
 ## 3. Collect fee (Fees > Collect fee)
 

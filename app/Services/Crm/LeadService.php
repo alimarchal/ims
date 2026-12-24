@@ -110,8 +110,7 @@ final class LeadService
     }
 
     /**
-     * Query string for the admission wizard (`students.create`). The students module may read it (docs/design/requests/crm-to-students.md);
-     * the same data is flashed to the session as a fallback.
+     * What the admission wizard (`students.create?lead=...`) starts with.
      *
      * @return array<string, string>
      */

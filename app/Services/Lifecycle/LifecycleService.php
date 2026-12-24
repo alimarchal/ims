@@ -484,7 +484,7 @@ final class LifecycleService
             return [];
         }
         $moved = $seat === null ? [] : $this->seats->assign($e, $seat['room_id'], $seat['slot_ids'], $from);
-        $this->rebuilder->shiftFrom($e, CarbonImmutable::parse($from), __('Re-joined: :reason', ['reason' => $reason]), manual: true);
+        $this->rebuilder->shiftFrom($e, CarbonImmutable::parse($from), __('Re-joined: :reason', ['reason' => $reason]));
 
         // shiftFrom checks seats only for runs whose dates moved; a run that keeps its dates took no seat while paused,
         // so every re-booked run is checked here (rooms locked in a stable order against a parallel enrolment)

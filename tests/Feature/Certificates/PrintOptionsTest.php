@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Certificates;
 
+use App\Http\Controllers\Certificates\SettingsController;
 use App\Models\Academic\Enrollment;
 use App\Models\Certificate\CertificateIssue;
 use App\Models\Platform\Setting;
@@ -10,10 +11,12 @@ use App\Services\Certificates\CertificateData;
 use App\Services\Certificates\CertificateIssuer;
 use App\Services\Certificates\CertificateRenderer;
 use App\Services\Certificates\CertificateSnapshot;
+use App\Services\Certificates\CertificateTemplates;
 use App\Services\Certificates\SnapshotSigner;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use ReflectionMethod;
 
 uses(PrintOptionsTestHelpers::class);
 
@@ -165,6 +168,32 @@ test('result mode none hides grade and table lists courses', function () {
     $this->assertNotEmpty($table->snapshot['results']);
     $html = (new CertificateRenderer)->html(CertificateSnapshot::toData($table->snapshot), 'classic_gold');
     $this->assertStringContainsString('Marks', $html);
+});
+
+test('a signer name has its own cell and a masked cnic stays left to right in a bilingual certificate', function () {
+    $this->setting('certificates.signers', [['name' => 'Director Name', 'title' => 'Director', 'image' => null]]);
+    $data = CertificateSnapshot::toData($this->issue($this->finishedEnrollment())->snapshot);
+    $html = (new CertificateRenderer)->html($data, 'classic_gold');
+    // mPDF broke a name that shared a cell, or a nested table, with the signature picture
+    $this->assertMatchesRegularExpression('#</tr><tr><td[^>]*></td><td[^>]*><div[^>]*>Director Name</div>#', $html);
+
+    $both = CertificateSnapshot::toData(['locale' => 'bilingual'] + $this->issue($this->finishedEnrollment(opts: ['cnic' => '8291412345676']))->snapshot);
+    $this->assertStringContainsString('<span dir="ltr">82914-*******-6</span>', (new CertificateRenderer)->html($both, 'classic_gold'));
+});
+
+test('settings preview prints the own institute and the unsaved signers', function () {
+    $this->setting('certificates.signers', [['name' => 'Old Name', 'title' => 'Director', 'image' => null]]);
+    $own = $this->asTenant(fn () => (new ReflectionMethod(SettingsController::class, 'ownInstitute'))->invoke(app(SettingsController::class),
+        ['signers' => [['name' => 'New Name', 'title' => 'Principal'], ['name' => '', 'title' => 'x']], 'registration_text' => 'Reg. 55']));
+    $this->assertSame('Moon Creations', $own['instituteName']);
+    $this->assertSame([['image' => null, 'name' => 'New Name', 'title' => 'Principal']], $own['signers']);
+    $this->assertSame('Reg. 55', $own['registrationText']);
+
+    $body = ['template' => CertificateTemplates::keys()[0], 'language' => 'en', 'photo_default' => true, 'photo_shape' => 'rect', 'photo_scale' => 1, 'qr_on' => true, 'verify_line' => true,
+        'security_border' => true, 'watermark' => null, 'result_mode' => 'grade', 'extra_fields' => [], 'registration_text' => null, 'signers' => [['name' => 'New Name', 'title' => '']]];
+    $this->actingAs($this->teacher())->postJson('/certificates/settings/preview', $body)->assertForbidden();
+    $status = $this->actingAs($this->owner)->postJson('/certificates/settings/preview', $body)->status();
+    $this->assertContains($status, [200, 501], 'a picture, or 501 where the server has no PDF converter');
 });
 
 trait PrintOptionsTestHelpers

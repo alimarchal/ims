@@ -42,6 +42,7 @@
         </tbody>
     </table>
 @else
+    @if (! empty($r['cut']))<p><b>{{ $r['cut'] }}</b></p>@endif
     @php($labelCols = count(array_filter($r['columns'], fn ($c) => in_array($c, $text, true))))
     <table class="grid">
         <thead><tr>@foreach ($r['columns'] as $c)<th class="{{ in_array($c, $text, true) ? '' : 'num' }}">{{ $heads[$c] ?? ucwords(str_replace('_', ' ', $c)) }}</th>@endforeach</tr></thead>

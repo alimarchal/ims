@@ -61,8 +61,7 @@ class RoleController extends AdminController
             'clone_from' => ['nullable', 'string', Rule::in(RoleManager::visibleQuery($companyId)->pluck('name')->all())],
         ]);
 
-        $duplicate = RoleManager::visibleQuery($companyId)->get()->contains(fn (Role $r) => strcasecmp(RoleManager::label($r)['en'], trim($data['label_en'])) === 0);
-        if ($duplicate) {
+        if ($this->nameTaken($data['label_en'])) {
             return back(303)->withErrors(['label_en' => __('A role with this name already exists.')]);
         }
 
@@ -138,6 +137,10 @@ class RoleController extends AdminController
             'label_ur' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:255'],
         ]);
+        if ($this->nameTaken($data['label_en'], $model)) {
+            return back(303)->withErrors(['label_en' => __('A role with this name already exists.')]);
+        }
+
         $this->roles->rename($this->actor($request), $model, $data);
 
         return back(303)->with('success', __('Role saved.'));
@@ -148,6 +151,12 @@ class RoleController extends AdminController
         $this->roles->delete($this->actor($request), $this->find($role));
 
         return redirect()->route('admin.roles.index')->with('success', __('Role deleted.'));
+    }
+
+    private function nameTaken(string $name, ?Role $except = null): bool
+    {
+        return RoleManager::visibleQuery($this->companyId())->get()
+            ->contains(fn (Role $r) => ! $r->is($except) && strcasecmp(RoleManager::label($r)['en'], trim($name)) === 0);
     }
 
     /** A role visible to the current institute (platform roles and other institutes' custom roles = 404). */

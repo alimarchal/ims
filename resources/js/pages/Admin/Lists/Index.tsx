@@ -3,6 +3,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ListOrdered, Lock, Pencil, Plus, Search } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, IconButton, Input, Modal, SegmentedControl, Select, Switch } from '@/components/ui';
 import { SideHelp } from '@/components/settings/SettingsGroup';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -80,7 +81,13 @@ export default function FormLists({ lists, current, rows, options }: Props) {
             title={t('admin.lists.title')}
             subtitle={t('admin.lists.subtitle')}
             crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}
-            actions={def.add ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="list-add">{t('admin.lists.add')}</Button> : null}
+            actions={<>
+                <PagePrint title={name(def.key)} disabled={shown.length === 0} filters={[{ key: 'q', label: t('core.common.search'), type: 'text' }]} values={q ? { q } : {}} sections={() => [section(shown, [
+                    { header: t('admin.lists.nameEn'), text: (r) => r.label_en }, ...(def.urdu ? [{ header: t('admin.lists.nameUr'), text: (r: Row) => r.label_ur }] : []),
+                    { header: t('core.common.status'), text: (r) => t(r.is_active ? 'core.common.active' : 'core.common.inactive') },
+                ])]} />
+                {def.add ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="list-add">{t('admin.lists.add')}</Button> : null}
+            </>}
         >
             <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)_20rem]">
                 <div className="lg:hidden">

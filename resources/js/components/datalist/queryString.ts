@@ -96,6 +96,9 @@ export function describeFilters(query: ListQuery, defs: ReadonlyArray<FilterDef>
             case 'multiselect':
                 value = (vals[0] ?? '').split(',').map((v) => def.options.find((o) => o.value === v)?.label ?? v).join(', ');
                 break;
+            case 'date':
+                value = formatDate(vals[0] ?? '');
+                break;
             case 'dateRange':
                 value = describeDates(vals[0] ?? '', vals[1] ?? '');
                 break;

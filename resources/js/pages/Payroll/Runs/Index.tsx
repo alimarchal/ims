@@ -39,7 +39,7 @@ export default function PayrollRuns({ runs, branches, months, next, settings, ca
         { key: 'status', header: t('payroll.status'), card: 'badge', cell: (r) => <RunStatus status={r.status} />, value: (r) => r.status },
         { key: 'people', header: t('payroll.people'), align: 'end', cell: (r) => <span className="tabular-nums">{r.people}</span>, value: (r) => r.people },
         { key: 'paid', header: t('payroll.paid'), align: 'end', show: 'lg', cell: (r) => (r.status === 'draft' ? '—' : <span className="tabular-nums">{t('payroll.paidOf', { paid: r.paid, n: r.people })}</span>), value: (r) => r.paid },
-        { key: 'net', header: t('payroll.net'), align: 'end', cell: (r) => <Money value={r.net} strong />, value: (r) => r.net },
+        { key: 'net', header: t('payroll.net'), align: 'end', cell: (r) => <Money value={r.net} strong />, value: (r) => r.net, total: (r) => r.net },
     ];
 
     const actions = (

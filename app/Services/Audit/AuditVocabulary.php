@@ -164,8 +164,10 @@ final class AuditVocabulary
         'transferred_in' => ['updated', 'transferred in', 'کو منتقلی سے وصول کیا'],
         'transferred_out' => ['updated', 'transferred out', 'کو دوسری جگہ منتقل کیا'],
         'retake' => ['updated', 'recorded a retake for', 'میں دوبارہ امتحان کا اندراج کیا'],
-        'calendar_shift' => ['updated', 'moved', 'کو آگے پیچھے کیا'],
-        'schedules_shifted' => ['updated', 'moved the classes in', 'کے مطابق کلاسیں آگے پیچھے کیں'],
+        'calendar_shift' => ['updated', 'moved later (closed day)', 'کی تاریخیں چھٹی کی وجہ سے آگے کیں'],
+        'calendar_return' => ['updated', 'brought back (day open again)', 'کی تاریخیں واپس کیں (دن دوبارہ کھلا)'],
+        'schedules_shifted' => ['updated', 'moved later', 'آگے کیں'],
+        'schedules_returned' => ['updated', 'brought back', 'واپس کیں'],
         'weekly_off_changed' => ['updated', 'changed the weekly off days in', 'میں ہفتہ وار چھٹی تبدیل کی'],
         'pakistan_loaded' => ['created', 'loaded the public holidays as', 'کی سرکاری فہرست لوڈ کی'],
         'settings_changed' => ['updated', 'changed the settings of', 'کی ترتیبات تبدیل کیں'],
@@ -185,7 +187,8 @@ final class AuditVocabulary
     /** Whole events whose noun differs from their first part: event => [English noun, Urdu noun, verb key] */
     public const SPECIAL = [
         'holiday.pakistan_loaded' => ['the public holidays of Pakistan', 'پاکستان کی سرکاری چھٹیاں', 'loaded'],
-        'calendar.schedules_shifted' => ['the classes around a holiday', 'چھٹی کے مطابق کلاسیں', 'shifted'],
+        'calendar.schedules_shifted' => ['the class and fee dates because of a closed day', 'بند دن کی وجہ سے کلاسوں اور فیس کی تاریخیں', 'schedules_shifted'],
+        'calendar.schedules_returned' => ['the class and fee dates because a day is open again', 'دن دوبارہ کھلنے پر کلاسوں اور فیس کی تاریخیں', 'schedules_returned'],
         'calendar.weekly_off_changed' => ['the weekly off days', 'ہفتہ وار چھٹی', 'changed'],
         'billing.document_sent' => ['the fee document', 'فیس کی دستاویز', 'sent'],
         'marks.retake' => ['a retake', 'دوبارہ امتحان', 'entered'],
@@ -245,6 +248,11 @@ final class AuditVocabulary
         'security.two_factor_required' => ['Two-step sign-in required', 'دو مرحلہ لاگ اِن لازمی'],
         'security.password_max_age_days' => ['Password lifetime (days)', 'پاس ورڈ کی مدت (دن)'],
         'calendar.weekly_off_days' => ['Weekly off days', 'ہفتہ وار چھٹی'],
+        'billing.holiday_moves_due' => ['Move fee dates when a holiday is added', 'چھٹی شامل ہونے پر فیس کی تاریخیں آگے کریں'],
+        'billing.holiday_returns_due' => ['Bring fee dates back when a holiday is removed', 'چھٹی ختم ہونے پر فیس کی تاریخیں واپس لائیں'],
+        'enrollments' => ['Enrolments', 'داخلے'], 'runs' => ['Courses', 'کورس'],
+        'students_later' => ['Students whose fee dates moved later', 'طلبہ جن کی فیس کی تاریخ آگے ہوئی'], 'students_back' => ['Students whose fee dates came back', 'طلبہ جن کی فیس کی تاریخ واپس آئی'],
+        'kept_late' => ['Kept late: seat taken', 'نشست نہ ہونے سے تاریخ آگے ہی رہی'],
     ];
 
     /** Record types: class name => [English, Urdu] */

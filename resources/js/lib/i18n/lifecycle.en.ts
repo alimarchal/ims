@@ -189,6 +189,7 @@ const en = {
     'life.quick.cancelled': 'Future fees cancelled: {n}',
     'life.quick.statusOnly': 'Only the status changes.',
     'life.quick.openStays': 'Unpaid invoices stay: {n} ({amount}).',
+    'life.quick.credit': 'Fees paid in advance become credit: {amount}.',
     'life.quick.more': 'Cancel or refund instead',
     'life.quick.which': 'Which enrolment?',
     'life.quick.other': 'Other status…',

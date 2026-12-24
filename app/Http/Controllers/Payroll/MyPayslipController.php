@@ -46,7 +46,7 @@ class MyPayslipController extends PayrollController
             $run = PayrollRun::query()->findOrFail($row->run_id);
             $lines = PayrollRunLine::query()->whereKey($row->id)->get();
 
-            return PdfFactory::inline($docs->payslips($run, $lines, $request->query('lang') === 'ur', $request->boolean('bw', true)), 'payslip-'.$run->number.'.pdf');
+            return PdfFactory::inline($docs->payslips($run, $lines, $request->query('lang') === 'ur', $request->boolean('bw', true), PdfFactory::paper($request->query('format'))), 'payslip-'.$run->number.'.pdf');
         });
     }
 }

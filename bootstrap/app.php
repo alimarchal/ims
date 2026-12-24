@@ -9,6 +9,7 @@ use App\Http\Middleware\PreventDuplicateSubmissions;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Support\Tenancy\OtherBranch;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,7 +20,6 @@ use Inertia\Inertia;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -84,8 +84,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->respond(function ($response, Throwable $e, Request $request) {
             $status = $response->getStatusCode();
 
-            if (! $request->header('X-Inertia') || ! in_array($status, [403, 404, 419, 429, 500, 503], true)
-                || (app()->hasDebugModeEnabled() && $status === 500)) {
+            if ($list = OtherBranch::redirect($e, $request)) {
+                return $list;
+            }
+
+            $why = OtherBranch::explain($e, $request);
+            // a page opened directly gets the same error page when there is something useful to say (a link in a new tab)
+            $page = $request->header('X-Inertia') || ($status === 404 && $why['message'] !== null && $request->user() !== null && ! $request->expectsJson());
+
+            if (! $page || ! in_array($status, [403, 404, 419, 429, 500, 503], true) || (app()->hasDebugModeEnabled() && $status === 500)) {
                 return $response;
             }
 
@@ -93,9 +100,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 return back()->with('error', __('The page expired, please try again.'));
             }
 
-            return Inertia::render('Errors/Error', [
-                'status' => $status,
-                'message' => $e instanceof HttpExceptionInterface && $e->getMessage() !== '' ? $e->getMessage() : null,
-            ])->toResponse($request)->setStatusCode($status);
+            return Inertia::render('Errors/Error', ['status' => $status] + $why)->toResponse($request)->setStatusCode($status);
         });
     })->create();

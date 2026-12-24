@@ -14,6 +14,7 @@ use App\Services\Certificates\Assessment\TranscriptService;
 use App\Services\Certificates\CertificateSettings;
 use App\Services\Pdf\PdfFactory;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -40,8 +41,8 @@ class MarksController extends CertificatesController
                 AllowedFilter::callback('marks', fn ($q, $v) => $v === 'none'
                     ? $q->whereDoesntHave('marks')
                     : ($v === 'entered' ? $q->whereHas('marks') : $q)),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->whereDate('enrollment_items.ends_on', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->whereDate('enrollment_items.starts_on', '<=', $v)),
+                self::dateFilter('from', 'enrollment_items.ends_on', '>='),
+                self::dateFilter('to', 'enrollment_items.starts_on', '<='),
             ])
             ->allowedSorts(['starts_on', 'ends_on', 'status'])
             ->defaultSort('-starts_on')
@@ -78,9 +79,15 @@ class MarksController extends CertificatesController
         ]);
     }
 
-    public function sheet(Request $request, string $item): JsonResponse
+    /** The sheet as JSON for the dialog; a link ("My classes") opens the marks list with that sheet on top. */
+    public function sheet(Request $request, string $item): JsonResponse|RedirectResponse
     {
-        return response()->json($this->marks->sheet(ItemAccess::find($this->user($request), $item)));
+        $run = ItemAccess::find($this->user($request), $item);
+        if (! $request->expectsJson() || $request->header('X-Inertia')) {
+            return redirect()->route('certificates.marks.index', ['item' => $run->id]);
+        }
+
+        return response()->json($this->marks->sheet($run));
     }
 
     /** A4 result card / transcript of one enrolment (?lang=en|ur|bilingual, ?bw=0 for colour). */

@@ -6,6 +6,7 @@ use App\Models\Academic\Attendance;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Platform\Setting;
+use App\Services\Calendar\WorkingCalendar;
 use App\Services\Certificates\Assessment\ResultCalculator;
 use App\Services\Certificates\CertificateIssuer;
 use App\Services\Certificates\CertificateSettings;
@@ -80,6 +81,9 @@ test('teacher only reaches own course runs', function () {
 
     $this->actingAs($mine)->getJson('/marks/items/'.$a['items'][0])->assertOk();
     $this->actingAs($mine)->getJson('/marks/items/'.$b['items'][0])->assertNotFound();
+    // the link in "My classes" opens the marks page with the sheet, not raw JSON
+    $this->actingAs($mine)->get('/marks/items/'.$a['items'][0])->assertRedirect('/marks?item='.$a['items'][0]);
+    $this->actingAs($mine)->get('/marks/items/'.$b['items'][0])->assertNotFound();
     $this->actingAs($mine)->putJson('/marks/items/'.$b['items'][0], ['marks' => [['component_id' => (string) Str::uuid(), 'obtained' => 1]]])->assertNotFound();
     $this->actingAs($mine)->get('/marks')->assertInertia(fn ($p) => $p->has('items.data', 1)->where('items.data.0.id', $a['items'][0]));
 });
@@ -98,7 +102,7 @@ test('attendance one tap mark future refused and outside run refused', function 
     $user = $this->staff($this->company, ['receptionist'], [$this->branch]);
     $fx = $this->finishedEnrollment(opts: ['courses' => 1, 'item_status' => 'running']);
     $item = EnrollmentItem::withoutGlobalScopes()->find($fx['items'][0]);
-    $day = $item->starts_on->addDay()->toDateString();
+    $day = WorkingCalendar::for($this->company->id, $this->branch->id)->nextWorkingDay($item->starts_on)->toDateString();
 
     $this->actingAs($user)->postJson('/attendance/mark', ['item' => $item->id, 'date' => $day, 'status' => 'present'])->assertOk()->assertJsonPath('status', 'present');
     $this->actingAs($user)->postJson('/attendance/mark', ['item' => $item->id, 'date' => $day, 'status' => 'leave'])->assertOk()->assertJsonPath('status', 'leave');
@@ -114,7 +118,7 @@ test('attendance page lists students of room and slot and mark all keeps existin
     $a = $this->finishedEnrollment(opts: ['courses' => 1, 'item_status' => 'running', 'name' => ['Ayesha', 'Noor']]);
     $b = $this->finishedEnrollment(opts: ['courses' => 1, 'item_status' => 'running', 'name' => ['Bilal', 'Shah']]);
     $item = EnrollmentItem::withoutGlobalScopes()->find($a['items'][0]);
-    $day = $item->starts_on->addDays(2)->toDateString();
+    $day = WorkingCalendar::for($this->company->id, $this->branch->id)->nextWorkingDay($item->starts_on->addDay())->toDateString();
     $room = $item->room_id;
     $slot = $item->slot_id;
 
@@ -127,6 +131,16 @@ test('attendance page lists students of room and slot and mark all keeps existin
     $this->assertSame('absent', DB::table('attendance')->where('enrollment_item_id', $a['items'][0])->value('status'));
     $this->assertSame('present', DB::table('attendance')->where('enrollment_item_id', $b['items'][0])->value('status'));
     $this->assertSame(2, Attendance::withoutGlobalScopes()->whereDate('date', $day)->count());
+});
+
+test('no attendance on a closed day', function () {
+    $user = $this->staff($this->company, ['receptionist'], [$this->branch]);
+    $item = EnrollmentItem::withoutGlobalScopes()->find($this->finishedEnrollment(opts: ['courses' => 1, 'item_status' => 'running'])['items'][0]);
+    $sunday = $item->starts_on->addDay()->next('Sunday')->toDateString();
+
+    $this->actingAs($user)->postJson('/attendance/mark', ['item' => $item->id, 'date' => $sunday, 'status' => 'present'])->assertStatus(422)->assertJsonPath('reason', 'attendance_closed');
+    $this->actingAs($user)->get("/attendance?date={$sunday}&room={$item->room_id}&slot={$item->slot_id}")
+        ->assertInertia(fn ($p) => $p->where('closed', true)->has('runs', 0));
 });
 
 test('attendance is branch scoped', function () {

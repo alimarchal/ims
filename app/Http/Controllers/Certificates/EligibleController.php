@@ -28,9 +28,9 @@ class EligibleController extends CertificatesController
                 AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('enrollments.program_id', array_filter((array) $v, fn ($id) => Str::isUuid($id)))),
             ])
             ->allowedSorts(['enrolled_on'])
-            ->defaultSort('enrollments.id')
             ->with(['student', 'program'])
             ->orderByDesc('last_end')
+            ->orderBy('enrollments.id')
             ->paginate($this->perPage($request))
             ->withQueryString();
 

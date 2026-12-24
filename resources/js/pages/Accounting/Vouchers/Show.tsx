@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Paperclip, Printer, Undo2 } from 'lucide-react';
+import { Paperclip, Undo2 } from 'lucide-react';
 import { Badge, Button, Card, DescriptionList, useConfirm } from '@/components/ui';
-import { PdfPreview } from '@/components/print';
+import { PrintMenu } from '@/components/print';
 import { Amount, voucherLabel, type Can } from '@/components/accounting/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -19,7 +18,6 @@ interface Props { voucher: Voucher; can: Can; selection: string }
 export default function VoucherShow({ voucher: v, can, selection }: Props) {
     const { t } = useT();
     const confirm = useConfirm();
-    const [preview, setPreview] = useState(false);
     const q = selection ? `?branch=${selection}` : '';
     const sourceHref = v.source?.type === 'invoice' ? `/invoices/${v.source.id}` : v.source?.type === 'payment' ? `/payments/${v.source.id}` : null;
 
@@ -35,7 +33,7 @@ export default function VoucherShow({ voucher: v, can, selection }: Props) {
             backHref={`/accounting/vouchers${q}`}
             actions={
                 <div className="flex gap-2">
-                    <Button icon={<Printer className="size-4" aria-hidden />} onClick={() => setPreview(true)} data-testid="voucher-pdf">{t('accounting.print')}</Button>
+                    <PrintMenu url={`/accounting/vouchers/${v.number}/pdf${q}`} title={`${t('accounting.voucher')} ${v.number}`} label={t('accounting.print')} color={false} />
                     {can.reverse && v.can_reverse ? <Button variant="danger-ghost" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => void reverse()} data-testid="voucher-reverse">{t('accounting.reverse')}</Button> : null}
                 </div>
             }
@@ -103,7 +101,6 @@ export default function VoucherShow({ voucher: v, can, selection }: Props) {
 
                 {v.origin === 'fees' ? <p className="text-[13px] text-ink-3">{t('accounting.feeNote')}</p> : null}
             </div>
-            <PdfPreview open={preview} onClose={() => setPreview(false)} title={`${t('accounting.voucher')} ${v.number}`} src={`/accounting/vouchers/${v.number}/pdf${q}`} downloadName={`voucher-${v.number}.pdf`} />
         </AppLayout>
     );
 }

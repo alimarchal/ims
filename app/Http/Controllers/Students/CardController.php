@@ -7,12 +7,15 @@ use App\Models\Branch;
 use App\Models\Platform\Setting;
 use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
+use App\Services\Certificates\CertificateSettings;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\Cards\CardFace;
 use App\Services\Students\Cards\CardSettings;
 use App\Services\Students\Cards\StudentCards;
 use App\Services\Students\CardToken;
 use App\Services\Students\StudentListQuery;
 use App\Support\Tenancy\CurrentTenant;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,9 +62,36 @@ class CardController extends Controller
             'branches' => Branch::query()->whereIn('id', $tenant->accessibleBranchIds($request->user()))->orderBy('name')->get(['id', 'name', 'code']),
             'overridden' => array_map(fn ($k) => substr($k, 6), $overridden),
             'options' => ['designs' => CardSettings::DESIGNS, 'colors' => CardSettings::COLORS, 'orientations' => CardSettings::ORIENTATIONS,
-                'logo_positions' => CardSettings::LOGO_POSITIONS, 'photo_shapes' => CardSettings::PHOTO_SHAPES],
-            'preview' => $sample ? route('students.cards.sheet', ['ids' => [$sample]]) : null,
+                'logo_positions' => CardSettings::LOGO_POSITIONS, 'photo_shapes' => CardSettings::PHOTO_SHAPES,
+                'front_fields' => CardSettings::FRONT_FIELDS, 'back_fields' => CardSettings::BACK_FIELDS],
+            'signers' => array_map(fn ($s) => $s['name'], (new CertificateSettings)->signers()),
+            'preview' => $sample ? route('students.pdf.id-card', $sample) : null,
         ]);
+    }
+
+    /** Live preview of unsaved settings with an invented student: the same HTML the PDF is printed from. */
+    public function preview(Request $request, StudentCards $cards): JsonResponse
+    {
+        $tenant = app(CurrentTenant::class);
+        $kind = $request->validate(['sample' => ['required', 'in:photo,plain,urdu']])['sample'];
+        $set = CardSettings::from($request->validate(CardSettings::rules()));
+        $card = $cards->sample($set, $kind, (string) $tenant->companyId(), (string) ($this->branch($request) ?? $tenant->branchId() ?? $tenant->accessibleBranchIds($request->user())[0]));
+
+        return response()->json([
+            'size' => CardFace::size($set),
+            'sides' => array_map(fn ($side) => CardFace::render($card, $set, $side, 0, 0), $set->back ? ['front', 'back'] : ['front']),
+        ]);
+    }
+
+    /** Back to the defaults: a branch uses the institute values again, the institute uses the built-in ones. */
+    public function reset(Request $request): RedirectResponse
+    {
+        $branchId = $this->branch($request);
+        DB::table('settings')->forCompany()->where('branch_id', $branchId)->where('key', 'like', 'cards.%')->delete();
+        Setting::flush();
+        app(AuditLogger::class)->log('settings.updated', null, ['group' => 'cards', 'branch_id' => $branchId, 'reset' => true]);
+
+        return back(303)->with('success', __('Card settings are back to the defaults.'));
     }
 
     public function update(Request $request): RedirectResponse

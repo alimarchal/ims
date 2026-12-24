@@ -2,10 +2,13 @@
 
 namespace App\Models\Academic;
 
+use App\Enums\DurationUnit;
 use App\Enums\EnrollmentItemStatus;
 use App\Models\Billing\InvoiceLine;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\User;
+use App\Services\Calendar\WorkingCalendar;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +39,9 @@ class EnrollmentItem extends Model
         'teacher_id',
         'starts_on',
         'ends_on',
+        'planned_from',
+        'length_value',
+        'length_unit',
         'status',
     ];
 
@@ -47,6 +53,9 @@ class EnrollmentItem extends Model
             'slot_ids' => 'array',
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
+            'planned_from' => 'immutable_date',
+            'length_value' => 'integer',
+            'length_unit' => DurationUnit::class,
             'status' => EnrollmentItemStatus::class,
         ];
     }
@@ -95,6 +104,14 @@ class EnrollmentItem extends Model
     public function invoiceLines(): HasMany
     {
         return $this->hasMany(InvoiceLine::class);
+    }
+
+    /** Last class day when the run starts on $start: the length agreed at enrolment, else what the course says today. */
+    public function lastDay(PacePlan $pace, WorkingCalendar $calendar, CarbonImmutable $start, ?Course $course = null): CarbonImmutable
+    {
+        return $this->length_value !== null
+            ? Course::endAfter($calendar, $start, $this->length_value, $this->length_unit)
+            : ($course ?? $this->course)->runEnd($pace, $calendar, $start);
     }
 
     /** Items that hold a seat (planned or running). */

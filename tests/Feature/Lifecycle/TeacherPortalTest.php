@@ -13,6 +13,7 @@ use App\Support\Rbac\DefaultRoles;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(TeacherPortalHelpers::class);
 
@@ -40,6 +41,14 @@ test('a teacher lands on My classes and sees only own classes and students', fun
     $roster = $this->actingAs($this->t1)->get("/teaching/classes/{$c['course_id']}?$q")->assertOk()->viewData('page')['props']['students'];
     expect(array_column($roster, 'student'))->toBe(['Ali Khan'])
         ->and($roster[0]['fees'])->toBeNull();
+
+    // late counts as attended: one late day, one absent day = 50 %
+    foreach (['late', 'absent'] as $n => $status) {
+        DB::table('attendance')->insert(['id' => (string) Str::uuid7(), 'company_id' => $this->company->id, 'enrollment_item_id' => $roster[0]['item_id'],
+            'date' => now()->subDays($n)->toDateString(), 'status' => $status, 'marked_by' => $this->t1->id, 'created_at' => now(), 'updated_at' => now()]);
+    }
+    $roster = $this->actingAs($this->t1)->get("/teaching/classes/{$c['course_id']}?$q")->viewData('page')['props']['students'];
+    expect($roster[0]['attendance_percent'])->toBe(50);
 
     // t2 teaches the same course in another slot: Ali's class is a 404 for t2, Bilal never shows for t1
     $this->actingAs($this->t2)->get("/teaching/classes/{$c['course_id']}?$q")->assertNotFound();

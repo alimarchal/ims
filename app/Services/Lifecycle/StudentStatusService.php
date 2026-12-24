@@ -106,7 +106,7 @@ final class StudentStatusService
         $many = $one ? [] : $this->lifecycle->previewMany(collect($plans)->flatMap(fn ($p) => $p['enrolments'])->values(), $action, $in, $user);
         $rejoin = null;
         $ready = $skipped = [];
-        $sum = ['seats' => 0, 'held' => 0, 'released' => 0, 'cancelled' => 0, 'open' => 0, 'open_amount' => '0.00'];
+        $sum = ['seats' => 0, 'held' => 0, 'released' => 0, 'cancelled' => 0, 'open' => 0, 'open_amount' => '0.00', 'credit' => '0.00'];
         foreach ($ids as $id) {
             $student = $students->get($id);
             if ($student === null) {
@@ -149,6 +149,9 @@ final class StudentStatusService
                         'void' => $sum['cancelled']++,
                         default => null,
                     };
+                    if ($do === 'void') {
+                        $sum['credit'] = Money::add($sum['credit'], $row['paid']);   // paid in advance: goes back to the student as credit
+                    }
                     if ($do === 'keep' && $row['status'] !== 'scheduled' && Money::positive($row['balance'])) {
                         $sum['open']++;
                         $sum['open_amount'] = Money::add($sum['open_amount'], $row['balance']);

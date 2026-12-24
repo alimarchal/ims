@@ -5,9 +5,10 @@ namespace App\Listeners\Lifecycle;
 use App\Events\Calendar\CalendarChanged;
 use App\Events\Lifecycle\EnrollmentLifecycleChanged;
 use App\Services\Teaching\TeacherNotifier;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Lifecycle and calendar events -> teacher notifications (auto-discovered listener; both events fire after commit).
+ * Lifecycle and calendar events -> teacher notifications (auto-discovered listener; sent after the commit).
  * TeacherNotifier swallows and reports its own failures, so the business flow is never broken by a notification.
  */
 class NotifyTeachers
@@ -21,6 +22,6 @@ class NotifyTeachers
 
     public function handleCalendarChanged(CalendarChanged $e): void
     {
-        $this->teachers->calendarChanged($e->companyId, $e->branchId, $e->fromDate);
+        DB::afterCommit(fn () => $this->teachers->calendarChanged($e->companyId, $e->branchId, $e->fromDate));
     }
 }

@@ -4,7 +4,7 @@ namespace App\Services\Certificates\Special;
 
 /**
  * Pasted list or CSV of recipients: one person per line, `Name, Father or organisation, CNIC` (comma, semicolon, tab or | as
- * separator; quotes allowed). A first line that looks like a header (starts with "name") is skipped. At most 300 lines.
+ * separator; quotes allowed). A first line that looks like a header (starts with "name") is skipped. The request refuses more than MAX people.
  */
 final class RecipientList
 {
@@ -33,10 +33,6 @@ final class RecipientList
             }
 
             $out[] = ['name' => mb_substr($cells[0], 0, 80), 'father' => ($cells[1] ?? '') !== '' ? mb_substr($cells[1], 0, 80) : null, 'cnic' => ($cells[2] ?? '') !== '' ? mb_substr($cells[2], 0, 15) : null];
-
-            if (count($out) >= self::MAX) {
-                break;
-            }
         }
 
         return $out;

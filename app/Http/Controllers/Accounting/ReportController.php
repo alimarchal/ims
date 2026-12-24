@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Accounting;
 
 use App\Models\Platform\Setting;
 use App\Services\Accounting\AccountingBridge;
+use App\Services\Pdf\Figure;
 use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -37,7 +40,7 @@ class ReportController extends AccountingController
         ] + $this->branchProps($request, $scope));
     }
 
-    public function export(Request $request, string $report, string $format, PdfFactory $pdf): HttpResponse
+    public function export(Request $request, string $report, string $format, PdfFactory $pdf, ListDocument $list): HttpResponse
     {
         abort_unless(in_array($report, AccountingBridge::REPORTS, true), 404);
         $scope = $this->scope($request);
@@ -59,10 +62,42 @@ class ReportController extends AccountingController
             }, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$file.'.csv"']);
         }
 
-        $bytes = $pdf->fromView('accounting.pdf.report', ['report' => $report, 'r' => $result] + Letterhead::data($scope->consolidated ? null : $scope->branchIds[0]),
-            count($result['columns']) > 6 ? PdfFactory::A4_LANDSCAPE : PdfFactory::A4, true, $report);
+        $letterhead = Letterhead::data($scope->consolidated ? null : $scope->branchIds[0]);
+        $wide = match ($request->query('orient')) {
+            'landscape' => true, 'portrait' => false, default => count($result['columns']) > 6
+        };
+        $bytes = PdfFactory::paper($request->query('format')) === PdfFactory::RECEIPT_80MM ? $list->render(self::slip($report, $result), $letterhead, PdfFactory::RECEIPT_80MM)
+            : $pdf->fromView('accounting.pdf.report', ['report' => $report, 'r' => $result] + $letterhead, $wide ? PdfFactory::A4_LANDSCAPE : PdfFactory::A4, true, $report);
 
         return PdfFactory::inline($bytes, $file.'.pdf');
+    }
+
+    /** The same figures for the roll. @param array<string, mixed> $r @return array<string, mixed> */
+    private static function slip(string $report, array $r): array
+    {
+        $heads = ['voucher' => 'Voucher', 'description' => 'Particulars', 'not_due' => 'Not yet due', 'days_1_30' => '1-30 days', 'days_31_60' => '31-60 days', 'days_61_90' => '61-90 days', 'over_90' => 'Over 90 days', 'unapplied' => 'Advances'];
+        $rows = array_map(fn ($x) => (array) $x, collect($r['rows'])->all());
+        $tot = $r['totals'] ?? [];
+        $day = fn (string $d) => Carbon::parse($d)->format('d-M-Y');
+        $groups = ['income-statement' => ['income' => 'Income', 'expense' => 'Expenses'], 'balance-sheet' => ['assets' => 'Assets', 'liabilities' => 'Liabilities', 'equity' => 'Equity']][$report] ?? null;
+        $columns = array_map(fn (string $c) => ['key' => $c, 'text' => $heads[$c] ?? ucfirst(str_replace('_', ' ', $c)), 'decimals' => 2,
+            'type' => $c === 'date' ? 'date' : (in_array($c, ['code', 'account', 'student', 'voucher', 'description'], true) ? 'text' : 'money')], $r['columns']);
+        // the name, not the code, heads a block
+        usort($columns, fn ($a, $b) => in_array($b['key'], ['account', 'student', 'description'], true) <=> in_array($a['key'], ['account', 'student', 'description'], true));
+
+        return [
+            'title' => ucwords(str_replace('-', ' ', $report)), 'period' => empty($r['as_of']) ? $day($r['from']).' to '.$day($r['to']) : 'As at '.$day($r['to']),
+            'details' => isset($r['account']) ? [$r['account']['code'].' '.$r['account']['name']] : [],
+            'pairs' => array_map(fn (string $k) => [['net' => 'Net profit Rs', 'opening' => 'Opening balance Rs', 'closing' => 'Closing balance Rs', 'difference' => 'Difference Rs'][$k], Figure::money($tot[$k])],
+                array_values(array_filter(['net', 'opening', 'closing', 'difference'], fn ($k) => array_key_exists($k, $tot) && ($k !== 'difference' || round((float) $tot[$k], 2) != 0.0)))),
+            'sections' => $groups === null
+                ? [ListDocument::section($columns, $rows, $tot)]
+                : array_map(function (string $key, string $label) use ($rows) {
+                    $own = array_values(array_filter($rows, fn ($x) => ($x['section'] ?? null) === $key));
+
+                    return ['heading' => $label] + ListDocument::section([['key' => 'account', 'text' => 'Account'], ['key' => 'code', 'text' => 'Code'], ['key' => 'amount', 'text' => 'Rs', 'type' => 'money', 'decimals' => 2]], $own, ['amount' => Figure::sum($own, 'amount')]);
+                }, array_keys($groups), $groups),
+        ];
     }
 
     /** Neutralise spreadsheet formulas in exported text cells. */

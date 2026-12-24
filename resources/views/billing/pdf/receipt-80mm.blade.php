@@ -11,7 +11,7 @@
     <tr><td>Date</td><td class="right">{{ $payment->received_on->format('d-M-Y') }} {{ $payment->created_at?->format('H:i') }}</td></tr>
     <tr><td>Student</td><td class="right">{{ $student?->full_name }}</td></tr>
     <tr><td>ID</td><td class="right">{{ $student?->admission_no }}</td></tr>
-    <tr><td>Method</td><td class="right">{{ $payment->method->label() }}</td></tr>
+    <tr><td>Method</td><td class="right">{{ $payment->method->label('en') }}</td></tr>
     @if ($payment->reference)<tr><td>Ref</td><td class="right">{{ $payment->reference }}</td></tr>@endif
 </table>
 <div class="line"></div>

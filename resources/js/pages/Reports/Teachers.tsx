@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Download, Printer } from 'lucide-react';
+import { Download } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { Card, EmptyState, Tabs, buttonClass, StatusPill, type SelectOption } from '@/components/ui';
 import { SimpleTable } from '@/components/billing/parts';
 import { Toolbar } from '@/components/catalog/Toolbar';
@@ -51,10 +52,7 @@ export default function TeacherReportsPage({ view, views, applied, options, own_
             subtitle={`${t('treports.subtitle')} · ${formatDate(applied.from)} – ${formatDate(applied.to)}`}
             actions={
                 <div className="flex gap-2">
-                    <a href={`/teacher-reports/pdf?${qs}`} target="_blank" rel="noopener" className={buttonClass('secondary')} data-testid="treports-print">
-                        <Printer className="size-4" aria-hidden />
-                        {t('treports.print')}
-                    </a>
+                    <PrintMenu url={`/teacher-reports/pdf?${qs}`} title={t('treports.title')} label={t('treports.print')} thermal={view !== 'timetable'} color={false} />
                     {can_export ? (
                         <a href={`/teacher-reports/export?${qs}`} className={buttonClass('secondary')} data-testid="treports-csv">
                             <Download className="size-4" aria-hidden />

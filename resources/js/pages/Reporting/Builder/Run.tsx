@@ -2,7 +2,8 @@ import { Link, router } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { Badge, Button, Card, buttonClass } from '@/components/ui';
 import { ResultTable, type Definition, type Field, type OutColumn, type Result } from '@/components/reporting/builder';
-import { PrintMenu } from '@/components/reporting/parts';
+import { PrintMenu } from '@/components/print';
+import { CsvLink } from '@/components/reporting/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { useT, type MessageKey } from '@/lib/i18n';
 
@@ -27,7 +28,7 @@ export default function BuilderRun({ report, fields, columns, result, can_export
             actions={
                 <div className="flex gap-2">
                     {report.editable ? <Link href={`/reporting/builder/${report.id}/edit`} className={buttonClass('secondary')}><Pencil className="size-4" aria-hidden />{t('reporting.rem.edit')}</Link> : null}
-                    {can_export ? <PrintMenu pdfBase={`/reporting/builder/run/${report.id}/pdf`} csvHref={`/reporting/builder/run/${report.id}/csv`} title={report.name} /> : null}
+                    {can_export ? <><PrintMenu url={`/reporting/builder/run/${report.id}/pdf`} title={report.name} orient variant="primary" /><CsvLink href={`/reporting/builder/run/${report.id}/csv`} /></> : null}
                 </div>
             }>
             {filterText.length ? <p className="mb-3 flex flex-wrap gap-1.5 text-[12px] text-ink-3">{filterText.map((x) => <span key={x} className="rounded-full bg-active px-2.5 py-1">{x}</span>)}</p> : null}

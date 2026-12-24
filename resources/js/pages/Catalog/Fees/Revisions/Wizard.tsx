@@ -249,9 +249,9 @@ function PreviewPanel({ p, applyTo, onPage, busy }: { p: Preview; applyTo: strin
                         </ul>
                         {lastPage > 1 ? (
                             <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
-                                <Button size="sm" variant="ghost" disabled={busy || p.page <= 1} onClick={() => onPage(p.page - 1)}>{t('common.back')}</Button>
+                                <Button size="sm" variant="ghost" disabled={busy || p.page <= 1} onClick={() => onPage(p.page - 1)}>{t('list.prev')}</Button>
                                 <span className="text-[13px] text-ink-3">{t('catalog.rev.pageOf', { n: p.page, total: lastPage })}</span>
-                                <Button size="sm" variant="ghost" disabled={busy || p.page >= lastPage} onClick={() => onPage(p.page + 1)}>{t('wizard.next')}</Button>
+                                <Button size="sm" variant="ghost" disabled={busy || p.page >= lastPage} onClick={() => onPage(p.page + 1)}>{t('list.next')}</Button>
                             </div>
                         ) : null}
                     </>

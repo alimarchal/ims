@@ -67,6 +67,15 @@ test('a full slot cannot be booked twice (capacity) and holidays are closed', fu
     expect(app(BookingService::class)->slots($c->id, $b->id, $date))->toBe([]);
 });
 
+test('a date that does not exist has no times', function () {
+    ['company' => $c, 'branch' => $b] = $this->onlineInstitute();
+    $code = $this->makeLink($c, $b, 'book');
+
+    foreach (['2026-99-99', '2026-13-01', 'abc'] as $date) {
+        $this->getJson("/j/{$code}/slots?date={$date}")->assertOk()->assertExactJson(['slots' => []]);
+    }
+});
+
 test('the visitor can move and cancel through the opaque link only', function () {
     ['company' => $c, 'branch' => $b] = $this->onlineInstitute();
     $code = $this->makeLink($c, $b, 'book');

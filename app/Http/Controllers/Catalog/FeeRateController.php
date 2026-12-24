@@ -14,6 +14,7 @@ use App\Services\Catalog\RateKey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,7 +25,12 @@ class FeeRateController extends CatalogController
 
     public function index(Request $request): Response
     {
-        $filters = (array) $request->query('filter', []);
+        $filters = array_filter((array) $request->query('filter', []), 'is_string');
+        foreach (['pace' => 'any', 'branch' => 'all', 'fee_type' => ''] as $key => $word) { // an id or that word; anything else in the address is ignored
+            if (isset($filters[$key]) && $filters[$key] !== $word && ! Str::isUuid($filters[$key])) {
+                unset($filters[$key]);
+            }
+        }
         $today = today()->toDateString();
         $user = $request->user();
 

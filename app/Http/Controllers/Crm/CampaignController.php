@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -56,7 +57,7 @@ class CampaignController extends Controller
     {
         $filter = $request->query('filter');
         $value = fn (string $key): string => is_array($filter) && is_string($filter[$key] ?? null) ? trim($filter[$key]) : '';
-        $isDate = fn (string $v): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+        $isDate = fn (string $v): bool => Carbon::hasFormat($v, 'Y-m-d');
 
         return Campaign::query()
             ->when($value('q') !== '', fn (Builder $q) => $q->where('name', 'ilike', '%'.addcslashes($value('q'), '%_\\').'%'))

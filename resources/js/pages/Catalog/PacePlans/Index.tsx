@@ -5,6 +5,7 @@ import { Button, Card, CardHeader, EmptyState, Input, Switch } from '@/component
 import { useInertiaList, type FilterDef } from '@/components/datalist';
 import { ActiveBadge, FormModal, nm, statusFilter, useActivator } from '@/components/catalog/parts';
 import { Toolbar } from '@/components/catalog/Toolbar';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -32,7 +33,13 @@ export default function PacePlansIndex({ plans, counts, can }: { plans: Plan[]; 
     };
 
     return (
-        <AppLayout title={t('catalog.pace')} subtitle={t('catalog.pace.hint')} actions={can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => open('new')} data-testid="new-pace">{t('catalog.pace.new')}</Button> : null}>
+        <AppLayout title={t('catalog.pace')} subtitle={t('catalog.pace.hint')} actions={<>
+            <PagePrint title={t('catalog.pace')} filters={filters} values={list.query.filters} disabled={plans.length === 0} sections={() => [section(plans, [
+                { header: t('catalog.pace.name'), text: (p) => nm(p, isRtl) }, { header: t('catalog.code'), text: (p) => p.code }, { header: t('catalog.pace.hours'), end: true, text: (p) => Number(p.hours_per_day) },
+                { header: t('life.tl.type.enrolment'), end: true, text: (p) => p.enrollments_count }, { header: t('catalog.status'), text: (p) => t(p.is_active ? 'catalog.active' : 'catalog.inactive') },
+            ])]} />
+            {can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => open('new')} data-testid="new-pace">{t('catalog.pace.new')}</Button> : null}
+        </>}>
             <Toolbar id="pace-plans" filters={filters} value={list.query.filters} onChange={list.setFilters} searchKey="q" searchPlaceholder={t('catalog.pace.searchHint')}>
                 <span className="text-[13px] text-ink-3">{t('catalog.active')} <b className="font-semibold tabular-nums text-ink">{counts.active}</b> · {t('catalog.inactive')} <b className="font-semibold tabular-nums text-ink">{counts.inactive}</b></span>
             </Toolbar>

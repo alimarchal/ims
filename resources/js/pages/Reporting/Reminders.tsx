@@ -7,6 +7,7 @@ import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Input, Modal, Se
 import { DateInput, TimeInput } from '@/components/form';
 import { FilterBar, type FilterDef } from '@/components/datalist';
 import { Kpis } from '@/components/reporting/parts';
+import { PagePrint, section, type PrintSection } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -54,10 +55,30 @@ export default function RemindersPage({ tab, days, applied, rules, planned, sent
     const [rule, setRule] = useState<RuleForm | null>(null);
     const [stu, setStu] = useState<(StudentSetting & { isNew?: boolean }) | null>(null);
 
+    const event_ = (e: string) => t(`messaging.rules.event.${e}` as MessageKey);
+    const via = (c: Channel[]) => c.map((x) => t(`messaging.channel.${x}` as MessageKey)).join(', ');
+    const who = (r: { student: string | null; admission_no: string | null }) => `${r.student ?? ''}\n${r.admission_no ?? ''}`;
+    const paper = (): PrintSection[] => [
+        tab === 'plan' ? section(planned, [
+            { header: t('reporting.student'), text: who }, { header: t('reporting.date'), text: (p) => `${formatDate(p.send_on)}\n${p.time}` }, { header: t('reporting.rem.for'), text: (p) => `${event_(p.event)} · ${p.what ?? ''}\n${p.program ?? ''}` },
+            { header: t('reporting.rem.due'), text: (p) => formatDate(p.due_date) }, { header: t('reporting.channel'), text: (p) => (p.reachable.length ? via(p.reachable) : t('reporting.rem.noConsent')) }, { header: t('reporting.amount'), end: true, text: (p) => (p.balance ? formatMoney(p.balance) : '') },
+        ]) : tab === 'sent' ? section(sent, [
+            { header: t('reporting.student'), text: who }, { header: t('reporting.date'), text: (m) => formatDate(m.sent_at ?? m.scheduled_at ?? m.created_at) }, { header: t('reporting.rem.for'), text: (m) => event_(m.template_key === 'fee_due_soon' ? 'fee_due' : m.template_key) },
+            { header: t('reporting.channel'), text: (m) => `${via([m.channel])}\n${m.to_address ?? ''}` }, { header: t('reporting.rem.status'), text: (m) => t(`reporting.rem.st.${m.status}` as MessageKey) },
+        ]) : tab === 'rules' ? section(rules, [
+            { header: t('messaging.rules.event'), text: (r) => `${event_(r.event)}\n${sentence(t, r)}` }, { header: t('reporting.rem.time'), text: (r) => r.send_time.slice(0, 5) }, { header: t('reporting.channel'), text: (r) => via(r.channels) },
+            { header: t('messaging.rules.branch'), text: (r) => branches.find((b) => b.id === r.branch_id)?.name }, { header: t('reporting.rem.programme'), text: (r) => programs.find((p) => p.id === r.program_id)?.name },
+            { header: t('catalog.status'), text: (r) => t(r.is_active ? 'catalog.active' : 'catalog.inactive') },
+        ]) : section(students, [
+            { header: t('reporting.student'), text: who }, { header: t('reporting.rem.setting'), text: (s) => (s.muted ? `${t('reporting.rem.muted')}${s.muted_until ? ` · ${formatDate(s.muted_until)}` : ''}` : s.channels ? via(s.channels) : '') }, { header: t('reporting.rem.note'), text: (s) => s.note },
+        ]),
+    ];
+
     return (
         <AppLayout title={t('reporting.rem.title')} subtitle={t('reporting.rem.sub')}
             actions={
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                    <PagePrint title={`${t('reporting.rem.title')} · ${t(`reporting.rem.tab.${tab}` as MessageKey)}`} filters={filters[tab]} values={applied} sections={paper} disabled={{ plan: planned, sent, rules, students }[tab].length === 0} />
                     {can.manage && tab === 'rules' ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRule(blankRule(can.all_branches, branches[0]?.id ?? ''))}>{t('messaging.rules.add')}</Button> : null}
                     {can.manage && tab === 'students' ? <Button variant="primary" icon={<VolumeX className="size-4" aria-hidden />} onClick={() => setStu({ student_id: '', admission_no: '', student: '', muted: true, muted_until: null, channels: null, note: null, isNew: true })}>{t('reporting.rem.addStudent')}</Button> : null}
                 </div>

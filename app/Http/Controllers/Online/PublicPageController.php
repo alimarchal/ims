@@ -78,7 +78,7 @@ class PublicPageController extends Controller
             return response()->json(['dates' => $booking->dates((string) $link->company_id, $branchId)]);
         }
 
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+        if (! CarbonImmutable::canBeCreatedFromFormat($date, 'Y-m-d')) {
             return response()->json(['slots' => []]);
         }
 
@@ -155,7 +155,7 @@ class PublicPageController extends Controller
     {
         $b = $this->byToken($request, OnlineBooking::class, $token);
         $date = (string) $request->query('date', '');
-        if ($b === null || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+        if ($b === null || ! CarbonImmutable::canBeCreatedFromFormat($date, 'Y-m-d')) {
             return response()->json(['slots' => []], $b === null ? 404 : 200);
         }
 

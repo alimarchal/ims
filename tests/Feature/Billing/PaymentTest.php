@@ -72,6 +72,15 @@ test('manual allocation cannot exceed a balance', function () {
     $this->assertSame('400.00', $this->as($this->branchA, fn () => app(PaymentService::class)->credit($this->s)));
 });
 
+test('the collect screen can give amounts to chosen invoices', function () {
+    $first = $this->as($this->branchA, fn () => Invoice::query()->where('enrollment_id', $this->e->id)->orderBy('due_date')->first());
+
+    // the screen sends an empty invoice list next to the amounts
+    $this->actingAs($this->cashier())->postJson('/payments', ['student_id' => $this->s->id, 'amount' => '200', 'method' => 'cash', 'mode' => 'manual',
+        'invoice_ids' => [], 'include_scheduled' => false, 'allocations' => [['invoice_id' => $first->id, 'amount' => '200']]])->assertCreated();
+    $this->assertSame('300.00', $this->invoices()[0][2]);
+});
+
 test('credit is applied to later invoices', function () {
     $this->pay(['amount' => '1500', 'mode' => 'auto']);   // 500 admission + 1000 credit
     $inv = $this->as($this->branchA, fn () => Invoice::query()->where('enrollment_id', $this->e->id)->where('status', 'scheduled')->orderBy('due_date')->first());

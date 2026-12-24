@@ -75,7 +75,7 @@ final class Sources
                 'discount' => self::f('Discount', 'رعایت', 'i.discount_total', 'money'),
                 'fine' => self::f('Fine', 'جرمانہ', 'i.fine_total', 'money'),
                 'paid' => self::f('Paid', 'ادا شدہ', 'i.paid_amount', 'money'),
-                'balance' => self::f('Balance', 'بقایا', 'i.balance', 'money'),
+                'balance' => self::f('Balance', 'بقایا', "case when i.status = 'void' then 0 else i.balance end", 'money'),
                 'days_overdue' => self::f('Days overdue', 'تاخیر کے دن', "case when i.balance > 0 and i.status in ('issued', 'partial') then greatest(0, current_date - i.due_date) else 0 end", 'number'),
             ],
             'payments' => $student + [

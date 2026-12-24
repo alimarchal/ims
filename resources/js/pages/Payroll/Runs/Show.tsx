@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Banknote, CheckCircle2, ChevronRight, Download, Plus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { DateInput, MoneyInput, today } from '@/components/form';
 import {
-    DateText, EARNING_KINDS, Money, PayrollNav, PdfMenu, Row, SimpleTable, itemLabel, itemName, periodName,
+    DateText, EARNING_KINDS, Money, PayrollNav, Row, SimpleTable, itemLabel, itemName, periodName,
 } from '@/components/payroll/parts';
 import { HandPayslipModal } from '@/components/payroll/HandPayslip';
 import { typeName, type ItemType } from '@/components/payroll/ItemTypes';
@@ -68,10 +69,10 @@ export default function PayrollRunShow({ run, lines, warnings, item_types: types
 
     const actions = (
         <div className="flex flex-wrap gap-2">
-            <PdfMenu items={[
+            <PrintMenu title={t('payroll.print')} color={false} docs={[
                 { label: t('payroll.payslips'), url: `${base}/payslips.pdf` },
                 { label: t('payroll.payslipsUr'), url: `${base}/payslips.pdf?lang=ur` },
-                { label: t('payroll.summary'), url: `${base}/summary.pdf` },
+                { label: t('payroll.summary'), url: `${base}/summary.pdf`, thermal: false },
             ]} />
             <a href={`${base}/export.csv`} className="inline-flex h-11 items-center gap-2 rounded-[11px] px-3 text-[15px] font-medium text-ink-2 hover:bg-hover lg:h-9 lg:text-sm"><Download className="size-4" aria-hidden />CSV</a>
             {draft && can.manage ? <Button variant="ghost" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => void remove()}>{t('payroll.delete')}</Button> : null}
@@ -225,7 +226,7 @@ function LineSheet({ types, run, line, overCut, many, onClose, can, onPay }: { t
             <Sheet open={line !== null} onClose={onClose} title={line?.name ?? ''} description={line?.designation ?? undefined} size="lg"
                 footer={line ? (
                     <div className="flex w-full flex-wrap justify-end gap-2">
-                        <PdfMenu variant="ghost" label={t('payroll.payslip')} items={[
+                        <PrintMenu variant="ghost" title={t('payroll.payslip')} label={t('payroll.payslip')} color={false} docs={[
                             { label: 'English', url: `/payroll/runs/${run.id}/payslips.pdf?line=${line.id}` },
                             { label: 'اردو', url: `/payroll/runs/${run.id}/payslips.pdf?line=${line.id}&lang=ur` },
                         ]} />
@@ -275,11 +276,11 @@ function LineSheet({ types, run, line, overCut, many, onClose, can, onPay }: { t
                                         <h3 className="text-[13px] font-semibold text-ink-2">{t('payroll.line.where')}</h3>
                                         <p className="mb-2 text-[12.5px] text-ink-3">{t('payroll.line.whereHint')}</p>
                                         {basis === null ? <p className="text-ink-3">…</p> : basis.length === 0 ? <p className="text-ink-3">{t('payroll.line.noBasis')}</p> : (
-                                            <SimpleTable head={<tr><th>{t('payroll.date')}</th><th>{t('payroll.basis.student')}</th><th className="!text-end">{t('payroll.basis.fee')}</th><th className="!text-end">%</th><th className="!text-end">{t('payroll.basis.share')}</th></tr>}>
+                                            <SimpleTable className="[&>table]:min-w-0" head={<tr><th>{t('payroll.basis.student')}</th><th className="!text-end">{t('payroll.basis.fee')}</th><th className="!text-end">%</th><th className="!text-end">{t('payroll.basis.share')}</th></tr>}>
                                                 {basis.map((b, k) => (
                                                     <tr key={k} className={b.left_out ? 'text-ink-3' : undefined}>
-                                                        <td><DateText value={b.date} /><span className="ltr-iso block text-[11.5px] text-ink-3">{b.receipt ?? b.invoice}</span></td>
                                                         <td>{b.student}<span className="block text-[11.5px] text-ink-3">{b.course}{Number(b.weight) < 1 ? ` · ${t('payroll.basis.part')} ${Math.round(Number(b.weight) * 100)}%` : ''}</span>
+                                                            <span className="block text-[11.5px] text-ink-3"><DateText value={b.date} /> · <span className="ltr-iso">{b.receipt ?? b.invoice}</span></span>
                                                             {b.item && can.rules && draft ? <button type="button" className="text-[12px] text-accent hover:underline" onClick={() => setSplit(b.item)}>{t('payroll.line.split')}</button> : null}
                                                             {b.left_out ? <span className="block text-[12px] text-warning">{t('payroll.leave.out')}{b.left_out_reason ? `: ${b.left_out_reason}` : ''}</span> : null}
                                                             {draft && can.manage && Number(b.fee) > 0 ? <button type="button" disabled={leaving} className="block min-h-8 text-[12.5px] text-accent hover:underline disabled:opacity-50" onClick={() => (b.left_out ? putBack(b) : void leaveOut(b))}>{t(b.left_out ? 'payroll.leave.back' : 'payroll.leave.do')}</button> : null}</td>

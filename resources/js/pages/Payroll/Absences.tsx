@@ -30,7 +30,7 @@ export default function Absences({ month, absences, leaves, people, can }: Props
         { key: 'person', header: t('payroll.absence.person'), card: 'title', required: true, cell: (r) => <a href={`/payroll/staff/${r.profile_id}`} className="font-medium hover:underline">{r.person}</a>, value: (r) => r.person },
         { key: 'kind', header: t('payroll.absence.kind'), card: 'badge', cell: (r) => <span>{t(`payroll.absence.${r.kind}` as MessageKey)}{r.classes ? ` · ${r.classes}` : ''}{r.is_paid ? <Badge tone="success" className="ms-2">{t('payroll.absence.paidOnly')}</Badge> : null}</span>, value: (r) => r.kind },
         { key: 'reason', header: t('payroll.absence.reason'), show: 'lg', cell: (r) => r.reason ?? '', value: (r) => r.reason },
-        { key: 'amount', header: t('payroll.absence.cut'), align: 'end', cell: (r) => (r.is_paid ? '—' : r.amount !== null ? <Money value={r.amount} /> : <span className="text-ink-3">{t('payroll.absence.byRule')}</span>), value: (r) => r.amount },
+        { key: 'amount', header: t('payroll.absence.cut'), align: 'end', cell: (r) => (r.is_paid ? '—' : r.amount !== null ? <Money value={r.amount} /> : <span className="text-ink-3">{t('payroll.absence.byRule')}</span>), value: (r) => r.amount, total: (r) => (r.is_paid ? 0 : r.amount) },
         { key: 'x', header: '', cell: (r) => (can.manage ? <IconButton size="sm" label={t('common.delete')} icon={<Trash2 className="size-4" aria-hidden />} onClick={(e) => { e.preventDefault(); e.stopPropagation(); void del(r); }} /> : null), value: () => '' },
     ];
     const goMonth = (m: string) => list.setFilters({ ...list.query.filters, month: m });

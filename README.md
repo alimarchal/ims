@@ -19,12 +19,12 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 
 | | |
 |---|---|
-| ![Owner dashboard](docs/screenshots/guide/02-dashboard-owner.png)<br>**Dashboard**: students, collections, overdue and trends for one branch or all | ![Today desk](docs/screenshots/guide/51-today-desk.png)<br>**Today desk**: who owes what today, call / WhatsApp / remind / promise / collect |
-| ![Enrolment seat](docs/screenshots/guide/41-enrol-seat.png)<br>**Enrolment**: pace, start date and a free seat counted over the whole course | ![Schedule](docs/screenshots/guide/43-enrol-schedule.png)<br>**One course at a time**: course and fee schedules generated automatically |
-| ![Timetable matrix](docs/screenshots/guide/60-matrix-teachers.png)<br>**Timetable & capacity**: teachers × hours, printable on A4 | ![Daily fee print](docs/screenshots/guide/52-fee-day.png)<br>**Daily fee print**: every invoice and receipt of the day by class hour |
-| ![Public registration](docs/screenshots/guide/83-public-register-filled.png)<br>**Online registration** from Facebook/WhatsApp campaign links, pending until approved | ![Certificates](docs/screenshots/guide/93-cert-design.png)<br>**Certificates**: 12 designs, English/Urdu/bilingual, QR verification |
-| ![Accounting](docs/screenshots/guide/a1-accounting.png)<br>**Accounting**: money in/out, cash ⇄ bank, books updated automatically | ![Report builder](docs/screenshots/guide/65-builder.png)<br>**Report builder**: any data, conditions, grouping and totals |
-| ![Urdu](docs/screenshots/guide/05-dashboard-urdu.png)<br>**Urdu, right-to-left**, everywhere | ![Phone](docs/screenshots/guide/06-phone-dashboard.png)<br>**Phone and tablet** layouts |
+| ![Owner dashboard](docs/screenshots/guide-en/02-dashboard-owner.png)<br>**Dashboard**: students, collections, overdue and trends for one branch or all | ![Today desk](docs/screenshots/guide-en/51-today-desk.png)<br>**Today desk**: who owes what today, call / WhatsApp / remind / promise / collect |
+| ![Enrolment seat](docs/screenshots/guide-en/41-enrol-seat.png)<br>**Enrolment**: pace, start date and a free seat counted over the whole course | ![Schedule](docs/screenshots/guide-en/43-enrol-schedule.png)<br>**One course at a time**: course and fee schedules generated automatically |
+| ![Timetable matrix](docs/screenshots/guide-en/60-matrix-teachers.png)<br>**Timetable & capacity**: teachers × hours, printable on A4 | ![Daily fee print](docs/screenshots/guide-en/52-fee-day.png)<br>**Daily fee print**: every invoice and receipt of the day by class hour |
+| ![Public registration](docs/screenshots/guide-en/83-public-register-filled.png)<br>**Online registration** from Facebook/WhatsApp campaign links, pending until approved | ![Certificates](docs/screenshots/guide-en/93-cert-design.png)<br>**Certificates**: 12 designs, English/Urdu/bilingual, QR verification |
+| ![Accounting](docs/screenshots/guide-en/a1-accounting.png)<br>**Accounting**: money in/out, cash ⇄ bank, books updated automatically | ![Report builder](docs/screenshots/guide-en/65-builder.png)<br>**Report builder**: any data, conditions, grouping and totals |
+| ![Urdu](docs/screenshots/guide-en/05-dashboard-urdu.png)<br>**Urdu, right-to-left**, everywhere | ![Phone](docs/screenshots/guide-en/06-phone-dashboard.png)<br>**Phone and tablet** layouts |
 
 ## What it does
 
@@ -163,8 +163,9 @@ php artisan ims:accounting:backfill --demo-users   # posts demo vouchers, adds a
 
 - [Installation and troubleshooting](docs/installation.md) · [Operations: deploy, workers, backups, health](docs/operations.md) · [Database](docs/database.md)
 - Module guides (English): [docs/guides](docs/guides) — students, billing, today desk, catalog, CRM, messaging, promotions, public pages, accounting, payroll, certificates, reports
-- **English user guide** (illustrated, print-ready A4, 90 pages): [Markdown](docs/guides/user-guide-en.md) · [HTML](docs/guides/user-guide-en.html) · [PDF](docs/guides/user-guide-en.pdf)
+- **English user guide** (illustrated, print-ready A4): [Markdown](docs/guides/user-guide-en.md) · [HTML](docs/guides/user-guide-en.html) · [PDF](docs/guides/user-guide-en.pdf)
 - **Urdu user guide** with annotated screenshots: [Markdown](docs/guides/urdu/user-guide.md) · [HTML](docs/guides/urdu/user-guide.html) · [PDF](docs/guides/urdu/user-guide.pdf)
+- **Client manuals** (using the software only, no installation): [English](docs/guides/client/IMS-User-Manual-English.pdf) · [Urdu](docs/guides/client/IMS-User-Manual-Urdu.pdf). The same text is the help inside the app (`?` on any page).
 - Pitch material (Urdu): [short proposal](docs/pitch/proposal-short.md) · [detailed proposal](docs/pitch/proposal-long.md) · [presentation (HTML)](docs/pitch/presentation.html) · [presentation (PowerPoint)](docs/pitch/presentation.pptx)
 - Marketplace listing material: [docs/envato](docs/envato)
 

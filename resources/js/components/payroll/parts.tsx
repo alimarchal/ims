@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { FileText, Printer } from 'lucide-react';
-import { PdfPreview } from '@/components/print';
-import { Button, Checkbox, MenuItem, Modal, Popover, RadioGroup, Select, StatusPill } from '@/components/ui';
+import { Button, Checkbox, Modal, RadioGroup, Select, StatusPill } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -14,7 +12,7 @@ export { Money, DateText, type Option, type Paged } from '@/components/billing/p
 export function SimpleTable({ head, children, foot, className }: { head: ReactNode; children: ReactNode; foot?: ReactNode; className?: string }) {
     return (
         <div className={cn('-mx-1 overflow-x-auto px-1', className)}>
-            <table className="print-table w-full border-separate border-spacing-0 text-[13.5px] md:min-w-[34rem]">
+            <table className="w-full border-separate border-spacing-0 text-[13.5px] md:min-w-[34rem]">
                 <thead className="text-start text-[12px] text-ink-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2.5 [&_th]:py-2 [&_th]:text-start [&_th]:font-medium">{head}</thead>
                 <tbody className="[&_td]:border-b [&_td]:border-line/60 [&_td]:px-2.5 [&_td]:py-2 [&_td]:align-top">{children}</tbody>
                 {foot ? <tfoot className="font-semibold [&_td]:px-2.5 [&_td]:py-2">{foot}</tfoot> : null}
@@ -38,7 +36,7 @@ export function PayrollNav({ active }: { active: 'runs' | 'staff' | 'advances' |
         { key: 'reports', href: '/payroll/reports', label: t('payroll.tab.reports') },
     ] as const;
     return (
-        <nav aria-label={t('payroll.title')} className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 print:hidden">
+        <nav aria-label={t('payroll.title')} className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1">
             {tabs.map((tab) => (
                 <Link key={tab.key} href={tab.href} aria-current={tab.key === active ? 'page' : undefined}
                     className={cn('inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-[14px] font-medium transition-colors',
@@ -79,27 +77,6 @@ export function monthName(period: string, locale: string): string {
 export function periodName(from: string, to: string, locale: string): string {
     const last = new Date(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0).getDate();
     return from.endsWith('-01') && to === `${from.slice(0, 7)}-${last}` ? monthName(from, locale) : `${formatDate(from)} – ${formatDate(to)}`;
-}
-
-/** Print menu for payroll PDFs (opens the in-app PDF preview). */
-export function PdfMenu({ items, label, variant = 'secondary' }: { items: ReadonlyArray<{ label: string; url: string }>; label?: string; variant?: 'secondary' | 'ghost' | 'primary' }) {
-    const { t } = useT();
-    const [src, setSrc] = useState<{ url: string; title: string } | null>(null);
-    return (
-        <>
-            <Popover role="menu" align="end" label={label ?? t('payroll.print')}
-                trigger={(p) => <Button {...p} variant={variant} icon={<Printer className="size-4" aria-hidden />}>{label ?? t('payroll.print')}</Button>}>
-                {({ close }) => (
-                    <>
-                        {items.map((i) => (
-                            <MenuItem key={i.url} icon={<FileText className="size-4" aria-hidden />} onClick={() => { close(); setSrc({ url: i.url, title: i.label }); }}>{i.label}</MenuItem>
-                        ))}
-                    </>
-                )}
-            </Popover>
-            <PdfPreview open={src !== null} onClose={() => setSrc(null)} title={src?.title ?? ''} src={src?.url ?? null} />
-        </>
-    );
 }
 
 /** Institute-wide payroll settings: fee share basis and fee kinds. */

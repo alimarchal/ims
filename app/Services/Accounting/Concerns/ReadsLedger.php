@@ -24,6 +24,7 @@ use App\Exceptions\RuleViolation;
 use App\Services\Accounting\AccountingScope;
 use App\Services\Accounting\ChartMap;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -35,6 +36,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 trait ReadsLedger
 {
     public const REPORTS = ['trial-balance', 'income-statement', 'balance-sheet', 'cash-book', 'bank-book', 'general-ledger', 'receivables'];
+
+    private const LEDGER_LINES = 5000;
 
     /** @return array<string, mixed> */
     public function home(AccountingScope $scope): array
@@ -63,7 +66,7 @@ trait ReadsLedger
                 'kpis' => $kpis,
                 'trend' => $trend,
                 'comparison' => $comparison,
-                'recent' => $this->voucherQuery($scope, $branchIds, [])->limit(6)->get()->map(fn ($row) => $this->voucherRow($row))->all(),
+                'recent' => $this->voucherRows($this->voucherQuery($scope, $branchIds, [])->limit(6)->get()),
             ];
         });
     }
@@ -107,9 +110,7 @@ trait ReadsLedger
         return $this->inScope($scope, function (array $branchIds) use ($scope, $filters, $page, $perPage): array {
             $query = $this->voucherQuery($scope, $branchIds, $filters);
             $total = (clone $query)->getCountForPagination();
-            $rows = $query->forPage($page, $perPage)->get();
-            $own = $this->ownNumbers($rows->pluck('id')->merge($rows->pluck('reverses_entry_id'))->filter()->all());
-            $rows = $rows->map(fn ($row) => $this->withOwnNumber($this->voucherRow($row), $own[$row->id] ?? $own[$row->reverses_entry_id] ?? null))->all();
+            $rows = $this->voucherRows($query->forPage($page, $perPage)->get());
 
             return ['data' => $rows, 'meta' => ['current_page' => $page, 'per_page' => $perPage, 'total' => $total,
                 'from' => $rows === [] ? null : ($page - 1) * $perPage + 1, 'to' => $rows === [] ? null : ($page - 1) * $perPage + count($rows), 'last_page' => max(1, (int) ceil($total / $perPage))]];
@@ -177,6 +178,14 @@ trait ReadsLedger
         }
 
         return $voucher;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function voucherRows(Collection $rows): array
+    {
+        $own = $this->ownNumbers($rows->pluck('id')->merge($rows->pluck('reverses_entry_id'))->filter()->all());
+
+        return $rows->map(fn ($row) => $this->withOwnNumber($this->voucherRow($row), $own[$row->id] ?? $own[$row->reverses_entry_id] ?? null))->all();
     }
 
     /** @return array<string, mixed> */
@@ -267,14 +276,14 @@ trait ReadsLedger
     {
         return $this->inScope($scope, function (): array {
             $balances = app(TrialBalanceReport::class)->rows(['as_of_date' => now()->toDateString()])->keyBy('account_id');
-            $accounts = ChartOfAccount::query()->with('accountType:id,code,name')->orderBy('account_code')->get();
+            $accounts = ChartOfAccount::query()->with('accountType:id,code,name,normal_balance')->orderBy('account_code')->get();
             $children = $accounts->groupBy('parent_id');
             $rows = [];
             $walk = function ($parentId, int $depth) use (&$walk, &$rows, $children, $balances): int {
                 $sum = 0;
 
                 foreach ($children->get($parentId, collect()) as $account) {
-                    $own = Money::toCents((string) ($balances[$account->id]->balance ?? '0'));
+                    $own = Money::toCents((string) ($balances[$account->id]->balance ?? '0')) * ($account->normal_balance === $account->accountType?->normal_balance ? 1 : -1); // contra accounts lower their group
                     $index = count($rows);
                     $rows[] = null;
                     $total = $own + $walk($account->id, $depth + 1);
@@ -437,7 +446,8 @@ trait ReadsLedger
 
         return [
             'columns' => ['section', 'code', 'account', 'amount'],
-            'rows' => $rows->map(fn ($r) => ['section' => $section($r), 'code' => $r->account_code, 'account' => $r->account_name, 'amount' => Money::fromCents(Money::toCents((string) $r->balance))])
+            // a contra account (accumulated depreciation, owner drawings) lowers its side
+            'rows' => $rows->map(fn ($r) => ['section' => $section($r), 'code' => $r->account_code, 'account' => $r->account_name, 'amount' => Money::fromCents(($r->normal_balance === $r->type_normal_balance ? 1 : -1) * Money::toCents((string) $r->balance))])
                 ->sortBy(fn ($r) => array_search($r['section'], ['assets', 'liabilities', 'equity'], true).$r['code'])->values()->all(),
             'totals' => ['assets' => number_format((float) $totals['assets'], 2, '.', ''), 'liabilities_equity' => number_format((float) $totals['liabilities_and_equity'], 2, '.', ''), 'difference' => number_format((float) $totals['difference'], 2, '.', '')],
             'as_of' => true,
@@ -473,21 +483,23 @@ trait ReadsLedger
         $opening = $ids === [] ? 0 : Money::toCents(number_format($gl->totals(['account_ids' => $ids, 'date_to' => CarbonImmutable::parse($from)->subDay()->toDateString()])['closing_balance'], 2, '.', ''));
         $running = $opening;
         $rows = [];
-        $debit = 0;
-        $credit = 0;
+        $sum = $ids === [] ? ['total_debit' => 0, 'total_credit' => 0] : $gl->totals(['account_ids' => $ids, 'date_from' => $from, 'date_to' => $to]);
+        $debit = Money::toCents(number_format($sum['total_debit'], 2, '.', ''));
+        $credit = Money::toCents(number_format($sum['total_credit'], 2, '.', ''));
+        $lines = $ids === [] ? [] : $gl->query(['account_ids' => $ids, 'date_from' => $from, 'date_to' => $to])->limit(self::LEDGER_LINES + 1)->get();
 
-        foreach ($ids === [] ? [] : $gl->query(['account_ids' => $ids, 'date_from' => $from, 'date_to' => $to])->limit(5000)->get() as $line) {
+        foreach (collect($lines)->take(self::LEDGER_LINES) as $line) {
             $d = Money::toCents((string) $line->base_debit);
             $c = Money::toCents((string) $line->base_credit);
             $running += $d - $c;
-            $debit += $d;
-            $credit += $c;
             $rows[] = ['date' => substr((string) $line->entry_date, 0, 10), 'voucher' => $line->voucher_number, 'description' => $line->line_description ?: $line->journal_description,
                 'debit' => Money::fromCents($d), 'credit' => Money::fromCents($c), 'balance' => Money::fromCents($running)];
         }
 
         return ['columns' => ['date', 'voucher', 'description', 'debit', 'credit', 'balance'], 'rows' => $rows,
-            'totals' => ['opening' => Money::fromCents($opening), 'debit' => Money::fromCents($debit), 'credit' => Money::fromCents($credit), 'closing' => Money::fromCents($running)]];
+            'totals' => ['opening' => Money::fromCents($opening), 'debit' => Money::fromCents($debit), 'credit' => Money::fromCents($credit), 'closing' => Money::fromCents($opening + $debit - $credit)],
+            // the totals are always those of the whole period
+            'cut' => count($lines) > self::LEDGER_LINES ? __('Only the first :n entries are listed. Choose a shorter period to see the rest.', ['n' => number_format(self::LEDGER_LINES)]) : null];
     }
 
     /**
@@ -516,11 +528,14 @@ trait ReadsLedger
 
         $docs = $inScope(DB::table('accounting_party_documents')->where('company_id', $company)->where('status', 'posted')->whereDate('issue_date', '<=', $asOf), 'branch_id')
             ->get(['id', 'party_id', 'kind', 'due_date', 'total']);
+        // a closed day or a shifted schedule moves the due date after posting: the fee invoice itself has the date everybody sees
+        $due = DB::table('acc_postings as p')->join('invoices as i', 'i.id', '=', 'p.source_id')->where('p.source_type', 'invoice')->where('p.status', 'posted')
+            ->whereIn('p.accounting_document_id', DB::table('accounting_party_documents')->select('id')->where('company_id', $company))->pluck('i.due_date', 'p.accounting_document_id');
         foreach ($docs as $doc) {
             if ($doc->kind === 'invoice') {
                 $open = Money::toCents((string) $doc->total) - Money::toCents((string) ($allocated[$doc->id] ?? 0));
                 if ($open !== 0) {
-                    $days = (int) CarbonImmutable::parse($doc->due_date)->diffInDays($asOfDay, false);
+                    $days = (int) CarbonImmutable::parse($due[$doc->id] ?? $doc->due_date)->diffInDays($asOfDay, false);
                     $add((int) $doc->party_id, match (true) {
                         $days <= 0 => 'not_due', $days <= 30 => 'days_1_30', $days <= 60 => 'days_31_60', $days <= 90 => 'days_61_90', default => 'over_90'
                     }, $open);

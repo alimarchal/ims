@@ -6,17 +6,19 @@ use App\Enums\InvoiceStatus;
 use App\Models\Academic\Enrollment;
 use App\Models\Billing\Invoice;
 use App\Models\Fee\FeeType;
-use App\Models\Student\Student;
 use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\InvoiceService;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -32,7 +34,7 @@ class InvoiceController extends BillingController
                 AllowedFilter::callback('q', function ($q, $v) {
                     $v = trim((string) $v);
                     $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
-                        ->orWhereIn('student_id', Student::query()->select('id')->search($v)));
+                        ->orWhereIn('student_id', StudentAccess::ofDocuments()->select('id')->search($v)));
                 }),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), InvoiceStatus::values()))),
                 AllowedFilter::callback('overdue', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->overdue($today) : $q),
@@ -43,11 +45,12 @@ class InvoiceController extends BillingController
                 self::dateFilter('due_to', 'due_date', '<='),
                 self::dateFilter('issue_from', 'issue_date', '>='),
                 self::dateFilter('issue_to', 'issue_date', '<='),
-                self::amountFilter('balance_min', 'balance', '>='),
-                self::amountFilter('balance_max', 'balance', '<='),
+                self::amountFilter('balance_min', DB::raw(Invoice::OWED), '>='),
+                self::amountFilter('balance_max', DB::raw(Invoice::OWED), '<='),
                 AllowedFilter::callback('student', fn ($q, $v) => Str::isUuid((string) $v) ? $q->where('student_id', $v) : $q),
             ])
-            ->allowedSorts(['due_date', 'issue_date', 'total', 'balance', 'number'])
+            ->allowedSorts(['due_date', 'issue_date', 'total', 'number',
+                AllowedSort::callback('balance', fn ($q, bool $desc) => $q->orderByRaw(Invoice::OWED.($desc ? ' DESC' : ' ASC')))])
             ->defaultSort('-due_date')
             ->paginate($this->perPage($request))->withQueryString();
 
@@ -77,7 +80,7 @@ class InvoiceController extends BillingController
                     'discount' => $l->enrollmentDiscount ? ['manual' => $l->enrollmentDiscount->isManual(), 'name' => $l->enrollmentDiscount->scheme?->name,
                         'type' => $l->enrollmentDiscount->type->value, 'value' => (string) $l->enrollmentDiscount->value] : null])->all(),
                 'payments' => $invoice->allocations->map(fn ($a) => ['id' => $a->payment_id, 'number' => $a->payment?->number,
-                    'date' => $a->payment?->received_on->toDateString(), 'method' => $a->payment?->method->value, 'status' => $a->payment?->status->value,
+                    'date' => $a->payment?->received_on->toDateString(), 'method' => $a->payment?->method->label(), 'status' => $a->payment?->status->value,
                     'amount' => (string) $a->amount])->all(),
             ],
             'fee_types' => $editable ? FeeType::query()->where('is_active', true)->where('kind', '<>', 'fine')->orderBy('sort')->get(['id', 'name'])
@@ -126,7 +129,7 @@ class InvoiceController extends BillingController
 
     public function pdf(Request $request, Invoice $invoice, BillingDocuments $docs): HttpResponse
     {
-        return PdfFactory::inline($docs->invoice($invoice, $request->boolean('bw')), 'invoice-'.($invoice->number ?? $invoice->id).'.pdf');
+        return PdfFactory::inline($docs->invoice($invoice, $request->boolean('bw'), PdfFactory::paper($request->query('format'))), 'invoice-'.($invoice->number ?? $invoice->id).'.pdf');
     }
 
     /** @return array<string, mixed> */

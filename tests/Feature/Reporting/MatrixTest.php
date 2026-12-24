@@ -40,6 +40,16 @@ test('teacher rows, hour columns and student counts', function () {
     expect(array_column($names, 'name'))->toEqualCanonicalizing(['Ali Khan', 'Bilal Khan']);
 });
 
+test('strength and occupancy count the same live classes as the timetable', function () {
+    $count = fn (string $url, string $col) => (int) $this->actingAs($this->owner)->get($url)->assertOk()->viewData('page')['props']['totals'][$col];
+    $strength = '/reports/strength?filter[as_of]=2027-03-01';
+    $before = $count($strength, 'students');
+    Student::query()->where('first_name', 'Chand')->firstOrFail()->enrollments()->update(['status' => 'frozen']);
+
+    $timetable = $this->actingAs($this->owner)->get('/reporting/matrix?filter[date]=2027-03-01')->viewData('page')['props']['data']['summary']['students'];
+    expect($before)->toBe(3)->and($timetable)->toBe(2)->and($count($strength, 'students'))->toBe(2);
+});
+
 test('room capacity shows used, total and free and marks full hours', function () {
     $p = $this->actingAs($this->owner)->get('/reporting/matrix?view=rooms&filter[date]=2027-03-01')->assertOk()->viewData('page')['props'];
     $lab = collect($p['data']['rows'])->firstWhere('label', 'Lab 1');

@@ -27,10 +27,10 @@ export default function InvoicesIndex({ invoices, programs, branches }: { invoic
         { key: 'status', header: t('billing.col.status'), card: 'badge', cell: (r) => <InvoiceStatus status={r.status} overdue={r.overdue} />, value: (r) => (r.overdue ? 'overdue' : r.status) },
         { key: 'issue_date', header: t('billing.col.issued'), sortKey: 'issue_date', show: 'lg', cell: (r) => <DateText value={r.issue_date} />, value: (r) => r.issue_date },
         { key: 'due_date', header: t('billing.col.due'), sortKey: 'due_date', cell: (r) => <DateText value={r.due_date} />, value: (r) => r.due_date },
-        { key: 'discount', header: t('billing.col.discount'), align: 'end', show: 'xl', defaultHidden: true, cell: (r) => (Number(r.discount) > 0 ? <Money value={r.discount} className="text-success" /> : <span className="text-ink-3">—</span>), value: (r) => r.discount },
-        { key: 'total', header: t('billing.total'), sortKey: 'total', align: 'end', cell: (r) => <Money value={r.total} />, value: (r) => r.total },
-        { key: 'paid', header: t('billing.paid'), align: 'end', show: 'lg', cell: (r) => <Money value={r.paid} />, value: (r) => r.paid },
-        { key: 'balance', header: t('billing.balance'), sortKey: 'balance', align: 'end', cell: (r) => <Money value={r.balance} strong danger={r.overdue} />, value: (r) => r.balance },
+        { key: 'discount', header: t('billing.col.discount'), align: 'end', show: 'xl', defaultHidden: true, cell: (r) => (Number(r.discount) > 0 ? <Money value={r.discount} className="text-success" /> : <span className="text-ink-3">—</span>), value: (r) => r.discount, total: (r) => (r.status === 'void' ? 0 : r.discount) },
+        { key: 'total', header: t('billing.total'), sortKey: 'total', align: 'end', cell: (r) => <Money value={r.total} />, value: (r) => r.total, total: (r) => (r.status === 'void' ? 0 : r.total) },
+        { key: 'paid', header: t('billing.paid'), align: 'end', show: 'lg', cell: (r) => <Money value={r.paid} />, value: (r) => r.paid, total: (r) => (r.status === 'void' ? 0 : r.paid) },
+        { key: 'balance', header: t('billing.balance'), sortKey: 'balance', align: 'end', cell: (r) => <Money value={r.balance} strong danger={r.overdue} />, value: (r) => r.balance, total: (r) => (r.status === 'void' ? 0 : r.balance) },
     ];
     return (
         <AppLayout title={t('billing.invoices')} subtitle={t('billing.invoices.subtitle', { n: invoices.meta.total })}>

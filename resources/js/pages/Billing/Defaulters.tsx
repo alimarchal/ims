@@ -23,7 +23,7 @@ export default function Defaulters({ rows, totals, branches, can }: Props) {
         { key: 'days', header: t('billing.defaulters.late'), card: 'badge', cell: (r) => <Badge tone={r.days > 30 ? 'danger' : 'warning'}>{t('billing.defaulters.days', { n: r.days })}</Badge>, value: (r) => r.days },
         { key: 'oldest', header: t('billing.defaulters.oldest'), cell: (r) => <DateText value={r.oldest_due} />, value: (r) => r.oldest_due },
         { key: 'invoices', header: t('billing.invoices'), align: 'end', cell: (r) => <span className="tabular-nums">{r.invoices}</span>, value: (r) => r.invoices },
-        { key: 'overdue', header: t('billing.overdue'), align: 'end', cell: (r) => <Money value={r.overdue} strong danger />, value: (r) => r.overdue },
+        { key: 'overdue', header: t('billing.overdue'), align: 'end', cell: (r) => <Money value={r.overdue} strong danger />, value: (r) => r.overdue, total: (r) => r.overdue },
     ];
     return (
         <AppLayout title={t('billing.defaulters')} subtitle={t('billing.defaulters.subtitle')}>

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Branch;
 use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
+use App\Services\Audit\AuditVocabulary;
+use App\Services\Catalog\HolidayService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ class SettingsController extends AdminController
 {
     private const NUMBERS = ['finance.fiscal_year_start_month', 'security.password_max_age_days', 'billing.manual_discount_max_percent'];
 
-    private const SWITCHES = ['security.two_factor_required', 'billing.manual_discount_enabled'];
+    private const SWITCHES = ['security.two_factor_required', 'billing.manual_discount_enabled', 'billing.holiday_moves_due', 'billing.holiday_returns_due'];
 
     public function edit(Request $request): Response
     {
@@ -33,7 +35,7 @@ class SettingsController extends AdminController
             'values' => $this->effective($branchId),
             'institute' => $branchId === null ? null : $this->effective(null),
             'overridden' => $overridden,
-            'options' => ['timezones' => timezone_identifiers_list(), 'date_formats' => ['d-m-Y', 'd/m/Y', 'Y-m-d', 'd M Y']],
+            'options' => ['timezones' => timezone_identifiers_list()],
         ]);
     }
 
@@ -41,14 +43,16 @@ class SettingsController extends AdminController
     {
         $branchId = $this->branchScope($request);
         $rules = $this->rules();
-        $data = $request->validate(['values' => ['required', 'array']] + collect($rules)->mapWithKeys(fn ($r, $k) => ['values.'.str_replace(['.', '\.*'], ['\.', '.*'], $k) => $r])->all());
+        $data = $request->validate(['values' => ['required', 'array']] + collect($rules)->mapWithKeys(fn ($r, $k) => ['values.'.str_replace(['.', '\.*'], ['\.', '.*'], $k) => $r])->all(), [],
+            collect($rules)->mapWithKeys(fn ($r, $k) => ['values.'.$k => AuditVocabulary::field($k)[app()->getLocale() === 'ur' ? 'ur' : 'en']])->all());
         $values = array_intersect_key($data['values'], $rules);
 
         $institute = $this->effective(null);
         $old = $this->effective($branchId);
         $new = [];
 
-        DB::transaction(function () use ($values, $branchId, $institute, $old, &$new) {
+        // as on the calendar page: new off days count from today and the schedules follow them
+        app(HolidayService::class)->changeWeeklyOff($branchId, function () use ($values, $branchId, $institute, $old, &$new) {
             foreach ($values as $key => $value) {
                 if (str_ends_with($key, 'weekly_off_days')) {
                     $value = array_values(array_unique(array_map('intval', (array) $value)));
@@ -77,7 +81,7 @@ class SettingsController extends AdminController
             }
         });
 
-        return back(303)->with('success', __('Settings saved.'));
+        return back(303)->with('success', __('Settings saved.').app(HolidayService::class)->result());
     }
 
     /** Hub: every settings area with a description (the sections are built in the browser from the user's menu). */
@@ -102,13 +106,13 @@ class SettingsController extends AdminController
         return [
             'calendar.weekly_off_days' => ['array', 'max:6'],
             'calendar.weekly_off_days.*' => ['integer', 'between:0,6'],
-            'locale.currency' => ['string', 'size:3'],
             'locale.timezone' => ['string', Rule::in(timezone_identifiers_list())],
-            'locale.date_format' => ['string', Rule::in(['d-m-Y', 'd/m/Y', 'Y-m-d', 'd M Y'])],
             'locale.default_language' => ['in:en,ur'],
             'finance.fiscal_year_start_month' => ['integer', 'between:1,12'],
             'billing.manual_discount_enabled' => ['boolean'],
             'billing.manual_discount_max_percent' => ['integer', 'between:0,100'],
+            'billing.holiday_moves_due' => ['boolean'],
+            'billing.holiday_returns_due' => ['boolean'],
             'security.password_max_age_days' => ['integer', 'between:0,365'],
             'security.two_factor_required' => ['boolean'],
         ];

@@ -77,6 +77,25 @@ export default function AuditIndex({ entries, tiles, options, today }: Props) {
         { key: 'time', header: t('admin.audit.time'), align: 'end', value: (r) => `${r.day} ${r.time}`, cell: (r) => <span className="ltr-iso text-ink-2">{r.time}</span> },
     ];
 
+    const value = (v: string | null) => (v === null ? '—' : v === 'true' ? t('admin.yes') : v === 'false' ? t('admin.no') : v);
+    /** On paper: when, who, what happened with every change from old to new, and where. */
+    const onPaper: DataListColumn<AuditRow>[] = [
+        { key: 'when', header: t('admin.audit.date'), cell: (r) => <>{formatDate(r.day)}<div>{r.time}</div></> },
+        { key: 'who', header: t('admin.audit.user'), cell: (r) => <>{r.who ?? t('admin.audit.system')}{r.ip ? <div>{r.ip}</div> : null}</> },
+        {
+            key: 'what', header: t('admin.audit.what'), cell: (r) => (
+                <>
+                    {pick(r.sentence)}
+                    {r.changes.map((c, i) => <div key={`c${i}`}>{pick(c.field)}: {value(c.old)} → {c.known === false ? t('admin.audit.notRecorded') : value(c.new)}</div>)}
+                    {r.facts.map((f, i) => <div key={`f${i}`}>{pick(f.field)}: {value(f.value)}</div>)}
+                    {r.note ? <div>{r.note}</div> : null}
+                </>
+            ),
+        },
+        { key: 'area', header: t('admin.audit.area'), cell: (r) => <>{pick(r.area)}{r.sensitive ? <div>{t('admin.audit.sensitive')}</div> : null}</> },
+        { key: 'branch', header: t('admin.audit.branch'), cell: (r) => r.branch ?? t('admin.audit.institute') },
+    ];
+
     return (
         <AppLayout title={t('core.audit.title')} subtitle={t('core.audit.subtitle')} crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}>
             <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -98,9 +117,9 @@ export default function AuditIndex({ entries, tiles, options, today }: Props) {
                 searchPlaceholder={t('admin.audit.search')}
                 onRowClick={setOpen}
                 groupBy={(r) => ({ key: r.day, label: dayLabel(r.day) })}
+                printAs={{ columns: onPaper, wide: true }}
                 exports={[
                     { label: t('admin.audit.exportAll'), onClick: (qs) => window.location.assign(`/admin/audit/export${qs ? `?${qs}` : ''}`) },
-                    { label: t('admin.audit.printAll'), onClick: (qs) => window.open(`/admin/audit/print${qs ? `?${qs}` : ''}`, '_blank', 'noopener') },
                 ]}
                 emptyTitle={t('core.audit.empty')}
                 emptyDescription={t('admin.audit.emptyHint')}

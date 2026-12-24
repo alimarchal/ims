@@ -91,3 +91,32 @@ trait PrintQualityTestHelpers
         ])->with('opts', ['photo' => true, 'photo_shape' => 'circle', 'security' => true, 'verify_line' => true, 'hmac' => '7F3A-92BC-10DE']);
     }
 }
+
+test('a transparent logo does not print as a black box', function () {
+    $f = tempnam(sys_get_temp_dir(), 'logo').'.png';
+    $im = imagecreatetruecolor(40, 40);
+    imagealphablending($im, false);
+    imagesavealpha($im, true);
+    imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127)); // transparent, black underneath
+    imagesetpixel($im, 20, 20, imagecolorallocate($im, 200, 0, 0));
+    imagepng($im, $f);
+
+    foreach ([[AssetPrep::flat($f, false, '#fffdf5'), 0xFFFDF5], [AssetPrep::rawOnPaper((string) file_get_contents($f)), 0xFFFFFF]] as [$uri, $paper]) {
+        $out = imagecreatefromstring((string) base64_decode(explode(',', (string) $uri, 2)[1]));
+        $this->assertSame($paper, imagecolorat($out, 0, 0), 'solid paper colour, no alpha');
+        $this->assertSame(0xC80000, imagecolorat($out, 20, 20));
+    }
+    unlink($f);
+});
+
+test('black and white also turns a picture with a colour table grey', function () {
+    $f = tempnam(sys_get_temp_dir(), 'seal').'.png';
+    $im = imagecreate(10, 10);
+    imagecolorallocate($im, 0, 140, 60);
+    imagepng($im, $f);
+
+    $out = imagecreatefromstring((string) base64_decode(explode(',', (string) AssetPrep::flat($f, true), 2)[1]));
+    $c = imagecolorsforindex($out, imagecolorat($out, 5, 5));
+    $this->assertSame([$c['red'], $c['red']], [$c['green'], $c['blue']]);
+    unlink($f);
+});

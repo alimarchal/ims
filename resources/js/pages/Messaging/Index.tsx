@@ -99,7 +99,7 @@ export default function MessagesIndex({ messages, counts, templates, whatsapp_mo
                 {m.read_at ? <span className="text-[11px] text-success">{t('messaging.read')}</span> : m.delivered_at ? <span className="text-[11px] text-ink-3">{t('messaging.delivered')}</span> : null}
             </div>
         ), value: (m) => m.status },
-        { key: 'when', header: t('messaging.col.when'), card: 'meta', sortKey: 'created_at', cell: (m) => <span className="text-[13px] text-ink-2" title={formatDate(m.created_at, true)}>{m.created_at ? relativeTime(m.created_at) : ''}</span>, value: (m) => m.created_at ?? '' },
+        { key: 'when', header: t('messaging.col.when'), card: 'meta', sortKey: 'created_at', cell: (m) => <span className="text-[13px] text-ink-2" title={formatDate(m.created_at, true)} data-print={formatDate(m.created_at, true)}>{m.created_at ? relativeTime(m.created_at) : ''}</span>, value: (m) => m.created_at ?? '' },
     ];
 
     const filters: FilterDef[] = useMemo(() => [

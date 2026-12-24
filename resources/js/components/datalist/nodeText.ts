@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from 'react';
 
-/** Best-effort plain text of a rendered cell. Used for print and CSV. */
+/** Best-effort plain text of a rendered cell. Used for CSV. */
 export function nodeText(node: ReactNode): string {
     if (node === null || node === undefined || typeof node === 'boolean') return '';
     if (typeof node === 'string' || typeof node === 'number') return String(node);

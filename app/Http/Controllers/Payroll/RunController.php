@@ -303,7 +303,7 @@ class RunController extends PayrollController
         $lines = PayrollRunLine::query()->where('run_id', $run->id)->when(is_string($line) && Str::isUuid($line), fn ($q) => $q->whereKey($line))->orderBy('name')->get();
         abort_if($lines->isEmpty(), 404);
 
-        return PdfFactory::inline($docs->payslips($run, $lines, $request->query('lang') === 'ur', $request->boolean('bw', true)), 'payslips-'.$run->number.'.pdf');
+        return PdfFactory::inline($docs->payslips($run, $lines, $request->query('lang') === 'ur', $request->boolean('bw', true), PdfFactory::paper($request->query('format'))), 'payslips-'.$run->number.'.pdf');
     }
 
     public function summary(Request $request, PayrollRun $run, PayrollDocuments $docs): HttpResponse

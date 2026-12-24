@@ -58,6 +58,7 @@ Route::prefix('academics')->name('catalog.')->group(function () {
 
 Route::prefix('calendar')->name('calendar.')->group(function () {
     Route::get('/', [CalendarController::class, 'index'])->middleware('permission:calendar.view')->name('index');
+    Route::post('/preview', [CalendarController::class, 'preview'])->middleware('permission:calendar.manage')->name('preview');
     Route::post('/holidays', [CalendarController::class, 'store'])->middleware('permission:calendar.manage')->name('holidays.store');
     Route::put('/holidays/{holiday}', [CalendarController::class, 'update'])->middleware('permission:calendar.manage')->whereUuid('holiday')->name('holidays.update');
     Route::delete('/holidays/{holiday}', [CalendarController::class, 'destroy'])->middleware('permission:calendar.manage')->whereUuid('holiday')->name('holidays.destroy');

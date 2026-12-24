@@ -54,7 +54,7 @@ class DefaultersReport extends Report
             ['key' => 'bucket', 'type' => 'multiselect', 'label' => ['en' => 'Ageing', 'ur' => 'مدت'], 'options' => [
                 ['value' => '1-30', 'label' => '1-30'], ['value' => '31-60', 'label' => '31-60'], ['value' => '61-90', 'label' => '61-90'], ['value' => '90+', 'label' => '90+']]],
             ['key' => 'min_balance', 'type' => 'number', 'label' => ['en' => 'Minimum balance', 'ur' => 'کم از کم بقایا']],
-            ['key' => 'as_of', 'type' => 'text', 'label' => ['en' => 'As of date (YYYY-MM-DD)', 'ur' => 'تاریخ تک']],
+            ['key' => 'as_of', 'type' => 'date', 'label' => ['en' => 'As of date', 'ur' => 'تاریخ تک']],
             ...$this->branchFilter($c),
             ['key' => 'q', 'type' => 'text', 'label' => ['en' => 'Search', 'ur' => 'تلاش']],
         ];
@@ -87,11 +87,11 @@ class DefaultersReport extends Report
 
         return $q->selectRaw(
             "i.id::text as row_key, st.first_name || ' ' || coalesce(st.last_name, '') || ' (' || st.admission_no || ')' as student,
-             (select cp.value from contact_points cp where cp.company_id = st.company_id and cp.student_id = st.id and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1) as phone,
+             (select cp.value from contact_points cp where cp.company_id = st.company_id and cp.student_id = st.id and st.branch_id = any(?::uuid[]) and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1) as phone,
              i.number, i.due_date, (?::date - i.due_date) as days,
              case when ?::date - i.due_date <= 30 then '1-30' when ?::date - i.due_date <= 60 then '31-60' when ?::date - i.due_date <= 90 then '61-90' else '90+' end as bucket,
              b.name as branch, i.balance",
-            [$asOf, $asOf, $asOf, $asOf],
+            [$c->scope()->branchArray(), $asOf, $asOf, $asOf, $asOf],
         );
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Collections;
 
 use App\Models\Student\Student;
 use App\Services\Enrollment\ItemSlots;
+use App\Services\Students\StudentAccess;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -79,7 +80,7 @@ final class DeskQuery
                     $w->whereIn(['teacher' => 't.uuid', 'room' => 'r.id', 'program' => 'p.id', 'branch' => 'i.branch_id'][$dimension], $ids);
                 }
             })
-            ->when($q !== null && trim($q) !== '', fn ($w) => $w->whereIn('i.student_id', Student::query()->search($q)->select('id')));
+            ->when($q !== null && trim($q) !== '', fn ($w) => $w->whereIn('i.student_id', StudentAccess::ofDocuments()->search($q)->select('id')));
 
         return $query->selectRaw(<<<'SQL'
             i.id AS invoice_id, i.student_id, i.branch_id, i.due_date, i.balance, i.status, i.number, pr.promised_date, pr.promise_id,
@@ -390,10 +391,12 @@ SQL, $bindings);
         $students = DB::table('students as s')->forCompany()->whereIn('s.id', $studentIds)
             ->selectRaw("s.id, s.admission_no, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS name")->get()->keyBy('id');
 
-        $own = DB::table('contact_points as c')->forCompany()->where('c.is_active', true)->whereIn('c.student_id', $studentIds)
+        // contacts only of the current branch's students: one who moved away keeps the name here, not the number
+        $here = Student::withTrashed()->whereIn('id', $studentIds)->pluck('id')->all();
+        $own = DB::table('contact_points as c')->forCompany()->where('c.is_active', true)->whereIn('c.student_id', $here)
             ->get(['c.student_id', 'c.kind', 'c.value', 'c.is_primary', 'c.sms_opt_in', 'c.whatsapp_opt_in', 'c.email_opt_in'])->groupBy('student_id');
 
-        $guardians = DB::table('student_guardians as sg')->where('sg.company_id', app(CurrentTenant::class)->companyId())->whereIn('sg.student_id', $studentIds)
+        $guardians = DB::table('student_guardians as sg')->where('sg.company_id', app(CurrentTenant::class)->companyId())->whereIn('sg.student_id', $here)
             ->join('contact_points as c', fn ($j) => $j->on('c.guardian_id', '=', 'sg.guardian_id')->where('c.is_active', true))
             ->get(['sg.student_id', 'c.kind', 'c.value', 'c.is_primary', 'c.sms_opt_in', 'c.whatsapp_opt_in', 'c.email_opt_in'])->groupBy('student_id');
 

@@ -82,7 +82,7 @@ export default function GradingTab() {
             </Card>
             <Card className="flex flex-col gap-3">
                 <CardHeader title={t('cert.grade.courses')} description={t('cert.grade.coursesHint', { pct: d.pass_percent })} />
-                <ul className="grid max-h-96 gap-3 overflow-auto sm:grid-cols-3">
+                <ul className="-mx-1 grid max-h-96 gap-3 overflow-auto px-1 pb-1 sm:grid-cols-3">
                     {d.courses.map((c, i) => (
                         <li key={c.id}>
                             <Input label={c.name} inputMode="decimal" placeholder={String(d.pass_percent)} value={c.pass === null ? '' : String(c.pass)}

@@ -38,12 +38,13 @@
         <thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th class="right">Amount</th></tr></thead>
         @foreach ($invoice->allocations as $a)
             <tr><td>{{ $a->payment?->number }}{{ $a->payment?->status->value === 'void' ? ' (void)' : '' }}</td><td>{{ $a->payment?->received_on->format('d-M-Y') }}</td>
-                <td>{{ $a->payment?->method->label() }}</td><td class="right">{{ $F::money($a->amount) }}</td></tr>
+                <td>{{ $a->payment?->method->label('en') }}</td><td class="right">{{ $F::money($a->amount) }}</td></tr>
         @endforeach
     </table>
 @endif
 @if ($invoice->status->value === 'void')
     <p class="void bold">VOID: {{ $invoice->void_reason }}</p>
+@else
+    <p class="small">Please pay by the due date. A late fine may be added after the grace period.</p>
 @endif
-<p class="small">Please pay by the due date. A late fine may be added after the grace period.</p>
 </body></html>

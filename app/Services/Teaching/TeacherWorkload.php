@@ -3,8 +3,10 @@
 namespace App\Services\Teaching;
 
 use App\Models\Academic\EnrollmentItem;
+use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Calendar\WorkingCalendar;
+use App\Services\Certificates\Assessment\AttendanceService;
 use App\Services\Certificates\Assessment\ResultCalculator;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
@@ -162,15 +164,13 @@ final class TeacherWorkload
             ->orderBy('enrollment_items.starts_on')->limit(200)->get();
 
         $studentIds = $items->pluck('enrollment.student_id')->filter()->unique()->values()->all();
-        $phones = $contacts && $studentIds !== [] ? DB::table('contact_points')->forCompany()->whereIn('student_id', $studentIds)->where('kind', 'mobile')
+        $phones = $contacts && $studentIds !== [] ? DB::table('contact_points')->forCompany()->whereIn('student_id', Student::query()->select('id')->whereIn('id', $studentIds))->where('kind', 'mobile')
             ->where('is_active', true)->orderByDesc('is_primary')->get(['student_id', 'value'])->groupBy('student_id') : collect();
         $dues = $fees && $studentIds !== [] ? DB::table('invoices')->forCompany()->whereIn('student_id', $studentIds)->whereIn('status', ['issued', 'partial'])
             ->groupBy('student_id')->selectRaw('student_id, sum(balance) as due, sum(balance) filter (where due_date < ?::date) as overdue', [$today])->get()->keyBy('student_id') : collect();
 
         return $items->map(function (EnrollmentItem $i) use ($today, $phones, $dues, $contacts, $fees) {
             $att = $i->attendance;
-            $marked = $att->count();
-            $present = $att->whereIn('status', ['present', 'late'])->count();
             $sid = $i->enrollment?->student_id;
             $result = $this->results->course($i);
 
@@ -184,7 +184,7 @@ final class TeacherWorkload
                 'starts_on' => $i->starts_on->toDateString(),
                 'ends_on' => $i->ends_on->toDateString(),
                 'today' => $att->first(fn ($a) => $a->date->toDateString() === $today)?->status->value,
-                'attendance_percent' => $marked > 0 ? (int) round($present / $marked * 100) : null,
+                'attendance_percent' => ($pct = AttendanceService::percent($i)) === null ? null : (int) round($pct),
                 'result' => $result ? ['percent' => $result['percent'], 'grade' => $result['grade'], 'passed' => $result['passed']] : null,
                 'mobile' => $contacts && isset($phones[$sid]) ? ContactNormalizer::display($phones[$sid]->first()->value) : null,
                 'fees' => $fees ? ['due' => (string) ($dues[$sid]->due ?? '0'), 'overdue' => (string) ($dues[$sid]->overdue ?? '0')] : null,

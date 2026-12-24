@@ -36,7 +36,7 @@ export default function Inbox({ tab, registrations, bookings, counts, options, c
         { key: 'program', header: t('online.col.program'), card: 'meta', show: 'lg', cell: (r) => <span className="text-[13px] text-ink-2">{r.program ?? '-'}</span>, value: (r) => r.program ?? '' },
         { key: 'source', header: t('online.col.source'), card: 'meta', show: 'xl', cell: (r) => <span className="text-[13px] text-ink-2">{r.source ?? '-'}{r.coupon ? <span className="ms-1.5 ltr-iso font-mono text-[12px] text-accent">{r.coupon}</span> : null}</span>, value: (r) => r.source ?? '' },
         { key: 'reference', header: t('online.col.reference'), card: 'meta', show: 'lg', cell: (r) => <span className="ltr-iso font-mono text-[13px] text-ink-2">{r.reference}</span>, value: (r) => r.reference },
-        { key: 'received', header: t('online.col.received'), card: 'meta', sortKey: 'created_at', cell: (r) => <span className="text-[13px] text-ink-3" title={formatDate(r.received, true)}>{relativeTime(r.received)}</span>, value: (r) => r.received },
+        { key: 'received', header: t('online.col.received'), card: 'meta', sortKey: 'created_at', cell: (r) => <span className="text-[13px] text-ink-3" title={formatDate(r.received, true)} data-print={formatDate(r.received, true)}>{relativeTime(r.received)}</span>, value: (r) => r.received },
     ];
 
     const bookColumns: DataListColumn<Booking>[] = [

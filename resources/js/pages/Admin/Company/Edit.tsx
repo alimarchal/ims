@@ -36,7 +36,7 @@ export default function CompanyEdit({ company }: { company: Company }) {
     });
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        form.post('/admin/company', { forceFormData: true, preserveScroll: true, onSuccess: () => form.setData('logo', null) });
+        form.post('/admin/company', { forceFormData: true, preserveScroll: true, onSuccess: () => form.setData((d) => ({ ...d, logo: null, remove_logo: false })) });
     };
 
     return (

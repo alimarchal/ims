@@ -9,13 +9,13 @@ import { useT, type MessageKey } from '@/lib/i18n';
 
 interface Values {
     'calendar.weekly_off_days': number[];
-    'locale.currency': string;
     'locale.timezone': string;
-    'locale.date_format': string;
     'locale.default_language': 'en' | 'ur';
     'finance.fiscal_year_start_month': number;
     'billing.manual_discount_enabled': boolean;
     'billing.manual_discount_max_percent': number;
+    'billing.holiday_moves_due': boolean;
+    'billing.holiday_returns_due': boolean;
     'security.password_max_age_days': number;
     'security.two_factor_required': boolean;
 }
@@ -27,10 +27,8 @@ interface Props {
     /** Institute-wide values while a branch is edited. */
     institute: Values | null;
     overridden: string[];
-    options: { timezones: string[]; date_formats: string[] };
+    options: { timezones: string[] };
 }
-
-const DATE_EXAMPLES: Record<string, string> = { 'd-m-Y': '31-12-2026', 'd/m/Y': '31/12/2026', 'Y-m-d': '2026-12-31', 'd M Y': '31 Dec 2026' };
 
 /** General settings: calendar, region, money, discounts, security. For one branch only the differing values are stored. */
 export default function SettingsEdit({ branch_id, branches, values, institute, overridden, options }: Props) {
@@ -89,15 +87,11 @@ export default function SettingsEdit({ branch_id, branches, values, institute, o
                                 <Select label={t('core.settings.language')} hideLabel value={v['locale.default_language']} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} onChange={(e) => set('locale.default_language', e.target.value as 'en' | 'ur')} />)}
                             {row('locale.timezone', t('core.settings.timezone'), t('admin.settings.timezoneHelp'),
                                 <Select label={t('core.settings.timezone')} hideLabel value={v['locale.timezone']} options={options.timezones.map((z) => ({ value: z, label: z.replace(/_/g, ' ') }))} onChange={(e) => set('locale.timezone', e.target.value)} />)}
-                            {row('locale.date_format', t('core.settings.dateFormat'), undefined,
-                                <Select label={t('core.settings.dateFormat')} hideLabel value={v['locale.date_format']} options={options.date_formats.map((f) => ({ value: f, label: DATE_EXAMPLES[f] ?? f }))} onChange={(e) => set('locale.date_format', e.target.value)} />)}
-                            {row('locale.currency', t('core.settings.currency'), t('admin.settings.currencyHelp'),
-                                <Input label={t('core.settings.currency')} hideLabel dir="ltr" maxLength={3} value={v['locale.currency']} onChange={(e) => set('locale.currency', e.target.value.toUpperCase())} />)}
                         </SettingsGroup>
 
                         <SettingsGroup id="calendar" title={t('admin.settings.calendar')} description={t('admin.settings.calendarHelp')}>
                             {row('calendar.weekly_off_days', t('core.settings.weeklyOff'), t('admin.settings.weeklyOffHelp'),
-                                <div className="grid grid-cols-4 gap-2 sm:grid-cols-7" role="group" aria-label={t('core.settings.weeklyOff')}>
+                                <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 xl:grid-cols-4 3xl:grid-cols-7" role="group" aria-label={t('core.settings.weeklyOff')}>
                                     {[1, 2, 3, 4, 5, 6, 0].map((d) => {
                                         const on = v['calendar.weekly_off_days'].includes(d);
                                         return (
@@ -113,6 +107,10 @@ export default function SettingsEdit({ branch_id, branches, values, institute, o
                                         );
                                     })}
                                 </div>, 'stacked')}
+                            {row('billing.holiday_moves_due', t('admin.settings.holidayMoves'), t('admin.settings.holidayMovesHelp'),
+                                <Switch hideLabel label={t('admin.settings.holidayMoves')} checked={v['billing.holiday_moves_due']} onChange={(x) => set('billing.holiday_moves_due', x)} />, 'inline')}
+                            {row('billing.holiday_returns_due', t('admin.settings.holidayReturns'), t('admin.settings.holidayReturnsHelp'),
+                                <Switch hideLabel label={t('admin.settings.holidayReturns')} checked={v['billing.holiday_returns_due']} onChange={(x) => set('billing.holiday_returns_due', x)} />, 'inline')}
                         </SettingsGroup>
                     </div>
 

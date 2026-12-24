@@ -458,8 +458,8 @@ class DashboardService
             ->whereIn('i.status', ['issued', 'partial'])->where('i.due_date', '<', $t)->where('i.balance', '>', 0)
             ->selectRaw(
                 "i.id, i.number, st.id as student_id, st.admission_no, st.first_name || ' ' || coalesce(st.last_name, '') as student, i.balance, i.due_date, (?::date - i.due_date) as days,
-                 (select cp.value from contact_points cp where cp.company_id = st.company_id and cp.student_id = st.id and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1) as phone",
-                [$t],
+                 (select cp.value from contact_points cp where cp.company_id = st.company_id and cp.student_id = st.id and st.branch_id = any(?::uuid[]) and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1) as phone",
+                [$t, $s->branchArray()],
             )->orderBy('i.due_date')->orderByDesc('i.balance')->orderBy('i.id')->limit($limit)->get()
             ->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'student_id' => $r->student_id, 'admission_no' => $r->admission_no, 'student' => trim($r->student),
                 'balance' => $this->dec($r->balance), 'due_date' => $r->due_date, 'days' => (int) $r->days, 'phone' => $r->phone])->all();

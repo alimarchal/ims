@@ -1,6 +1,6 @@
 // Prints the built Urdu HTML docs to A4 PDF with real Chromium (fonts embedded, page numbers in the footer).
 //   node scripts/guide/pdf.mjs [file.html ...]
-// Default: the user guide and both proposals. CHROME_PATH overrides the browser.
+// Default: both proposals (the user guides: build_guide.py). CHROME_PATH overrides the browser.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const files = process.argv.slice(2).length
     ? process.argv.slice(2)
-    : ['docs/guides/urdu/user-guide.html', 'docs/pitch/proposal-short.html', 'docs/pitch/proposal-long.html'];
+    : ['docs/pitch/proposal-short.html', 'docs/pitch/proposal-long.html'];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
 const page = await browser.newPage();

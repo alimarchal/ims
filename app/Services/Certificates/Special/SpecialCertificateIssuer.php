@@ -37,7 +37,7 @@ use Illuminate\Support\Str;
  * the QR code, the fingerprint and reprints work unchanged. Each type has its own gapless serial series (TRN-26-000001).
  *
  * `$in` = recipient + event: type, template, language, bw, title, title_ur?, start?, end?, venue?, hours?, position?, remarks?,
- *         signers? [{name,title}], photo? (bool), and per recipient: student_id | name, name_ur?, father?, organisation?, cnic?, photo_file?
+ *         signers? [{name,title}], fields? (optional fields to print), photo? (bool), and per recipient: student_id | name, name_ur?, father?, organisation?, cnic?, photo_file?
  */
 final class SpecialCertificateIssuer
 {
@@ -181,7 +181,7 @@ final class SpecialCertificateIssuer
     private function snapshot(array $in, string $type, string $template, string $language, Branch $branch, string $serial, string $code, CarbonImmutable $on, ?Student $student, bool $freeze, array &$stored): array
     {
         $company = Company::query()->findOrFail($branch->company_id);
-        $fields = SpecialTypes::fields($type);
+        $fields = array_key_exists('fields', $in) ? (array) $in['fields'] : SpecialTypes::fields($type); // the boxes ticked on the form, else the institute's choice
         $has = fn (string $f) => in_array($f, $fields, true);
         $date = static fn (?string $d) => $d ? CarbonImmutable::parse($d) : null;
         $start = $has('dates') ? $date($in['start'] ?? null) : null;

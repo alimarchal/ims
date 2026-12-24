@@ -11,6 +11,8 @@ use App\Models\Platform\Setting;
  *  - billing.closing_lead_days   (7)  certificate / diploma charges are issued this many days before the last course ends (due on that day)
  *  - billing.manual_discount_enabled      (true) a discount may be typed at enrolment besides schemes and coupons
  *  - billing.manual_discount_max_percent  (100)  ceiling of that discount, in percent of the fees
+ *  - billing.holiday_moves_due   (true) a holiday added later moves the due dates of the courses it moves
+ *  - billing.holiday_returns_due (true) removing that holiday brings those due dates back
  *  - billing.reminder_template   ('fee_overdue') message template key used by "send reminder"
  */
 final class BillingSettings
@@ -39,7 +41,17 @@ final class BillingSettings
 
     public function manualDiscountEnabled(): bool
     {
-        return filter_var(Setting::lookup('billing.manual_discount_enabled', true, $this->companyId, $this->branchId) ?? true, FILTER_VALIDATE_BOOLEAN);
+        return $this->on('billing.manual_discount_enabled');
+    }
+
+    public function holidayMovesDue(): bool
+    {
+        return $this->on('billing.holiday_moves_due');
+    }
+
+    public function holidayReturnsDue(): bool
+    {
+        return $this->on('billing.holiday_returns_due');
     }
 
     /** Percent with 2 decimals, 0.00 to 100.00. */
@@ -53,6 +65,11 @@ final class BillingSettings
     public function reminderTemplate(): string
     {
         return (string) (Setting::lookup('billing.reminder_template', 'fee_overdue', $this->companyId, $this->branchId) ?: 'fee_overdue');
+    }
+
+    private function on(string $key): bool
+    {
+        return filter_var(Setting::lookup($key, true, $this->companyId, $this->branchId) ?? true, FILTER_VALIDATE_BOOLEAN);
     }
 
     private function int(string $key, int $default): int

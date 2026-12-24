@@ -57,7 +57,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware('permission:audit.view')->group(function () {
         Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
-        Route::get('/audit/print', [AuditController::class, 'print'])->middleware('throttle:20,1')->name('audit.print');
         Route::get('/audit/export', [AuditController::class, 'export'])->middleware('throttle:10,1')->name('audit.export');
     });
 });

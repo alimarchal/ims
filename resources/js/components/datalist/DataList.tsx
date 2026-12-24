@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { router } from '@inertiajs/react';
 import { AlertCircle, Download, Rows3, Rows4, SearchX } from 'lucide-react';
 import { Button, Card, EmptyState, IconButton, MenuItem, Pagination, Popover } from '@/components/ui';
-import { PrintButton } from '@/components/print/PrintButton';
 import { useViewport } from '@/hooks/useMediaQuery';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
@@ -11,7 +10,8 @@ import { ColumnChooser } from '@/components/datalist/ColumnChooser';
 import { DataCards } from '@/components/datalist/DataCards';
 import { DataTable, type Selection } from '@/components/datalist/DataTable';
 import { FilterBar } from '@/components/datalist/FilterBar';
-import { PrintTable, downloadCsv } from '@/components/datalist/PrintTable';
+import { downloadCsv } from '@/components/datalist/csv';
+import { ListPrint } from '@/components/datalist/ListPrint';
 import { useColumnPrefs, useDensity, useLabelCache } from '@/components/datalist/prefs';
 import { describeFilters } from '@/components/datalist/queryString';
 import { ViewsMenu } from '@/components/datalist/ViewsMenu';
@@ -63,19 +63,23 @@ export interface DataListProps<T> {
     viewStore?: SavedViewStore;
     /** Heading row above each run of rows with the same key (rows must arrive sorted by it), e.g. one group per day. */
     groupBy?: (row: T) => { key: string; label: ReactNode };
-    /** Hide toolbar tools (column chooser, views, density, print) for very simple lists. */
+    /** Hide toolbar tools (column chooser, views, density, export) for very simple lists. */
     simple?: boolean;
+    /** The page has its own print button for this same table (reports). */
+    noPrint?: boolean;
+    /** Other columns on paper than on screen (audit log); `wide` = landscape unless the user turns it. */
+    printAs?: { columns: ReadonlyArray<DataListColumn<T>>; wide?: boolean };
 }
 
 /**
  * Server-driven list screen (Spatie QueryBuilder endpoints):
  *  - quick search always visible; every other filter HIDDEN behind "Filters" (count badge), applied filters as removable chips
  *  - desktop table / tablet condensed table / phone cards; skeletons; empty / filtered-empty / error states
- *  - saved views, column chooser, density, row "..." menu, bulk select, CSV + server export hooks, print (A4 / B&W)
+ *  - saved views, column chooser, density, row "..." menu, bulk select, CSV + server export hooks, print of all matching (or the ticked) rows (A4 / 80 mm)
  */
 export function DataList<T>({
     id, title, list, columns, rows, meta, rowKey, filters = [], searchKey, searchPlaceholder, quickKey, rowHref, onRowClick, rowActions, bulkActions, selectAllLimit,
-    error, toolbar, exports = [], emptyTitle, emptyDescription, emptyAction, viewStore, groupBy, simple,
+    error, toolbar, exports = [], emptyTitle, emptyDescription, emptyAction, viewStore, groupBy, simple, noPrint, printAs,
 }: DataListProps<T>) {
     const viewport = useViewport();
     const phone = viewport === 'phone';
@@ -166,7 +170,7 @@ export function DataList<T>({
                                 )}
                             </Popover>
                         ) : null}
-                        {!simple ? <PrintButton scoped title={title} iconOnly /> : null}
+                        {!noPrint ? <ListPrint title={title} list={list} columns={printAs?.columns ?? cols.visible} wide={printAs?.wide} rows={rows} meta={meta} filters={active} selected={all ? [] : selectedRows} /> : null}
                         {toolbar}
                         </>
                     }
@@ -231,7 +235,6 @@ export function DataList<T>({
                 </div>
             ) : null}
 
-            <PrintTable title={title} columns={cols.visible} rows={rows} rowKey={rowKey} filters={active} />
             <span className="sr-only" aria-live="polite">
                 {list.loading ? t('common.loading') : ''}
             </span>

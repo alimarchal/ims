@@ -231,6 +231,12 @@ trait ProvisionsBooks
         $this->periodCache[$key] = true;
     }
 
+    /** Inside runAs. */
+    protected function monthClosed(string $date): bool
+    {
+        return AccountingPeriod::query()->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)->where('status', '!=', 'open')->exists();
+    }
+
     private function ensureFiscalYear(CarbonImmutable $start): void
     {
         for ($i = 0; $i < 12; $i++) {

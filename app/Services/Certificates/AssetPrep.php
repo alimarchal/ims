@@ -20,16 +20,16 @@ final class AssetPrep
         return extension_loaded('gd');
     }
 
-    /** Logo, seal or signature: lossless, alpha kept, optionally grey. */
-    public static function flat(?string $path, bool $grey = false): ?string
+    /** Logo, seal or signature: lossless, optionally grey. Alpha is kept, or laid on $paper (hex) for PDF/A, see onPaper(). */
+    public static function flat(?string $path, bool $grey = false, ?string $paper = null): ?string
     {
         if (! self::readable($path)) {
             return null;
         }
 
-        $key = 'f|'.$path.'|'.filemtime($path).'|'.(int) $grey;
+        $key = 'f|'.$path.'|'.filemtime($path).'|'.(int) $grey.$paper;
 
-        return self::$cache[$key] ??= self::flatBuild($path, $grey);
+        return self::$cache[$key] ??= self::flatBuild($path, $grey, $paper);
     }
 
     /**
@@ -66,11 +66,15 @@ final class AssetPrep
         }
 
         $img = @imagecreatefromstring($raw);
+        if (! $img instanceof \GdImage) {
+            return null;
+        }
+        imagepalettetotruecolor($img); // the grey filter skips indexed pictures (small PNG, GIF)
 
-        return $img instanceof \GdImage ? $img : null;
+        return $img;
     }
 
-    private static function flatBuild(string $path, bool $grey): ?string
+    private static function flatBuild(string $path, bool $grey, ?string $paper): ?string
     {
         $raw = (string) file_get_contents($path);
 
@@ -92,7 +96,30 @@ final class AssetPrep
             imagefilter($img, IMG_FILTER_GRAYSCALE);
         }
 
-        return self::png($img);
+        return self::png($paper === null ? $img : self::onPaper($img, $paper));
+    }
+
+    /**
+     * PDF/A drops transparency, and the colour hidden under a transparent pixel is often black: a transparent logo would print as a
+     * black box. So the picture is laid on the colour of the paper first.
+     */
+    public static function onPaper(\GdImage $img, string $paper = '#ffffff'): \GdImage
+    {
+        [$r, $g, $b] = sscanf($paper, '#%02x%02x%02x');
+        $out = imagecreatetruecolor(imagesx($img), imagesy($img));
+        imagefill($out, 0, 0, imagecolorallocate($out, $r, $g, $b));
+        imagealphablending($out, true);
+        imagecopy($out, $img, 0, 0, 0, 0, imagesx($img), imagesy($img));
+
+        return $out;
+    }
+
+    /** The same for the raw bytes of a picture (letterhead logo); null when it is not a raster picture GD can read. */
+    public static function rawOnPaper(string $raw): ?string
+    {
+        $img = self::available() && ! str_starts_with(ltrim($raw), '<') ? @imagecreatefromstring($raw) : false;
+
+        return $img instanceof \GdImage ? self::png(self::onPaper(self::limit($img, self::MAX_SIDE))) : null;
     }
 
     private static function photoBuild(string $path, float $ratio, string $shape, bool $grey, int $targetW): ?string
@@ -203,17 +230,19 @@ final class AssetPrep
     {
         $dir = sys_get_temp_dir().'/ims-cert-assets';
         @mkdir($dir, 0775, true);
-        $file = $dir.'/sample-photo.png';
+        $file = $dir.'/sample-photo-3.png';
 
         if (! is_file($file) && self::available()) {
             $w = 600;
             $h = 750;
             $im = imagecreatetruecolor($w, $h);
             imagefill($im, 0, 0, imagecolorallocate($im, 206, 220, 232));
-            imagefilledellipse($im, 300, 330, 640, 640, imagecolorallocate($im, 70, 90, 120)); // shoulders
-            imagefilledrectangle($im, 0, 600, $w, $h, imagecolorallocate($im, 206, 220, 232));
-            imagefilledellipse($im, 300, 290, 230, 290, imagecolorallocate($im, 224, 186, 160)); // face
-            imagefilledellipse($im, 300, 200, 250, 150, imagecolorallocate($im, 40, 30, 28)); // hair
+            imagefilledellipse($im, 300, 760, 540, 480, imagecolorallocate($im, 48, 72, 110)); // shoulders
+            imagefilledellipse($im, 300, 300, 290, 340, imagecolorallocate($im, 44, 34, 32)); // hair
+            imagefilledrectangle($im, 250, 420, 350, 540, imagecolorallocate($im, 208, 168, 142)); // neck
+            imagefilledellipse($im, 300, 535, 100, 60, imagecolorallocate($im, 208, 168, 142));
+            imagefilledellipse($im, 300, 340, 224, 290, imagecolorallocate($im, 224, 186, 160)); // face
+            imagefilledellipse($im, 300, 212, 236, 110, imagecolorallocate($im, 44, 34, 32)); // fringe
             imagepng($im, $file);
         }
 

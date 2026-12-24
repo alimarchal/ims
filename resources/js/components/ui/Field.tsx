@@ -75,7 +75,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     const fieldId = id ?? auto;
     return (
         <Field id={fieldId} label={label} hint={hint} error={error} required={required} hideLabel={hideLabel} labelAside={labelAside} className={fieldClassName}>
-            <div className="relative">
+            <div className="relative" dir={rest.dir}>
                 {leading ? <span className="pointer-events-none absolute start-3 top-1/2 flex -translate-y-1/2 items-center text-ink-3">{leading}</span> : null}
                 <input
                     ref={ref}

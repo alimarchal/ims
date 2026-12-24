@@ -56,6 +56,33 @@ test('access changes cannot escalate', function () {
     $this->assertFalse($clerk->fresh()->hasRole('owner'));
 });
 
+test('nobody takes over the account of a person with more administration rights', function () {
+    $i = $this->institute();
+    $manager = $this->staff($i['company'], ['branch_manager'], [$i['branch']]);
+    $clerk = $this->staff($i['company'], ['receptionist'], [$i['branch']]);
+    $owner = $i['owner'];
+    $password = $owner->fresh()->password;
+
+    $this->actingAs($manager)->get('/admin/users/'.$owner->uuid)->assertOk()->assertInertia(fn ($p) => $p->where('can.update', false)->where('can.access', false));
+    $this->actingAs($manager)->post('/admin/users/'.$owner->uuid.'/reset-password')->assertSessionHas('rule.reason', 'user_outranks_you')->assertSessionMissing('temporary_password');
+    $this->actingAs($manager)->put('/admin/users/'.$owner->uuid, ['name' => 'X', 'email' => 'mine@example.test'])->assertSessionHas('rule.reason', 'user_outranks_you');
+    $this->assertSame([$password, $owner->email], [$owner->fresh()->password, $owner->fresh()->email]);
+
+    $this->actingAs($manager)->post('/admin/users/'.$clerk->uuid.'/reset-password')->assertSessionHas('temporary_password');
+    $this->actingAs($manager)->put('/admin/users/'.$manager->uuid, ['name' => 'My new name', 'email' => $manager->email])->assertSessionHas('success');
+});
+
+test('a role the person already has can be kept, and an exception is entered once', function () {
+    $i = $this->institute();
+    $admin = $this->staff($i['company'], ['head_office_admin'], [$i['branch']]);
+    $teacher = $this->staff($i['company'], ['teacher'], [$i['branch']]); // holds teaching.portal, which the admin does not
+    $access = ['roles' => ['teacher'], 'branch_ids' => [$i['branch']->id]];
+
+    $this->actingAs($admin)->put('/admin/users/'.$teacher->uuid.'/access', $access)->assertSessionHasNoErrors()->assertSessionHas('success');
+    $twice = [['permission' => 'audit.view', 'effect' => 'grant'], ['permission' => 'audit.view', 'effect' => 'deny']];
+    $this->actingAs($admin)->put('/admin/users/'.$teacher->uuid.'/access', $access + ['overrides' => $twice])->assertSessionHasErrors('overrides.0.permission');
+});
+
 test('owner manages access and it is audited', function () {
     $i = $this->institute();
     $clerk = $this->staff($i['company'], ['receptionist'], [$i['branch']]);

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Collections\DeskQuery;
 use App\Services\Messaging\Messenger;
 use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -124,9 +125,22 @@ class DeskController extends Controller
                 'amount' => (float) $r->amount, 'oldest_due' => (string) $r->oldest_due, 'numbers' => (string) ($r->numbers ?? '')];
         }
 
+        $letterhead = Letterhead::data(app(CurrentTenant::class)->branchId());
+        if (PdfFactory::paper($request->query('format')) === PdfFactory::RECEIPT_80MM) {
+            $names = ['teacher' => 'Teacher', 'room' => 'Room / lab', 'slot' => 'Time slot', 'program' => 'Program', 'branch' => 'Branch'];
+            $day = CarbonImmutable::parse($date)->format('l, d-M-Y');
+            $slips = array_map(fn (array $s) => $letterhead + [
+                'title' => 'Fee Collection Sheet', 'period' => $day, 'signs' => ['Collected by', 'Checked by'],
+                'details' => [$by ? $names[$by].': '.($s['label'] ?: 'Not assigned') : 'All students', count($s['rows']).' students'],
+                'sections' => [ListDocument::section([['key' => 'who', 'text' => 'Student'], ['key' => 'phone', 'text' => 'Phone'], ['key' => 'oldest_due', 'text' => 'Due since', 'type' => 'date'], ['key' => 'got', 'text' => 'Received Rs'], ['key' => 'amount', 'text' => 'Due Rs', 'type' => 'money']],
+                    array_map(fn ($r) => ['who' => $r['name']."\n".$r['admission_no'], 'got' => '..........................'] + $r, $s['rows']), ['amount' => array_sum(array_column($s['rows'], 'amount'))])],
+            ], $sections ? array_values($sections) : [['label' => '', 'rows' => []]]);
+
+            return PdfFactory::inline(app(ListDocument::class)->slips($slips, 'Collection sheet '.$date), 'collection-sheet-'.$date.'.pdf');
+        }
         $bytes = app(PdfFactory::class)->fromView('collections.sheet', [
             'sections' => array_values($sections), 'date' => $date, 'by' => $by, 'overdue' => $overdue,
-        ] + Letterhead::data(app(CurrentTenant::class)->branchId()), PdfFactory::A4, $request->boolean('bw'), 'Collection sheet '.$date);
+        ] + $letterhead, PdfFactory::A4, $request->boolean('bw'), 'Collection sheet '.$date);
 
         return PdfFactory::inline($bytes, 'collection-sheet-'.$date.'.pdf');
     }

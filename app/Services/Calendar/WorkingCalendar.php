@@ -13,6 +13,8 @@ use LogicException;
 /**
  * Working days of one branch: not a weekly off day (setting `calendar.weekly_off_days`, PHP weekday numbers 0 = Sunday,
  * branch value overrides company, default [0]) and not a CLOSED holiday of the company (branch_id NULL) or of the branch.
+ * New weekly off days count from the day they were set: days before it keep the rule of that time (setting `calendar.weekly_off_history`,
+ * written by HolidayService::changeWeeklyOff), so classes already held stay counted.
  * Holidays are loaded once per calendar year (one indexed query) and kept in memory.
  *
  *     $cal = WorkingCalendar::for($companyId, $branchId);
@@ -32,11 +34,15 @@ final class WorkingCalendar
     /** @var array<int, true> */
     private array $offDays;
 
+    /** @var list<array{0: string, 1: list<int>}> earlier rules, oldest first: [valid before this day, off days] */
+    private array $earlier;
+
     /** @param list<int>|null $weeklyOffDays override the setting (tests, previews) */
     public function __construct(private readonly string $companyId, private readonly ?string $branchId = null, ?array $weeklyOffDays = null)
     {
         $days = $weeklyOffDays ?? (array) Setting::lookup('calendar.weekly_off_days', [0], $companyId, $branchId);
         $this->offDays = [];
+        $this->earlier = $weeklyOffDays !== null ? [] : self::history($companyId, $branchId);
 
         foreach ($days as $day) {
             $day = (int) $day;
@@ -72,7 +78,20 @@ final class WorkingCalendar
 
     public function isWeeklyOff(CarbonInterface|string $date): bool
     {
-        return isset($this->offDays[self::day($date)->dayOfWeek]);
+        $day = self::day($date);
+        foreach ($this->earlier as [$before, $days]) {
+            if ($day->toDateString() < $before) {
+                return in_array($day->dayOfWeek, $days, true);
+            }
+        }
+
+        return isset($this->offDays[$day->dayOfWeek]);
+    }
+
+    /** @return list<array{0: string, 1: list<int>}> kept per branch in one company-wide setting ('' = the institute itself) */
+    public static function history(string $companyId, ?string $branchId): array
+    {
+        return ((array) (Setting::allFor($companyId)['calendar.weekly_off_history'] ?? []))[$branchId ?? ''] ?? [];
     }
 
     public function isHoliday(CarbonInterface|string $date): bool

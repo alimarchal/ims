@@ -10,6 +10,7 @@ use App\Models\Academic\Room;
 use App\Models\Academic\TimeSlot;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Calendar\WorkingCalendar;
 use App\Services\Enrollment\ItemSlots;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -57,7 +58,7 @@ final class AttendanceService
     public function runs(User $user, string $date, string $roomId, string $slotId): Collection
     {
         $slot = $this->slots()->firstWhere('id', $slotId);
-        if ($slot === null) {
+        if ($slot === null || $this->closed($slot->company_id, $slot->branch_id, $date)) {
             return new Collection;
         }
         $hours = app(ItemSlots::class);
@@ -75,6 +76,12 @@ final class AttendanceService
             ->values();
     }
 
+    /** Weekly off day or holiday: no classes, no attendance. */
+    public function closed(string $companyId, ?string $branchId, string $date): bool
+    {
+        return ! WorkingCalendar::for($companyId, $branchId)->isWorkingDay($date);
+    }
+
     public function mark(EnrollmentItem $item, string $date, AttendanceStatus $status, User $by): Attendance
     {
         $day = CarbonImmutable::parse($date)->startOfDay();
@@ -85,6 +92,10 @@ final class AttendanceService
 
         if ($day->isBefore($item->starts_on->startOfDay()) || $day->isAfter($item->ends_on->endOfDay())) {
             throw new RuleViolation('attendance_outside_run', __('This course run does not meet on that day.'));
+        }
+
+        if ($this->closed($item->company_id, $item->enrollment->branch_id, $day->toDateString())) {
+            throw new RuleViolation('attendance_closed', __('The institute is closed on that day, so there is no attendance.'));
         }
 
         return DB::transaction(function () use ($item, $day, $status, $by) {

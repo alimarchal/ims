@@ -33,6 +33,9 @@ class CurrentTenant
 
     private int $bypass = 0;
 
+    /** Branch that receives a hand-over right now (see handOver). */
+    private ?string $receivingBranchId = null;
+
     /** Company a platform admin explicitly entered (from the session); ignored for tenant users. */
     private ?string $actingCompanyId = null;
 
@@ -158,6 +161,27 @@ class CurrentTenant
         } finally {
             [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet, $this->branchLocked] = $previous;
         }
+    }
+
+    /**
+     * runAs() for a hand-over the signed-in user may start but not follow, e.g. a receptionist who transfers a student: the receiving
+     * branch takes the new records although he cannot work there. The scopes stay on; only this one branch is opened, only for writing.
+     */
+    public function handOver(string $companyId, string $branchId, Closure $callback): mixed
+    {
+        $previous = $this->receivingBranchId;
+        $this->receivingBranchId = $branchId;
+
+        try {
+            return $this->runAs($companyId, $branchId, $callback);
+        } finally {
+            $this->receivingBranchId = $previous;
+        }
+    }
+
+    public function isReceiving(string $branchId): bool
+    {
+        return $this->receivingBranchId === $branchId;
     }
 
     /**

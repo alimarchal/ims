@@ -326,9 +326,9 @@ function ScopedRows({ rows, options, patch, drop, err, percent, onAdd }: { rows:
                         </div>
                         {scoped ? (
                             <>
-                                <Select label={t('payroll.rule.course')} value={r.course_id ?? ''} onChange={(e) => patch(r.uid, { course_id: e.target.value || null, program_id: null })} options={[{ value: '', label: t('payroll.rule.anyCourse') }, ...options.courses]} fieldClassName="min-w-40 flex-1" />
-                                <Select label={t('payroll.rule.program')} value={r.program_id ?? ''} disabled={!!r.course_id} onChange={(e) => patch(r.uid, { program_id: e.target.value || null })} options={[{ value: '', label: t('payroll.rule.anyProgram') }, ...options.programs]} fieldClassName="min-w-40 flex-1" />
-                                {options.branches.length > 1 ? <Select label={t('payroll.branch')} value={r.branch_id ?? ''} onChange={(e) => patch(r.uid, { branch_id: e.target.value || null })} options={[{ value: '', label: t('payroll.rule.anyBranch') }, ...options.branches]} fieldClassName="min-w-40 flex-1" /> : null}
+                                <Select label={t('payroll.rule.course')} value={r.course_id ?? ''} onChange={(e) => patch(r.uid, { course_id: e.target.value || null, program_id: null })} options={[{ value: '', label: t('payroll.rule.anyCourse') }, ...options.courses]} fieldClassName="min-w-36 flex-1" />
+                                <Select label={t('payroll.rule.program')} value={r.program_id ?? ''} disabled={!!r.course_id} onChange={(e) => patch(r.uid, { program_id: e.target.value || null })} options={[{ value: '', label: t('payroll.rule.anyProgram') }, ...options.programs]} fieldClassName="min-w-36 flex-1" />
+                                {options.branches.length > 1 ? <Select label={t('payroll.branch')} value={r.branch_id ?? ''} onChange={(e) => patch(r.uid, { branch_id: e.target.value || null })} options={[{ value: '', label: t('payroll.rule.anyBranch') }, ...options.branches]} fieldClassName="min-w-36 flex-1" /> : null}
                             </>
                         ) : <span className="flex h-11 items-center text-[14px] text-ink-3 lg:h-9">{t('payroll.rule.everywhere')}</span>}
                         {rows.length > 1 ? <IconButton label={t('common.remove')} icon={<X className="size-4" aria-hidden />} onClick={() => drop(r.uid)} /> : null}

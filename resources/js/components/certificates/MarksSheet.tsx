@@ -129,6 +129,8 @@ export function MarksSheet({ itemId, canEnter, onClose }: { itemId: string | nul
         return !Number.isFinite(ob) || !Number.isFinite(mx) || ob < 0 || mx <= 0 || ob > mx;
     };
 
+    const total = sheet?.components.some(invalid) ? null : live;     // no result out of wrong marks
+
     const save = async () => {
         if (!sheet) return;
         setBusy(true);
@@ -160,7 +162,7 @@ export function MarksSheet({ itemId, canEnter, onClose }: { itemId: string | nul
         if (!res.confirmed) return;
         try {
             await api.post(`/marks/items/${sheet.item.id}/retake`, { note: res.reason || null });
-            toast.success(t('cert.marks.saved'));
+            toast.success(t('cert.marks.retakeDone'));
             router.reload({ only: ['items'] });
             onClose();
         } catch (e) {
@@ -253,14 +255,14 @@ export function MarksSheet({ itemId, canEnter, onClose }: { itemId: string | nul
                         <div>
                             <p className="text-[12px] text-ink-3">{t('cert.marks.total')}</p>
                             <p className="text-[18px] font-semibold text-ink">
-                                {live ? (
-                                    <span className="ltr-iso">{live.obtained} / {live.max} ({live.percent}%)</span>
+                                {total ? (
+                                    <span className="ltr-iso">{total.obtained} / {total.max} ({total.percent}%)</span>
                                 ) : (
                                     '-'
                                 )}
                             </p>
                         </div>
-                        {live ? <Badge tone={live.passed ? 'success' : 'danger'}>{live.grade} · {live.passed ? t('cert.marks.pass') : t('cert.marks.fail')}</Badge> : null}
+                        {total ? <Badge tone={total.passed ? 'success' : 'danger'}>{total.grade} · {total.passed ? t('cert.marks.pass') : t('cert.marks.fail')}</Badge> : null}
                     </div>
                     <p className="text-[12px] text-ink-3">{t('cert.marks.passHint', { pct: sheet.pass_percent })}</p>
                     {sheet.result && sheet.result.failed_components?.length ? <p className="text-[12px] text-danger">{t('cert.marks.failedPart')}</p> : null}

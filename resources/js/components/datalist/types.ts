@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { AsyncLoader } from '@/components/form/Combobox';
+import type { PageMeta } from '@/types/core';
 
 export interface FilterOption {
     value: string;
@@ -20,6 +21,8 @@ export type FilterDef =
     | (FilterBase & { type: 'multiselect'; options: ReadonlyArray<FilterOption> })
     /** `filter[fromKey]` and `filter[toKey]` (ISO dates). */
     | (FilterBase & { type: 'dateRange'; fromKey: string; toKey: string })
+    /** One day: `filter[key]=<ISO date>`. */
+    | (FilterBase & { type: 'date' })
     | (FilterBase & { type: 'numberRange'; minKey: string; maxKey: string; step?: number })
     /** `filter[key]=1` when on, removed when off. */
     | (FilterBase & { type: 'boolean'; trueLabel?: string })
@@ -59,6 +62,8 @@ export interface ListController {
     reload: () => void;
     /** Current query string (no `?`) for export / print endpoints. */
     queryString: string;
+    /** Every row of the current filters (at most `max`), read page by page from this same screen, so its query, permission and branch rules apply. */
+    fetchAll?: <T>(rows: ReadonlyArray<T>, meta: PageMeta | null, max: number) => Promise<ReadonlyArray<T>>;
 }
 
 export interface DataListColumn<T> {
@@ -77,7 +82,9 @@ export interface DataListColumn<T> {
     required?: boolean;
     /** Phone card role: `title`, `subtitle`, `badge` (top-end), `meta` (label/value grid, default), `hidden`. */
     card?: 'title' | 'subtitle' | 'badge' | 'meta' | 'hidden';
-    /** Plain-text value for print / CSV. Defaults to the cell text. */
+    /** Money column: the amount that counts in the printed total (0 for a void row). */
+    total?: (row: T) => string | number | null | undefined;
+    /** Plain-text value for CSV. Defaults to the cell text. Print uses the cell as shown (`data-print` on an element replaces its text). */
     value?: (row: T) => string | number | null | undefined;
     width?: string;
 }

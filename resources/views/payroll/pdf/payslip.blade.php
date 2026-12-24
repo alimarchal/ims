@@ -17,6 +17,7 @@
         'bonus' => 'بونس', 'release' => 'سیکیورٹی واپسی', 'clawback' => 'فیس واپسی کا حصہ', 'absence' => 'غیر حاضری', 'fine' => 'جرمانہ', 'deduction' => 'دیگر کٹوتی',
         'advance' => 'ایڈوانس کی قسط', 'retention' => 'سیکیورٹی ڈپازٹ',
     ] : [];
+    $ltr = fn ($v) => $urdu ? new \Illuminate\Support\HtmlString('<bdo dir="ltr">'.e($v).'</bdo>') : $v;   // mPDF turns dates and brackets around in Urdu lines
     $money = fn ($v) => \App\Services\Pdf\Figure::money($v);
     $dir = $urdu ? 'rtl' : 'ltr';
     $al = $urdu ? 'left' : 'right';
@@ -56,7 +57,7 @@
                 <table class="grid">
                     <thead><tr><th>{{ $T['earnings'] }}</th><th class="amt">Rs</th></tr></thead>
                     @forelse ($s['earnings'] as $i)
-                        <tr><td>@if ($urdu){{ $i->type_ur ?? $K[$i->kind] ?? $i->label }}<div class="num small muted" style="direction: ltr; text-align: right;">{{ $i->label }}</div>@else{{ $i->label }}@endif @if ($i->how)<div class="small muted">{{ $i->how }}</div>@endif</td>
+                        <tr><td>@if ($urdu){{ $i->type_ur ?? $K[$i->kind] ?? $i->label }}<div class="num small muted" style="direction: ltr; text-align: right;">{{ $ltr($i->label) }}</div>@else{{ $i->label }}@endif @if ($i->how)<div class="small muted">{{ $i->how }}</div>@endif</td>
                             <td class="amt num">{{ $money($i->amount) }}</td></tr>
                     @empty
                         <tr><td colspan="2" class="muted">{{ $T['none'] }}</td></tr>
@@ -68,7 +69,7 @@
                 <table class="grid">
                     <thead><tr><th>{{ $T['deductions'] }}</th><th class="amt">Rs</th></tr></thead>
                     @forelse ($s['deductions'] as $i)
-                        <tr><td>@if ($urdu){{ $i->type_ur ?? $K[$i->kind] ?? $i->label }}<div class="num small muted" style="direction: ltr; text-align: right;">{{ $i->label }}</div>@else{{ $i->label }}@endif @if ($i->how)<div class="small muted">{{ $i->how }}</div>@endif @if ($i->is_manual && $i->reason) <span class="small muted">({{ $i->reason }})</span>@endif</td>
+                        <tr><td>@if ($urdu){{ $i->type_ur ?? $K[$i->kind] ?? $i->label }}<div class="num small muted" style="direction: ltr; text-align: right;">{{ $ltr($i->label) }}</div>@else{{ $i->label }}@endif @if ($i->how)<div class="small muted">{{ $i->how }}</div>@endif @if ($i->is_manual && $i->reason) <span class="small muted">({{ $i->reason }})</span>@endif</td>
                             <td class="amt num">{{ $money($i->amount) }}</td></tr>
                     @empty
                         <tr><td colspan="2" class="muted">{{ $T['none'] }}</td></tr>
@@ -84,7 +85,7 @@
         </tr></table>
 
         <table class="meta" width="100%" style="margin-top: 3mm;">
-            <tr><td width="50%">{{ $line->paid_on ? $T['paid'].': ' : $T['unpaid'] }}@if ($line->paid_on)<span class="num">{{ $line->paid_on->format('d-M-Y') }} ({{ $line->paid_method }}{{ $line->payment_voucher ? ', '.$line->payment_voucher : '' }})</span>@endif</td>
+            <tr><td width="50%">{{ $line->paid_on ? $T['paid'].': ' : $T['unpaid'] }}@if ($line->paid_on)<span class="num">{{ $ltr($line->paid_on->format('d-M-Y').' ('.$line->paid_method.($line->payment_voucher ? ', '.$line->payment_voucher : '').')') }}</span>@endif</td>
                 <td>{{ $T['security'] }}: <span class="num">Rs {{ $money($s['security_balance']) }}</span></td></tr>
         </table>
 
@@ -98,10 +99,10 @@
             <table class="grid">
                 <thead><tr><th>{{ $T['student'] }}</th><th>{{ $T['date'] }}</th><th>{{ $T['course'] }}</th><th class="amt">{{ $T['fee'] }}</th><th class="amt">%</th><th class="amt">{{ $T['share'] }}</th></tr></thead>
                 @foreach ($s['fees'] as $f)
-                    <tr><td>{{ trim($f->first_name.' '.$f->last_name) }} <span class="num small muted">{{ $f->admission_no }}</span></td><td class="num">{{ \Carbon\CarbonImmutable::parse($f->basis_on)->format('d-M-Y') }}</td>
+                    <tr><td>{{ trim($f->first_name.' '.$f->last_name) }} <span class="num small muted">{{ $f->admission_no }}</span></td><td class="num">{{ $ltr(\Carbon\CarbonImmutable::parse($f->basis_on)->format('d-M-Y')) }}</td>
                         <td>{{ $f->course }}</td><td class="amt num">{{ $money($f->fee_amount) }}</td><td class="amt num">{{ rtrim(rtrim($f->percent, '0'), '.') }}</td><td class="amt num">{{ $money($f->share_amount) }}</td></tr>
                 @endforeach
-                <tr class="total"><td colspan="3">{{ $T['fees'] }}</td><td class="amt num">{{ $money($s['fees']->sum(fn ($f) => (float) $f->fee_amount)) }}</td><td></td><td class="amt num">{{ $money($s['fees']->sum(fn ($f) => (float) $f->share_amount)) }}</td></tr>
+                <tr class="total"><td colspan="3">{{ $urdu ? 'کل' : 'Total' }}</td><td class="amt num">{{ $money($s['fees']->sum(fn ($f) => (float) $f->fee_amount)) }}</td><td></td><td class="amt num">{{ $money($s['fees']->sum(fn ($f) => (float) $f->share_amount)) }}</td></tr>
             </table>
         @endif
     </div>

@@ -9,6 +9,6 @@ use Illuminate\Support\Facades\Route;
  */
 Route::prefix('teacher-reports')->name('teacher-reports.')->middleware('permission:reports.teacher')->group(function () {
     Route::get('/', [TeacherReportsController::class, 'index'])->name('index');
-    Route::get('/pdf', [TeacherReportsController::class, 'pdf'])->middleware('throttle:20,1')->name('pdf');
+    Route::get('/pdf', [TeacherReportsController::class, 'pdf'])->middleware('throttle:60,1,teacher-reports-pdf')->name('pdf');
     Route::get('/export', [TeacherReportsController::class, 'export'])->middleware('throttle:20,1')->name('export');
 });

@@ -31,10 +31,10 @@ export default function Advances({ advances, people, branches, can }: Props) {
         { key: 'given_on', header: t('payroll.advance.given'), sortKey: 'given_on', card: 'subtitle', cell: (r) => <span><DateText value={r.given_on} />{r.voucher ? <span className="ltr-iso block text-[12px] text-ink-3">{r.voucher}</span> : null}</span>, value: (r) => r.given_on },
         { key: 'kind', header: t('payroll.advance.kind'), cell: (r) => `${t(`payroll.advance.${r.kind}` as MessageKey)} · ${t(`payroll.method.${r.method}` as MessageKey)}`, value: (r) => r.kind },
         { key: 'branch', header: t('payroll.branch'), show: 'xl', cell: (r) => r.branch ?? '—', value: (r) => r.branch },
-        { key: 'amount', header: t('payroll.advance.amount'), sortKey: 'amount', align: 'end', cell: (r) => <Money value={r.amount} />, value: (r) => r.amount },
+        { key: 'amount', header: t('payroll.advance.amount'), sortKey: 'amount', align: 'end', cell: (r) => <Money value={r.amount} />, value: (r) => r.amount, total: (r) => (r.status === 'void' ? 0 : r.amount) },
         { key: 'instalment', header: t('payroll.advance.instalment'), align: 'end', show: 'lg', cell: (r) => <Money value={r.instalment} />, value: (r) => r.instalment },
-        { key: 'recovered', header: t('payroll.advance.recovered'), align: 'end', show: 'lg', cell: (r) => <Money value={r.recovered} />, value: (r) => r.recovered },
-        { key: 'outstanding', header: t('payroll.advance.outstanding'), align: 'end', cell: (r) => <Money value={r.outstanding} strong />, value: (r) => r.outstanding },
+        { key: 'recovered', header: t('payroll.advance.recovered'), align: 'end', show: 'lg', cell: (r) => <Money value={r.recovered} />, value: (r) => r.recovered, total: (r) => (r.status === 'void' ? 0 : r.recovered) },
+        { key: 'outstanding', header: t('payroll.advance.outstanding'), align: 'end', cell: (r) => <Money value={r.outstanding} strong />, value: (r) => r.outstanding, total: (r) => (r.status === 'void' ? 0 : r.outstanding) },
         { key: 'status', header: t('payroll.status'), card: 'badge', cell: (r) => <Badge tone={r.status === 'active' ? 'warning' : r.status === 'void' ? 'neutral' : 'success'}>{statusLabel(r.status)}</Badge>, value: (r) => statusLabel(r.status) },
     ];
     const button = can.pay && people.length ? <Button variant="primary" icon={<HandCoins className="size-4" aria-hidden />} onClick={() => setGive(true)}>{t('payroll.advance.add')}</Button> : undefined;

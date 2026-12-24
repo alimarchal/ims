@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\Calendar\WorkingCalendar;
+use App\Services\Enrollment\ScheduleIntent;
 use App\Services\Fees\FeeRateResolver;
 use App\Services\NumberSequenceService;
 use App\Support\Tenancy\CurrentTenant;
@@ -453,7 +454,7 @@ class DemoSeeder extends Seeder
                 'late' => $inv['due']->addDays(mt_rand(3, 25)),
                 default => mt_rand(1, 100) <= 45 ? $inv['due']->addDays(mt_rand(10, 60)) : null,
             };
-            $overdueDays = $paidOn !== null ? $inv['due']->diffInDays($paidOn, false) : $inv['due']->diffInDays($this->today, false);
+            $overdueDays = $inv['due']->diffInDays($paidOn?->min($this->today) ?? $this->today, false); // paid later than today: late until today only
             if ($overdueDays > 5 && $inv['net'] > 0) {
                 $fine = min(round($inv['net'] * 0.10), 500.0);
                 DB::table('invoice_lines')->insert($base(['invoice_id' => $id, 'fee_type_id' => $lateFine->id, 'description' => 'Late payment fine',
@@ -513,6 +514,8 @@ class DemoSeeder extends Seeder
                 'method' => 'cash', 'amount' => '1000.00', 'refunded_on' => $on->toDateString(), 'reason' => 'Advance returned on request',
                 'status' => 'posted', 'created_by' => $staff['reception'][$branch->id]]));
         }
+
+        ScheduleIntent::fill($companyId); // so a holiday moves the demo schedules like real ones
     }
 
     // ------------------------------------------------------------------ helpers

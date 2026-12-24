@@ -6,6 +6,7 @@ import { TimeInput } from '@/components/form';
 import { ActiveBadge, FormModal, kindKey, statusFilter, useActivator } from '@/components/catalog/parts';
 import { Toolbar } from '@/components/catalog/Toolbar';
 import type { FilterDef } from '@/components/datalist';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { useT, type MessageKey } from '@/lib/i18n';
 
@@ -53,12 +54,24 @@ export default function RoomsIndex({ rooms, slots, kinds, categories, rules, bra
         statusFilter(),
     ] : [{ key: 'q', label: t('catalog.search'), type: 'text' }, statusFilter()];
     const filtered = Object.keys(filters).length > 0;
+    const place = (b: Br | null) => b?.name;
+    const print = <PagePrint title={t(tab === 'rooms' ? 'catalog.room.tab' : 'catalog.slot.tab')} filters={defs} values={filters} disabled={(tab === 'rooms' ? rooms : slots).length === 0}
+        sections={() => [tab === 'rooms'
+            ? section(rooms, [
+                { header: t('catalog.room.name'), text: (r) => r.name }, { header: t('catalog.room.kind'), text: (r) => t(kindKey('catalog.roomKind', r.kind)) },
+                { header: t('catalog.room.capacity'), end: true, text: (r) => r.capacity }, { header: t('catalog.room.equipment'), text: (r) => r.equipment_notes },
+                { header: t('catalog.rate.branch'), text: (r) => place(r.branch) }, { header: t('catalog.status'), text: (r) => t(r.is_active ? 'catalog.active' : 'catalog.inactive') },
+            ])
+            : section(slots, [
+                { header: t('catalog.slot.label'), text: (s) => s.label }, { header: t('catalog.slot.from'), text: (s) => s.starts_at.slice(0, 5) }, { header: t('catalog.slot.to'), text: (s) => s.ends_at.slice(0, 5) },
+                { header: t('catalog.rate.branch'), text: (s) => place(s.branch) }, { header: t('catalog.status'), text: (s) => t(s.is_active ? 'catalog.active' : 'catalog.inactive') },
+            ])]} />;
     const none = <Card><EmptyState title={t('catalog.rooms.none')} description={t('catalog.rooms.noneHint')} action={<Button onClick={() => load(tab, {})}>{t('filters.clearAll')}</Button>} /></Card>;
 
     return (
         <AppLayout
             title={t('catalog.rooms')} subtitle={t('catalog.rooms.hint')}
-            actions={can.manage ? <><Button variant="secondary" onClick={() => setRulesOpen(true)} data-testid="room-rules">{t('catalog.rules.open')}</Button><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={addDisabled} onClick={() => (tab === 'rooms' ? openRoom('new') : openSlot('new'))} data-testid="new-room">{tab === 'rooms' ? t('catalog.room.new') : t('catalog.slot.new')}</Button></> : null}
+            actions={<>{print}{can.manage ? <><Button variant="secondary" onClick={() => setRulesOpen(true)} data-testid="room-rules">{t('catalog.rules.open')}</Button><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={addDisabled} onClick={() => (tab === 'rooms' ? openRoom('new') : openSlot('new'))} data-testid="new-room">{tab === 'rooms' ? t('catalog.room.new') : t('catalog.slot.new')}</Button></> : null}</>}
         >
             {can.manage && addDisabled ? <p className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning" role="status">{t('catalog.rooms.pickBranch')}</p> : null}
             <Tabs label={t('catalog.rooms')} value={tab} onChange={switchTab} tabs={[{ key: 'rooms', label: t('catalog.room.tab'), count: rooms.length }, { key: 'slots', label: t('catalog.slot.tab'), count: slots.length }]} className="mb-4" />

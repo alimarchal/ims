@@ -66,6 +66,7 @@ class ProgramController extends CatalogController
             'groups' => $program->electiveGroups->map(fn ($g) => ['key' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select])->values()->all(),
             'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseCategory::cases()),
             'billing_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], BillingMode::cases()),
+            'units' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], DurationUnit::cases()),
             'course_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseMode::cases()),
             'available' => Course::query()->active()->whereNotIn('id', $inProgram)->orderBy('name')->get(['id', 'code', 'name', 'name_ur', 'credit_hours']),
             'paces' => PacePlan::query()->active()->get(['id', 'name', 'name_ur', 'hours_per_day']),

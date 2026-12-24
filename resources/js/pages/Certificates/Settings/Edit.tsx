@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button, Card, CardHeader, Checkbox, IconButton, Input, SegmentedControl, Select, Switch, Tabs, Textarea } from '@/components/ui';
-import { FileDrop } from '@/components/form';
+import { FileDrop, FormActions } from '@/components/form';
+import { LivePreview } from '@/components/certificates/LivePreview';
 import { LANGUAGES, type Language, type Option } from '@/components/certificates/types';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
@@ -87,6 +88,21 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
         seal: null as File | null,
         remove_seal: false,
     });
+    const [signerCount, setSignerCount] = useState(() => Math.max(1, ...s.signers.map((x, i) => (x.name ? i + 1 : 0))));
+    const d = form.data;
+    const preview = (
+        <aside className="order-first min-w-0 xl:sticky xl:top-20 xl:order-last">
+            <LivePreview
+                templates={templates}
+                initial={d.default_template}
+                settings={{
+                    extra_fields: d.extra_fields, photo_default: d.photo_default, photo_shape: d.photo_shape, photo_scale: d.photo_scale, qr_on: d.qr_on, verify_line: d.verify_line,
+                    security_border: d.security_border, watermark: d.watermark, result_mode: d.result_mode, registration_text: d.registration_text,
+                    signers: d.signers.map((x) => ({ name: x.name, title: x.title })),
+                }}
+            />
+        </aside>
+    );
     const err = form.errors as Record<string, string | undefined>;
 
     const submit = (e: FormEvent) => {
@@ -95,9 +111,7 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                form.setData('logo', null);
-                form.setData('seal', null);
-                form.setData('signers', form.data.signers.map((x) => ({ ...x, image: null, remove_image: false })));
+                form.setData((d) => ({ ...d, logo: null, remove_logo: false, seal: null, remove_seal: false, signers: d.signers.map((x) => ({ ...x, image: null, remove_image: false })) }));
             },
             onError: (errors) => {
                 const keys = Object.keys(errors);
@@ -123,7 +137,8 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                 />
 
                 {tab === 'branding' ? (
-                    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
+                    <div className="flex min-w-0 flex-col gap-5">
                         <Card className="flex flex-col gap-4">
                             <CardHeader title={t('cert.set.logo')} description={s.company_logo ? t('cert.set.logoCompany') : t('cert.set.logoHint')} />
                             {s.logo_url && !form.data.remove_logo ? (
@@ -137,8 +152,8 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                         </Card>
                         <Card className="flex flex-col gap-5">
                             <CardHeader title={t('cert.set.signers')} description={t('cert.set.signersHint')} />
-                            <div className="grid gap-4 2xl:grid-cols-2">
-                            {form.data.signers.map((sg, i) => (
+                            <div className="flex flex-col gap-4">
+                            {form.data.signers.slice(0, signerCount).map((sg, i) => (
                                 <div key={i} className="flex min-w-0 flex-col gap-3 rounded-xl bg-surface-2 p-3.5">
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <Input label={t('cert.set.signerName', { n: i + 1 })} value={sg.name} maxLength={80} onChange={(e) => setSigner(i, { name: e.target.value })} error={err[`signers.${i}.name`]} />
@@ -154,11 +169,15 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                                 </div>
                             ))}
                             </div>
+                            {signerCount < 3 ? <div><Button type="button" size="sm" variant="tinted" icon={<Plus className="size-4" aria-hidden />} onClick={() => setSignerCount(signerCount + 1)}>{t('cert.set.addSigner')}</Button></div> : null}
                         </Card>
+                    </div>
+                    {preview}
                     </div>
                 ) : null}
 
                 {tab === 'print' ? (
+                    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
                     <PrintTab
                         data={form.data}
                         setData={(k, v) => form.setData(k as never, v as never)}
@@ -168,6 +187,8 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                         programs={s.programs}
                         sealUrl={s.seal_url}
                     />
+                    {preview}
+                    </div>
                 ) : null}
 
                 {tab === 'rules' ? (
@@ -185,8 +206,8 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                                 <p className="text-[13px] font-medium text-ink-2">{t('cert.set.bands')}</p>
                                 {form.data.grade_bands.map((b, i) => (
                                     <div key={i} className="flex items-end gap-2">
-                                        <Input label={t('cert.set.bandMin')} dir="ltr" inputMode="decimal" fieldClassName="w-28" value={b.min} onChange={(e) => form.setData('grade_bands', form.data.grade_bands.map((x, j) => (j === i ? { ...x, min: e.target.value.replace(/[^0-9.]/g, '') } : x)))} error={err[`grade_bands.${i}.min`]} />
-                                        <Input label={t('cert.set.bandGrade')} fieldClassName="w-32" maxLength={10} value={b.grade} onChange={(e) => form.setData('grade_bands', form.data.grade_bands.map((x, j) => (j === i ? { ...x, grade: e.target.value } : x)))} error={err[`grade_bands.${i}.grade`]} />
+                                        <Input hideLabel={i > 0} label={t('cert.set.bandMin')} dir="ltr" inputMode="decimal" fieldClassName="w-28" value={b.min} onChange={(e) => form.setData('grade_bands', form.data.grade_bands.map((x, j) => (j === i ? { ...x, min: e.target.value.replace(/[^0-9.]/g, '') } : x)))} error={err[`grade_bands.${i}.min`]} />
+                                        <Input hideLabel={i > 0} label={t('cert.set.bandGrade')} fieldClassName="w-32" maxLength={10} value={b.grade} onChange={(e) => form.setData('grade_bands', form.data.grade_bands.map((x, j) => (j === i ? { ...x, grade: e.target.value } : x)))} error={err[`grade_bands.${i}.grade`]} />
                                         <IconButton label={t('common.remove')} variant="ghost" disabled={form.data.grade_bands.length <= 1} onClick={() => form.setData('grade_bands', form.data.grade_bands.filter((_, j) => j !== i))} icon={<Trash2 className="size-4" aria-hidden />} />
                                     </div>
                                 ))}
@@ -222,9 +243,11 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
 
                 {tab === 'grading' ? <GradingTab /> : null}
 
-                <div className={tab === 'grading' ? 'hidden' : 'flex justify-end'}>
-                    <Button type="submit" variant="primary" loading={form.processing}>{t('common.save')}</Button>
-                </div>
+                {tab === 'grading' ? null : (
+                    <FormActions>
+                        <Button type="submit" variant="primary" loading={form.processing}>{t('common.save')}</Button>
+                    </FormActions>
+                )}
             </form>
         </AppLayout>
     );

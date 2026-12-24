@@ -178,8 +178,6 @@ const ur: Dict<typeof en> = {
     'billing.priceLockOff': 'ہر انوائس کی تاریخ کے ریٹ',
     'billing.print': 'پرنٹ',
     'billing.print80': 'رسید 80 ملی میٹر (تھرمل)',
-    'billing.printA4': 'A4',
-    'billing.printBw': 'A4 بلیک اینڈ وائٹ',
     'billing.reason': 'وجہ',
     'billing.receipt': 'رسید',
     'billing.receipt.appliedTo': 'کس کے عوض ادا',

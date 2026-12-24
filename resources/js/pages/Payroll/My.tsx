@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { FileText } from 'lucide-react';
 import { DateText, Money, SimpleTable, periodName } from '@/components/payroll/parts';
-import { PdfPreview } from '@/components/print';
-import { Button, Card, EmptyState } from '@/components/ui';
+import { PrintMenu } from '@/components/print';
+import { Card, EmptyState } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatMoney } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -12,7 +11,6 @@ interface Props { payslips: Slip[]; has_profile: boolean; security_held: string 
 
 export default function MyPayslips({ payslips, has_profile, security_held }: Props) {
     const { t, locale } = useT();
-    const [src, setSrc] = useState<string | null>(null);
     return (
         <AppLayout title={t('payroll.my.title')} subtitle={t('payroll.my.subtitle')}>
             {!has_profile ? <EmptyState icon={FileText} title={t('payroll.my.noProfile')} /> : (
@@ -29,8 +27,8 @@ export default function MyPayslips({ payslips, has_profile, security_held }: Pro
                                         <td className="text-end"><Money value={s.net} strong /></td>
                                         <td className="max-md:hidden">{s.paid_on ? <DateText value={s.paid_on} /> : <span className="text-ink-3">{t('payroll.unpaid')}</span>}</td>
                                         <td className="text-end whitespace-nowrap">
-                                            <Button size="sm" variant="ghost" onClick={() => setSrc(`/payroll/my/${s.id}/pdf`)}>{t('payroll.payslip')}</Button>
-                                            <Button size="sm" variant="ghost" onClick={() => setSrc(`/payroll/my/${s.id}/pdf?lang=ur`)}>اردو</Button>
+                                            <PrintMenu size="sm" variant="ghost" title={t('payroll.payslip')} label={t('payroll.payslip')} color={false}
+                                                docs={[{ label: 'English', url: `/payroll/my/${s.id}/pdf` }, { label: 'اردو', url: `/payroll/my/${s.id}/pdf?lang=ur` }]} />
                                         </td>
                                     </tr>
                                 ))}
@@ -39,7 +37,6 @@ export default function MyPayslips({ payslips, has_profile, security_held }: Pro
                     </Card>
                 </div>
             )}
-            <PdfPreview open={src !== null} onClose={() => setSrc(null)} title={t('payroll.payslip')} src={src} />
         </AppLayout>
     );
 }

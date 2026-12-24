@@ -129,6 +129,18 @@ test('payslip by hand, its print and approving it alone work from the screen', f
     $this->assertSame(1, DB::table('payroll_runs')->where('only_profile_id', $p->id)->where('status', 'posted')->count());
 });
 
+test('dates on the Urdu payslip are not turned around', function () {
+    [, $p] = $this->handWorld();
+    $run = $this->newRun($this->branchA);
+    app(PayrollRunService::class)->post($run, $this->owner);
+    $f = tempnam(sys_get_temp_dir(), 'ps');
+    file_put_contents($f, $this->actingAs($this->owner)->get("/payroll/runs/{$run->id}/payslips.pdf?lang=ur&line={$this->line($run, $p)->id}")->assertOk()->getContent());
+    $text = (string) shell_exec('pdftotext -layout '.escapeshellarg($f).' -');
+    unlink($f);
+    $this->assertStringNotContainsString('Mar-2027-', $text, 'turned around: Mar-2027-31');
+    $this->assertGreaterThan(1, preg_match_all('/\d{2}-Mar-2027/', $text), 'fee received, not only the printed date');
+});
+
 trait PayrollByHandHelpers
 {
     /** Salary 31,000 and 50 % of the fees; 1,000 of a 2,000 fee received. @return array{0: mixed, 1: mixed, 2: mixed, 3: mixed} */

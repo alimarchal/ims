@@ -103,7 +103,7 @@ test('a manual shift locks all rooms of the branch in id order before it checks 
             $locks[] = $q->sql;
         }
     });
-    $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-08'), 'Travelling', manual: true));
+    $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-08'), 'Travelling'));
     expect($locks[0])->toContain('"branch_id" = ?')->toContain('order by "id" asc');
 });
 

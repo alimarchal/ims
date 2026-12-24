@@ -189,6 +189,7 @@ const ur: Dict<typeof en> = {
     'life.quick.cancelled': 'منسوخ آئندہ فیسیں: {n}',
     'life.quick.statusOnly': 'صرف حیثیت بدلے گی۔',
     'life.quick.openStays': 'غیر ادا شدہ انوائس برقرار رہیں گی: {n} ({amount})۔',
+    'life.quick.credit': 'پیشگی ادا شدہ فیس طالب علم کے کھاتے میں جمع رہے گی: {amount}۔',
     'life.quick.more': 'اس کے بجائے منسوخ یا واپس کریں',
     'life.quick.which': 'کون سا داخلہ؟',
     'life.quick.other': 'دوسری حیثیت…',

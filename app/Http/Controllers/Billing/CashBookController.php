@@ -46,7 +46,7 @@ class CashBookController extends BillingController
         $branchId = $this->branchId();
         $date = $this->date($request);
 
-        return PdfFactory::inline($docs->dayBook($branchId, $book->day($branchId, $date), $request->boolean('bw')), 'daybook-'.$date.'.pdf');
+        return PdfFactory::inline($docs->dayBook($branchId, $book->day($branchId, $date), $request->boolean('bw'), PdfFactory::paper($request->query('format'))), 'daybook-'.$date.'.pdf');
     }
 
     private function date(Request $request): string

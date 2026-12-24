@@ -11,6 +11,7 @@ use App\Services\Enrollment\ItemSlots;
 use App\Services\Reports\ReportContext;
 use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -272,7 +273,6 @@ final class SlotMatrix
             return $this->cells;
         }
         $c = $this->ctx;
-        $d = $this->date->toDateString();
         $q = $c->q('enrollments as e')
             ->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
             ->leftJoin('enrollment_item_teacher_links as l', fn ($j) => $j->on('l.enrollment_item_id', '=', 'ei.id')->where('l.company_id', $c->scope()->companyId))
@@ -282,10 +282,8 @@ final class SlotMatrix
             ->join('time_slots as ts', 'ts.id', '=', 'ei.slot_id')
             ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
             ->where('ei.company_id', $c->scope()->companyId)
-            // today and later: only runs that hold their seat (as CapacityService); a past day also shows the finished ones
-            ->whereIn('ei.status', $this->date->lt(CarbonImmutable::today()) ? ['planned', 'running', 'done'] : ['planned', 'running'])->whereIn('e.status', ['active', 'completed'])
-            ->whereNull('s.deleted_at')
-            ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
+            ->whereNull('s.deleted_at');
+        self::liveOn($q, $this->date);
 
         if ($t = $c->filter('teacher')) {
             $q->where('l.teacher_id', (int) $t);
@@ -319,6 +317,17 @@ final class SlotMatrix
         }
 
         return $this->cells = $out;
+    }
+
+    /**
+     * Runs attended on a date (aliases `e` and `ei`): the enrolment is active or completed. Today and later only runs that hold
+     * their seat (as CapacityService); a past day also shows the finished ones. The class reports count with the same rule.
+     */
+    public static function liveOn(Builder $q, CarbonImmutable $date): Builder
+    {
+        return $q->whereIn('ei.status', $date->lt(CarbonImmutable::today()) ? ['planned', 'running', 'done'] : ['planned', 'running'])
+            ->whereIn('e.status', ['active', 'completed'])
+            ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$date->toDateString()]);
     }
 
     /** @return list<array<string, mixed>> */

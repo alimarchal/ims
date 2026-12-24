@@ -7,10 +7,10 @@ use App\Models\Reporting\SavedReport;
 use App\Services\Audit\AuditLogger;
 use App\Services\Dashboard\DashboardScope;
 use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\Builder\ReportBuilder;
 use App\Services\Reporting\Builder\Sources;
-use App\Services\Reporting\PrintLayout;
 use App\Services\Reports\ReportRunner;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -27,8 +27,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Overview > Custom reports: list, design (live preview), run, PDF / CSV. The viewer's branch scope always applies. */
 class BuilderController extends Controller
 {
-    private const PDF_ROWS = 5000;
-
     private const CSV_ROWS = 50000;
 
     public function index(Request $request): Response
@@ -119,22 +117,20 @@ class BuilderController extends Controller
         ]);
     }
 
-    public function pdf(Request $request, SavedReport $saved, PdfFactory $pdf): HttpResponse
+    public function pdf(Request $request, SavedReport $saved, ListDocument $list): HttpResponse
     {
         abort_unless($request->user()->can('reports.export'), 403);
         $saved = $this->visible($request, $saved);
         $b = $this->builder($request, $saved);
         $cols = $b->columns();
-        $rows = $b->query()->limit(self::PDF_ROWS)->get()->map(fn ($r) => (array) $r)->all();
-        $layout = PrintLayout::forColumns(count($cols), (string) $request->query('orient', 'auto'));
+        $rows = $b->query()->limit(ListDocument::MAX_ROWS + 1)->get()->map(fn ($r) => (array) $r)->all();
         $loc = app()->getLocale() === 'ur' ? 'ur' : 'en';
+        $columns = array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols);
 
-        $bytes = $pdf->fromView('reporting.table-pdf', [
-            'title' => $saved->name, 'columns' => array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols),
-            'rows' => $rows, 'totals' => $b->totals(),
-            'period' => null, 'truncated' => count($rows) >= self::PDF_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($b->def),
-            'subtitle' => Sources::label($saved->source)[$loc],
-        ] + Letterhead::data(app(CurrentTenant::class)->branchId()), $layout['format'], true, $saved->name);
+        $bytes = $list->render([
+            'title' => $saved->name, 'lang' => $loc, 'signs' => true, 'details' => array_values(array_filter([Sources::label($saved->source)[$loc], $this->filterLine($b->def)])),
+            'currency' => collect($cols)->contains(fn ($c) => $c['type'] === 'money'), 'sections' => [ListDocument::section($columns, $rows, $b->totals(), __('Total'))],
+        ], Letterhead::data(app(CurrentTenant::class)->branchId()), (string) $request->query('format'), (string) $request->query('orient', 'auto'), $request->boolean('bw'));
         app(AuditLogger::class)->log('report.printed', $saved, ['report' => 'builder', 'name' => $saved->name]);
 
         return PdfFactory::inline($bytes, Str::slug($saved->name).'.pdf');

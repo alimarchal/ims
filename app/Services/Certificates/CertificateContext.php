@@ -121,10 +121,10 @@ final class CertificateContext
         return $this->d->locale === 'ur' ? '<span dir="ltr">'.$esc.'</span>' : $esc;
     }
 
-    /** Plain left-to-right value (dates, numbers, codes) that must not be reordered inside RTL text. */
+    /** Plain left-to-right value (dates, numbers, codes) that must not be reordered inside or after RTL text. */
     public function ltr(?string $s): string
     {
-        return $this->d->locale === 'ur' ? '<span dir="ltr">'.self::e($s).'</span>' : self::e($s);
+        return $this->d->locale === 'en' ? self::e($s) : '<span dir="ltr">'.self::e($s).'</span>';
     }
 
     public function en(string $key): string
@@ -354,13 +354,13 @@ final class CertificateContext
 
     public function logo(): ?string
     {
-        return AssetPrep::flat($this->d->logoPath, $this->bw) ?? self::imageUri($this->d->logoPath);
+        return AssetPrep::flat($this->d->logoPath, $this->bw, $this->fill('paper')) ?? self::imageUri($this->d->logoPath);
     }
 
     /** Uploaded seal image, else the generated rosette. */
     public function seal(): string
     {
-        $custom = AssetPrep::flat($this->d->sealPath, $this->bw);
+        $custom = AssetPrep::flat($this->d->sealPath, $this->bw, $this->fill('paper'));
 
         return $custom ?? $this->img(Ornaments::seal($this->c('secondary'), $this->c('primary'), $this->fill('paper')));
     }
@@ -508,7 +508,7 @@ final class CertificateContext
         $out = [];
 
         foreach (array_slice($this->d->signers, 0, $max) as $s) {
-            $out[] = ['name' => (string) ($s['name'] ?? ''), 'title' => (string) ($s['title'] ?? ''), 'image' => AssetPrep::flat($s['image'] ?? null, $this->bw) ?? self::imageUri($s['image'] ?? null)];
+            $out[] = ['name' => (string) ($s['name'] ?? ''), 'title' => (string) ($s['title'] ?? ''), 'image' => AssetPrep::flat($s['image'] ?? null, $this->bw, $this->fill('paper')) ?? self::imageUri($s['image'] ?? null)];
         }
 
         return $out;

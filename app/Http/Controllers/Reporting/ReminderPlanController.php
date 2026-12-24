@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
-use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
 use App\Services\Messaging\TemplateDefaults;
 use App\Services\Reporting\ReminderPlan;
+use App\Services\Students\StudentAccess;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,8 +49,10 @@ class ReminderPlanController extends Controller
     }
 
     /** One student's own reminder setting (mute until / channels). Clearing both removes the row. */
-    public function student(Request $request, Student $student): RedirectResponse
+    public function student(Request $request, string $student): RedirectResponse
     {
+        $student = StudentAccess::billed($student);
+        StudentAccess::assertHere($student);
         $tenant = app(CurrentTenant::class);
         abort_unless(in_array($student->branch_id, $tenant->accessibleBranchIds($request->user()), true), 403);
         $data = $request->validate([

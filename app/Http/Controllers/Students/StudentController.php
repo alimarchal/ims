@@ -8,10 +8,12 @@ use App\Http\Requests\Students\ChangeStatusRequest;
 use App\Http\Requests\Students\SyncContactsRequest;
 use App\Http\Requests\Students\SyncGuardiansRequest;
 use App\Http\Requests\Students\UpdateStudentRequest;
+use App\Models\Crm\Lead;
 use App\Models\Student\Student;
 use App\Models\Student\StudentNote;
 use App\Models\Student\StudentStatusHistory;
 use App\Models\Student\StudentTransfer;
+use App\Services\Crm\LeadService;
 use App\Services\Lifecycle\StudentStatusService;
 use App\Services\Students\CardToken;
 use App\Services\Students\ContactNormalizer;
@@ -27,6 +29,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -85,8 +88,13 @@ class StudentController extends Controller
     public function create(Request $request): Response
     {
         $tenant = app(CurrentTenant::class);
+        $id = $request->query('lead');
+        $lead = is_string($id) && Str::isUuid($id) && $request->user()->can('crm.view') ? Lead::query()->whereKey($id)->whereIn('status', Lead::OPEN)->first() : null;
+        // remembered until this admission is saved; an admission without an inquiry must not close the one left open before
+        $lead ? session()->put('crm.converting_lead', $lead->id) : session()->forget('crm.converting_lead');
 
         return Inertia::render('Students/Create', [
+            'prefill' => $lead ? app(LeadService::class)->prefill($lead) : null,
             'options' => StudentPresenter::options(true),
             'branch_required' => $tenant->branchId() === null,
             'today' => now()->toDateString(),

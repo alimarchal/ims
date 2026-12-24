@@ -14,6 +14,7 @@ use App\Services\Enrollment\ItemSlots;
 use App\Services\Messaging\Messenger;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reports\ReportContext;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -119,8 +120,7 @@ final class FeeDay
         $slots = DB::table('time_slots')->whereIn('id', $all->flatMap($held)->unique()->values())->get(['id', 'starts_at', 'ends_at', 'label'])->keyBy('id');
         $rooms = DB::table('rooms')->whereIn('id', $all->pluck('room_id')->filter()->unique()->values())->pluck('name', 'id');
         $teachers = DB::table('users')->whereIn('id', $all->pluck('teacher_id')->filter()->unique()->values())->pluck('name', 'id');
-        $phones = DB::table('contact_points')->whereIn('student_id', $all->pluck('student_id')->unique()->values())->where('kind', 'mobile')->where('is_active', true)
-            ->orderByDesc('is_primary')->get(['student_id', 'value'])->groupBy('student_id')->map(fn ($g) => $g->first()->value);
+        $phones = StudentAccess::phones($all->pluck('student_id')->unique());
 
         $rows = $all->map(function (array $r) use ($slots, $rooms, $teachers, $phones, $held) {
             $hours = [];
@@ -271,7 +271,9 @@ final class FeeDay
         $skipped = 0;
         foreach ($rows as $r) {
             $student = $students[$r['student_id']] ?? null;
-            if ($student === null) {
+            if ($student === null) { // moved to another branch: their contacts are not ours to use
+                $skipped++;
+
                 continue;
             }
             $link = $sharer->signedUrl($r['type'], $r['id']);
@@ -317,6 +319,7 @@ final class FeeDay
         }
         $flag = in_array($channel, ['sms', 'whatsapp', 'email'], true) ? $channel.'_opt_in' : 'sms_opt_in';
         $kind = $channel === 'email' ? 'email' : 'mobile';
+        $studentIds = Student::query()->whereIn('id', $studentIds)->pluck('id')->all(); // not those who moved to another branch
         $own = DB::table('contact_points')->whereIn('student_id', $studentIds)->where('kind', $kind)->where('is_active', true)->where($flag, true)->pluck('student_id');
         $guard = DB::table('student_guardians as sg')->join('contact_points as cp', 'cp.guardian_id', '=', 'sg.guardian_id')
             ->whereIn('sg.student_id', $studentIds)->where('cp.kind', $kind)->where('cp.is_active', true)->where("cp.$flag", true)->pluck('sg.student_id');

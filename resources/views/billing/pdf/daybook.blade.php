@@ -6,7 +6,7 @@
 <table class="grid">
     <thead><tr><th>Method</th><th class="right">Receipts</th><th class="right">Received</th><th class="right">Refunded</th><th class="right">Net</th></tr></thead>
     @foreach ($day['methods'] as $m)
-        <tr><td>{{ $m['label'] }}</td><td class="right">{{ $m['count'] }}</td><td class="right">{{ $F::money($m['received']) }}</td>
+        <tr><td>{{ \App\Enums\PaymentMethod::from($m['method'])->label('en') }}</td><td class="right">{{ $m['count'] }}</td><td class="right">{{ $F::money($m['received']) }}</td>
             <td class="right">{{ $F::money($m['refunded']) }}</td><td class="right">{{ $F::money($m['net']) }}</td></tr>
     @endforeach
     <tr class="total"><td>Total</td><td class="right">{{ $day['totals']['receipts'] }}</td><td class="right">{{ $F::money($day['totals']['received']) }}</td>
@@ -18,8 +18,8 @@
 </table>
 <h2>Receipts</h2>
 <table class="grid"><thead><tr><th>No.</th><th>Time</th><th>Student</th><th>Method</th><th>Cashier</th><th class="right">Amount</th><th>Status</th></tr></thead>
-    @foreach ($day['payments'] as $p)<tr><td>{{ $p['number'] }}</td><td>{{ $p['time'] }}</td><td>{{ $p['student'] }} ({{ $p['admission_no'] }})</td><td>{{ $p['method'] }}</td>
-        <td>{{ $p['cashier'] }}</td><td class="right">{{ $F::money($p['amount']) }}</td><td>{{ $p['status'] }}</td></tr>@endforeach
+    @foreach ($day['payments'] as $p)<tr><td>{{ $p['number'] }}</td><td>{{ $p['time'] }}</td><td>{{ $p['student'] }} ({{ $p['admission_no'] }})</td><td>{{ \App\Enums\PaymentMethod::from($p['method'])->label('en') }}</td>
+        <td>{{ $p['cashier'] }}</td><td class="right">{{ $F::money($p['amount']) }}</td><td>{{ ucfirst($p['status']) }}</td></tr>@endforeach
 </table>
 @if ($day['closing'])
 <p class="box">Closed by {{ $day['closing']['closed_by'] }}: expected cash Rs {{ $F::money($day['closing']['expected_cash']) }},

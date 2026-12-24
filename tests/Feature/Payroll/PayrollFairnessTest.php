@@ -420,3 +420,48 @@ test('a pay setup only takes students and enrolments of a branch the user works 
     $save(['student_id' => $own->id, 'enrollment_id' => $item->enrollment_id])->assertRedirect();
     $this->assertSame(1, DB::table('payroll_rules')->where('profile_id', $p->id)->count());
 });
+
+test('old receipts typed in before the first payroll never reach a later one', function (string $basis) {
+    $this->tuition('2000');
+    PayrollSettings::save($this->company->id, $basis, ['tuition']);
+    [$t, $p] = $this->teacherOn('50', [$this->c('base_salary', ['amount' => '1000'])]);
+    [$s, $inv] = $this->enrolTaught($this->branchA, $t);
+    // the institute starts with the software in March: January receipts are typed in, then February is the first payroll
+    $this->today('2027-03-05');
+    $this->pay($this->branchA, $s, $inv, '1000', '2027-01-15');
+    $this->today('2027-03-06');
+    $this->approve('2027-02');
+
+    $this->today('2027-03-20');
+    $this->pay($this->branchA, $s, $inv, '400');
+    $this->today('2027-03-31');
+    $this->assertEquals(['base' => '1000.00', 'share' => '200.00'], $this->items($this->newRun($this->branchA), $p));
+})->with(['collected']);
+
+test('a teacher with an own percent for a student keeps the share when somebody else has a share of that student too', function () {
+    $this->tuition('2000');
+    [$t, $p] = $this->teacherOn('50');
+    $other = $this->profile($this->branchA, $this->teacher($this->branchA));
+    [$s, $inv] = $this->enrolTaught($this->branchA, $t);
+    foreach ([[$p, '70'], [$other, '10']] as [$who, $percent]) {
+        $this->rule($who, 'fee_share', ['percent' => $percent, 'student_id' => $s->id]);
+    }
+    $runs = app(PayrollRunService::class);
+    $this->today('2027-03-31');
+    $this->pay($this->branchA, $s, $inv, '1000', '2027-03-31');
+    $march = $this->newRun($this->branchA);
+    $this->assertSame([['share' => '700.00'], ['share' => '100.00']], [$this->items($march, $p), $this->items($march, $other)]);
+    $runs->leaveOut($march, $this->line($march, $p), $s->id, 'Fee disputed', $this->owner);
+    $runs->post($march, $this->owner);
+
+    $this->today('2027-04-30');
+    $april = $this->newRun($this->branchA, '2027-04');
+    $this->assertSame([['share' => '700.00'], []], [$this->items($april, $p), $this->items($april, $other)], 'offered again to the teacher only');
+    $runs->post($april, $this->owner);
+
+    // the receipt is looked at again (touched later): nothing is due, nothing is taken back
+    $this->today('2027-05-31');
+    DB::table('payment_allocations')->update(['updated_at' => now()]);
+    $may = $this->newRun($this->branchA, '2027-05');
+    $this->assertSame([[], []], [$this->items($may, $p), $this->items($may, $other)]);
+});

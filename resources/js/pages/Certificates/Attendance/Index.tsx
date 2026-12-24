@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Check, CheckCheck, CircleSlash, Clock, Search, SearchX, UserMinus, Users } from 'lucide-react';
+import { CalendarOff, Check, CheckCheck, CircleSlash, Clock, Search, SearchX, UserMinus, Users } from 'lucide-react';
 import { Button, Card, EmptyState, Input, Select, useDialog, useToast } from '@/components/ui';
 import { DateInput } from '@/components/form';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { api, HttpError } from '@/lib/http';
+import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 type Status = 'present' | 'absent' | 'late' | 'leave';
@@ -22,6 +24,8 @@ interface Props {
     needs_branch: boolean;
     date?: string;
     today?: string;
+    /** weekly off day or holiday */
+    closed?: boolean;
     room_id?: string | null;
     slot_id?: string | null;
     now_slot_id?: string | null;
@@ -68,7 +72,7 @@ export default function AttendanceIndex(props: Props) {
 
     const go = (patch: Record<string, string | null | undefined>) => {
         setLocal({});
-        router.get('/attendance', { date: props.date, room: props.room_id, slot: props.slot_id, ...patch }, { preserveState: true, replace: true, only: ['runs', 'date', 'room_id', 'slot_id'] });
+        router.get('/attendance', { date: props.date, room: props.room_id, slot: props.slot_id, ...patch }, { preserveState: true, replace: true, only: ['runs', 'date', 'closed', 'room_id', 'slot_id'] });
     };
 
     const needle = q.trim().toLocaleLowerCase();
@@ -128,7 +132,13 @@ export default function AttendanceIndex(props: Props) {
     };
 
     return (
-        <AppLayout title={t('cert.att.title')} subtitle={t('cert.att.subtitle')}>
+        <AppLayout title={t('cert.att.title')} subtitle={t('cert.att.subtitle')}
+            actions={<PagePrint title={t('cert.att.title')} disabled={visible.length === 0}
+                period={[formatDate(props.date ?? ''), props.rooms?.find((r) => r.id === props.room_id)?.name, props.slots?.find((s) => s.id === props.slot_id)?.label].filter(Boolean).join(' · ')}
+                sections={() => [section(visible, [
+                    { header: t('cert.att.student'), text: (r) => r.student }, { header: t('cert.att.admissionNo'), text: (r) => r.admission_no }, { header: t('cert.att.course'), text: (r) => r.course },
+                    { header: t('cert.att.status'), text: (r) => { const s = statusOf(r); return s ? t(`cert.att.${s}`) : ''; } },
+                ])]} />}>
             <Card flush className="overflow-hidden">
                 <div className="flex flex-col gap-4 px-4 pt-4 pb-3 sm:px-6">
                     <div className="grid items-end gap-3 sm:grid-cols-3 xl:grid-cols-[12rem_16rem_18rem_minmax(0,1fr)]">
@@ -158,7 +168,9 @@ export default function AttendanceIndex(props: Props) {
                 </div>
 
                 <div className="border-t border-line">
-                    {runs.length === 0 ? (
+                    {props.closed ? (
+                        <EmptyState icon={CalendarOff} title={t('cert.att.closed', { date: formatDate(props.date ?? '') })} description={t('cert.att.closedHint')} />
+                    ) : runs.length === 0 ? (
                         <EmptyState icon={Users} title={t('cert.att.empty')} description={t('cert.att.emptyHint')} />
                     ) : visible.length === 0 ? (
                         <EmptyState icon={SearchX} title={t('cert.att.noMatch')} />

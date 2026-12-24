@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Ban, CalendarX, HandCoins, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { DateInput, MoneyInput, today } from '@/components/form';
-import { DateText, Money, PayrollNav, PdfMenu, RunStatus, SimpleTable, periodName, type Option } from '@/components/payroll/parts';
+import { DateText, Money, PayrollNav, RunStatus, SimpleTable, periodName, type Option } from '@/components/payroll/parts';
 import type { ItemType } from '@/components/payroll/ItemTypes';
 import { PaySetup, type Setup } from '@/components/payroll/PaySetup';
 import { AbsenceModal, Footer, LeaveList, type Leave, ProfileModal, useSubmit } from '@/components/payroll/staff';
@@ -66,7 +67,7 @@ export default function StaffShow({ profile: p, rules, absences, leaves, advance
 
     const actions = (
         <div className="flex flex-wrap gap-2">
-            <PdfMenu label={t('payroll.staff.statement')} items={[
+            <PrintMenu title={t('payroll.staff.statement')} label={t('payroll.staff.statement')} thermal={false} color={false} docs={[
                 { label: t('payroll.staff.statement'), url: `/payroll/staff/${p.id}/statement.pdf` },
                 { label: t('payroll.staff.statementUr'), url: `/payroll/staff/${p.id}/statement.pdf?lang=ur` },
             ]} />

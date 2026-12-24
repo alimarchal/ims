@@ -3,6 +3,7 @@
 namespace App\Services\Reports\Definitions;
 
 use App\Services\Enrollment\ItemSlots;
+use App\Services\Reporting\SlotMatrix;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
 use Illuminate\Database\Query\Builder;
@@ -54,7 +55,7 @@ class SlotOccupancyReport extends Report
             ->map(fn ($u) => ['value' => (string) $u->id, 'label' => $u->name])->all();
 
         return [
-            ['key' => 'as_of', 'type' => 'text', 'label' => ['en' => 'On date (YYYY-MM-DD)', 'ur' => 'تاریخ']],
+            ['key' => 'as_of', 'type' => 'date', 'label' => ['en' => 'On date', 'ur' => 'تاریخ']],
             ...($teachers ? [['key' => 'teacher', 'type' => 'select', 'label' => ['en' => 'Teacher', 'ur' => 'استاد'], 'options' => $teachers]] : []),
             ...$this->branchFilter($c),
         ];
@@ -68,12 +69,12 @@ class SlotOccupancyReport extends Report
     /** One row per course run and hour of the day. */
     private function runs(ReportContext $c): Builder
     {
-        $d = $c->date('as_of')->toDateString();
         $q = $c->q('enrollments as e')->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')->join('branches as b', 'b.id', '=', 'e.branch_id')
             ->leftJoin('users as u', fn ($j) => $j->on('u.company_id', '=', 'e.company_id')->whereRaw('u.id = coalesce(ei.teacher_id, e.teacher_id)'))
             ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
             ->leftJoin('time_slots as ts', fn ($j) => $j->on('ts.branch_id', '=', 'e.branch_id')->whereRaw(ItemSlots::covers()))
-            ->where('ei.company_id', $c->scope()->companyId)->whereIn('ei.status', ['planned', 'running'])->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
+            ->where('ei.company_id', $c->scope()->companyId);
+        SlotMatrix::liveOn($q, $c->date('as_of'));
 
         if ($t = $c->filter('teacher')) {
             $q->whereRaw('coalesce(ei.teacher_id, e.teacher_id) = ?', [(int) $t]);

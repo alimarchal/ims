@@ -288,6 +288,8 @@ const en = {
     'online.links.pause': 'Pause',
     'online.links.resume': 'Resume',
     'online.links.visits': '{n} visits',
+    'online.links.visitsHead': 'Visits',
+    'online.links.formsHead': 'Forms',
     'online.links.submissions': '{n} forms',
     'online.links.paused': 'Paused',
     'online.links.expired': 'Expired',

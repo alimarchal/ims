@@ -5,6 +5,7 @@ namespace App\Http\Requests\Certificates;
 use App\Rules\Cnic;
 use App\Services\Certificates\CertificateData;
 use App\Services\Certificates\CertificateTemplates;
+use App\Services\Certificates\Special\RecipientList;
 use App\Services\Certificates\Special\SpecialTypes;
 use App\Support\Validation\Normalize;
 use App\Support\Validation\Pk;
@@ -47,7 +48,13 @@ class SpecialCertificateRequest extends FormRequest
             'organisation' => ['nullable', 'string', 'max:100'],
             'cnic' => ['nullable', 'string', 'max:15', new Cnic],
             'photo_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'list' => ['required_if:mode,bulk', 'nullable', 'string', 'max:40000'],
+            'list' => ['required_if:mode,bulk', 'nullable', 'string', 'max:40000', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (count(RecipientList::parse((string) $value)) > RecipientList::MAX) {
+                    $fail(__('At most :n people at a time.', ['n' => RecipientList::MAX]));
+                }
+            }],
+            'fields' => ['nullable', 'array'],
+            'fields.*' => [Rule::in(array_keys(SpecialTypes::FIELDS))],
         ];
     }
 
@@ -62,7 +69,7 @@ class SpecialCertificateRequest extends FormRequest
     public function event(): array
     {
         $v = $this->validated();
-        $e = array_intersect_key($v, array_flip(['type', 'template', 'language', 'title', 'title_ur', 'start', 'end', 'venue', 'hours', 'position', 'remarks', 'signers']));
+        $e = array_intersect_key($v, array_flip(['type', 'template', 'language', 'title', 'title_ur', 'start', 'end', 'venue', 'hours', 'position', 'remarks', 'signers', 'fields']));
         $e['bw'] = $this->boolean('bw');
         $e['photo'] = $this->boolean('photo');
 

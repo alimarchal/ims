@@ -37,7 +37,11 @@ interface EditUser extends UserRow {
 
 interface Props {
     user: EditUser | null;
+    /** Language of the institute, for a new person. */
+    default_locale?: 'en' | 'ur';
     options: UserOptions;
+    /** What the signed-in person may change on this account; false for people with more administration rights. */
+    can?: { update: boolean; access: boolean };
     temporary_password?: string | null;
 }
 
@@ -45,7 +49,7 @@ function toggle(list: string[], value: string, on: boolean): string[] {
     return on ? Array.from(new Set([...list, value])) : list.filter((v) => v !== value);
 }
 
-export default function UserForm({ user, options, temporary_password }: Props) {
+export default function UserForm({ user, default_locale, options, can = { update: true, access: true }, temporary_password }: Props) {
     const { t, pick } = useT();
     const confirm = useConfirm();
     const isNew = user === null;
@@ -55,7 +59,7 @@ export default function UserForm({ user, options, temporary_password }: Props) {
         name: user?.name ?? '',
         email: user?.email ?? '',
         phone: user?.phone ?? '',
-        locale: user?.locale ?? 'en',
+        locale: user?.locale ?? default_locale ?? 'en',
         is_active: user?.is_active ?? true,
         password: '',
         roles: user?.roles ?? ([] as string[]),
@@ -68,6 +72,8 @@ export default function UserForm({ user, options, temporary_password }: Props) {
         default_branch_id: user?.default_branch_id ?? '',
         overrides: (user?.overrides ?? []).map((o) => ({ ...o, reason: o.reason ?? '' })),
     });
+
+    const overrideError = Object.entries(access.errors).find(([k]) => k.startsWith('overrides'))?.[1];
 
     const submitProfile = (e: FormEvent) => {
         e.preventDefault();
@@ -152,7 +158,7 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                 <Card>
                     <CardHeader
                         title={t('core.users.profile')}
-                        actions={
+                        actions={can.update ? (
                             <Button
                                 size="sm"
                                 icon={<KeyRound className="size-4" aria-hidden />}
@@ -162,12 +168,14 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                             >
                                 {t('core.users.resetPassword')}
                             </Button>
-                        }
+                        ) : null}
                     />
-                    <form onSubmit={submitProfile} className="flex flex-col gap-4" noValidate>
+                    <form onSubmit={submitProfile} noValidate>
+                        <fieldset disabled={!can.update} className="flex flex-col gap-4">
                         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">{fields}</div>
                         <Switch label={t('core.common.active')} description={t('admin.user.activeHelp')} checked={profile.data.is_active} onChange={(v) => profile.setData('is_active', v)} />
-                        <div className="flex justify-end"><Button type="submit" variant="primary" loading={profile.processing}>{t('core.common.save')}</Button></div>
+                        {can.update ? <div className="flex justify-end"><Button type="submit" variant="primary" loading={profile.processing}>{t('core.common.save')}</Button></div> : <p className="text-[13px] text-ink-3">{t('admin.user.readOnly')}</p>}
+                        </fieldset>
                     </form>
                 </Card>
                 <SideHelp title={t('admin.goodToKnow')}>
@@ -178,12 +186,12 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                 <Card>
                     <CardHeader title={t('core.users.access')} />
                     <form
-                        className="flex flex-col gap-4"
                         onSubmit={(e: FormEvent) => {
                             e.preventDefault();
                             access.put(`/admin/users/${user.uuid}/access`, { preserveScroll: true });
                         }}
                     >
+                        <fieldset disabled={!can.access} className="flex flex-col gap-4">
                         {rolesAndBranches(access.data, (k, v) => access.setData((d) => ({ ...d, [k]: v })), access.errors)}
                         <div>
                             <p className="text-[13px] font-medium text-ink-2">{t('core.users.overrides')}</p>
@@ -191,18 +199,20 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                             <div className="flex flex-col gap-2">
                                 {access.data.overrides.map((o, i) => (
                                     <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
-                                        <Select label="Permission" hideLabel value={o.permission} options={options.permissions.map((p) => ({ value: p.name, label: `${pick(p.label)} (${p.name})` }))} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, permission: e.target.value } : x)))} />
-                                        <Select label="Effect" hideLabel value={o.effect} options={[{ value: 'grant', label: t('core.users.grant') }, { value: 'deny', label: t('core.users.deny') }]} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, effect: e.target.value as 'grant' | 'deny' } : x)))} />
+                                        <Select label={t('admin.user.permission')} hideLabel value={o.permission} options={options.permissions.map((p) => ({ value: p.name, label: `${pick(p.label)} (${p.name})` }))} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, permission: e.target.value } : x)))} />
+                                        <Select label={t('admin.user.effect')} hideLabel value={o.effect} options={[{ value: 'grant', label: t('core.users.grant') }, { value: 'deny', label: t('core.users.deny') }]} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, effect: e.target.value as 'grant' | 'deny' } : x)))} />
                                         <Input label={t('core.users.reason')} hideLabel placeholder={t('core.users.reason')} value={o.reason} onChange={(e) => access.setData('overrides', access.data.overrides.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)))} />
-                                        <IconButton label="Remove" variant="danger-ghost" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => access.setData('overrides', access.data.overrides.filter((_, j) => j !== i))} />
+                                        <IconButton label={t('common.remove')} variant="danger-ghost" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => access.setData('overrides', access.data.overrides.filter((_, j) => j !== i))} />
                                     </div>
                                 ))}
                             </div>
+                            {overrideError ? <p className="mt-2 text-[12px] text-danger" role="alert">{overrideError}</p> : null}
                             <Button type="button" variant="ghost" size="sm" className="mt-2" icon={<Plus className="size-4" aria-hidden />} onClick={() => access.setData('overrides', [...access.data.overrides, { permission: options.permissions[0]?.name ?? '', effect: 'deny', reason: '' }])}>
                                 {t('core.users.addOverride')}
                             </Button>
                         </div>
-                        <div className="flex justify-end"><Button type="submit" variant="primary" loading={access.processing}>{t('core.users.saveAccess')}</Button></div>
+                        {can.access ? <div className="flex justify-end"><Button type="submit" variant="primary" loading={access.processing}>{t('core.users.saveAccess')}</Button></div> : <p className="text-[13px] text-ink-3">{t('admin.user.accessReadOnly')}</p>}
+                        </fieldset>
                     </form>
                     <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
                         <span className="text-[13px] text-ink-2">{t('core.users.effective')}: <span className="ltr-iso font-semibold text-ink">{user.effective_permissions.length}</span></span>

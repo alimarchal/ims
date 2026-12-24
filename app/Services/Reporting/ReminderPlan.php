@@ -5,10 +5,10 @@ namespace App\Services\Reporting;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Billing\Invoice;
 use App\Models\Messaging\ReminderRule;
-use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Dashboard\DashboardScope;
 use App\Services\Messaging\RuleDefaults;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +72,7 @@ final class ReminderPlan
     /** Students matching the search box, as a subquery. */
     private function found(): Builder
     {
-        return Student::query()->search($this->search())->select('id');
+        return StudentAccess::ofDocuments()->search($this->search())->select('id');
     }
 
     /** @return list<array<string, mixed>> rules visible here: company-wide + the branches in scope */
@@ -183,7 +183,7 @@ final class ReminderPlan
     /** @return list<array<string, mixed>> students with their own reminder settings */
     public function students(): array
     {
-        return DB::table('student_reminder_settings as r')->where('r.company_id', $this->scope->companyId)->whereIn('r.branch_id', $this->shownBranches())
+        return DB::table('student_reminder_settings as r')->where('r.company_id', $this->scope->companyId)->whereIn('s.branch_id', $this->shownBranches())->whereNull('s.deleted_at')
             ->when($this->search() !== '', fn ($q) => $q->whereIn('r.student_id', $this->found()))
             ->when($this->chosen('setting') === ['muted'], fn ($q) => $q->where('r.muted', true))
             ->when($this->chosen('setting') === ['limited'], fn ($q) => $q->whereNotNull('r.channels'))

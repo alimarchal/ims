@@ -38,6 +38,9 @@ test('permission matrix of the default roles', function () {
 
     // the teacher sees and prints only their own payslip
     $this->actingAs($teacher)->get('/payroll/my/'.$line->id.'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    foreach (['', '&lang=ur'] as $lang) {
+        $this->assertStringContainsString('/MediaBox [0 0 226.77', $this->actingAs($teacher)->get('/payroll/my/'.$line->id.'/pdf?format=80mm'.$lang)->assertOk()->getContent());
+    }
     $other = $this->teacher($this->branchA, 'Other');
     $this->actingAs($other)->get('/payroll/my/'.$line->id.'/pdf')->assertNotFound();
     $this->actingAs($teacher)->get('/payroll/runs/'.$run->id.'/payslips.pdf')->assertForbidden();

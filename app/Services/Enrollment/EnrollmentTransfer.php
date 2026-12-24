@@ -13,8 +13,10 @@ use App\Models\Billing\InvoiceLine;
 use App\Models\Billing\PaymentAllocation;
 use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
+use App\Services\Lifecycle\LifecycleService;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,7 +31,7 @@ use Illuminate\Support\Facades\DB;
  */
 class EnrollmentTransfer
 {
-    public function __construct(private readonly ScheduleGenerator $generator, private readonly CurrentTenant $tenant, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly ScheduleGenerator $generator, private readonly LifecycleService $lifecycle, private readonly CurrentTenant $tenant, private readonly AuditLogger $audit) {}
 
     /** @return list<string> ids of the new enrolments */
     public function handle(string $companyId, string $studentId, string $fromBranchId, string $toBranchId): array
@@ -50,6 +52,7 @@ class EnrollmentTransfer
             $enrollments = Enrollment::query()->where('student_id', $studentId)->open()->with(['discounts'])->lockForUpdate()->get();
 
             foreach ($enrollments as $e) {
+                $was = $e->status;
                 $planned = EnrollmentItem::query()->where('enrollment_id', $e->id)->whereIn('status', [EnrollmentItemStatus::Planned->value, EnrollmentItemStatus::Paused->value])
                     ->orderBy('sequence')->get();
 
@@ -74,6 +77,7 @@ class EnrollmentTransfer
 
                 if ($planned->isNotEmpty()) {
                     $carry[] = [
+                        'was' => $was, 'return_on' => $e->expected_return_on?->toDateString(),
                         'program_id' => $e->program_id, 'pace_plan_id' => $e->pace_plan_id, 'teacher_id' => null,
                         'course_ids' => $planned->pluck('course_id')->all(), 'first_start' => $planned->first()->starts_on->toDateString(),
                         'price_locked_as_of' => $e->price_locked_as_of?->toDateString(),
@@ -88,7 +92,7 @@ class EnrollmentTransfer
 
         $created = [];
         foreach ($carry as $c) {
-            $created[] = $this->tenant->runAs($companyId, $toBranchId, function () use ($c, $studentId, $toBranchId) {
+            $created[] = $this->tenant->handOver($companyId, $toBranchId, function () use ($c, $studentId, $toBranchId) {
                 $student = Student::allBranches()->findOrFail($studentId);
                 $today = CarbonImmutable::today()->toDateString();
                 $enrollment = $this->generator->create($student, [
@@ -96,7 +100,12 @@ class EnrollmentTransfer
                     'joining_date' => max($today, $c['first_start']), 'enrolled_on' => $today, 'course_ids' => $c['course_ids'],
                     'price_locked_as_of' => $c['price_locked_as_of'], 'discount_scheme_ids' => $c['discount_scheme_ids'], 'manual_discount' => $c['manual_discount'],
                     'charge_registration' => false, 'charge_closing' => $c['charge_closing'], 'skip_discount_checks' => true, 'carried_fee_type_ids' => $c['fee_type_ids'],
+                    'leave_unissued' => $c['was'] !== EnrollmentStatus::Active,
                 ]);
+                if ($c['was'] !== EnrollmentStatus::Active) {   // frozen / inactive stays so: no invoice falls due until the student re-joins
+                    $this->lifecycle->apply($enrollment, $c['was'] === EnrollmentStatus::Frozen ? 'freeze' : 'inactive',
+                        ['reason' => __('Moved from another branch'), 'return_on' => $c['return_on']], Auth::user() ?? $enrollment->creator);
+                }
                 $this->audit->log('enrollment.transferred_in', $enrollment, ['from_enrollment' => $c['from_enrollment']]);
 
                 return $enrollment->id;

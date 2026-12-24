@@ -3,6 +3,7 @@ import { Megaphone, Plus, SearchX } from 'lucide-react';
 import { FilterBar, useInertiaList, type FilterDef } from '@/components/datalist';
 import { Button, Card, EmptyState, LinkButton, Pagination } from '@/components/ui';
 import { CampaignStatus, ChannelBadge } from '@/components/crm/campaign-parts';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -24,7 +25,16 @@ export default function CampaignsIndex({ campaigns, whatsapp_mode }: { campaigns
     ];
     return (
         <AppLayout title={t('crm.campaigns.title')} subtitle={t('crm.campaigns.subtitle')}
-            actions={<LinkButton href="/crm/campaigns/create" variant="primary" icon={<Plus className="size-4" />}>{t('crm.campaign.new')}</LinkButton>}>
+            actions={<>
+                <PagePrint title={t('crm.campaigns.title')} filters={filters} values={list.query.filters} disabled={campaigns.data.length === 0}
+                    sections={async () => [section((await list.fetchAll?.(campaigns.data, campaigns.meta, 3000)) ?? campaigns.data, [
+                        { header: t('crm.campaigns.title'), text: (c) => c.name }, { header: t('crm.campaigns.status'), text: (c) => t(`crm.campaign.status.${c.status}` as MessageKey) },
+                        { header: t('crm.campaigns.channel'), text: (c) => c.channels.map((ch) => t(`crm.channel.${ch}` as MessageKey)).join(', ') },
+                        { header: t('crm.campaigns.created'), text: (c) => `${formatDate(c.started_at ?? c.scheduled_at ?? c.created_at, true)}${c.by ? `\n${c.by}` : ''}` },
+                        ...(['queued', 'sent', 'failed', 'skipped'] as const).map((k) => ({ header: t(`crm.report.${k}` as MessageKey), end: true, text: (c: Row) => c.stats[k] })),
+                    ])]} />
+                <LinkButton href="/crm/campaigns/create" variant="primary" icon={<Plus className="size-4" />}>{t('crm.campaign.new')}</LinkButton>
+            </>}>
             {whatsapp_mode === 'link' ? <p className="mb-4 rounded-[14px] bg-info-soft p-3.5 text-[13px] text-ink-2" role="note">{t('crm.campaign.linkMode')}</p> : null}
             <div className="mb-4">
                 <FilterBar id="campaigns" values={list.query.filters} onChange={list.setFilters} filters={filters} quickKey="status" searchKey="q" searchPlaceholder={t('crm.campaigns.search')} />

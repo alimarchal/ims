@@ -30,7 +30,7 @@ export default function PaymentsIndex({ payments, methods, cashiers, branches, c
         { key: 'method', header: t('billing.method'), cell: (r) => <span>{label(r.method)}{r.reference ? <span className="ltr-iso block text-[12px] text-ink-3">{r.reference}</span> : null}</span>, value: (r) => label(r.method) },
         ...(branches.length > 1 ? [{ key: 'branch', header: t('billing.col.branch'), show: 'lg' as const, cell: (r: Row) => r.branch ?? '—', value: (r: Row) => r.branch }] : []),
         { key: 'cashier', header: t('billing.cashier'), show: 'lg', cell: (r) => r.cashier ?? '—', value: (r) => r.cashier },
-        { key: 'amount', header: t('billing.col.amount'), sortKey: 'amount', align: 'end', cell: (r) => <Money value={r.amount} strong className={r.status === 'void' ? 'line-through opacity-60' : undefined} />, value: (r) => r.amount },
+        { key: 'amount', header: t('billing.col.amount'), sortKey: 'amount', align: 'end', cell: (r) => <Money value={r.amount} strong className={r.status === 'void' ? 'line-through opacity-60' : undefined} />, value: (r) => r.amount, total: (r) => (r.status === 'void' ? 0 : r.amount) },
     ];
     const add = can.collect ? <LinkButton href="/payments/collect" variant="primary" icon={<HandCoins className="size-4" aria-hidden />}>{t('billing.collect')}</LinkButton> : null;
     return (

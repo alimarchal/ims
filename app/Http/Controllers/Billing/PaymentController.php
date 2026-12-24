@@ -6,12 +6,12 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
-use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\PaymentService;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +34,7 @@ class PaymentController extends BillingController
                 AllowedFilter::callback('q', function ($q, $v) {
                     $v = trim((string) $v);
                     $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
-                        ->orWhereIn('student_id', Student::query()->select('id')->search($v)));
+                        ->orWhereIn('student_id', StudentAccess::ofDocuments()->select('id')->search($v)));
                 }),
                 AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect(self::many($v), PaymentMethod::values()))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), ['posted', 'void']))),
@@ -71,7 +71,7 @@ class PaymentController extends BillingController
     {
         $student = null;
         if ($request->filled('student') && Str::isUuid((string) $request->query('student'))) {
-            $s = Student::query()->find($request->query('student'));
+            $s = rescue(fn () => StudentAccess::billed((string) $request->query('student')), report: false);
             $student = $s ? $this->dues($s, $payments) : null;
         }
 
@@ -84,9 +84,9 @@ class PaymentController extends BillingController
     }
 
     /** JSON: what the student owes (issued + upcoming) and their credit. */
-    public function duesJson(Student $student, PaymentService $payments): JsonResponse
+    public function duesJson(string $student, PaymentService $payments): JsonResponse
     {
-        return response()->json($this->dues($student, $payments));
+        return response()->json($this->dues(StudentAccess::billed($student), $payments));
     }
 
     public function store(Request $request, PaymentService $payments): JsonResponse
@@ -107,16 +107,16 @@ class PaymentController extends BillingController
             'use_credit' => ['nullable', 'boolean'],
         ]);
         $this->branchId();
-        $student = Student::query()->findOrFail($data['student_id']);
+        $student = StudentAccess::billed($data['student_id']);
         $payment = $payments->collect($student, $data, $request->user());
 
         return response()->json(['payment_id' => $payment->id, 'number' => $payment->number, 'redirect' => route('payments.show', $payment->id)], 201);
     }
 
-    public function applyCredit(Student $student, PaymentService $payments): RedirectResponse
+    public function applyCredit(string $student, PaymentService $payments): RedirectResponse
     {
         $this->branchId();
-        $applied = $payments->applyCredit($student);
+        $applied = $payments->applyCredit(StudentAccess::billed($student));
 
         return back()->with('success', __('Rs :n of credit applied.', ['n' => number_format((float) $applied, 2)]));
     }
@@ -187,10 +187,10 @@ class PaymentController extends BillingController
             ->whereIn('status', [InvoiceStatus::Issued->value, InvoiceStatus::Partial->value, InvoiceStatus::Scheduled->value])
             ->where('balance', '>', 0)
             ->with('lines:id,invoice_id,description,sort')
-            ->orderBy('due_date')->orderBy('issue_date')->limit(60)->get();
+            ->orderBy('due_date')->orderBy('issue_date')->orderBy('id')->limit(60)->get();
 
         return [
-            'student' => self::student($s) + ['phone' => ContactPoint::query()->where('student_id', $s->id)->where('kind', 'mobile')->orderByDesc('is_primary')->value('value')],
+            'student' => self::student($s) + ['phone' => StudentAccess::phone($s->id)],
             'credit' => $payments->credit($s),
             'invoices' => $invoices->map(fn (Invoice $i) => [
                 'id' => $i->id, 'number' => $i->number, 'status' => $i->status->value, 'issue_date' => $i->issue_date->toDateString(),

@@ -28,7 +28,7 @@ export default function StaffIndex({ staff, branches, users, can }: Props) {
         { key: 'pay', header: t('payroll.staff.pay'), cell: (r) => <PayChips pay={r.pay} />, value: (r) => r.pay.join(', ') },
         { key: 'branch', header: t('payroll.branch'), show: 'lg', cell: (r) => r.branch, value: (r) => r.branch },
         { key: 'joined_on', header: t('payroll.staff.joined'), sortKey: 'joined_on', show: 'lg', cell: (r) => formatDate(r.joined_on), value: (r) => r.joined_on },
-        { key: 'security', header: t('payroll.security'), align: 'end', show: 'lg', cell: (r) => (Number(r.security) ? <Money value={r.security} /> : '—'), value: (r) => r.security },
+        { key: 'security', header: t('payroll.security'), align: 'end', show: 'lg', cell: (r) => (Number(r.security) ? <Money value={r.security} /> : '—'), value: (r) => r.security, total: (r) => r.security },
     ];
     return (
         <AppLayout title={t('payroll.staff.title')} subtitle={t('payroll.staff.subtitle', { n: staff.meta.total })}

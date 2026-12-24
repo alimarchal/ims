@@ -85,7 +85,7 @@ final class SpecialTypes
 
         foreach (self::TYPES as $k => $t) {
             $cfg = PermissionCatalog::numberingTypes()[$t['series']] ?? [];
-            $out[] = ['key' => $k, 'title' => $t['title'][0], 'fields' => self::fields($k), 'template' => $t['template'], 'serial_prefix' => preg_replace('/\{.*$/', '', (string) ($cfg['prefix'] ?? ''))];
+            $out[] = ['key' => $k, 'title' => self::title($k, app()->getLocale()), 'fields' => self::fields($k), 'template' => $t['template'], 'serial_prefix' => preg_replace('/\{.*$/', '', (string) ($cfg['prefix'] ?? ''))];
         }
 
         return $out;

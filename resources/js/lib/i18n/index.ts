@@ -124,7 +124,8 @@ export function useT(): I18nApi {
     const locale = current;
     const pickL = useCallback((label: I18nLabel | string | null | undefined) => pick(label, locale), [locale]);
     return useMemo(
-        () => ({ t, pick: pickL, locale, dir: RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr', isRtl: RTL_LOCALES.includes(locale), numerals, setLocale, setNumerals }),
+        // a new t after a change of language, so that texts kept in useMemo(..., [t]) change too
+        () => ({ t: ((...a: Parameters<typeof t>) => t(...a)) as typeof t, pick: pickL, locale, dir: RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr', isRtl: RTL_LOCALES.includes(locale), numerals, setLocale, setNumerals }),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [v, locale, pickL],
     );

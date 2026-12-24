@@ -10,6 +10,7 @@ use App\Models\Student\Student;
 use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -111,7 +112,7 @@ abstract class BillingController extends Controller
     }
 
     /** Money bound filter (plain number; anything else is ignored). */
-    protected static function amountFilter(string $name, string $column, string $op): AllowedFilter
+    protected static function amountFilter(string $name, string|Expression $column, string $op): AllowedFilter
     {
         return AllowedFilter::callback($name, fn ($q, $v) => is_string($v) && preg_match('/^\d{1,9}(\.\d{1,2})?$/', $v) ? $q->where($column, $op, $v) : $q);
     }

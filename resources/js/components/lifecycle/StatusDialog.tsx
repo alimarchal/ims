@@ -23,7 +23,7 @@ interface Info {
         enrolments: { id: string; program: string | null; branch: string | null; status: string; actions: LifecycleAction[] }[];
         others: { value: string; code: string; en: string; ur: string }[];
     } | null;
-    result: { action: LifecycleAction; ready: string[]; skipped: Row[]; seats: number; held: number; released: number; cancelled: number; open: number; open_amount: string;
+    result: { action: LifecycleAction; ready: string[]; skipped: Row[]; seats: number; held: number; released: number; cancelled: number; open: number; open_amount: string; credit: string;
         /** one student, one enrolment, re-join: the new dates, or why not, and the seats to choose from */
         rejoin?: { blocked: Blocked | null; seats: RejoinSeats | null; rebooked: { id: string; course: string | null; room: string | null; time: string | null; starts_on: string; ends_on: string }[] } | null;
     } | null;
@@ -257,9 +257,11 @@ export function StatusDialog({ target, onClose, onDone, onMore }: { target: Stat
                                 <p key={r.id} className="flex flex-wrap justify-between gap-x-3 text-ink-2"><span className="font-medium text-ink">{r.course ?? '—'}<span className="font-normal text-ink-3">{[r.room, r.time].filter(Boolean).map((x) => ` · ${x}`).join('')}</span></span><span className="tabular-nums">{formatDate(r.starts_on)} – {formatDate(r.ends_on)}</span></p>
                             ))}
                             {ready > 0 && (effects || !many) ? <p className="text-ink-2">{effects || t('life.quick.statusOnly')}</p> : null}
-                            {ready > 0 && result.open > 0 && (action === 'drop' || action === 'complete') ? (
+                            {ready > 0 && (result.open > 0 || Number(result.credit) > 0) && (action === 'drop' || action === 'complete') ? (
                                 <p className="flex flex-wrap items-center gap-x-2 text-ink-2">
-                                    <Info className="size-3.5 shrink-0" aria-hidden />{t('life.quick.openStays', { n: result.open, amount: formatMoney(result.open_amount) })}
+                                    <Info className="size-3.5 shrink-0" aria-hidden />
+                                    {result.open > 0 ? <span>{t('life.quick.openStays', { n: result.open, amount: formatMoney(result.open_amount) })}</span> : null}
+                                    {Number(result.credit) > 0 ? <span>{t('life.quick.credit', { amount: formatMoney(result.credit) })}</span> : null}
                                     {one ? <button type="button" className="font-medium text-accent hover:underline" onClick={() => { onClose(); if (onMore) onMore(); else router.visit(`/students/${one.id}?tab=progress`); }}>{t('life.quick.more')}</button> : null}
                                 </p>
                             ) : null}

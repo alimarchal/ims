@@ -9,6 +9,7 @@ use App\Models\Billing\InvoiceLine;
 use App\Models\Fee\FeeType;
 use App\Models\Fee\LateFeeRule;
 use App\Notifications\ImsNotification;
+use App\Services\Calendar\WorkingCalendar;
 use App\Services\Notifications\Notifier;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * Late fines. For every unsettled ISSUED invoice whose due date + grace days of the rule in force has passed, add ONE fine line
  * (fee type of the rule): percent of the invoice's net fee (fines excluded) or a flat amount, capped by the rule's cap.
  * Idempotent: an invoice that already carries a fine line is skipped, so running the command twice changes nothing.
- * The rule: branch-specific beats company-wide, effective on the run date.
+ * A due date on a closed day counts from the next open day. The rule: branch-specific beats company-wide, effective on the run date.
  */
 class LateFeeService
 {
@@ -68,9 +69,13 @@ class LateFeeService
             ->whereNotIn('id', InvoiceLine::query()->select('invoice_id')->whereIn('fee_type_id', $fineTypes))
             ->orderBy('due_date')->pluck('id');
 
+        $calendar = WorkingCalendar::current();
         $count = 0;
         foreach ($ids as $id) {
             $invoice = Invoice::query()->find($id);
+            if ($calendar->firstWorkingDayFrom($invoice->due_date)->addDays($rule->grace_days)->toDateString() >= $asOf) {
+                continue; // due on a closed day: nobody could pay before the next open day
+            }
             $base = Money::sub((string) $invoice->subtotal, (string) $invoice->discount_total);
             $fine = $rule->type === DiscountType::Percent
                 ? Money::percent($base, (string) $rule->value)

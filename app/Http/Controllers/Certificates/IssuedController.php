@@ -7,6 +7,7 @@ use App\Http\Requests\Certificates\RevokeCertificateRequest;
 use App\Models\Certificate\CertificateIssue;
 use App\Services\Certificates\CertificateIssuer;
 use App\Services\Certificates\CertificateTemplates;
+use App\Services\Certificates\Special\SpecialTypes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -38,8 +39,8 @@ class IssuedController extends CertificatesController
                     default => $q,
                 }),
                 AllowedFilter::callback('template', fn ($q, $v) => $q->whereRaw("certificate_issues.snapshot->>'template_key' = ?", [(string) $v])),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->whereDate('certificate_issues.issued_on', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->whereDate('certificate_issues.issued_on', '<=', $v)),
+                self::dateFilter('from', 'certificate_issues.issued_on', '>='),
+                self::dateFilter('to', 'certificate_issues.issued_on', '<='),
             ])
             ->allowedSorts(['issued_on', 'serial'])
             ->defaultSort('-issued_on', '-id')
@@ -52,6 +53,7 @@ class IssuedController extends CertificatesController
                 'data' => collect($issues->items())->map(fn (CertificateIssue $i) => [
                     'id' => $i->id,
                     'kind' => $i->kind ?? 'completion',
+                    'kind_label' => SpecialTypes::exists((string) $i->kind) ? SpecialTypes::title($i->kind, app()->getLocale()) : null,
                     'serial' => $i->serial,
                     'code' => $i->verify_code,
                     'holder' => $i->snapshot['holder_name'] ?? '',

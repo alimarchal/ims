@@ -4,6 +4,7 @@ namespace App\Services\Pdf;
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Services\Certificates\AssetPrep;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -32,7 +33,9 @@ final class Letterhead
         try {
             $disk = Storage::disk('public');
             if ($disk->exists($company->logo_path)) {
-                return 'data:'.($disk->mimeType($company->logo_path) ?: 'image/png').';base64,'.base64_encode((string) $disk->get($company->logo_path));
+                $raw = (string) $disk->get($company->logo_path);
+
+                return AssetPrep::rawOnPaper($raw) ?? 'data:'.($disk->mimeType($company->logo_path) ?: 'image/png').';base64,'.base64_encode($raw);
             }
         } catch (Throwable) {
             // a missing logo never blocks a report

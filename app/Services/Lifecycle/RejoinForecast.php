@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What a re-join would do, worked out in memory. runs() lays the remaining courses on the calendar exactly as
- * ScheduleRebuilder::shiftFrom(manual) does; blocks() answers "is there a seat, and is the student free?" for MANY enrolments with a
+ * ScheduleRebuilder::shiftFrom() does; blocks() answers "is there a seat, and is the student free?" for MANY enrolments with a
  * fixed number of queries (the bulk preview). It takes no locks: booking itself always goes through LifecycleService::apply().
  * A test compares it with the real (rolled back) re-join, so a change of the rules in one place shows up at once.
  */
@@ -60,7 +60,7 @@ final class RejoinForecast
             $course = $this->course($item, $parallel);
             $waiting = self::waiting($item);
             if (! $waiting) {   // running: only a later end when a new holiday falls inside
-                $newEnd = $end->toDateString() >= $from ? $this->end($e, $course, $calendar, $start) : $end;
+                $newEnd = $end->toDateString() >= $from ? $this->end($e, $item, $course, $calendar, $start) : $end;
                 $newStart = $start;
             } else {
                 $newStart = $first ? $calendar->firstWorkingDayFrom(CarbonImmutable::parse($from)) : $cursor;
@@ -68,7 +68,7 @@ final class RejoinForecast
                     throw new RuleViolation('shift_overlaps', __('The new start date overlaps the running course, which ends on :date.', ['date' => $calendar->previousWorkingDay($cursor)->format('d-M-Y')]));
                 }
                 $first = false;
-                $newEnd = $this->end($e, $course, $calendar, $newStart);
+                $newEnd = $this->end($e, $item, $course, $calendar, $newStart);
             }
             $out[] = ['item' => $item, 'starts_on' => $newStart->toDateString(), 'ends_on' => $newEnd->toDateString(),
                 'moved' => ! $newStart->equalTo($start) || ! $newEnd->equalTo($end), 'waiting' => $waiting];
@@ -139,11 +139,11 @@ final class RejoinForecast
         return in_array($i->status, [S::Paused, S::Planned], true);
     }
 
-    private function end(Enrollment $e, Course $course, WorkingCalendar $calendar, CarbonImmutable $start): CarbonImmutable
+    private function end(Enrollment $e, EnrollmentItem $item, Course $course, WorkingCalendar $calendar, CarbonImmutable $start): CarbonImmutable
     {
-        $key = implode('|', [spl_object_id($calendar), $course->id, $course->hours_per_day ?? 'pace', $e->pace_plan_id, $start->toDateString()]);
+        $key = implode('|', [spl_object_id($calendar), $item->length_value, $item->length_unit?->value, $course->id, $course->hours_per_day ?? 'pace', $e->pace_plan_id, $start->toDateString()]);
 
-        return $this->ends[$key] ??= $course->runEnd($e->pacePlan, $calendar, $start);
+        return $this->ends[$key] ??= $item->lastDay($e->pacePlan, $calendar, $start, $course);
     }
 
     /** The course with its share of the day in a parallel programme. A copy: eager loading shares one Course between many runs. */

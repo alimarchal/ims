@@ -4,23 +4,57 @@ namespace App\Services\Catalog;
 
 use App\Events\Calendar\CalendarChanged;
 use App\Exceptions\RuleViolation;
+use App\Models\Branch;
 use App\Models\Calendar\Holiday;
 use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
+use App\Services\Enrollment\CalendarMove;
+use App\Services\Enrollment\CalendarReschedule;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Closure;
 use Database\Seeders\HolidaySeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Holiday and weekly-off changes. Every change fires CalendarChanged(fromDate) after commit so billing can shift not-started
- * course runs and unpaid invoices. branch_id NULL = every branch of the company.
+ * Holiday and weekly-off changes. Every change fires CalendarChanged(fromDate) in its own transaction so billing can move the course runs and
+ * unpaid invoices (forward, or back when a closed day is opened again). branch_id NULL = every branch of the company.
  */
 class HolidayService
 {
-    public function __construct(private readonly AuditLogger $audit, private readonly CurrentTenant $tenant) {}
+    /** @var array{0: string, 1: ?string}|null while previewing: the change (first day, branch) that would be announced */
+    private ?array $trial = null;
+
+    public function __construct(private readonly AuditLogger $audit, private readonly CurrentTenant $tenant, private readonly CalendarReschedule $schedules) {}
+
+    /**
+     * What a change would do to the schedules: makes it, looks, and takes it back.
+     *
+     * @param  Closure(self): mixed  $change  e.g. fn ($s) => $s->delete($holiday)
+     */
+    public function preview(Closure $change): CalendarMove
+    {
+        $this->trial = ['', null];
+        DB::beginTransaction();
+        try {
+            $change($this);
+
+            return $this->trial[0] === '' ? new CalendarMove : $this->schedules->preview((string) $this->tenant->companyId(), $this->trial[1], $this->trial[0]);
+        } finally {
+            DB::rollBack();
+            $this->trial = null;
+        }
+    }
+
+    /** What the last change moved, in one line for the user; '' = nobody's dates. */
+    public function result(): string
+    {
+        $move = $this->schedules->last;
+
+        return $move === null || $move->isEmpty() ? '' : ' '.$move->message(true);
+    }
 
     /** @param array{date:string,name:string,name_ur?:?string,kind:string,is_closed?:bool,branch_id?:?string} $data */
     public function create(array $data): Holiday
@@ -31,7 +65,9 @@ class HolidayService
             $holiday = new Holiday;
             $holiday->fill($data + ['is_closed' => true])->save();
             $this->audit->log('holiday.created', $holiday, $holiday->only(['date', 'name', 'kind', 'branch_id', 'is_closed']));
-            $this->changed($holiday->date->toDateString(), $holiday->branch_id);
+            if ($holiday->is_closed) {
+                $this->changed($holiday->date->toDateString(), $holiday->branch_id, 'holiday: '.$holiday->name);
+            }
 
             return $holiday;
         });
@@ -49,7 +85,10 @@ class HolidayService
             // the scope (all branches / one branch) is part of the identity: it is not editable, delete and add instead
             $holiday->fill(collect($data)->except('branch_id')->all())->save();
             $this->audit->log('holiday.updated', $holiday, ['old' => $before, 'new' => $holiday->only(['date', 'name', 'kind', 'is_closed'])]);
-            $this->changed(min($oldDate, $holiday->date->toDateString()), $holiday->branch_id);
+            $other = $oldDate !== $holiday->date->toDateString() || $before['is_closed'] !== $holiday->is_closed;
+            if ($other || $holiday->is_closed) { // the same day saved once more repeats a move that failed, without telling the teachers
+                $this->changed(min($oldDate, $holiday->date->toDateString()), $holiday->branch_id, ($holiday->is_closed ? 'holiday: ' : 'open again: ').$holiday->name, $other);
+            }
 
             return $holiday;
         });
@@ -60,7 +99,9 @@ class HolidayService
         DB::transaction(function () use ($holiday) {
             $holiday->delete();
             $this->audit->log('holiday.deleted', $holiday, $holiday->only(['date', 'name', 'kind', 'branch_id']));
-            $this->changed($holiday->date->toDateString(), $holiday->branch_id);
+            if ($holiday->is_closed) {
+                $this->changed($holiday->date->toDateString(), $holiday->branch_id, 'open again: '.$holiday->name);
+            }
         });
     }
 
@@ -74,14 +115,39 @@ class HolidayService
         $days = array_values(array_unique(array_map('intval', $days)));
         sort($days);
 
-        if ($days === []) {
-            Setting::put('calendar.weekly_off_days', [], branchId: $branchId);
-        } else {
-            Setting::put('calendar.weekly_off_days', $days, branchId: $branchId);
-        }
-
+        $this->changeWeeklyOff($branchId, fn () => Setting::put('calendar.weekly_off_days', $days, branchId: $branchId));
         $this->audit->log('calendar.weekly_off_changed', null, ['days' => $days, 'branch_id' => $branchId]);
-        $this->changed(today()->toDateString(), $branchId);
+    }
+
+    /**
+     * Runs $save and, when it stores other off days, announces the change. The new rule counts from today; the rule until now is kept for
+     * the days before, else the classes already held on a day that is off from now on would be counted again.
+     */
+    public function changeWeeklyOff(?string $branchId, Closure $save): void
+    {
+        DB::transaction(function () use ($branchId, $save) {
+            $companyId = (string) $this->tenant->companyId();
+            $today = today()->toDateString();
+            $rule = fn (?string $id) => array_map('intval', (array) (Setting::allFor($companyId, $id)['calendar.weekly_off_days'] ?? [0]));
+            $scopes = $branchId !== null ? [$branchId] : ['', ...Branch::query()->pluck('id')->all()];
+            $old = array_map(fn ($id) => $rule($id ?: null), array_combine($scopes, $scopes));
+            $begun = DB::table('enrollments')->forCompany($companyId)->distinct()->pluck('branch_id')->push('')->flip(); // the first setup has no past to keep
+            $save();
+
+            $old = array_filter($old, fn ($days, $id) => $days !== $rule($id ?: null), ARRAY_FILTER_USE_BOTH);
+            if ($old === []) {
+                return;
+            }
+            $history = (array) (Setting::allFor($companyId)['calendar.weekly_off_history'] ?? []);
+            foreach (array_intersect_key($old, $begun->all()) as $id => $days) {
+                $mine = $history[$id] ?? [];
+                if ((end($mine)[0] ?? '') !== $today) {
+                    $history[$id] = [...$mine, [$today, $days]];
+                }
+            }
+            Setting::put('calendar.weekly_off_history', (object) $history);
+            $this->changed($today, $branchId, 'weekly off days changed');
+        });
     }
 
     /**
@@ -121,7 +187,7 @@ class HolidayService
             $added = $rows === [] ? 0 : DB::table('holidays')->insertOrIgnore($rows);
             $this->audit->log('holiday.pakistan_loaded', null, ['year' => $year, 'branch_id' => $branchId, 'added' => $added]);
             if ($added > 0) {
-                $this->changed("{$year}-01-01", $branchId);
+                $this->changed("{$year}-01-01", $branchId, "holiday: {$year}");
             }
 
             return $added;
@@ -156,11 +222,18 @@ class HolidayService
         }
     }
 
-    private function changed(string $fromDate, ?string $branchId): void
+    private function changed(string $fromDate, ?string $branchId, string $reason, bool $announce = true): void
     {
+        if ($this->trial !== null) {
+            $this->trial = [$fromDate, $branchId];
+
+            return;
+        }
         $companyId = $this->tenant->companyId();
-        if ($companyId !== null) {
-            CalendarChanged::dispatch(CarbonImmutable::parse($fromDate)->toDateString(), $companyId, $branchId);
+        if ($companyId !== null && ! $announce) {
+            $this->schedules->apply($companyId, $branchId, $fromDate, $reason);
+        } elseif ($companyId !== null) {
+            CalendarChanged::dispatch(CarbonImmutable::parse($fromDate)->toDateString(), $companyId, $branchId, $reason);
         }
     }
 }

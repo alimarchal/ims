@@ -138,7 +138,7 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
             toast.success(res.message);
             onDone();
         } catch (e) {
-            await dialog.alert({ title: t('life.failed'), message: e instanceof HttpError ? e.message : t('common.error'), tone: 'danger', code: e instanceof HttpError ? e.reason : null });
+            await dialog.alert({ title: t('life.failed'), message: e instanceof HttpError ? e.message : t('common.error'), tone: 'danger' });
         } finally {
             setBusy(false);
         }

@@ -192,7 +192,7 @@ export default function Desk({ today, all_branches, filters, totals, shown, choi
             {picked.length > 0 ? <div className="h-20" aria-hidden /> : null}
 
             <RemindModal rows={remind ?? []} open={remind !== null} onClose={() => setRemind(null)} onDone={() => setSelected(new Set())} />
-            <PromiseModal row={promise} open={promise !== null} onClose={() => setPromise(null)} />
+            <PromiseModal key={promise?.student_id} row={promise} open={promise !== null} onClose={() => setPromise(null)} />
         </AppLayout>
     );
 }

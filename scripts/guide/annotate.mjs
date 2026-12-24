@@ -1,9 +1,7 @@
 /**
  * Numbered call-outs for the user-guide screenshots, drawn on top of the live page as one SVG layer.
  *
- * Two styles:
- * - 'classic' (Urdu guide): red frame, red numbered circle, red arrow.
- * - 'print' (English guide): made to survive a black-and-white laser printer. Every stroke has a white halo, and the two
+ * Made to survive a black-and-white laser printer. Every stroke has a white halo, and the two
  *   kinds of mark differ by SHAPE and LINE, not only by colour:
  *     do  (click, type, choose): solid dark-red frame, filled dark-red CIRCLE with a white number, solid arrow;
  *     see (read, check a result): dashed blue frame, white ROUNDED SQUARE with a blue border and blue number, dashed arrow.
@@ -20,13 +18,11 @@ export const PRINT = { do: '#B91C1C', see: '#1D4ED8', ink: '#111827' };
 /**
  * @param {import('playwright').Page} page
  * @param {{ box: {x:number,y:number,width:number,height:number}, n: number|string, at?: string, see?: boolean, label?: string }[]} marks
- * @param {'classic'|'print'} style
  */
-export async function drawMarks(page, marks, style = 'classic', full = false) {
+export async function drawMarks(page, marks, full = false) {
     return page.evaluate(
-        ({ marks, RED, PRINT, style, full }) => {
+        ({ marks, RED, PRINT, full }) => {
             document.getElementById('__guide_marks')?.remove();
-            const print = style === 'print';
             const vw = window.innerWidth;
             const vh = window.innerHeight;
             const sx = window.scrollX;
@@ -39,10 +35,10 @@ export async function drawMarks(page, marks, style = 'classic', full = false) {
             svg.setAttribute('width', W);
             svg.setAttribute('height', H);
             // overflow hidden: a frame drawn past the page edge must not add a scrollbar (that shifts the layout before the shot)
-            svg.setAttribute('style', `position:absolute;left:0;top:0;z-index:2147483647;pointer-events:none;overflow:${print ? 'hidden' : 'visible'}`);
+            svg.setAttribute('style', `position:absolute;left:0;top:0;z-index:2147483647;pointer-events:none;overflow:hidden`);
             svg.innerHTML = `<defs><marker id="__ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${RED}"/></marker>
               <filter id="__sh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000" flood-opacity=".35"/></filter></defs>`;
-            const R = print ? 16 : 17;
+            const R = 16;
             const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
             const dialog = [...document.querySelectorAll('[role=dialog]')].filter((d) => d.getBoundingClientRect().width > 0).pop();
             // everything a badge must not hide: visible words, field values, icons and pictures (what lies behind a dialog does not count)
@@ -88,7 +84,7 @@ export async function drawMarks(page, marks, style = 'classic', full = false) {
             // frames: 5 px around the target, less on a side where a word or another marked thing is close (a line must not cross it)
             const frames = marks.map((m, i) => {
                 const b = { l: m.box.x + sx, t: m.box.y + sy, r: m.box.x + m.box.width + sx, b: m.box.y + m.box.height + sy };
-                const low = m.words ? 0 : -3; // a button or menu item has room inside, plain words have not
+                const low = m.words || document.documentElement.dir === 'rtl' ? 0 : -3; // a button or menu item has room inside; plain words and tall Urdu text have not
                 const pad = { l: 5, t: 5, r: 5, b: 5 };
                 const near = (o, room) => {
                     const besideY = o.t < b.b && o.b > b.t;
@@ -134,6 +130,8 @@ export async function drawMarks(page, marks, style = 'classic', full = false) {
                     push('bl', f.x - k, f.y + f.h + k, e + 12);
                     push('br', f.x + f.w + k, f.y + f.h + k, e + 12);
                 }
+                // a wide, high frame has empty room of its own: the badge fits in there, without an arrow
+                if (f.w > 120 && f.h >= 44) for (const k of [0.5, 0.65, 0.35, 0.8, 0.2]) out.push({ x: f.x + f.w * k, y: f.y + f.h / 2, cost: 70, corner: true });
                 // last resort: the badge sits on a corner of its own frame, without an arrow
                 for (const [x, y] of [[f.x, f.y], [f.x + f.w, f.y], [f.x, f.y + f.h], [f.x + f.w, f.y + f.h]]) out.push({ x, y, cost: 75, corner: true });
                 return out;
@@ -147,9 +145,9 @@ export async function drawMarks(page, marks, style = 'classic', full = false) {
                 const end = tip([c.x, c.y], f);
                 for (const w of words) {
                     if (hitsBox(c.x, c.y, R, w, 5)) { s += 220; explain?.push(`badge on "${w.text}"`); }
-                    else if (!c.corner && !(w.x >= f.x && w.y >= f.y && w.x + w.w <= f.x + f.w && w.y + w.h <= f.y + f.h) && lineHits([c.x, c.y], end, w, 7)) { s += 60; explain?.push(`arrow over "${w.text}"`); }
+                    else if (!c.corner && !(w.x >= f.x && w.y + w.h * 0.2 >= f.y && w.x + w.w <= f.x + f.w && w.y + w.h * 0.8 <= f.y + f.h) && lineHits([c.x, c.y], end, w, 7)) { s += 60; explain?.push(`arrow over "${w.text}"`); }
                 }
-                if (controls.some((o) => hitsBox(c.x, c.y, R, o, 1))) s += 45;
+                if (controls.some((o) => hitsBox(c.x, c.y, R, o, 3))) s += 110;
                 frames.forEach((o, j) => {
                     if (j === i) return;
                     if (hitsBox(c.x, c.y, R, o, 3)) { s += 400; explain?.push(`badge on frame ${marks[j].n}`); }
@@ -186,16 +184,7 @@ export async function drawMarks(page, marks, style = 'classic', full = false) {
                 const ux = (tx - cx) / d;
                 const uy = (ty - cy) / d;
                 const g = document.createElementNS(ns, 'g');
-                if (!print) {
-                    const x1 = cx + ux * (R + 1);
-                    const y1 = cy + uy * (R + 1);
-                    const x2 = tx - ux * 3;
-                    const y2 = ty - uy * 3;
-                    g.innerHTML = `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="9" fill="rgba(225,29,72,.06)" stroke="${RED}" stroke-width="3"/>
-                      ${d > R + 8 ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${RED}" stroke-width="3.5" stroke-linecap="round" marker-end="url(#__ah)"/>` : ''}
-                      <circle cx="${cx}" cy="${cy}" r="${R}" fill="${RED}" stroke="#fff" stroke-width="3" filter="url(#__sh)"/>
-                      <text x="${cx}" y="${cy + 6}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="800" fill="#fff">${m.n}</text>`;
-                } else {
+                {
                     const c = m.see ? PRINT.see : PRINT.do;
                     const dash = m.see ? 'stroke-dasharray="8 5"' : '';
                     // arrow: from the badge edge to 2px outside the frame, head drawn as a polygon so it can carry a halo
@@ -236,7 +225,7 @@ export async function drawMarks(page, marks, style = 'classic', full = false) {
             document.body.appendChild(svg);
             return why.flatMap((list, i) => list.map((t) => `${marks[i].n}: ${t}`));
         },
-        { marks, RED, PRINT, style, full },
+        { marks, RED, PRINT, full },
     );
 }
 

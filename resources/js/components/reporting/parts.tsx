@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, FileText, Printer } from 'lucide-react';
-import { MenuItem, MenuLabel, MenuSeparator, Popover, buttonClass } from '@/components/ui';
-import { PdfPreview } from '@/components/print';
+import type { ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { buttonClass } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
@@ -39,39 +38,13 @@ export function DayStepper({ value, onChange, today }: { value: string; onChange
     );
 }
 
-/** Print menu: A4 auto / portrait / landscape (+ optional extras) opening an in-app PDF preview; CSV beside it. */
-export function PrintMenu({ pdfBase, csvHref, extras = [], title }: { pdfBase: string; csvHref?: string | null; extras?: { label: string; params: string }[]; title: string }) {
-    const { t } = useT();
-    const [src, setSrc] = useState<string | null>(null);
-    const sep = pdfBase.includes('?') ? '&' : '?';
-    const open = (params: string) => setSrc(`${pdfBase}${params ? sep + params : ''}`);
+/** CSV of the same table, beside the print button. */
+export function CsvLink({ href }: { href: string }) {
     return (
-        <div className="flex gap-2">
-            <Popover label={t('reporting.print')} role="menu" align="end" trigger={(p) => (
-                <button {...p} type="button" className={buttonClass('primary')} data-testid="print-menu">
-                    <Printer className="size-4" aria-hidden />
-                    {t('reporting.print')}
-                </button>
-            )}>
-                {({ close }) => (
-                    <>
-                        <MenuLabel>{t('reporting.printA4')}</MenuLabel>
-                        <MenuItem icon={<FileText className="size-4" aria-hidden />} onClick={() => { open('orient=auto'); close(); }}>{t('reporting.orient.auto')}</MenuItem>
-                        <MenuItem onClick={() => { open('orient=portrait'); close(); }}>{t('reporting.orient.portrait')}</MenuItem>
-                        <MenuItem onClick={() => { open('orient=landscape'); close(); }}>{t('reporting.orient.landscape')}</MenuItem>
-                        {extras.length ? <MenuSeparator /> : null}
-                        {extras.map((x) => <MenuItem key={x.params} onClick={() => { open(x.params); close(); }}>{x.label}</MenuItem>)}
-                    </>
-                )}
-            </Popover>
-            {csvHref ? (
-                <a href={csvHref} className={buttonClass('secondary')} data-testid="csv">
-                    <Download className="size-4" aria-hidden />
-                    <span className="max-sm:sr-only">CSV</span>
-                </a>
-            ) : null}
-            <PdfPreview open={src !== null} onClose={() => setSrc(null)} title={title} src={src} />
-        </div>
+        <a href={href} className={buttonClass('secondary')} data-testid="csv">
+            <Download className="size-4" aria-hidden />
+            <span className="max-sm:sr-only">CSV</span>
+        </a>
     );
 }
 

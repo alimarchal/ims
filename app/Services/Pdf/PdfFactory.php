@@ -34,6 +34,12 @@ class PdfFactory
 
     public const RECEIPT_80MM = '80mm';
 
+    /** The paper asked for in a print address (`?format=80mm`): the roll, or A4 for anything else. */
+    public static function paper(mixed $format): string
+    {
+        return $format === self::RECEIPT_80MM ? self::RECEIPT_80MM : self::A4;
+    }
+
     /** @var array<string, true> */
     private static array $warmed = [];
 
@@ -127,6 +133,11 @@ class PdfFactory
                 $mpdf->SetKeywords((string) $meta['keywords']);
             }
 
+            // cards: the print dialog starts at 100 %, not "fit to page"
+            if (! empty($meta['actual_size'])) {
+                $mpdf->SetDisplayPreferences('NoPrintScaling');
+            }
+
             $mpdf->WriteHTML($html);
 
             return $mpdf->Output('', 'S');
@@ -188,8 +199,11 @@ class PdfFactory
 
         foreach ($documents as $html) {
             $probe->AddPage();
+            $first = $probe->page;
             $probe->WriteHTML($html);
-            $heights[] = (int) max(90, min(1990, ceil($probe->y) + 8));
+            // longer than one sheet can be (a list of hundreds of rows): equal parts, no empty paper after the last one
+            $more = $probe->page - $first;
+            $heights[] = $more === 0 ? (int) max(90, min(1990, ceil($probe->y) + 8)) : (int) min(1990, ceil(($more * 1992 + $probe->y) / ($more + 1)) + 25);
         }
 
         return $heights;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import { ClipboardCheck, Lock, Pencil } from 'lucide-react';
 import { Badge, StatusPill } from '@/components/ui';
 import { DataList, useInertiaList, type FilterDef } from '@/components/datalist';
@@ -32,7 +33,7 @@ interface Props {
 export default function MarksIndex({ items, options, can }: Props) {
     const { t } = useT();
     const list = useInertiaList({ only: ['items'], defaults: { sort: '-starts_on' } });
-    const [open, setOpen] = useState<string | null>(null);
+    const [open, setOpen] = useState<string | null>(new URLSearchParams(usePage().url.split('?')[1]).get('item')); // ?item= : opened from "My classes"
 
     const filters: FilterDef[] = [
         { key: 'status', label: t('cert.marks.status'), type: 'multiselect', options: ['planned', 'running', 'done', 'skipped'].map((s) => ({ value: s, label: t(`status.${s}` as 'status.done') })) },
@@ -65,7 +66,7 @@ export default function MarksIndex({ items, options, can }: Props) {
                     { key: 'program', wrap: true, header: t('cert.marks.program'), show: 'xl', cell: (r) => r.program, card: 'hidden' },
                     { key: 'teacher', header: t('cert.marks.teacher'), show: 'lg', cell: (r) => r.teacher ?? '-' },
                     { key: 'status', header: t('cert.marks.status'), card: 'badge', cell: (r) => <StatusPill status={r.status} />, value: (r) => r.status },
-                    { key: 'dates', header: t('cert.marks.period'), show: 'lg', sortKey: 'starts_on', cell: (r) => <span className="ltr-iso">{formatDate(r.starts_on)} - {formatDate(r.ends_on)}</span>, value: (r) => `${r.starts_on} - ${r.ends_on}` },
+                    { key: 'dates', header: t('cert.marks.period'), show: 'lg', sortKey: 'starts_on', cell: (r) => <span className="block max-md:whitespace-normal"><bdi>{formatDate(r.starts_on)}</bdi> – <bdi>{formatDate(r.ends_on)}</bdi></span>, value: (r) => `${r.starts_on} - ${r.ends_on}` },
                     { key: 'result', header: t('cert.marks.result'), align: 'end', cell: (r) => (r.result ? (
                         <span className="inline-flex items-center gap-2">
                             <span className="ltr-iso">{r.result.percent}%</span>

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { CalendarCheck, NotebookPen, Phone, Users } from 'lucide-react';
 import { Badge, Card, EmptyState, LinkButton, Stat, StatusPill } from '@/components/ui';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -37,7 +38,16 @@ export default function TeachingClass({ today, class: c, students, can }: Props)
     return (
         <AppLayout title={c.course} subtitle={[c.room, c.slot ?? time].filter(Boolean).join(' · ')} backHref="/teaching"
             crumbs={[{ label: t('teach.title'), href: '/teaching' }, { label: c.course }]}
-            actions={can.attendance ? <LinkButton href={`/attendance?${q}`} variant="primary" icon={<CalendarCheck className="size-4" aria-hidden />}>{t('teach.attendance')}</LinkButton> : null}>
+            actions={<>
+                <PagePrint title={c.course} period={[c.room, c.slot ?? time].filter(Boolean).join(' · ') || undefined} disabled={students.length === 0} sections={() => [section(students, [
+                    { header: t('cert.att.student'), text: (s) => `${s.student}\n${s.admission_no ?? ''}` }, { header: t('teach.col.dates'), text: (s) => `${formatDate(s.starts_on)} – ${formatDate(s.ends_on)}` },
+                    ...(can.contacts ? [{ header: t('students.col.mobile'), text: (s: Row) => s.mobile }] : []),
+                    { header: t('catalog.status'), text: (s) => t(`life.item.${s.status}` as MessageKey) }, { header: t('cert.att.status'), text: (s) => [s.today ? t(`teach.att.${s.today}` as MessageKey) : '', s.attendance_percent !== null ? `${s.attendance_percent}%` : ''].filter(Boolean).join(' · ') },
+                    { header: t('teach.marks'), text: (s) => (s.result ? `${s.result.percent}% · ${s.result.grade}` : '') },
+                    ...(can.fees ? [{ header: t('billing.overdue'), text: (s: Row) => formatMoney(s.fees?.overdue ?? 0), total: (s: Row) => s.fees?.overdue }] : []),
+                ])]} />
+                {can.attendance ? <LinkButton href={`/attendance?${q}`} variant="primary" icon={<CalendarCheck className="size-4" aria-hidden />}>{t('teach.attendance')}</LinkButton> : null}
+            </>}>
             {students.length > 0 ? (
                 <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                     <Stat label={t('teach.stat.students')} value={students.length} />

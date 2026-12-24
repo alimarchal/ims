@@ -29,7 +29,15 @@ Format: `version (date)`. Dates are placeholders until the first marketplace rel
 - Payroll: pay setup with a live example, share from chosen students, absence over a range of days, own pay period, payslip by hand, approval of one person.
 - Financial statements, invoices, receipts and timetables on one letterhead; fee-day print for many students on A4 or 80 mm.
 - `migrate:fresh --seed --empty`: an empty institute with all master data.
+- One Print menu on every list and document: A4, black and white, or 80 mm, with the filters or ticked rows on screen.
+- Closing a day moves class and unpaid fee dates later; opening it again brings them back. Two settings switch this off.
+- Help on every page (`?`) in English and Urdu with pictures and search; client manuals in both languages as PDF.
+- New student ID cards (four designs, front and back, A4 sheet) and a live preview beside the card and certificate settings.
 
 **Fixed before release**
+- Lists of the old branch failed after a student moved to another branch; an open record gave "not found" after switching branch.
+- A branch manager could change the owner's account; "two-step sign-in required" had no effect.
+- Payroll shares: receipts older than the first payroll, and held shares with two teachers.
+- Transparent logos and signatures could print as black boxes.
 - Public forms accepted the right anti-spam answer only on the first try (stale token after a validation error).
 - Today-desk reminders left the amount and course empty in the message text.

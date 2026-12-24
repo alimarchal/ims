@@ -9,7 +9,9 @@ use App\Models\Payroll\PayrollRun;
 use App\Models\Payroll\PayrollRunItem;
 use App\Models\Payroll\PayrollRunLine;
 use App\Services\Billing\AmountInWords;
+use App\Services\Pdf\Figure;
 use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,7 @@ class PayrollDocuments
     public function __construct(private readonly PdfFactory $pdf) {}
 
     /** @param Collection<int, PayrollRunLine> $lines */
-    public function payslips(PayrollRun $run, Collection $lines, bool $urdu = false, bool $bw = true): string
+    public function payslips(PayrollRun $run, Collection $lines, bool $urdu = false, bool $bw = true, string $format = PdfFactory::A4): string
     {
         $items = PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->where('amount', '>', 0)->orderBy('sort')->get()->groupBy('line_id');
         $profiles = PayrollProfile::withoutGlobalScopes()->whereIn('id', $lines->pluck('profile_id'))->get()->keyBy('id');
@@ -51,8 +53,34 @@ class PayrollDocuments
             ];
         });
 
+        if ($format === PdfFactory::RECEIPT_80MM) {
+            return $this->rollPayslips($run, $slips, $urdu);
+        }
+
         return $this->pdf->fromView('payroll.pdf.payslip', $this->common($run->branch_id) + ['run' => $run, 'slips' => $slips, 'urdu' => $urdu],
             PdfFactory::A4, $bw, 'Payslips '.$run->number);
+    }
+
+    /** One 80 mm slip per person. @param Collection<int, array<string, mixed>> $slips */
+    private function rollPayslips(PayrollRun $run, Collection $slips, bool $urdu): string
+    {
+        $T = $urdu
+            ? ['title' => 'تنخواہ کی پرچی', 'draft' => 'مسودہ — ابھی منظور نہیں ہوا', 'name' => 'نام', 'job' => 'عہدہ', 'earnings' => 'آمدنی', 'deductions' => 'کٹوتیاں', 'net' => 'خالص ادائیگی', 'paid' => 'ادا شدہ', 'unpaid' => 'ابھی ادا نہیں ہوئی', 'security' => 'سیکیورٹی ڈپازٹ (کل جمع)', 'signs' => ['وصول کنندہ', 'مجاز دستخط']]
+            : ['title' => 'Payslip', 'draft' => 'DRAFT - not approved yet', 'name' => 'Name', 'job' => 'Designation', 'earnings' => 'Earnings', 'deductions' => 'Deductions', 'net' => 'Net pay', 'paid' => 'Paid', 'unpaid' => 'Not paid yet', 'security' => 'Security deposit held (total)', 'signs' => ['Received by', 'Authorised']];
+        $columns = [['key' => 'label', 'text' => ''], ['key' => 'amount', 'text' => '', 'type' => 'money', 'decimals' => 2]];
+        $rows = fn (Collection $items) => $items->map(fn ($i) => ['label' => implode("\n", array_filter([($urdu ? $i->type_ur : null) ?? $i->label, $i->how])), 'amount' => $i->amount])->all();
+
+        return app(ListDocument::class)->slips($slips->map(fn (array $s) => $this->common($run->branch_id) + [
+            'rtl' => $urdu, 'title' => $T['title'], 'period' => $run->title(), 'printed_by' => auth()->user()?->name, 'signs' => $T['signs'],
+            'details' => $run->status === 'draft' ? [$T['draft']] : [],
+            'pairs' => [[$T['name'], $s['line']->name], [$T['job'], $s['line']->designation], [$T['net'].' Rs', Figure::money($s['line']->net)],
+                [$s['line']->paid_on ? $T['paid'] : $T['unpaid'], $s['line']->paid_on ? $s['line']->paid_on->format('d-M-Y') : ' '], [$T['security'], Figure::money($s['security_balance'])]],
+            'notes' => [$urdu ? $s['words_ur'] : $s['words_en']],
+            'sections' => array_values(array_filter([
+                ['heading' => $T['earnings']] + ListDocument::section($columns, $rows($s['earnings']), ['amount' => $s['line']->earnings]),
+                $s['deductions']->isEmpty() ? null : ['heading' => $T['deductions']] + ListDocument::section($columns, $rows($s['deductions']), ['amount' => (float) $s['line']->deductions + (float) $s['line']->retention + (float) $s['line']->recovery]),
+            ])),
+        ])->values()->all(), 'Payslips '.$run->number);
     }
 
     public function summary(PayrollRun $run, bool $bw = true): string

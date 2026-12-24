@@ -85,7 +85,7 @@ export function PlanView({ plan }: { plan: Plan }) {
                         ))}
                     </ul>
                 ) : null}
-                {plan.price_locked_as_of ? <p className="mt-2 text-[12.5px] text-ink-3">{t('billing.plan.locked', { date: plan.price_locked_as_of })}</p> : null}
+                {plan.price_locked_as_of ? <p className="mt-2 text-[12.5px] text-ink-3">{t('billing.plan.locked', { date: formatDate(plan.price_locked_as_of) })}</p> : null}
             </Card>
         </div>
     );

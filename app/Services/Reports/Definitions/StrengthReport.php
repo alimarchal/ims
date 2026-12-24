@@ -3,6 +3,7 @@
 namespace App\Services\Reports\Definitions;
 
 use App\Services\Enrollment\ItemSlots;
+use App\Services\Reporting\SlotMatrix;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
 use Illuminate\Database\Query\Builder;
@@ -52,7 +53,7 @@ class StrengthReport extends Report
         $slots = $c->q('time_slots as ts')->where('ts.is_active', true)->distinct()->orderBy('ts.label')->limit(40)->pluck('ts.label')->map(fn ($l) => ['value' => $l, 'label' => $l])->all();
 
         return [
-            ['key' => 'as_of', 'type' => 'text', 'label' => ['en' => 'On date (YYYY-MM-DD)', 'ur' => 'تاریخ']],
+            ['key' => 'as_of', 'type' => 'date', 'label' => ['en' => 'On date', 'ur' => 'تاریخ']],
             ['key' => 'program', 'type' => 'select', 'label' => ['en' => 'Program', 'ur' => 'پروگرام'], 'options' => $programs],
             ['key' => 'slot', 'type' => 'select', 'label' => ['en' => 'Time slot', 'ur' => 'وقت'], 'options' => $slots],
             ...$this->branchFilter($c),
@@ -69,11 +70,11 @@ class StrengthReport extends Report
     /** One row per course run and hour of the day. */
     private function runs(ReportContext $c): Builder
     {
-        $d = $c->date('as_of')->toDateString();
         $q = $c->q('enrollments as e')->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')->join('programs as p', 'p.id', '=', 'e.program_id')
             ->join('branches as b', 'b.id', '=', 'e.branch_id')
             ->leftJoin('time_slots as ts', fn ($j) => $j->on('ts.branch_id', '=', 'e.branch_id')->whereRaw(ItemSlots::covers()))
-            ->where('ei.company_id', $c->scope()->companyId)->whereIn('ei.status', ['planned', 'running'])->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
+            ->where('ei.company_id', $c->scope()->companyId);
+        SlotMatrix::liveOn($q, $c->date('as_of'));
 
         if ($p = $c->filter('program')) {
             $q->where('e.program_id', $p);

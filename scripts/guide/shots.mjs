@@ -8,10 +8,10 @@
  * screens after them are not empty: run the script on a throw-away demo database only.
  */
 import { pick } from '../../tests/e2e/lib.mjs';
-const OWNER = 'owner@demo.test';
-const RECEPTION = 'reception.main@demo.test';
-const ACCOUNTANT = 'accountant.main@demo.test';
-const TEACHER = 'teacher1@demo.test';
+const OWNER = 'owner@example.com';
+const RECEPTION = 'reception.main@example.com';
+const ACCOUNTANT = 'accountant.main@example.com';
+const TEACHER = 'teacher1@example.com';
 
 const CLICKABLE = 'button:visible, [role=tab]:visible, [role=radio]:visible, [role=switch]:visible, label:visible';
 /** A button by its text in the page body (or an open dialog), else by its accessible name anywhere (top-bar icons). */
@@ -24,6 +24,8 @@ const L = (name) => (p) => p.locator('main a:visible').filter({ hasText: name })
 const NAVL = (name) => (p) => p.locator('aside a:visible, nav a:visible').filter({ hasText: name });
 const T = (text, exact = false) => (p) => p.locator('main, [role=dialog]').getByText(text, { exact });
 const F = (label) => (p) => p.getByLabel(label, { exact: false });
+// the text under the title of a confirm dialog
+const dialogText = async (p) => p.locator(`[id="${await p.locator('[role=dialog][aria-describedby], [role=alertdialog][aria-describedby]').last().getAttribute('aria-describedby')}"]`);
 const PH = (re) => (p) => p.getByPlaceholder(re);
 
 const openRow = (text) => async (p) => {
@@ -114,7 +116,7 @@ async function certWizard(p, step) {
     const boxes = p.locator('main tbody input[type=checkbox]');
     for (const i of [0, 1, 2]) await boxes.nth(i).check();
     await p.getByRole('button', { name: 'Issue certificates' }).click();
-    await p.waitForLoadState('networkidle');
+    await p.getByRole('button', { name: /^Continue/ }).waitFor(); // the list also has a "Next" button
     await p.waitForTimeout(1200);
     for (let s = 1; s < step; s++) await next(p);
     await p.waitForTimeout(1500);
@@ -175,7 +177,7 @@ const payrollRun = (month, person) => async (p) => {
     }
 };
 /** Takes the empty rows of teachers without any student out of a matrix (left over test users). */
-const noTestRows = (p) => p.evaluate(() => document.querySelectorAll('main tbody tr').forEach((r) => /\bQA (Pay|test)/.test(r.innerText) && r.remove()));
+const noTestRows = (p) => p.evaluate(() => document.querySelectorAll('main tbody tr').forEach((r) => /Hina Aslam|Bilal Shah/.test(r.innerText) && r.remove()));
 const howPaid = async (p) => {
     await p.locator('main tbody tr').filter({ hasText: /Kashif Abbasi/ }).first().click();
     await p.waitForURL(/\/payroll\/staff\/.+/);
@@ -186,31 +188,24 @@ const around = (text) => (p) => p.locator('main, [role=dialog]').getByText(text,
 
 /** Submits a public form; after a few forms from one connection the page asks a small sum (anti-spam), so answer it (each reload brings a new sum and token). */
 async function sendPublicForm(p) {
-    const send = () => p.locator('main button[type=submit]').click();
     await p.waitForTimeout(3500); // the form refuses answers faster than 3 seconds
-    await send();
+    await p.locator('main button[type=submit]').click();
     await p.waitForLoadState('networkidle');
     await p.waitForTimeout(1500);
-    const q = p.getByText(/quick check: what is \d+ \+ \d+/i);
-    for (let i = 0; i < 3 && (await q.count()); i++) {
-        const [, a, b] = (await q.first().innerText()).match(/(\d+) \+ (\d+)/);
-        await p.getByLabel(/quick check/i).fill(String(Number(a) + Number(b)));
-        await p.waitForTimeout(3500);
-        await send();
-        await p.waitForLoadState('networkidle');
-        await p.waitForTimeout(1500);
-    }
+    // after three forms in an hour the page asks a question only a person may answer: wait an hour and shoot again
+    if (await p.getByText(/quick check/i).count()) throw new Error('the public form asks its check question: try again in an hour');
 }
 
 async function register(p) {
     await type(p, /Full name/, 'Hamza Ali');
     await p.locator('main button:visible').filter({ hasText: /^Male$/ }).click();
-    await type(p, /Mobile number/, '03451234567');
+    // a new applicant each run: one number may send only three forms a day
+    await type(p, /Mobile number/, `0345${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`);
     await p.getByLabel(/Send me updates/).check();
 }
 
 /** Helpers for other shot lists (the English guide reuses the same pages and actions). */
-export { B, L, NAVL, T, F, PH, OWNER, RECEPTION, ACCOUNTANT, TEACHER, STU_REJOIN, listOf, rejoin, settle, payrollRun, howPaid };
+export { dialogText, B, L, NAVL, T, F, PH, OWNER, RECEPTION, ACCOUNTANT, TEACHER, STU_REJOIN, listOf, rejoin, settle, payrollRun, howPaid };
 
 export const SHOTS = [
     // ---- first steps
@@ -232,7 +227,7 @@ export const SHOTS = [
     { id: '14-settings', user: OWNER, path: '/admin/settings', height: 1150, marks: [F(/Applies to/), T(/^Weekly off days$/), F(/Fiscal year/), B('Save'), (p) => p.locator('main').getByRole('switch', { name: /manual discount/i })] },
     { id: '15-setup-checklist', user: OWNER, path: '/academics', height: 1080, marks: [L(/Branches/), L(/Courses/), L(/Fee rates/), L(/Calendar/)] },
     { id: '16-company', user: OWNER, path: '/admin/company', marks: [F(/^Name/), F(/Short name/), F(/^Phone/)] },
-    { id: '17-audit', user: OWNER, path: '/admin/audit', height: 1000, act: noTestRows, marks: [T(/^Sensitive actions$/), PH(/Search person/), B('Filters'), (p) => p.locator('main tbody tr').filter({ hasText: /Demo Owner/ }).first().locator('td').first(), [B(/^Export/), 'top']] },
+    { id: '17-audit', user: OWNER, path: '/admin/audit', height: 1000, act: noTestRows, marks: [T(/^Sensitive actions$/), PH(/Search person/), B('Filters'), (p) => p.locator('main tbody tr').filter({ hasText: /Institute Owner/ }).first().locator('td').first(), [B(/^Export/), 'top']] },
 
     { id: '18-settings-hub', user: OWNER, path: '/admin/setup', height: 1200, marks: [PH(/Search settings/), (p) => p.locator('main a').filter({ hasText: /^General settings$/ }).first().locator('xpath=ancestor::*[contains(@class,"rounded")][1]'), (p) => p.locator('main a').filter({ hasText: /^Document types$/ })] },
     { id: '19-form-lists', user: OWNER, path: '/admin/lists?list=document_type', marks: [L(/^Document types/), B('Add value'), B('Move CNIC front down'), [B('Edit Other document'), 'bottom'], B(/^Inactive$/)] },
@@ -245,8 +240,8 @@ export const SHOTS = [
         marks: [F(/How the courses run/)],
     },
     { id: '22-rooms', user: OWNER, path: '/academics/rooms', marks: [B('New room'), B('Room rules'), B(/Time slots/)] },
-    { id: '28-deactivate', user: OWNER, path: '/academics/rooms', act: async (p) => { await p.locator('main').getByRole('button', { name: /^Deactivate/ }).first().click(); await p.waitForTimeout(900); }, marks: [(p) => p.getByRole('dialog').getByText(/Students who still have classes/), (p) => p.getByRole('dialog').getByRole('button', { name: 'Deactivate' })] },
-    { id: '23-calendar', user: OWNER, path: '/calendar', marks: [B(/Load Pakistan/), B('Add holiday'), B('Weekly off days')] },
+    { id: '28-deactivate', user: OWNER, path: '/academics/rooms', act: async (p) => { await p.locator('main').getByRole('button', { name: /^(Deactivate|غیر فعال)/ }).first().click(); await p.waitForTimeout(900); }, redo: true, marks: [dialogText, (p) => p.getByRole('dialog').getByRole('button').last()] },
+    { id: '23-calendar', user: OWNER, path: '/calendar', width: 1600, marks: [B(/Load Pakistan/), B('Add holiday'), B('Weekly off days')] },
     { id: '24-fee-rates', user: OWNER, path: '/fees/rates', marks: [B('Revise fees'), B('New rate'), B('Change price')] },
     { id: '25-fee-revision', user: OWNER, path: '/fees/revisions/new', marks: [B(/What changes/), B(/New amount/), B(/Percent change/), B(/^Continue/)] },
     { id: '26-discounts', user: OWNER, path: '/fees/discounts', marks: [B('New discount'), T(/WELCOME2027/)] },
@@ -280,7 +275,7 @@ export const SHOTS = [
         height: 1000,
         marks: [(p) => p.locator('main button:visible').filter({ hasText: /Check and save changes/ }).locator('xpath=ancestor::ol[1]'), (p) => p.getByLabel(/^Applied for/).locator('xpath=ancestor::*[contains(@class,"border")][1]'), B(/^Save changes/), B(/^Continue/)],
     },
-    { id: '35-id-cards', user: OWNER, path: '/students/cards/settings', marks: [L('Sample card'), F(/^Design/), F(/^Orientation/)] },
+    { id: '35-id-cards', user: OWNER, path: '/students/cards/settings', marks: ['[data-testid=card-sample]', F(/^Design/), F(/^Orientation/)] },
 
     { id: '40-enrol-program', user: RECEPTION, path: '/enrollments/create', act: (p) => enrolTo(p, 1), marks: [T(/MAIN-26-\d+ ·/), T('Certificate in Information Technology'), B(/^Continue/)] },
     { id: '41-enrol-seat', user: RECEPTION, path: '/enrollments/create', act: (p) => enrolTo(p, 2), height: 1000, marks: [T(/Fast Track \(2 hours/), F(/Joining/), [(p) => hour(p, '10:00'), 'right'], T(/Assign seat later/i), T(/2 of 2 hours selected/)] },
@@ -329,7 +324,7 @@ export const SHOTS = [
     {
         id: '5a-fee-day-print', user: OWNER, path: '/reporting/fee-day',
         act: async (p) => { for (const i of [0, 1, 2]) await p.locator('main tbody input[type=checkbox]').nth(i).check(); await p.getByRole('button', { name: /^Print 3/ }).click(); await p.waitForTimeout(700); },
-        marks: [['main tbody input[type=checkbox] >> nth=0', 'left'], B(/^Print 3/), (p) => p.getByRole('menuitem', { name: 'Invoices and receipts' }).nth(0), (p) => p.getByRole('menuitem', { name: 'Invoices and receipts' }).nth(1), (p) => p.getByRole('menuitem', { name: /Day list/ })],
+        marks: [['main tbody input[type=checkbox] >> nth=0', 'left'], B(/^Print 3/), (p) => p.getByRole('menu')],
     },
     { id: '53-invoices', user: ACCOUNTANT, path: '/invoices', marks: [B('Filters')] },
     { id: '54-receipt', user: ACCOUNTANT, path: '/payments', act: openRow(), marks: [B(/Print/), B(/Send/), B(/Void/)] },
@@ -348,7 +343,7 @@ export const SHOTS = [
     { id: '61-matrix-capacity', user: OWNER, path: '/reporting/matrix', width: 1600, act: async (p) => { await p.locator('main button:visible, main [role=tab]:visible').filter({ hasText: 'Teacher capacity' }).first().click(); await p.waitForTimeout(1200); await noTestRows(p); }, marks: [] },
     { id: '62-matrix-rooms', user: OWNER, path: '/reporting/matrix', width: 1600, act: async (p) => { await p.locator('main button:visible, main [role=tab]:visible').filter({ hasText: 'Classes & labs' }).first().click(); await p.waitForTimeout(1200); }, marks: [] },
     { id: '63-reports', user: OWNER, path: '/reports', marks: [] },
-    { id: '64-business', user: OWNER, path: '/reporting/business', marks: [B('This month'), B(/Financial year/), B('Print')] },
+    { id: '64-business', user: OWNER, path: '/reporting/business', marks: [B('This month'), [B('Custom'), 'right'], B('Print')] },
     { id: '65-builder', user: OWNER, path: '/reporting/builder/new', height: 1000, marks: [[T(/What to report on/), 'left'], [B('List of rows'), 'left'], [B('Summary (totals)'), 'right'], [B('Add condition'), 'left'], [B('Save and run'), 'left']] },
     { id: '66-reminders', user: OWNER, path: '/reporting/reminders', act: async (p) => { await p.locator('main').getByPlaceholder(/Search student/).fill('MAIN'); await p.waitForURL(/MAIN/); await p.waitForTimeout(900); }, marks: [B(/^Planned$/), [B(/^Rules$/), 'bottom'], B(/^Students$/)] },
     { id: '67-teacher-reports', user: OWNER, path: '/teacher-reports', marks: [] },
@@ -368,6 +363,7 @@ export const SHOTS = [
             for (const i of [0, 1, 2]) if ((await sw.nth(i).getAttribute('aria-checked')) !== 'true') await sw.nth(i).click();
             await p.locator('main button:visible').filter({ hasText: 'Save settings' }).first().click();
             await p.waitForTimeout(1500);
+            await p.getByText('Public page settings saved.').first().waitFor({ state: 'hidden' }).catch(() => {}); // the message would cover the form
         },
         marks: [T('Online registration', true), T('Appointment booking', true), T('Course list', true), T('Registration form fields'), B('Save settings')],
     },
@@ -375,6 +371,7 @@ export const SHOTS = [
         id: '81-online-links', user: OWNER, path: '/online/links',
         act: async (p, shared) => {
             // codes by page type, read from each link's card (the list order follows usage, so it can change)
+            await p.locator('main').getByText(/· Courses/).first().waitFor();
             const rows = await p.locator('main button:visible').filter({ hasText: /\/j\// }).evaluateAll((els) =>
                 els.map((el) => { let c = el; while (c.parentElement && c.parentElement.innerText.split('/j/').length === 2) c = c.parentElement; return [el.innerText.split('/j/')[1].trim(), c.innerText]; }));
             const pick = (re) => rows.find(([, txt]) => re.test(txt))?.[0];
@@ -402,7 +399,8 @@ export const SHOTS = [
     },
     {
         id: '85-public-book', user: null, mobile: true, path: (s) => `/j/${s.codes?.[1] ?? 'missing'}`,
-        act: async (p) => { await bookVisit(p); await p.locator('main button:visible').filter({ hasText: /^Mon\d+/ }).first().scrollIntoViewIfNeeded(); },
+        act: async (p) => { await bookVisit(p); await p.locator('main button:visible').filter({ hasText: /^Mon\d+/ }).first().evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' })); },
+        urdu: (p) => p.locator('[data-guide-mark~="1"]').evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' })),
         marks: [[(p) => p.locator('main button:visible').filter({ hasText: /^Mon\d+/ }).first(), 'top'], [(p) => p.locator('main button:visible').filter({ hasText: FREE_SLOT }).first(), 'bottom']],
     },
     {
@@ -505,6 +503,18 @@ export const SHOTS = [
     {
         id: 'ca-rejoin-seat', user: OWNER, path: listOf(STU_REJOIN), height: 1100,
         act: async (p) => { await rejoin(p); await p.locator('[data-testid=rejoin-seat-open]').click(); await settle(p, 1500); await p.locator('[data-testid=rejoin-seat]').evaluate((e) => { e.scrollIntoView({ block: 'center' }); for (const x of e.querySelectorAll('*')) x.scrollLeft = 0; }); await p.waitForTimeout(500); },
+        // the Urdu grid is taller: show it from its first line
+        urdu: async (p) => {
+            await p.setViewportSize({ width: 1440, height: 1450 });
+            await p.locator('[role=dialog]').evaluate((e) => { for (const x of [e, ...e.querySelectorAll('*')]) if (x.clientHeight > 500 && getComputedStyle(x).maxHeight !== 'none') x.style.maxHeight = '1150px'; });
+            await p.waitForTimeout(400);
+            await p.locator('[data-testid=rejoin-seat]').evaluate((e) => {
+                let box = e.parentElement;
+                while (box.scrollHeight <= box.clientHeight + 4 || getComputedStyle(box).overflowY === 'visible') box = box.parentElement;
+                box.scrollTop += e.getBoundingClientRect().top - box.getBoundingClientRect().top - 6;
+            });
+            await p.waitForTimeout(400);
+        },
         marks: [(p) => p.locator('[data-testid=rejoin-seat] [aria-pressed=true]'), (p) => p.locator('[data-testid=rejoin-seat]').getByText(/hours? selected/), (p) => p.locator('[data-testid=rejoin-seat]').getByRole('button').last(), (p) => p.locator('[role=dialog]').getByRole('button', { name: 'Re-join', exact: true })],
     },
 

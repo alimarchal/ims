@@ -14,6 +14,7 @@ use App\Models\Billing\PaymentAllocation;
 use App\Models\Fee\FeeType;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Calendar\WorkingCalendar;
 use App\Services\NumberSequenceService;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -157,6 +158,10 @@ class InvoiceService
             }
 
             $old = (string) $locked->total;
+            if (! $due->isSameDay($locked->due_date)) {   // a due date set by hand is this invoice's own: courses that move do not change it
+                $closed = WorkingCalendar::for($locked->company_id, $locked->branch_id)->isHoliday($due);
+                $locked->forceFill(['due_anchor' => $due->toDateString(), 'due_offset' => $closed ? null : 0, 'due_late_since' => null]);
+            }
             $locked->forceFill(['issue_date' => $issue->toDateString(), 'due_date' => $due->toDateString()])->save();
 
             if (array_key_exists('lines', $data)) {

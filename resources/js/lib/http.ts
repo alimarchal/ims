@@ -82,6 +82,11 @@ async function toError(res: Response): Promise<HttpError> {
         /* non-JSON body */
     }
     const fallback = res.status === 419 ? 'Your session has expired.' : res.status === 403 ? 'You are not allowed to do this.' : res.statusText || 'Request failed';
+    // a crash is written to the server log; its technical text (SQL, class names) is no help to the person at the desk
+    if (res.status === 500) {
+        if (payload.message) console.error(payload.message);
+        payload.message = document.documentElement.lang === 'ur' ? 'سسٹم میں کوئی مسئلہ آیا اور یہ کام مکمل نہیں ہوا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔' : 'Something went wrong and this was not completed. Please try again in a moment.';
+    }
     return new HttpError(res.status, payload.message ?? fallback, payload.reason ?? null, payload.errors ?? {});
 }
 

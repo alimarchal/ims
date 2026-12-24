@@ -34,6 +34,9 @@ test('role defaults', function () {
     }
     $this->actingAs($this->owner)->get('/accounting/reports/nope')->assertNotFound();
     $this->actingAs($this->owner)->get('/accounting/reports/trial-balance/export.pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    foreach (['trial-balance', 'income-statement', 'balance-sheet', 'cash-book', 'receivables'] as $r) {
+        $this->assertStringContainsString('/MediaBox [0 0 226.77', $this->actingAs($this->owner)->get("/accounting/reports/{$r}/export.pdf?format=80mm")->assertOk()->getContent(), $r);
+    }
 });
 
 test('money in out transfer and journal post balanced vouchers once', function () {
@@ -120,6 +123,7 @@ test('voucher list query count does not grow with rows', function () {
     }
     $this->assertSame($few, $count());
     $this->actingAs($acct)->get('/accounting/vouchers/'.$this->moneyIn($this->branchA).'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->assertStringContainsString('/MediaBox [0 0 226.77', $this->actingAs($acct)->get('/accounting/vouchers/'.$this->moneyIn($this->branchA).'/pdf?format=80mm')->assertOk()->getContent());
 });
 
 test('vouchers show and find the invoice and receipt numbers of the institute, not the numbers of the ledger', function () {
@@ -133,4 +137,34 @@ test('vouchers show and find the invoice and receipt numbers of the institute, n
         $rows = $this->actingAs($acct)->get('/accounting/vouchers?filter[from]=2020-01-01&filter[to]=2035-01-01&filter[q]='.$doc->reference)->assertOk()->viewData('page')['props']['vouchers']['data'];
         expect(array_column($rows, 'number'))->toContain($number)->and($rows[0]['reference'])->toBe($doc->reference);
     }
+});
+
+test('recent vouchers on the accounting home show the receipt number of the institute', function () {
+    $this->billed($this->branchA);
+    $recent = $this->actingAs($this->accountant($this->branchA))->get('/accounting')->assertOk()->viewData('page')['props']['recent'];
+    $own = DB::table('payments')->where('branch_id', $this->branchA->id)->value('number');
+
+    expect(implode(' | ', array_column($recent, 'description')))->toContain($own);
+});
+
+test('a long ledger says that it is cut and still totals the whole period', function () {
+    $this->moneyIn($this->branchA, '1500');
+    $r = $this->actingAs($this->accountant($this->branchA))->get('/accounting/reports/cash-book?from=2027-03-01&to=2027-03-31')->assertOk()->viewData('page')['props']['result'];
+
+    expect($r['cut'])->toBeNull()->and($r['totals']['debit'])->toBe('1500.00')->and($r['totals']['closing'])->toBe('1500.00');
+});
+
+test('accumulated depreciation lowers the assets in the balance sheet and the chart', function () {
+    $acct = $this->accountant($this->branchA);
+    $this->moneyIn($this->branchA, '1500');
+    $this->actingAs($acct)->post('/accounting/journals', ['date' => '2027-03-01', 'description' => 'Depreciation', 'idempotency_key' => (string) Str::uuid(),
+        'lines' => [['account' => '5114', 'debit' => '200'], ['account' => '1206', 'credit' => '200']]])->assertSessionHasNoErrors();
+
+    $sheet = $this->get('/accounting/reports/balance-sheet?to=2027-03-31')->assertOk()->viewData('page')['props']['result'];
+    $assets = collect($sheet['rows'])->where('section', 'assets');
+    expect($assets->firstWhere('code', '1206')['amount'])->toBe('-200.00')
+        ->and(number_format($assets->sum(fn ($r) => (float) $r['amount']), 2, '.', ''))->toBe($sheet['totals']['assets'])
+        ->and($sheet['totals']['assets'])->toBe('1300.00')->and($sheet['totals']['difference'])->toBe('0.00');
+    $chart = collect($this->get('/accounting/chart')->viewData('page')['props']['accounts']);
+    expect($chart->firstWhere('code', '1000')['balance'])->toBe('1300.00');
 });

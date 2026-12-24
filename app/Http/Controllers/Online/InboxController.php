@@ -150,8 +150,8 @@ class InboxController extends Controller
                 AllowedFilter::exact('program_id', 'online_registrations.program_id'),
                 AllowedFilter::exact('link_id', 'online_registrations.link_id'),
                 AllowedFilter::callback('branch_id', fn ($q, $v) => in_array((string) $v, app(CurrentTenant::class)->accessibleBranchIds($request->user()), true) ? $q->where('online_registrations.branch_id', (string) $v) : $q),
-                AllowedFilter::callback('created_from', fn ($q, $v) => $q->where('online_registrations.created_at', '>=', (string) $v)),
-                AllowedFilter::callback('created_to', fn ($q, $v) => $q->where('online_registrations.created_at', '<', now()->parse((string) $v)->addDay()->toDateString())),
+                AllowedFilter::callback('created_from', fn ($q, $v) => strtotime((string) $v) ? $q->where('online_registrations.created_at', '>=', (string) $v) : $q),
+                AllowedFilter::callback('created_to', fn ($q, $v) => strtotime((string) $v) ? $q->where('online_registrations.created_at', '<', now()->parse((string) $v)->addDay()->toDateString()) : $q),
                 AllowedFilter::callback('q', function ($q, $v) {
                     $text = trim((string) $v);
                     $mobile = Pk::mobile($text);

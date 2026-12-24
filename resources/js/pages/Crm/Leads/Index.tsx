@@ -48,7 +48,7 @@ export default function LeadsIndex({ leads, counts, options, today, can, branch_
                 : <span className="text-ink-3">-</span>,
             value: (l) => l.next_follow_up_on ?? '',
         },
-        { key: 'created', header: t('crm.col.added'), card: 'hidden', show: 'xl', sortKey: 'created_at', cell: (l) => <span className="text-[13px] text-ink-3" title={formatDate(l.created_at, true)}>{relativeTime(l.created_at)}</span>, value: (l) => l.created_at },
+        { key: 'created', header: t('crm.col.added'), card: 'hidden', show: 'xl', sortKey: 'created_at', cell: (l) => <span className="text-[13px] text-ink-3" title={formatDate(l.created_at, true)} data-print={formatDate(l.created_at, true)}>{relativeTime(l.created_at)}</span>, value: (l) => l.created_at },
     ];
 
     const filters: FilterDef[] = useMemo(() => [
