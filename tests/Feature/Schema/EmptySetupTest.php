@@ -34,6 +34,7 @@ test('empty setup seeds master data but no people activity or money', function (
 });
 
 test('the owner of an empty setup can sign in and work at once', function () {
+    $this->withoutVite();
     $this->seedEmpty(['owner_email' => 'boss@example.test', 'owner_password' => 'secret-123']);
 
     $this->post('/login', ['email' => 'boss@example.test', 'password' => 'secret-123'])->assertRedirect();
