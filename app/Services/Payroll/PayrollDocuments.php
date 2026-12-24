@@ -9,11 +9,10 @@ use App\Models\Payroll\PayrollRun;
 use App\Models\Payroll\PayrollRunItem;
 use App\Models\Payroll\PayrollRunLine;
 use App\Services\Billing\AmountInWords;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Throwable;
 
 /**
  * Printable payroll documents (A4, black-and-white friendly by default): payslips (one page per person, English or Urdu),
@@ -28,19 +27,27 @@ class PayrollDocuments
     /** @param Collection<int, PayrollRunLine> $lines */
     public function payslips(PayrollRun $run, Collection $lines, bool $urdu = false, bool $bw = true): string
     {
-        $items = PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->orderBy('sort')->get()->groupBy('line_id');
+        $items = PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->where('amount', '>', 0)->orderBy('sort')->get()->groupBy('line_id');
         $profiles = PayrollProfile::withoutGlobalScopes()->whereIn('id', $lines->pluck('profile_id'))->get()->keyBy('id');
-        $slips = $lines->map(function ($line) use ($items, $profiles, $run) {
-            $own = $items->get($line->id, collect());
+        $fees = DB::table('payroll_share_basis as b')->leftJoin('students as s', 's.id', '=', 'b.student_id')->leftJoin('courses as c', 'c.id', '=', 'b.course_id')
+            ->whereIn('b.line_id', $lines->pluck('id'))->where('b.left_out', false)->orderBy('s.first_name')->orderBy('s.last_name')->orderBy('b.basis_on')
+            ->get(['b.line_id', 'b.basis_on', 'b.fee_amount', 'b.weight_share', 'b.percent', 'b.share_amount', 's.first_name', 's.last_name', 's.admission_no', 'c.name as course'])->groupBy('line_id');
+        $typeNames = $urdu ? DB::table('payroll_item_types')->where('company_id', $run->company_id)->whereNotNull('name_ur')->pluck('name_ur', 'name')->all() : [];
+        $slips = $lines->map(function ($line) use ($items, $profiles, $run, $fees, $urdu, $typeNames) {
+            $own = $items->get($line->id, collect())->each(function ($i) use ($urdu, $typeNames): void {
+                $i->how = PayExplain::how(['meta' => $i->meta] + $i->getAttributes(), $urdu);
+                $i->type_ur = $typeNames[$i->meta['type'] ?? explode(':', $i->label)[0]] ?? (($i->meta['carried'] ?? false) ? 'پچھلی تنخواہوں سے واجب رقم' : null);
+            });
 
             return [
                 'line' => $line,
                 'profile' => $profiles->get($line->profile_id),
                 'earnings' => $own->filter(fn ($i) => in_array($i->kind, self::EARNINGS, true))->values(),
                 'deductions' => $own->reject(fn ($i) => in_array($i->kind, self::EARNINGS, true))->values(),
+                'fees' => $fees->get($line->id, collect()),
                 'security_balance' => Paisa::money(SecurityLedger::balanceCents($run->company_id, $line->profile_id)),
-                'words_en' => AmountInWords::english((string) $line->net),
-                'words_ur' => AmountInWords::urdu((string) $line->net),
+                'words_en' => (float) $line->net < 0 ? 'Nothing is paid now. This amount is taken off the next payrolls.' : AmountInWords::english((string) $line->net),
+                'words_ur' => (float) $line->net < 0 ? 'ابھی کوئی ادائیگی نہیں۔ یہ رقم اگلی تنخواہوں سے کاٹی جائے گی۔' : AmountInWords::urdu((string) $line->net),
             ];
         });
 
@@ -64,7 +71,7 @@ class PayrollDocuments
         $totals['paid'] = Paisa::money($lines->whereNotNull('paid_on')->sum(fn ($l) => Paisa::of($l->net)));
 
         return $this->pdf->fromView('payroll.pdf.summary', $this->common($run->branch_id) + ['run' => $run, 'lines' => $lines, 'totals' => $totals],
-            PdfFactory::A4, $bw, 'Payroll summary '.$run->number);
+            PdfFactory::A4_LANDSCAPE, $bw, 'Payroll summary '.$run->number);
     }
 
     /** @param list<string> $branchIds */
@@ -72,8 +79,8 @@ class PayrollDocuments
     {
         $slips = DB::table('payroll_run_lines as l')->join('payroll_runs as r', 'r.id', '=', 'l.run_id')
             ->where('l.company_id', $profile->company_id)->where('l.profile_id', $profile->id)->whereIn('r.branch_id', $branchIds)->whereIn('r.status', ['posted', 'paid'])
-            ->orderBy('r.period')
-            ->get(['r.number', 'r.period', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method', 'l.payment_voucher']);
+            ->orderBy('r.starts_on')
+            ->get(['r.number', 'r.starts_on', 'r.ends_on', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method', 'l.payment_voucher']);
         $advances = DB::table('payroll_advances')->where('company_id', $profile->company_id)->where('profile_id', $profile->id)->whereIn('branch_id', $branchIds)
             ->where('status', '<>', 'void')->orderBy('given_on')->get(['id', 'kind', 'amount', 'instalment', 'given_on', 'status', 'voucher_number', 'reason'])
             ->map(function ($a) use ($profile) {
@@ -93,9 +100,9 @@ class PayrollDocuments
             });
         $totals = [
             'earnings' => Paisa::money($slips->sum(fn ($s) => Paisa::of($s->earnings))),
-            'net' => Paisa::money($slips->sum(fn ($s) => Paisa::of($s->net))),
+            'net' => Paisa::money($slips->sum(fn ($s) => max(0, Paisa::of($s->net)))),   // below zero = carried into a later payslip
             'paid' => Paisa::money($slips->whereNotNull('paid_on')->sum(fn ($s) => Paisa::of($s->net))),
-            'unpaid' => Paisa::money($slips->whereNull('paid_on')->sum(fn ($s) => Paisa::of($s->net))),
+            'unpaid' => Paisa::money($slips->whereNull('paid_on')->sum(fn ($s) => max(0, Paisa::of($s->net)))),
             'advances' => Paisa::money($advances->sum(fn ($a) => Paisa::of($a->outstanding))),
             'security' => Paisa::money($running),
         ];
@@ -110,23 +117,6 @@ class PayrollDocuments
         $branch = Branch::withoutGlobalScopes()->find($branchId);
         $company = $branch ? Company::query()->find($branch->company_id) : null;
 
-        return ['company' => $company, 'branch' => $branch, 'logo' => $this->logo($company), 'qr' => null, 'printed_at' => now()->format('d-M-Y H:i')];
-    }
-
-    private function logo(?Company $company): ?string
-    {
-        if ($company?->logo_path === null) {
-            return null;
-        }
-        try {
-            $disk = Storage::disk('public');
-            if ($disk->exists($company->logo_path)) {
-                return 'data:'.($disk->mimeType($company->logo_path) ?: 'image/png').';base64,'.base64_encode((string) $disk->get($company->logo_path));
-            }
-        } catch (Throwable) {
-            // a missing logo never blocks a payslip
-        }
-
-        return null;
+        return ['company' => $company, 'branch' => $branch, 'logo' => Letterhead::logo($company), 'qr' => null, 'printed_at' => now()->format('d-M-Y H:i')];
     }
 }

@@ -1,13 +1,15 @@
-<html><head>@include('billing.pdf._style')
+@php($tone = $bw ? '#000' : ($accent ?? '#000'))
+<html><head>@include('print.style')
 <style>
     table.grid td.num, table.grid th.num { text-align: center; }
-    .course td { background: {{ $bw ? '#f2f2f2' : '#f6f8fa' }}; font-weight: bold; border-top: 0.8px solid #222; }
+    .course td { background: #f2f2f2; font-weight: bold; border-top: 0.8px solid #222; }
     .part td { font-size: 8.3pt; color: #333; padding-top: 0.6mm; padding-bottom: 0.6mm; border-bottom: 0.2px solid #ccc; }
     .bad { font-weight: bold; text-decoration: underline; }
     .sig { border-top: 0.6px solid #000; padding-top: 1mm; font-size: 8.5pt; text-align: center; }
 </style></head>
 <body>
-@include('billing.pdf._header')
+@include('print.footer')
+@include('print.letterhead', ['period' => $number, 'currency' => false])
 @if ($lang !== 'en')<div class="center" style="font-size: 12pt; margin-bottom: 2mm;">{!! $L['title'] !!}</div>@endif
 <table class="meta" width="100%">
     <tr><td width="18%" class="muted">{!! $L['student'] !!}</td><td width="36%" class="bold">{{ $student->full_name }}</td><td width="22%" class="muted">{!! $L['id'] !!}</td><td class="bold">{{ $student->admission_no }}</td></tr>
@@ -43,5 +45,4 @@
 <br><br><br>
 <table width="100%"><tr><td width="35%" class="sig">{!! $L['principal'] !!}</td><td></td><td width="25%" class="sig">{!! $L['date'] !!}<br><span dir="ltr">{{ now()->format('d-M-Y') }}</span></td></tr></table>
 <p class="small muted center">{!! $L['note'] !!}</p>
-@include('billing.pdf._footer')
 </body></html>

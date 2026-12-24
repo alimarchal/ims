@@ -107,9 +107,12 @@ trait ReadsLedger
         return $this->inScope($scope, function (array $branchIds) use ($scope, $filters, $page, $perPage): array {
             $query = $this->voucherQuery($scope, $branchIds, $filters);
             $total = (clone $query)->getCountForPagination();
-            $rows = $query->forPage($page, $perPage)->get()->map(fn ($row) => $this->voucherRow($row))->all();
+            $rows = $query->forPage($page, $perPage)->get();
+            $own = $this->ownNumbers($rows->pluck('id')->merge($rows->pluck('reverses_entry_id'))->filter()->all());
+            $rows = $rows->map(fn ($row) => $this->withOwnNumber($this->voucherRow($row), $own[$row->id] ?? $own[$row->reverses_entry_id] ?? null))->all();
 
-            return ['data' => $rows, 'meta' => ['current_page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))]];
+            return ['data' => $rows, 'meta' => ['current_page' => $page, 'per_page' => $perPage, 'total' => $total,
+                'from' => $rows === [] ? null : ($page - 1) * $perPage + 1, 'to' => $rows === [] ? null : ($page - 1) * $perPage + count($rows), 'last_page' => max(1, (int) ceil($total / $perPage))]];
         });
     }
 
@@ -133,12 +136,47 @@ trait ReadsLedger
             ->when(($filters['origin'] ?? null) === 'manual', fn ($query) => $query->whereRaw($manual))
             ->when(($filters['origin'] ?? null) === 'fees', fn ($query) => $query->whereRaw("NOT {$manual}"))
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('je.voucher_number', 'ilike', '%'.addcslashes($q, '%_\\').'%')
-                ->orWhere('je.reference', 'ilike', '%'.addcslashes($q, '%_\\').'%')->orWhere('je.description', 'ilike', '%'.addcslashes($q, '%_\\').'%')))
+                ->orWhere('je.reference', 'ilike', '%'.addcslashes($q, '%_\\').'%')->orWhere('je.description', 'ilike', '%'.addcslashes($q, '%_\\').'%')
+                ->orWhereIn('je.id', fn ($s) => $s->select('journal_entry_id')->from('accounting_party_documents')->whereNotNull('journal_entry_id')->where('reference', 'ilike', '%'.addcslashes($q, '%_\\').'%'))
+                ->orWhereIn('je.id', fn ($s) => $s->select('journal_entry_id')->from('accounting_party_payments')->whereNotNull('journal_entry_id')->where('reference', 'ilike', '%'.addcslashes($q, '%_\\').'%'))))
             ->orderByDesc('je.entry_date')->orderByDesc('je.id')
             ->select(['je.id', 'je.voucher_number', 'je.entry_date', 'je.reference', 'je.description', 'je.source_document_type', 'je.reverses_entry_id', 'je.reversed_by_entry_id',
                 'vt.code as type_code', 'b.name as branch_name', 'b.code as branch_code'])
             ->selectRaw("{$manual} AS is_manual")
             ->selectSub(fn ($s) => $s->from('accounting_journal_entry_lines')->whereColumn('journal_entry_id', 'je.id')->selectRaw('COALESCE(SUM(base_debit), 0)'), 'amount');
+    }
+
+    /**
+     * The ledger numbers its documents itself (INV-2026-00001); people know the institute's number (INV-MAIN-26-000799), which the
+     * document keeps as its reference.
+     *
+     * @param  list<int>  $entryIds
+     * @return array<int, array{0: string, 1: string}> journal entry => [ledger number, institute number]
+     */
+    private function ownNumbers(array $entryIds): array
+    {
+        $out = [];
+        foreach (['accounting_party_documents', 'accounting_party_payments'] as $table) {
+            foreach (DB::table($table)->where('company_id', $this->companies->id())->whereIn('journal_entry_id', $entryIds)->whereNotNull('reference')->get(['journal_entry_id', 'number', 'reference']) as $d) {
+                $out[(int) $d->journal_entry_id] = [(string) $d->number, (string) $d->reference];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $voucher
+     * @param  array{0: string, 1: string}|null  $own
+     * @return array<string, mixed>
+     */
+    private function withOwnNumber(array $voucher, ?array $own): array
+    {
+        foreach ($own === null ? [] : ['reference', 'description'] as $key) {
+            $voucher[$key] = $voucher[$key] === null ? null : str_replace($own[0], $own[1], $voucher[$key]);
+        }
+
+        return $voucher;
     }
 
     /** @return array<string, mixed> */
@@ -167,10 +205,13 @@ trait ReadsLedger
                 ->orWhereIn('accounting_payment_id', fn ($s) => $s->select('id')->from('accounting_party_payments')->where('journal_entry_id', $entry->id)))
                 ->first(['source_type', 'source_id']);
 
-            return [
+            $own = $this->ownNumbers(array_filter([$entry->id, $entry->reverses_entry_id]));
+
+            return $this->withOwnNumber([
                 'number' => $entry->voucher_number, 'date' => $entry->entry_date->toDateString(), 'type' => explode('-', (string) $entry->voucherType?->code)[0] ?: 'JV',
                 'type_name' => (string) $entry->voucherType?->name, 'reference' => $entry->reference, 'description' => $entry->description,
-                'branch' => $entry->branch?->name, 'origin' => $this->isManual($entry) ? 'manual' : 'fees', 'doc' => $this->isManual($entry) ? null : $entry->source_document_type,
+                'branch' => $entry->branch?->name, 'branch_id' => $entry->branch_id ? DB::table('branches')->where('company_id', $scope->companyId)->where('accounting_branch_id', $entry->branch_id)->value('id') : null,
+                'origin' => $this->isManual($entry) ? 'manual' : 'fees', 'doc' => $this->isManual($entry) ? null : $entry->source_document_type,
                 'amount' => Money::fromCents($amount), 'amount_words' => AmountInWords::convert(Money::fromCents($amount), 'PKR', (string) config('accounting.pdf.number_system', 'south_asian')),
                 'lines' => $entry->lines->sortBy('line_no')->values()->map(fn ($l) => [
                     'code' => $l->account?->account_code, 'account' => $l->account?->account_name, 'description' => $l->description,
@@ -182,7 +223,7 @@ trait ReadsLedger
                 'source' => $source ? ['type' => $source->source_type, 'id' => $source->source_id] : null,
                 'attachments' => Attachment::query()->where('attachable_type', $entry->getMorphClass())->where('attachable_id', $entry->id)
                     ->get(['id', 'original_name', 'size'])->map(fn ($a) => ['id' => (int) $a->id, 'name' => $a->original_name, 'size' => (int) $a->size])->all(),
-            ];
+            ], $own[$entry->id] ?? $own[$entry->reverses_entry_id] ?? null);
         });
     }
 

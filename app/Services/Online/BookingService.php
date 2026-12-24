@@ -190,18 +190,18 @@ final class BookingService
             throw RuleViolation::because('online_slot_taken', __('Sorry, this time was just taken. Please choose another time.'));
         }
 
-        return CarbonImmutable::parse($date.' '.$time, MessagingSettings::timezone($companyId))->utc();
+        return CarbonImmutable::parse($date.' '.$time, MessagingSettings::timezone($companyId))->setTimezone(config('app.timezone'));
     }
 
     /**
-     * Scheduled appointments of the branch in [from, to) as [start, end] UTC timestamps.
+     * Scheduled appointments of the branch in [from, to) as [start, end] unix timestamps.
      *
      * @return list<array{0: int, 1: int}>
      */
     private function booked(string $companyId, string $branchId, CarbonImmutable $from, CarbonImmutable $to, ?string $except): array
     {
         return DB::table('appointments')->where('company_id', $companyId)->where('branch_id', $branchId)->where('status', 'scheduled')
-            ->where('starts_at', '<', $to->utc())->where('starts_at', '>=', $from->utc()->subHours(10))
+            ->where('starts_at', '<', $to->setTimezone(config('app.timezone')))->where('starts_at', '>=', $from->setTimezone(config('app.timezone'))->subHours(10))
             ->when($except, fn ($q) => $q->where('id', '!=', $except))
             ->get(['starts_at', 'duration_minutes'])
             ->map(function ($r) {

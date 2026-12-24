@@ -6,6 +6,7 @@ use App\Services\Students\StudentService;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** The lifecycle log: manual status changes are mirrored with from/to/who/branch; rows can never be edited or deleted. */
 beforeEach(function () {
@@ -44,6 +45,6 @@ test('the lifecycle log is append-only', function () {
 
 test('event names and statuses are checked by the database', function () {
     $s = $this->student();
-    expect(fn () => DB::table('lifecycle_events')->insert(['id' => (string) \Illuminate\Support\Str::uuid7(), 'company_id' => $this->company->id, 'branch_id' => $this->branchA->id,
+    expect(fn () => DB::table('lifecycle_events')->insert(['id' => (string) Str::uuid7(), 'company_id' => $this->company->id, 'branch_id' => $this->branchA->id,
         'student_id' => $s->id, 'event' => 'teleported', 'effective_on' => '2027-03-01', 'created_at' => now()]))->toThrow(QueryException::class);
 });

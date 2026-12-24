@@ -2,7 +2,10 @@
 
 namespace App\Services\Catalog;
 
+use App\Enums\RoomKind;
 use App\Exceptions\RuleViolation;
+use App\Models\Academic\Course;
+use App\Models\Academic\Room;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,13 +35,52 @@ class RoomRules
     {
         $kinds = $this->allowedKinds($category);
 
-        return $kinds === null || in_array($roomKind, $kinds, true);
+        return $kinds === null || self::matches($kinds, RoomKind::tryFrom($roomKind));
+    }
+
+    /**
+     * Why a course cannot be taught in a room, or null when it can: the course's own room kind first, then the category rule. Both
+     * use the same kind compatibility (RoomKind::accepts).
+     *
+     * @param  array<string, list<string>>|null  $rules  all() when many pairs are checked
+     * @return array{reason: string, message: string}|null
+     */
+    public function refusal(Course $course, Room $room, ?array $rules = null): ?array
+    {
+        if ($course->room_kind !== null && ! $course->room_kind->accepts($room->kind)) {
+            return ['reason' => 'room_kind_mismatch', 'message' => __(':course needs a :kind; :room is a :actual. Pick another room.', [
+                'course' => $course->name, 'kind' => $course->room_kind->label(), 'room' => $room->name, 'actual' => $room->kind?->label() ?? '-'])];
+        }
+        $kinds = $course->category === null ? null : (($rules ?? $this->all())[$course->category->value] ?? null);
+        if ($kinds !== null && ! self::matches($kinds, $room->kind)) {
+            return ['reason' => 'room_kind_not_allowed', 'message' => __('Courses of this category cannot use this kind of room. Allowed: :kinds.', ['kinds' => self::labels($kinds)])];
+        }
+
+        return null;
+    }
+
+    /** @param list<string> $kinds */
+    private static function matches(array $kinds, ?RoomKind $room): bool
+    {
+        foreach ($kinds as $kind) {
+            if (RoomKind::tryFrom($kind)?->accepts($room)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param list<string> $kinds */
+    private static function labels(array $kinds): string
+    {
+        return implode(', ', array_map(fn ($k) => RoomKind::tryFrom($k)?->label() ?? $k, $kinds));
     }
 
     public function assertAllowed(string $category, string $roomKind): void
     {
         if (! $this->allows($category, $roomKind)) {
-            throw new RuleViolation('room_kind_not_allowed', __('Courses of this category cannot use this kind of room. Allowed: :kinds.', ['kinds' => implode(', ', $this->allowedKinds($category) ?? [])]));
+            throw new RuleViolation('room_kind_not_allowed', __('Courses of this category cannot use this kind of room. Allowed: :kinds.', ['kinds' => self::labels($this->allowedKinds($category) ?? [])]));
         }
     }
 

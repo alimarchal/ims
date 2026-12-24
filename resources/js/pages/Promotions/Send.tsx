@@ -77,7 +77,7 @@ export default function SendOffer({ offers, people: initial, selectedOffer, bodi
     }
 
     return (
-        <AppLayout title={t('promotions.send.title')} subtitle={t('promotions.send.subtitle')} backHref="/promotions" wide>
+        <AppLayout title={t('promotions.send.title')} subtitle={t('promotions.send.subtitle')} backHref="/promotions">
             <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
                 <div className="flex flex-col gap-4">
                     <Card className="flex flex-col gap-4">

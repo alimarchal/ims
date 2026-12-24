@@ -6,21 +6,28 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Exceptions\RuleViolation;
 use App\Http\Requests\Billing\EnrollmentRequest;
+use App\Models\Academic\Course;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\EnrollmentItemTeacher;
 use App\Models\Academic\PacePlan;
 use App\Models\Academic\Program;
+use App\Models\Academic\Room;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Fee\DiscountScheme;
 use App\Models\Lookup\Lookup;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
+use App\Models\User;
 use App\Services\Billing\BillingDocuments;
+use App\Services\Billing\BillingSettings;
 use App\Services\Billing\Money;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\PaymentService;
+use App\Services\Catalog\RoomRules;
 use App\Services\Enrollment\CapacityService;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Enrollment\ScheduleRebuilder;
 use App\Services\Enrollment\TeacherLinks;
@@ -47,15 +54,30 @@ class EnrollmentController extends BillingController
     {
         $user = $request->user();
         $scheduleOnly = ! $user->can('enrollments.view');
+        $money = $user->can('invoices.view');
 
-        $rows = QueryBuilder::for(Enrollment::query()->with(['student:id,admission_no,first_name,last_name', 'program:id,code,name', 'pacePlan:id,code,name']))
+        $rows = QueryBuilder::for(Enrollment::query()->with(['student:id,admission_no,first_name,last_name', 'program:id,code,name', 'pacePlan:id,code,name', 'teacher:id,name', 'branch:id,code'])->withExists('discounts'))
             ->when($scheduleOnly, fn ($q) => $q->whereIn('id', TeacherLinks::enrollmentIds((int) $user->id)))
             ->allowedFilters([
                 AllowedFilter::callback('q', fn ($q, $v) => $q->whereIn('student_id', Student::query()->select('id')->search((string) $v))),
-                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) (is_string($v) ? explode(',', $v) : $v), ['active', 'completed', 'dropped', 'frozen', 'transferred', 'inactive']))),
-                AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('program_id', array_filter((array) (is_string($v) ? explode(',', $v) : $v), fn ($id) => Str::isUuid($id)))),
-                AllowedFilter::callback('enrolled_from', fn ($q, $v) => $q->where('enrolled_on', '>=', $v)),
-                AllowedFilter::callback('enrolled_to', fn ($q, $v) => $q->where('enrolled_on', '<=', $v)),
+                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), ['active', 'completed', 'dropped', 'frozen', 'transferred', 'inactive']))),
+                AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('program_id', self::uuids($v))),
+                AllowedFilter::callback('pace', fn ($q, $v) => $q->whereIn('pace_plan_id', self::uuids($v))),
+                AllowedFilter::callback('branch', fn ($q, $v) => $q->whereIn('branch_id', self::uuids($v))),
+                AllowedFilter::callback('teacher', fn ($q, $v) => $q->whereIn('id', TeacherLinks::enrollmentIds((int) User::query()
+                    ->where('uuid', self::uuids($v)[0] ?? '00000000-0000-0000-0000-000000000000')->value('id')))),
+                AllowedFilter::callback('discount', fn ($q, $v) => match ((string) $v) {
+                    'any' => $q->has('discounts'),
+                    'manual' => $q->whereHas('discounts', fn ($d) => $d->whereNull('discount_scheme_id')),
+                    'none' => $q->doesntHave('discounts'),
+                    default => $q,
+                }),
+                AllowedFilter::callback('dues', fn ($q, $v) => $money && filter_var($v, FILTER_VALIDATE_BOOLEAN)
+                    ? $q->whereIn('id', Invoice::query()->select('enrollment_id')->whereIn('status', ['issued', 'partial'])->where('balance', '>', 0)) : $q),
+                self::dateFilter('enrolled_from', 'enrolled_on', '>='),
+                self::dateFilter('enrolled_to', 'enrolled_on', '<='),
+                self::dateFilter('joining_from', 'joining_date', '>='),
+                self::dateFilter('joining_to', 'joining_date', '<='),
             ])
             ->allowedSorts(['enrolled_on', 'joining_date'])
             ->defaultSort('-enrolled_on')
@@ -65,10 +87,13 @@ class EnrollmentController extends BillingController
             'enrollments' => $this->page($rows, fn (Enrollment $e) => [
                 'id' => $e->id, 'student' => self::student($e->student), 'program' => $e->program->name, 'program_code' => $e->program->code,
                 'pace' => $e->pacePlan->name, 'enrolled_on' => $e->enrolled_on->toDateString(), 'joining_date' => $e->joining_date->toDateString(),
-                'status' => $e->status->value, 'price_locked' => $e->priceLocked(),
+                'status' => $e->status->value, 'price_locked' => $e->priceLocked(), 'teacher' => $e->teacher?->name, 'branch' => $e->branch?->code, 'discounted' => (bool) $e->discounts_exists,
             ]),
-            'programs' => Program::query()->orderBy('name')->get(['id', 'name'])->map(fn ($p) => ['value' => $p->id, 'label' => $p->name]),
-            'can' => ['create' => $user->can('enrollments.create')],
+            'programs' => $this->programOptions(),
+            'paces' => PacePlan::query()->orderBy('name')->get(['id', 'name'])->map(fn ($p) => ['value' => $p->id, 'label' => $p->name]),
+            'teachers' => $scheduleOnly ? [] : array_map(fn ($t) => ['value' => $t['id'], 'label' => $t['name']], $this->teachers($this->tenant()->branchId())),
+            'branches' => $this->branchOptions(),
+            'can' => ['create' => $user->can('enrollments.create'), 'money' => $money],
         ]);
     }
 
@@ -81,6 +106,7 @@ class EnrollmentController extends BillingController
             $student = $s ? $this->studentCard($s) : null;
         }
         $today = CarbonImmutable::today()->toDateString();
+        $settings = BillingSettings::for($this->tenant()->companyId(), $branchId);
 
         return Inertia::render('Billing/Enrollments/Create', [
             'student' => $student,
@@ -97,10 +123,11 @@ class EnrollmentController extends BillingController
             'schemes' => DiscountScheme::query()->with('feeKinds')->availableOn($today)->whereNull('coupon_code')->orderBy('name')->get()
                 ->map(fn (DiscountScheme $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type->value, 'value' => (string) $s->value,
                     'requires_approval' => (bool) $s->requires_approval, 'kinds' => $s->feeKinds->pluck('fee_kind')->map(fn ($k) => $k->value ?? $k)->all()]),
-            'reasons' => Lookup::query()->where('type', 'concession_reason')->orderBy('sort')->get(['id', 'label_en', 'label_ur'])
+            'reasons' => Lookup::query()->where('type', 'concession_reason')->where('is_active', true)->orderBy('sort')->get(['id', 'label_en', 'label_ur'])
                 ->map(fn ($l) => ['value' => $l->id, 'label' => ['en' => $l->label_en, 'ur' => $l->label_ur ?? $l->label_en]]),
             'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'today' => $today,
+            'manual_discount' => ['enabled' => $settings->manualDiscountEnabled(), 'max_percent' => $settings->manualDiscountMaxPercent()],
             // prefill from an approved online registration (or any link): coupon text and programme id, both re-checked on save
             'prefill' => [
                 'coupon' => preg_match('/^[A-Za-z0-9-]{1,40}$/', (string) $request->query('coupon')) ? strtoupper((string) $request->query('coupon')) : null,
@@ -110,6 +137,7 @@ class EnrollmentController extends BillingController
                 'room' => Str::isUuid((string) $request->query('room')) ? (string) $request->query('room') : null,
                 'slot' => Str::isUuid((string) $request->query('slot')) ? (string) $request->query('slot') : null,
             ],
+            'upload' => ['max_mb' => intdiv(PaymentFiles::MAX_KB, 1024)],
             'can' => ['approve_discount' => $request->user()->can('enrollments.approve_discount'), 'collect' => $request->user()->can('payments.collect')],
         ]);
     }
@@ -128,19 +156,36 @@ class EnrollmentController extends BillingController
         return response()->json(['data' => $rows->map(fn (Student $s) => self::student($s) + ['phone' => $phones[$s->id] ?? null])->all()]);
     }
 
-    /** JSON: free seats of every room x slot for the whole run of the chosen program + pace from the joining date. */
-    public function seats(Request $request, ScheduleGenerator $generator, CapacityService $capacity): JsonResponse
+    /**
+     * JSON: free seats of every room and hour for the whole run of the chosen programme + pace from the joining date. A room that suits
+     * none of the courses says why (`reason`); a room that suits only some lists the others (`elsewhere`: the planner finds them a room).
+     */
+    public function seats(Request $request, ScheduleGenerator $generator, CapacityService $capacity, RoomRules $rules): JsonResponse
     {
-        $data = $request->validate(['program_id' => ['required', 'uuid'], 'pace_plan_id' => ['required', 'uuid'], 'joining_date' => ['required', 'date_format:Y-m-d']]);
+        $data = $request->validate(['program_id' => ['required', 'uuid'], 'pace_plan_id' => ['required', 'uuid'], 'joining_date' => ['required', 'date_format:Y-m-d'],
+            'electives' => ['nullable', 'string', 'max:1200']]);
         $branchId = $this->branchId();
-        $plan = $generator->preview($data + ['charge_registration' => false, 'charge_closing' => false]);
+        $electives = self::uuids($data['electives'] ?? '');
+        self::assertOffered($data['program_id'], $data['pace_plan_id']);
+        $plan = $generator->preview($data + ['elective_course_ids' => $electives ?: null, 'charge_registration' => false, 'charge_closing' => false]);
         $pace = PacePlan::query()->findOrFail($data['pace_plan_id']);
         $first = $capacity->branchSlots($branchId)->first();
         $slotCount = $first ? $capacity->slotCountFor($pace, $first) : 1;
 
+        $courses = Course::query()->whereIn('id', array_column($plan->items, 'course_id'))->get();
+        $rooms = Room::query()->where('branch_id', $branchId)->get()->keyBy('id');
+        $all = $rules->all();
+
         return response()->json([
             'from' => $plan->joiningDate, 'to' => $plan->endsOn(), 'slot_count' => $slotCount,
-            'rooms' => $capacity->seatMap($branchId, $plan->joiningDate, (string) $plan->endsOn(), $slotCount),
+            'rooms' => array_map(function (array $row) use ($rooms, $courses, $rules, $all) {
+                $refused = $courses->mapWithKeys(fn (Course $c) => [$c->name => $rules->refusal($c, $rooms[$row['room_id']], $all)])->filter();
+                $none = $refused->count() === $courses->count();
+
+                return $row + ['kind' => $rooms[$row['room_id']]->kind?->value, 'suitable' => ! $none, 'reason' => $none ? $refused->first()['reason'] : null,
+                    'needs' => $none ? $courses->pluck('room_kind')->filter()->map(fn ($k) => $k->value)->unique()->values()->all() : [],
+                    'elsewhere' => $none ? [] : $refused->keys()->all()];
+            }, $capacity->seatMap($branchId, $plan->joiningDate, (string) $plan->endsOn(), $slotCount)),
         ]);
     }
 
@@ -148,6 +193,7 @@ class EnrollmentController extends BillingController
     public function preview(EnrollmentRequest $request, ScheduleGenerator $generator): JsonResponse
     {
         $this->branchId();
+        self::assertOffered($request->validated('program_id'), $request->validated('pace_plan_id'));
         $input = $request->plan() + ['teacher_id' => $this->teacherId($request->validated('teacher_id'))];
 
         return response()->json(['plan' => $generator->preview($input)->toArray()]);
@@ -158,6 +204,7 @@ class EnrollmentController extends BillingController
     {
         $this->branchId();
         $student = Student::query()->findOrFail($request->validated('student_id'));
+        self::assertOffered($request->validated('program_id'), $request->validated('pace_plan_id'));
         $input = $request->plan() + ['teacher_id' => $this->teacherId($request->validated('teacher_id'))];
         $pay = $request->validated('payment') ?? [];
         $amount = (float) ($pay['amount'] ?? 0);
@@ -196,9 +243,10 @@ class EnrollmentController extends BillingController
 
         $enrollment->load(['student:id,admission_no,first_name,last_name,branch_id', 'program:id,code,name,name_ur', 'pacePlan:id,code,name,name_ur,hours_per_day',
             'teacher:id,uuid,name', 'creator:id,name', 'discounts.scheme:id,name,code',
-            'items' => fn ($q) => $q->with(['course:id,code,name,name_ur,credit_hours', 'room:id,name', 'slot:id,label,starts_at,ends_at', 'teacher:id,name'])]);
+            'items' => fn ($q) => $q->with(['course:id,code,name,name_ur,credit_hours', 'room:id,name', 'teacher:id,name'])]);
 
         $moved = self::movedByCalendar($enrollment);
+        $hours = app(ItemSlots::class);
         $coTeachers = EnrollmentItemTeacher::query()->whereIn('enrollment_item_id', $enrollment->items->pluck('id'))
             ->join('users', 'users.id', '=', 'enrollment_item_teachers.teacher_id')
             ->get(['enrollment_item_teachers.enrollment_item_id', 'enrollment_item_teachers.role', 'users.name'])->groupBy('enrollment_item_id');
@@ -233,11 +281,12 @@ class EnrollmentController extends BillingController
                 'enrolled_on' => $enrollment->enrolled_on->toDateString(), 'joining_date' => $enrollment->joining_date->toDateString(),
                 'price_locked_as_of' => $enrollment->price_locked_as_of?->toDateString(), 'teacher' => $enrollment->teacher?->name,
                 'created_by' => $enrollment->creator?->name,
-                'discounts' => $enrollment->discounts->map(fn ($d) => ['name' => $d->scheme?->name, 'type' => $d->type->value, 'value' => (string) $d->value])->all(),
+                'discounts' => $enrollment->discounts->map(fn ($d) => ['name' => $d->scheme?->name, 'manual' => $d->isManual(), 'scope' => $d->manual_scope,
+                    'type' => $d->type->value, 'value' => (string) $d->value, 'note' => $d->isManual() ? $d->note : null])->all(),
                 'items' => $enrollment->items->map(fn (EnrollmentItem $i) => [
                     'id' => $i->id, 'sequence' => $i->sequence, 'course' => $i->course->name, 'course_ur' => $i->course->name_ur, 'code' => $i->course->code,
                     'starts_on' => $i->starts_on->toDateString(), 'ends_on' => $i->ends_on->toDateString(), 'status' => $i->status->value,
-                    'room' => $i->room?->name, 'time' => $i->slot ? substr((string) $i->slot->starts_at, 0, 5) : null, 'hours' => $i->slot_count,
+                    'room' => $i->room?->name, 'time' => $hours->label($enrollment->branch_id, $i), 'hours' => $i->slot_count,
                     'teacher' => $i->teacher?->name,
                     'co_teachers' => $coTeachers->get($i->id, collect())->map(fn ($t) => $t->name.($t->role ? ' ('.$t->role.')' : ''))->values()->all(),
                     'moved_reason' => ($m = $moved[$i->course->code] ?? null) !== null && $m['starts_on'] === $i->starts_on->toDateString() ? $m['reason'] : null,
@@ -319,5 +368,16 @@ class EnrollmentController extends BillingController
         return self::student($s) + [
             'phone' => ContactPoint::query()->where('student_id', $s->id)->where('kind', 'mobile')->orderByDesc('is_primary')->value('value'),
         ];
+    }
+
+    /** New enrolments only take active programmes and pace plans (transfers of running enrolments may keep a deactivated one). */
+    private static function assertOffered(string $programId, string $paceId): void
+    {
+        if (! Program::query()->whereKey($programId)->where('is_active', true)->exists()) {
+            throw new RuleViolation('program_inactive', __('This programme is deactivated: it is not offered for new enrolments.'));
+        }
+        if (! PacePlan::query()->whereKey($paceId)->where('is_active', true)->exists()) {
+            throw new RuleViolation('pace_inactive', __('This pace plan is deactivated: it is not offered for new enrolments.'));
+        }
     }
 }

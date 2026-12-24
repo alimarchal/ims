@@ -85,6 +85,7 @@ npm ci &amp;&amp; npm run build
 <ul>
 <li><code>ims:install</code> ڈیٹا بیس بناتا ہے، عہدے (<bdi dir="ltr">Roles)</bdi> اور اجازتیں لگاتا ہے، پہلا ادارہ، پہلی برانچ (<bdi dir="ltr">Head Office)</bdi> اور مالک کا اکاؤنٹ بناتا ہے، اور ہر برانچ کی کھاتہ بک تیار کرتا ہے۔</li>
 <li>سرور پر ہر منٹ والا شیڈولر اور کیو ورکر (<bdi dir="ltr">Queue worker)</bdi> لازمی چلائیں، ورنہ یاد دہانیاں، خودکار انوائس اور بیک اپ نہیں چلیں گے۔</li>
+<li>آزمائش کے بعد خالی ادارے سے شروع کرنا ہو تو <code>php artisan migrate:fresh --seed --empty</code> چلائیں۔ <strong>یہ پورا ڈیٹا بیس مٹا دیتا ہے</strong>، اس لیے پہلے بیک اپ لیں۔ عہدے، فارم کی فہرستیں، کورس، فیس ریٹ، کمرے اور چھٹیاں تیار ملتی ہیں؛ طلبہ، انوائس اور رسیدیں نہیں۔ داخلے سے پہلے فیس چیک کر لیں۔</li>
 <li>انٹرنیٹ کے بغیر بھی چلتا ہے: سافٹ ویئر میں کوئی بیرونی فائل (<bdi dir="ltr">CDN)</bdi> نہیں، سب کچھ اپنے سرور پر ہے۔</li>
 </ul>
 <h3><bdi dir="ltr">1.2</bdi> لاگ اِن</h3>
@@ -161,7 +162,7 @@ npm ci &amp;&amp; npm run build
 <p><img alt="نیا صارف" src="../../screenshots/guide/11-users-new.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: نام، ای میل اور فون۔</li>
-<li>نشان <bdi dir="ltr">2</bdi>: زبان اوپر سے بھی بدلی جا سکتی ہے؛ صارف کی اپنی زبان فارم میں چنیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: صارف کی زبان: اردو یا انگریزی۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: عہدہ (<bdi dir="ltr">Role)</bdi> چنیں: ریسپشنسٹ، اکاؤنٹنٹ، ٹیچر وغیرہ۔ نیچے وہ برانچیں ٹک کریں جن میں یہ کام کرے گا۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Create</bdi></strong>۔ پاس ورڈ خالی چھوڑیں تو عارضی پاس ورڈ ایک بار دکھایا جاتا ہے۔</li>
 </ol>
@@ -174,21 +175,39 @@ npm ci &amp;&amp; npm run build
 </ol>
 <p><img alt="اجازتوں کی فہرست" src="../../screenshots/guide/13-role-matrix.png" /></p>
 <ol>
-<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Only granted</bdi></strong>: صرف دی ہوئی اجازتیں دکھائیں۔</li>
-<li>نشان <bdi dir="ltr">2</bdi>: ہر حصے کی گنتی (مثلاً <bdi dir="ltr">4/6)</bdi>۔</li>
-<li>نشان <bdi dir="ltr">3</bdi>: تلاش کریں یا پورا حصہ <strong><bdi dir="ltr">Select all</bdi></strong> کریں۔</li>
+<li>نشان <bdi dir="ltr">1</bdi>: اجازت تلاش کریں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Only granted</bdi></strong>: صرف دی ہوئی اجازتیں دکھائیں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Select all</bdi></strong>: پورا حصہ ایک کلک میں۔ ساتھ گنتی لکھی ہوتی ہے (مثلاً <bdi dir="ltr">4/6)</bdi>۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Make a copy</bdi></strong>: موجودہ عہدے کی نقل بنا کر تھوڑا بدلیں۔</li>
 </ol>
-<p>ہر کام کی الگ اجازت ہے (کل <bdi dir="ltr">102)</bdi>، اور ہر تبدیلی آڈٹ لاگ میں درج ہوتی ہے۔</p>
+<p>ہر کام کی الگ اجازت ہے (کل <bdi dir="ltr">108)</bdi>، اور ہر تبدیلی آڈٹ لاگ میں درج ہوتی ہے۔</p>
 <h3><bdi dir="ltr">2.5</bdi> عمومی سیٹنگز</h3>
-<p><strong><bdi dir="ltr">Settings &amp; Admin → Settings</bdi></strong></p>
-<p><img alt="سیٹنگز" src="../../screenshots/guide/14-settings.png" /></p>
+<p><strong><bdi dir="ltr">Settings &amp; Admin → All settings</bdi></strong>: تمام سیٹنگز ایک صفحے پر، کارڈوں کی شکل میں۔</p>
+<p><img alt="تمام سیٹنگز" src="../../screenshots/guide/18-settings-hub.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: جو چیز بدلنی ہو وہ لکھیں، مثلاً <bdi dir="ltr">discount</bdi>، <bdi dir="ltr">logo</bdi>، <bdi dir="ltr">CNIC</bdi>۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: کارڈ کھولیں، جیسے <strong><bdi dir="ltr">General settings</bdi></strong>۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: نیلا لنک سیدھا اسی حصے پر لے جاتا ہے۔</li>
+</ol>
+<p><strong><bdi dir="ltr">Settings &amp; Admin → General settings</bdi></strong></p>
+<p><img alt="عمومی سیٹنگز" src="../../screenshots/guide/14-settings.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Applies to</bdi></strong>: پورا ادارہ یا کسی ایک برانچ کے لیے الگ قدر۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: ہفتہ وار چھٹی (عام طور پر اتوار)۔</li>
-<li>نشان <bdi dir="ltr">3</bdi>: مالی سال کا پہلا مہینہ (پاکستان میں <bdi dir="ltr">7</bdi> یعنی جولائی)۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: مالی سال کا پہلا مہینہ (پاکستان میں جولائی)۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Save</bdi></strong>۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Allow manual discount</bdi></strong>: آن ہو تو مینیجر اندراج کے وقت خود رعایت لکھ سکتا ہے۔ نیچے زیادہ سے زیادہ فیصد مقرر کریں۔</li>
 </ol>
+<p><strong><bdi dir="ltr">Settings &amp; Admin → Form lists</bdi></strong>: داخلہ اور اندراج کے فارم میں جو چیزیں چننے کو ملتی ہیں (ضلع، تعلیم، فون نیٹ ورک، داخلے کی قسم، دستاویز کی قسم، رعایت کی وجہ وغیرہ)۔</p>
+<p><img alt="فارم کی فہرستیں" src="../../screenshots/guide/19-form-lists.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: فہرست چنیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Add value</bdi></strong>: نئی چیز شامل کریں، انگریزی اور اردو میں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: تیر سے اوپر نیچے کریں؛ فارم میں یہی ترتیب نظر آتی ہے۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: پنسل سے نام بدلیں۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Inactive</bdi></strong>: جو چیزیں بند کی گئی ہیں۔</li>
+</ol>
+<p>کوئی چیز مٹتی نہیں، صرف بند ہوتی ہے۔ جن طلبہ کے ریکارڈ میں وہ پہلے سے ہے، وہاں رہتی ہے۔</p>
 <h3><bdi dir="ltr">2.6</bdi> سیٹ اپ چیک لسٹ</h3>
 <p><strong><bdi dir="ltr">Academics → Setup checklist</bdi></strong>: نئے ادارے کے لیے ترتیب وار کام، ہر قدم پر سبز نشان لگتا ہے۔</p>
 <p><img alt="چیک لسٹ" src="../../screenshots/guide/15-setup-checklist.png" /></p>
@@ -196,6 +215,13 @@ npm ci &amp;&amp; npm run build
 <h3><bdi dir="ltr">2.7</bdi> آڈٹ لاگ</h3>
 <p><strong><bdi dir="ltr">Settings &amp; Admin → Audit log</bdi></strong>: کس نے، کب، کیا بدلا (لاگ اِن، رقم وصولی، اندراج، فیس میں تبدیلی)۔ یہ ریکارڈ مٹایا نہیں جا سکتا۔</p>
 <p><img alt="آڈٹ لاگ" src="../../screenshots/guide/17-audit.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: آج کی گنتی: کام، لوگ، لاگ اِن اور اہم کام (جیسے رسید منسوخ کرنا)۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: شخص، ریکارڈ یا وجہ سے تلاش۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Filters</bdi></strong>: کون، کیا، برانچ، تاریخ۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: کسی سطر پر کلک کریں: پہلے کیا تھا اور اب کیا ہے۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: ایکسل (<bdi dir="ltr">CSV)</bdi> میں نکالیں۔</li>
+</ol>
 <hr />
 <p><a id="3"></a></p>
 <h2><bdi dir="ltr">3</bdi>. تعلیمی ڈھانچہ</h2>
@@ -204,7 +230,7 @@ npm ci &amp;&amp; npm run build
 <p><img alt="کورس" src="../../screenshots/guide/20-courses.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">New course</bdi></strong>: نام، کوڈ، گھنٹے، زمرہ۔</li>
-<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Filters</bdi></strong>: زمرہ یا حالت سے چھانٹیں۔ کالم، محفوظ «<bdi dir="ltr">Views</bdi>»، ایکسل اور پرنٹ ہر فہرست میں ہیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Filters</bdi></strong>: زمرہ یا حالت سے چھانٹیں۔ کالم، محفوظ «<bdi dir="ltr">Views</bdi>»، ایکسل اور پرنٹ ہر فہرست میں ہیں۔ لگایا ہوا فلٹر نیچے چھوٹے ڈبے میں نظر آتا ہے؛ × سے ہٹائیں۔ فارم کی ہر فہرست کھول کر لکھیں تو تلاش ہو جاتی ہے۔</li>
 </ol>
 <h3><bdi dir="ltr">3.2</bdi> پروگرام (سرٹیفکیٹ / ڈپلومہ) اور کورس کس ترتیب سے چلیں</h3>
 <p>پروگرام کئی کورسوں کا مجموعہ ہے، مثلاً «تین ماہ کمپیوٹر سرٹیفکیٹ» = ورڈ، ایکسل، پاورپوائنٹ۔</p>
@@ -227,6 +253,12 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Room rules</bdi></strong>: کس کمرے میں کون سا کورس۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Time slots</bdi></strong>: روزانہ کے اوقات (<bdi dir="ltr">09:00</bdi> سے <bdi dir="ltr">19:00)</bdi>۔</li>
 </ol>
+<p><strong>مٹانے کے بجائے بند کریں۔</strong> کورس، پروگرام، کمرہ، وقت، رفتار، فیس کی قسم اور رعایت مٹائی نہیں جاتی، <strong><bdi dir="ltr">Deactivate</bdi></strong> کی جاتی ہے:</p>
+<p><img alt="کمرہ بند کرنا" src="../../screenshots/guide/28-deactivate.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: پہلے بتایا جاتا ہے کہ کتنے طلبہ ابھی استعمال کر رہے ہیں۔ ان کی نشست اپنی جگہ رہتی ہے۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Deactivate</bdi></strong>: نئے طلبہ کو یہ چیز نہیں ملتی۔ <strong><bdi dir="ltr">Activate</bdi></strong> سے کبھی بھی واپس آن کریں۔</li>
+</ol>
 <p>نشستیں بھر جائیں تو سسٹم اس وقت مزید داخلہ نہیں دیتا، اس لیے گنجائش ہمیشہ درست رہتی ہے۔</p>
 <h3><bdi dir="ltr">3.5</bdi> کیلنڈر اور چھٹیاں</h3>
 <p><strong><bdi dir="ltr">Academics → Calendar</bdi></strong></p>
@@ -241,7 +273,7 @@ npm ci &amp;&amp; npm run build
 <p><a id="4"></a></p>
 <h2><bdi dir="ltr">4</bdi>. فیس</h2>
 <h3><bdi dir="ltr">4.1</bdi> فیس ریٹ</h3>
-<p><strong><bdi dir="ltr">Fees &amp; Billing → Fee rates</bdi></strong></p>
+<p><strong><bdi dir="ltr">Fees &amp; Billing → Set fee rates</bdi></strong></p>
 <p><img alt="فیس ریٹ" src="../../screenshots/guide/24-fee-rates.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Revise fees</bdi></strong>: بہت سی فیسیں اکٹھی بدلیں (اگلا حصہ)۔</li>
@@ -250,6 +282,7 @@ npm ci &amp;&amp; npm run build
 </ol>
 <p>ہر قیمت کی تاریخ محفوظ رہتی ہے (<bdi dir="ltr">Past</bdi>، <bdi dir="ltr">Current</bdi>، <bdi dir="ltr">Scheduled)</bdi>، اس لیے پرانی انوائس پر پرانی قیمت ہی رہتی ہے۔ برانچ کی الگ قیمت بھی رکھی جا سکتی ہے۔</p>
 <h3><bdi dir="ltr">4.2</bdi> فیس میں تبدیلی (<bdi dir="ltr">Fee revision)</bdi></h3>
+<p><strong><bdi dir="ltr">Fees &amp; Billing → Fee increase / change</bdi></strong></p>
 <p><img alt="فیس ریویژن" src="../../screenshots/guide/25-fee-revision.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: چار قدم: کیا بدلے گا، کن طلبہ پر، پیش نظارہ، تصدیق۔</li>
@@ -259,7 +292,7 @@ npm ci &amp;&amp; npm run build
 </ol>
 <p>تصدیق سے پہلے کچھ نہیں بدلتا، اور بعد میں «<bdi dir="ltr">Undo</bdi>» بھی ممکن ہے۔ ہر تبدیلی کی رپورٹ «<bdi dir="ltr">Fee revision impact</bdi>» میں ملتی ہے۔</p>
 <h3><bdi dir="ltr">4.3</bdi> رعایت، اسکالرشپ اور کوپن</h3>
-<p><strong><bdi dir="ltr">Fees &amp; Billing → Discounts</bdi></strong></p>
+<p><strong><bdi dir="ltr">Fees &amp; Billing → Discount schemes</bdi></strong></p>
 <p><img alt="رعایت" src="../../screenshots/guide/26-discounts.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">New discount</bdi></strong>: رقم یا فیصد، مدت، استعمال کی حد۔</li>
@@ -288,6 +321,7 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">4</bdi>: ایکسل (<bdi dir="ltr">CSV)</bdi> میں نکالیں۔</li>
 <li>نشان <bdi dir="ltr">5</bdi>: پرنٹ۔</li>
 </ol>
+<p>کئی طلبہ ٹک کر کے ان کی حالت ایک ساتھ بدلی جا سکتی ہے (حصہ <bdi dir="ltr">5.5)</bdi>۔</p>
 <h3><bdi dir="ltr">5.2</bdi> نیا داخلہ: پانچ چھوٹے قدم</h3>
 <p><strong>قدم <bdi dir="ltr">1</bdi>، طالب علم</strong></p>
 <p><img alt="داخلہ قدم 1" src="../../screenshots/guide/31-admission-person.png" /></p>
@@ -319,12 +353,21 @@ npm ci &amp;&amp; npm run build
 <h3><bdi dir="ltr">5.3</bdi> طالب علم کا پروفائل</h3>
 <p><img alt="پروفائل" src="../../screenshots/guide/34-student-profile.png" /></p>
 <ol>
-<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">More</bdi></strong>: داخلہ پروفائل (<bdi dir="ltr">A4 PDF)</bdi>، آئی ڈی کارڈ، پروفائل واٹس ایپ / ای میل پر، حالت بدلنا (مثلاً <bdi dir="ltr">Frozen)</bdi>، دوسری برانچ میں منتقلی (<bdi dir="ltr">Transfer)</bdi>۔</li>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">More</bdi></strong>: داخلہ پروفائل (<bdi dir="ltr">A4 PDF)</bdi>، آئی ڈی کارڈ، پروفائل واٹس ایپ / ای میل پر، دوسری برانچ میں منتقلی (<bdi dir="ltr">Transfer)</bdi>۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Enrolments &amp; fees</bdi></strong>: کورس، شیڈول اور فیس۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Documents</bdi></strong>: شناختی کارڈ، نتائج وغیرہ کی اسکین فائلیں۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Enrol</bdi></strong>: کسی پروگرام میں اندراج۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Change status</bdi></strong>: وقفہ، غیر فعال، واپسی، چھوڑ گیا، مکمل (حصہ <bdi dir="ltr">5.5)</bdi>۔</li>
 </ol>
-<p>اوپر دائیں «<bdi dir="ltr">Due now</bdi>» اور «<bdi dir="ltr">Paid</bdi>» فوراً بتاتے ہیں کہ کتنی فیس باقی ہے۔</p>
+<p>تصویر کے نیچے «<bdi dir="ltr">Due now</bdi>» اور «<bdi dir="ltr">Paid</bdi>» فوراً بتاتے ہیں کہ کتنی فیس باقی ہے۔</p>
+<p><strong><bdi dir="ltr">Edit</bdi></strong> (اوپر) سے وہی پانچ قدم کھلتے ہیں جو نئے داخلے میں ہیں:</p>
+<p><img alt="طالب علم میں ترمیم" src="../../screenshots/guide/36-student-edit.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: کسی بھی قدم پر کلک کر کے سیدھا وہاں جائیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Applied for</bdi></strong>: جن پروگراموں میں دلچسپی ہے، تلاش کر کے شامل کریں۔ یہ داخلہ فارم پر چھپتے ہیں؛ اندراج الگ ہوتا ہے۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Save changes</bdi></strong>: کسی بھی قدم سے محفوظ کریں۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Continue</bdi></strong>: اگلا قدم۔</li>
+</ol>
 <h3><bdi dir="ltr">5.4</bdi> اندراج (<bdi dir="ltr">Enrolment)</bdi>: پروگرام، وقت، فیس</h3>
 <p><strong>قدم <bdi dir="ltr">1</bdi>، پروگرام</strong></p>
 <p><img alt="اندراج 1" src="../../screenshots/guide/40-enrol-program.png" /></p>
@@ -338,8 +381,16 @@ npm ci &amp;&amp; npm run build
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: رفتار: ریگولر، فاسٹ ٹریک، کریش۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: شروع ہونے کی تاریخ (اتوار اور چھٹیاں خود چھوڑ دی جاتی ہیں)۔</li>
-<li>نشان <bdi dir="ltr">3</bdi>: خالی نشست پر کلک کریں۔ ہر خانے کا عدد پوری مدت کے لیے خالی نشستیں ہیں: سبز = خالی، پیلا = تقریباً بھرا، سرمئی = بھرا ہوا۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: خالی گھنٹے پر کلک کریں۔ ہر خانے کا عدد پوری مدت کے لیے خالی نشستیں ہیں: سبز = خالی، پیلا = تقریباً بھرا، سرمئی = بھرا ہوا۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Assign seat later</bdi></strong>: نشست بعد میں دیں۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: کتنے گھنٹے چنے گئے۔ روزانہ <bdi dir="ltr">2</bdi> گھنٹے ہوں تو ایک کلک میں ساتھ والے دو گھنٹے چن لیے جاتے ہیں۔</li>
+</ol>
+<p>جو کمرہ کورس کے لیے موزوں نہیں وہ بند ہوتا ہے اور وجہ لکھی ہوتی ہے۔ گھنٹے الگ الگ بھی ہو سکتے ہیں، مثلاً <bdi dir="ltr">10</bdi> بجے اور <bdi dir="ltr">3</bdi> بجے:</p>
+<p><img alt="الگ الگ گھنٹے" src="../../screenshots/guide/47-enrol-hours-apart.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: چنے ہوئے گھنٹے پر دوبارہ کلک کریں تو وہ ہٹ جاتا ہے۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: اب جو گھنٹہ چاہیے اس پر کلک کریں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: گنتی پوری ہو تو آگے بڑھیں۔</li>
 </ol>
 <p><strong>قدم <bdi dir="ltr">3</bdi>، رعایت</strong></p>
 <p><img alt="اندراج 3" src="../../screenshots/guide/42-enrol-discounts.png" /></p>
@@ -349,18 +400,28 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Price lock</bdi></strong>: پورے پروگرام کے لیے آج کی قیمت پکی کریں۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Extra fees</bdi></strong>: بورڈ یا امتحانی فیس۔</li>
 </ol>
+<p><strong>خود لکھی ہوئی رعایت (<bdi dir="ltr">Manual discount)</bdi></strong>، صرف مالک یا مینیجر کے لیے:</p>
+<p><img alt="خود لکھی ہوئی رعایت" src="../../screenshots/guide/48-enrol-manual-discount.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Manual discount</bdi></strong>: صرف اس طالب علم کے لیے رعایت۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Amount (Rs)</bdi></strong>: فیصد کے بجائے روپے میں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: تیار فیصد کا بٹن دبائیں۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: رعایت کی وجہ چنیں یا نوٹ لکھیں؛ اس کے بغیر اندراج آگے نہیں بڑھتا۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: کل رقم فوراً بدل جاتی ہے۔</li>
+</ol>
+<p>ریسپشن کو یہاں «<bdi dir="ltr">Ask a manager</bdi>» لکھا نظر آتا ہے۔ یہ خانہ <strong><bdi dir="ltr">General settings</bdi></strong> سے بند بھی کیا جا سکتا ہے۔ دو رعایتیں جمع نہیں ہوتیں، بہتر والی لگتی ہے۔</p>
 <p><strong>قدم <bdi dir="ltr">4</bdi>، شیڈول</strong></p>
 <p><img alt="اندراج 4" src="../../screenshots/guide/43-enrol-schedule.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: کورس شیڈول: ہر کورس کی تاریخیں، ایک کے بعد ایک۔</li>
-<li>نشان <bdi dir="ltr">2</bdi>: فیس شیڈول: ہر قسط کی تاریخ اور رقم۔ انوائس مقررہ دن خود بنتی ہے۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: فیس شیڈول: ہر قسط کی تاریخ، رقم اور رعایت۔ انوائس مقررہ دن خود بنتی ہے۔</li>
 </ol>
 <p><strong>قدم <bdi dir="ltr">5</bdi>، ادائیگی</strong></p>
 <p><img alt="اندراج 5" src="../../screenshots/guide/44-enrol-payment.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">First fee</bdi></strong>: پہلی قسط ابھی۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Other amount</bdi></strong>: کم یا زیادہ رقم (زیادہ رقم ایڈوانس بن جاتی ہے)۔</li>
-<li>نشان <bdi dir="ltr">3</bdi>: طریقہ: نقد، بینک، چیک، جاز کیش، ایزی پیسہ وغیرہ۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: طریقہ: نقد، بینک، چیک، جاز کیش، ایزی پیسہ وغیرہ۔ بینک یا چیک کا نمبر لکھیں؛ سلپ کی تصویر <strong><bdi dir="ltr">Attachment</bdi></strong> میں لگا سکتے ہیں (لازمی نہیں)۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Confirm enrolment</bdi></strong>۔</li>
 </ol>
 <p><img alt="محفوظ" src="../../screenshots/guide/45-enrol-done.png" /></p>
@@ -375,6 +436,25 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Print schedule</bdi></strong>۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Statement</bdi></strong>: اس اندراج کا پورا حساب۔</li>
 </ol>
+<h3><bdi dir="ltr">5.5</bdi> طالب علم کی حالت بدلیں (<bdi dir="ltr">Change status)</bdi></h3>
+<p><strong><bdi dir="ltr">Students → Students</bdi></strong>: ایک یا کئی طلبہ ٹک کر کے <strong><bdi dir="ltr">Change status</bdi></strong> دبائیں۔ ایک طالب علم کے لیے یہی بٹن سطر کے تین نقطوں میں اور پروفائل پر بھی ہے۔</p>
+<p><img alt="کئی طلبہ کی حالت بدلیں" src="../../screenshots/guide/c9-status-many.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: کیا ہوا: <strong><bdi dir="ltr">Freeze</bdi></strong> (وقفہ)، <strong><bdi dir="ltr">Mark inactive</bdi></strong> (آنا چھوڑ دیا)، <strong><bdi dir="ltr">Drop</bdi></strong> (ہمیشہ کے لیے چھوڑ گیا) یا <strong><bdi dir="ltr">Completed</bdi></strong> (کورس مکمل)۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: کس تاریخ سے۔ ساتھ واپسی کی متوقع تاریخ بھی لکھ سکتے ہیں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: وجہ۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: پہلے ہی نظر آتا ہے کہ کتنے طلبہ بدلیں گے، کتنی نشستیں خالی ہوں گی اور کتنی فیسیں رکیں گی۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: تصدیق کریں۔ کام مکمل ہونے تک پیش رفت نظر آتی ہے۔</li>
+</ol>
+<p>وقفے یا غیر فعال ہونے پر طالب علم کے تمام گھنٹے خالی ہو جاتے ہیں اور آئندہ فیس رک جاتی ہے۔ جن طلبہ کی حالت نہیں بدل سکتی، وہ وجہ کے ساتھ چھوڑ دیے جاتے ہیں۔ <strong><bdi dir="ltr">Drop</bdi></strong> اور <strong><bdi dir="ltr">Completed</bdi></strong> واپس نہیں ہوتے۔</p>
+<p><strong>واپسی (<bdi dir="ltr">Re-join)</bdi>:</strong> تاریخ اور وجہ لکھیں۔ پرانا گھنٹہ بھر گیا ہو تو <strong><bdi dir="ltr">Change room or hour</bdi></strong> دبائیں:</p>
+<p><img alt="واپسی پر دوسرا وقت یا کمرہ" src="../../screenshots/guide/ca-rejoin-seat.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: قریب ترین خالی گھنٹہ پہلے سے چنا ہوتا ہے؛ چاہیں تو دوسرا چنیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: گنتی پوری ہونی چاہیے۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Keep the old seat</bdi></strong>: پرانی نشست ہی رکھیں۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Re-join</bdi></strong>: رکی ہوئی فیسیں نئی تاریخوں کے ساتھ دوبارہ چلتی ہیں، رقم وہی رہتی ہے۔</li>
+</ol>
 <hr />
 <p><a id="6"></a></p>
 <h2><bdi dir="ltr">6</bdi>. فیس وصولی</h2>
@@ -386,11 +466,12 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">What is due</bdi></strong>: واجب الادا فیسیں۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Oldest first</bdi></strong>: رقم پہلے سب سے پرانی فیس میں جاتی ہے، یا <strong><bdi dir="ltr">Choose amounts</bdi></strong> سے خود چنیں۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: رقم۔</li>
-<li>نشان <bdi dir="ltr">5</bdi>: طریقۂ ادائیگی۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: طریقۂ ادائیگی۔ بینک یا چیک ہو تو نیچے اس کا نمبر لکھیں۔</li>
 <li>نشان <bdi dir="ltr">6</bdi>: <strong><bdi dir="ltr">Receive payment</bdi></strong>، پھر رسید پرنٹ کریں یا واٹس ایپ پر بھیجیں۔</li>
+<li>نشان <bdi dir="ltr">7</bdi>: <strong><bdi dir="ltr">Attachment</bdi></strong>: بینک سلپ یا چیک کی تصویر (لازمی نہیں؛ <bdi dir="ltr">JPG</bdi>، <bdi dir="ltr">PNG</bdi>، <bdi dir="ltr">WebP</bdi> یا <bdi dir="ltr">PDF</bdi>، <bdi dir="ltr">5 MB</bdi> تک)۔ بعد میں رسید کے صفحے پر بھی لگ سکتی ہے۔</li>
 </ol>
 <h3><bdi dir="ltr">6.2</bdi> آج کا ڈیسک (<bdi dir="ltr">Today desk)</bdi></h3>
-<p><strong><bdi dir="ltr">Fees &amp; Billing → Today desk</bdi></strong>: آج کس سے کتنی فیس لینی ہے اور کسے فون کرنا ہے۔</p>
+<p><strong><bdi dir="ltr">Fees &amp; Billing → Today: fees to collect</bdi></strong>: آج کس سے کتنی فیس لینی ہے اور کسے فون کرنا ہے۔</p>
 <p><img alt="آج کا ڈیسک" src="../../screenshots/guide/51-today-desk.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1</bdi>: ٹیچر، کلاس، وقت یا پروگرام کے حساب سے گروپ کریں۔</li>
@@ -421,6 +502,16 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Print all</bdi></strong>: سب ایک ساتھ پرنٹ (<bdi dir="ltr">A4</bdi>، تھرمل یا فہرست)۔</li>
 <li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Send to students</bdi></strong>: سب کو ان کی انوائس واٹس ایپ پر۔</li>
 </ol>
+<p>صرف چند طلبہ کا پرنٹ چاہیے تو انہیں ٹک کریں:</p>
+<p><img alt="چنے ہوئے طلبہ کا پرنٹ" src="../../screenshots/guide/5a-fee-day-print.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: طلبہ ٹک کریں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Print</bdi></strong> دبائیں؛ بٹن پر گنتی لکھی ہوتی ہے۔</li>
+<li>نشان <bdi dir="ltr">3: A4</bdi> صفحے: انوائس اور رسیدیں۔</li>
+<li>نشان <bdi dir="ltr">4: 80</bdi> ملی میٹر تھرمل پرنٹر کی پرچیاں۔</li>
+<li>نشان <bdi dir="ltr">5: A4</bdi> پر پورے دن کی فہرست، ٹک لگانے کے خانوں کے ساتھ۔</li>
+</ol>
+<p>سب کچھ ایک ہی فائل میں آتا ہے، اس لیے ایک بار پرنٹ دبانا کافی ہے۔</p>
 <hr />
 <p><a id="7"></a></p>
 <h2><bdi dir="ltr">7</bdi>. آن لائن رجسٹریشن، اپوائنٹمنٹ اور انکوائری</h2>
@@ -431,9 +522,10 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Online registration</bdi></strong>: داخلہ فارم۔ ہر فارم «<bdi dir="ltr">Pending</bdi>» رہتا ہے جب تک دفتر منظور نہ کرے۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Appointment booking</bdi></strong>: ملاقات / ڈیمو کلاس کا وقت۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Course list</bdi></strong>: کورسز کی عوامی فہرست۔</li>
-<li>نشان <bdi dir="ltr">4</bdi>: صفحہ آن یا بند کریں۔</li>
-<li>نشان <bdi dir="ltr">5</bdi>: فارم میں کون سے خانے ہوں (شناختی کارڈ، شہر، تصویر، کوپن…) اور <strong><bdi dir="ltr">Save settings</bdi></strong>۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: فارم میں کون سے خانے ہوں (شناختی کارڈ، شہر، تصویر، کوپن…)۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Save settings</bdi></strong>۔</li>
 </ol>
+<p>ہر صفحے کے سامنے والے سوئچ سے وہ صفحہ آن یا بند ہوتا ہے۔</p>
 <h3><bdi dir="ltr">7.2</bdi> مہم کے لنک (فیس بک، واٹس ایپ، پوسٹر)</h3>
 <p><strong><bdi dir="ltr">Messages → Campaign links</bdi></strong></p>
 <p><img alt="مہم کے لنک" src="../../screenshots/guide/81-online-links.png" /></p>
@@ -486,9 +578,9 @@ npm ci &amp;&amp; npm run build
 <p><strong><bdi dir="ltr">Students → Online registrations</bdi></strong></p>
 <p><img alt="آن لائن فارم" src="../../screenshots/guide/87-online-inbox.png" /></p>
 <ol>
-<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Registrations</bdi></strong> / <strong><bdi dir="ltr">Bookings</bdi></strong>۔</li>
-<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Pending</bdi></strong> گنتی۔</li>
-<li>نشان <bdi dir="ltr">3</bdi>: تلاش اور فلٹر۔</li>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Registrations</bdi></strong>: داخلے کے فارم۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Bookings</bdi></strong>: ملاقات کی بکنگ۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Pending</bdi></strong>: کتنے فارم منظوری کے انتظار میں ہیں۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: فارم کھولیں۔</li>
 </ol>
 <p><img alt="جائزہ" src="../../screenshots/guide/88-online-review.png" /></p>
@@ -554,7 +646,7 @@ npm ci &amp;&amp; npm run build
 <p><a id="9"></a></p>
 <h2><bdi dir="ltr">9</bdi>. اکاؤنٹنٹ</h2>
 <h3><bdi dir="ltr">9.1</bdi> انوائس</h3>
-<p><strong><bdi dir="ltr">Fees &amp; Billing → Invoices</bdi></strong></p>
+<p><strong><bdi dir="ltr">Fees &amp; Billing → Fee invoices</bdi></strong></p>
 <p><img alt="انوائس" src="../../screenshots/guide/53-invoices.png" /></p>
 <p>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Filters</bdi></strong>: حالت (<bdi dir="ltr">Scheduled</bdi>، <bdi dir="ltr">Issued</bdi>، <bdi dir="ltr">Paid</bdi>، <bdi dir="ltr">Overdue)</bdi>، تاریخ، برانچ۔ «<bdi dir="ltr">Not issued yet</bdi>» انوائس مقررہ دن خود جاری ہو جاتی ہیں۔ تاخیر پر جرمانہ (<bdi dir="ltr">Late fee)</bdi> بھی اصول کے مطابق خود لگتا ہے۔</p>
 <h3><bdi dir="ltr">9.2</bdi> رسید</h3>
@@ -564,8 +656,9 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Send</bdi></strong>: واٹس ایپ / ای میل پر۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Void</bdi></strong>: غلط رسید منسوخ کریں (وجہ لازمی)۔ رسید مٹتی نہیں، الٹی انٹری بنتی ہے۔</li>
 </ol>
+<p>بینک سلپ یا چیک کی تصویر <strong><bdi dir="ltr">Attachments</bdi></strong> میں ہوتی ہے۔ انوائس، رسید، ٹائم ٹیبل اور رپورٹس سب ادارے کے ایک ہی لیٹر ہیڈ پر چھپتی ہیں۔</p>
 <h3><bdi dir="ltr">9.3</bdi> ڈے بک اور دن بند کرنا</h3>
-<p><strong><bdi dir="ltr">Fees &amp; Billing → Day book</bdi></strong></p>
+<p><strong><bdi dir="ltr">Fees &amp; Billing → Day cash book</bdi></strong></p>
 <p><img alt="ڈے بک" src="../../screenshots/guide/55-daybook.png" /></p>
 <p>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Close the day</bdi></strong>: دراز کی نقدی گن کر دن بند کریں۔ طریقۂ ادائیگی اور کیشیئر کے حساب سے کل رقم اوپر نظر آتی ہے۔</p>
 <h3><bdi dir="ltr">9.4</bdi> نادہندگان (<bdi dir="ltr">Defaulters)</bdi></h3>
@@ -600,6 +693,9 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Income statement</bdi></strong>: آمدن اور خرچ۔</li>
 <li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Trial balance</bdi></strong>۔</li>
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Receivables ageing</bdi></strong>: کتنی فیس کتنے دن سے باقی۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: مدت ایک بار چنیں: یہ مہینہ، پچھلا مہینہ یا مالی سال۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Open</bdi></strong>: رپورٹ اسکرین پر دیکھیں۔</li>
+<li>نشان <bdi dir="ltr">6</bdi>: <strong><bdi dir="ltr">Print</bdi></strong>: سیدھا پرنٹ۔</li>
 </ol>
 <p>بیلنس شیٹ، کیش بک، بینک بک اور جنرل لیجر بھی یہیں ہیں۔ مہینہ بند کرنے کے بعد اس میں تبدیلی نہیں ہو سکتی۔</p>
 <h3><bdi dir="ltr">9.7</bdi> تنخواہ (<bdi dir="ltr">Payroll)</bdi></h3>
@@ -611,6 +707,55 @@ npm ci &amp;&amp; npm run build
 <li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Absences</bdi></strong>: غیر حاضری۔</li>
 <li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Reports</bdi></strong>۔</li>
 </ol>
+<p><strong>ملازم کی تنخواہ کا طریقہ</strong>: <strong><bdi dir="ltr">People</bdi></strong> میں نام کھولیں، پھر <strong><bdi dir="ltr">How paid</bdi></strong>۔</p>
+<p><img alt="تنخواہ کا طریقہ" src="../../screenshots/guide/a5-payroll-person.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: ایک یا زیادہ طریقے چنیں: فیس میں حصہ، مقررہ تنخواہ، فی کلاس، فی گھنٹہ، فی طالب علم۔ سب جمع ہوتے ہیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: فیصد یا رقم لکھیں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Example</bdi></strong>: ساتھ ہی حساب نظر آتا ہے، مثلاً طالب علم <bdi dir="ltr">6,000</bdi> روپے دے تو کتنی تنخواہ بنے گی۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: کس تاریخ سے لاگو ہو۔ پرانی تنخواہیں نہیں بدلتیں۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: <strong><bdi dir="ltr">Save</bdi></strong>۔</li>
+</ol>
+<p><strong>صرف چند طلبہ کی فیس میں سے حصہ</strong></p>
+<p><img alt="چنے ہوئے طلبہ سے حصہ" src="../../screenshots/guide/a7-payroll-students.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Only selected students</bdi></strong>: صرف چنے ہوئے طلبہ گنے جائیں گے۔ <strong><bdi dir="ltr">All my students</bdi></strong> میں سب۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: طالب علم تلاش کر کے شامل کریں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: اس طالب علم کا اپنا فیصد۔ خالی چھوڑیں تو اوپر والا فیصد لگتا ہے۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: اس حساب سے کل تنخواہ کی مثال۔</li>
+</ol>
+<p><strong>کئی دن کی غیر حاضری</strong>: <strong><bdi dir="ltr">Absences → Add absence</bdi></strong></p>
+<p><img alt="غیر حاضری" src="../../screenshots/guide/a8-payroll-absence.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">From – to</bdi></strong>: ایک دن کے بجائے کئی دن۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: پہلا دن۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: آخری دن۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: تنخواہ: بغیر تنخواہ، آدھی، پوری، یا کٹوتی کی اپنی رقم۔</li>
+<li>نشان <bdi dir="ltr">5</bdi>: فیس کا حصہ بھی کاٹنا ہو تو ٹک کریں، ورنہ حصہ پورا ملتا ہے۔</li>
+<li>نشان <bdi dir="ltr">6</bdi>: <strong><bdi dir="ltr">Save</bdi></strong>۔</li>
+</ol>
+<p><strong>تنخواہ کی مدت</strong>: تنخواہ کے صفحے پر <strong><bdi dir="ltr">Settings</bdi></strong></p>
+<p><img alt="تنخواہ کی سیٹنگ" src="../../screenshots/guide/a9-pay-period.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">Pay period</bdi></strong>: کیلنڈر کا مہینہ، یا مثلاً <bdi dir="ltr">5</bdi> تاریخ سے اگلے مہینے کی <bdi dir="ltr">4</bdi> تاریخ تک۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: فیس کا حصہ کب گنا جائے: فیس وصول ہونے پر، کورس مکمل ہونے پر، یا انوائس بننے پر۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Save</bdi></strong>۔</li>
+</ol>
+<p><strong>مہینے کی تنخواہ میں ایک شخص</strong>: تنخواہ کھول کر نام پر کلک کریں۔</p>
+<p><img alt="ایک شخص کی پرچی" src="../../screenshots/guide/aa-payslip-one.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: <strong><bdi dir="ltr">By hand</bdi></strong>: پرچی خود لکھیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: <strong><bdi dir="ltr">Approve only this one</bdi></strong>: صرف اس شخص کی تنخواہ پہلے منظور کریں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: <strong><bdi dir="ltr">Add bonus or cut</bdi></strong>: بونس یا کٹوتی، وجہ کے ساتھ۔</li>
+</ol>
+<p><img alt="ہاتھ سے بنائی گئی پرچی" src="../../screenshots/guide/ab-payslip-by-hand.png" /></p>
+<ol>
+<li>نشان <bdi dir="ltr">1</bdi>: رقم بدلیں۔</li>
+<li>نشان <bdi dir="ltr">2</bdi>: نئی سطر شامل کریں۔</li>
+<li>نشان <bdi dir="ltr">3</bdi>: وجہ لکھیں۔</li>
+<li>نشان <bdi dir="ltr">4</bdi>: <strong><bdi dir="ltr">Save</bdi></strong>۔ بعد میں دوبارہ حساب کرنے سے یہ پرچی نہیں بدلتی۔</li>
+</ol>
+<p>کٹوتی تنخواہ سے زیادہ ہو جائے تو سسٹم خبردار کرتا ہے، اور اس شخص کے لیے تصدیق کے بغیر منظوری نہیں ہوتی۔</p>
 <p>تنخواہ کی پرچی انگریزی یا اردو میں <bdi dir="ltr">PDF</bdi> بنتی ہے اور ہر ملازم «<bdi dir="ltr">My payslips</bdi>» میں اپنی پرچی دیکھتا ہے۔</p>
 <hr />
 <p><a id="10"></a></p>
@@ -739,7 +884,7 @@ npm ci &amp;&amp; npm run build
 <p><a id="13"></a></p>
 <h2><bdi dir="ltr">13</bdi>. نوٹیفکیشن، آوازیں اور ظاہری ترتیب</h2>
 <h3><bdi dir="ltr">13.1</bdi> زبان اور تھیم</h3>
-<p><strong>صارف مینیو → <bdi dir="ltr">Settings → Appearance</bdi></strong></p>
+<p><strong>صارف مینیو → <bdi dir="ltr">My settings → Appearance</bdi></strong></p>
 <p><img alt="ظاہری ترتیب" src="../../screenshots/guide/b0-appearance.png" /></p>
 <ol>
 <li>نشان <bdi dir="ltr">1: Light / Dark / Auto</bdi>۔</li>
@@ -792,6 +937,10 @@ npm ci &amp;&amp; npm run build
 <tr>
 <td>بیک اپ واپس لانا</td>
 <td><code>pg_restore --clean --if-exists --no-owner -d ims backup.dump</code></td>
+</tr>
+<tr>
+<td>خالی ادارہ (سب مٹا دیتا ہے، دیکھیں حصہ <bdi dir="ltr">1.1)</bdi></td>
+<td><code>php artisan migrate:fresh --seed --empty</code></td>
 </tr>
 <tr>
 <td>ڈیمو ڈیٹا (صرف آزمائش، سب مٹا دیتا ہے)</td>
@@ -847,8 +996,9 @@ npm ci &amp;&amp; npm run build
 <p><strong>انٹرنیٹ بند ہو تو؟</strong> دفتر کے اندر سافٹ ویئر چلتا رہتا ہے۔ صرف واٹس ایپ / ایس ایم ایس پیغام انٹرنیٹ آنے پر جاتے ہیں۔</p>
 <p><strong>غلط رسید بن گئی؟</strong> رسید کھول کر <strong><bdi dir="ltr">Void</bdi></strong>، وجہ لکھیں، پھر نئی رسید بنائیں۔ ریکارڈ مٹتا نہیں۔</p>
 <p><strong>طالب علم دوسری برانچ میں جانا چاہتا ہے؟</strong> پروفائل میں <strong><bdi dir="ltr">More → Transfer</bdi></strong>۔ اس کا حساب اور تاریخ ساتھ جاتی ہے۔</p>
-<p><strong>فیس بڑھانی ہے؟</strong> <strong><bdi dir="ltr">Fee rates → Revise fees</bdi></strong>، پیش نظارہ دیکھ کر تصدیق۔ پرانی ادا شدہ انوائس نہیں بدلتیں۔</p>
+<p><strong>فیس بڑھانی ہے؟</strong> <strong><bdi dir="ltr">Fees &amp; Billing → Fee increase / change</bdi></strong>، پیش نظارہ دیکھ کر تصدیق۔ پرانی ادا شدہ انوائس نہیں بدلتیں۔</p>
 <p><strong>کسی نے ریکارڈ بدل دیا؟</strong> <strong><bdi dir="ltr">Audit log</bdi></strong> میں دیکھیں کس نے کب کیا کیا۔</p>
+<p><strong>پورا گروپ وقفے پر جا رہا ہے؟</strong> <strong><bdi dir="ltr">Students</bdi></strong> میں سب کو ٹک کریں، پھر <strong><bdi dir="ltr">Change status → Freeze</bdi></strong> (حصہ <bdi dir="ltr">5.5)</bdi>۔</p>
 <p><strong>پاس ورڈ بھول گئے؟</strong> مالک <strong><bdi dir="ltr">Users</bdi></strong> میں جا کر نیا عارضی پاس ورڈ دے سکتا ہے۔</p>
 </main>
 </body>

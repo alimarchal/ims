@@ -65,10 +65,11 @@ throw new RuleViolation('seat_unavailable', __('Room A is full.'));             
   `GET /notifications` (page, or JSON with `Accept: application/json`: `{data, meta, unread, preferences}`; `?level=&unread=1&per_page=`),
   `POST /notifications/{uuid}/read`, `POST /notifications/read-all`, `DELETE /notifications/{uuid}`, `GET|PUT /notifications/preferences`,
   `GET /notifications/settings` (page), `GET /notifications/stream` (SSE).
-* **Stream**: `event: notification` (+ `event: count`), id = created_at cursor (`Last-Event-ID` resumes), heartbeat comment every 10 s. Each request is held
+* **Stream**: `event: notification` (+ `event: count`), id = created_at cursor (`Last-Event-ID` resumes), heartbeat comment every round (a closed tab frees its worker within 2 s). Each request is held
   `notifications.sse_seconds` (25) then ends and `EventSource` reconnects. On the PHP built-in server without `PHP_CLI_SERVER_WORKERS` (or `IMS_SSE_SECONDS=0`) it answers
-  once with `event: fallback` and the browser polls `GET /notifications` every 25 s (also after 4 consecutive SSE errors). Under FPM keep enough workers
-  (each open tab holds one for up to 25 s); behind nginx `X-Accel-Buffering: no` is already sent.
+  once with `event: fallback` and the browser polls `GET /notifications` every 25 s (also after 4 consecutive SSE errors; it tries the stream again after 2 minutes).
+  A browser holds ONE stream for all its tabs (Web Locks leader, BroadcastChannel relay), and the server holds at most `notifications.sse_max` (`IMS_SSE_MAX`, 2)
+  at a time so that streams never use up the PHP-FPM pool (Herd: 5 workers); further browsers poll. Raise it with `pm.max_children`; behind nginx `X-Accel-Buffering: no` is already sent.
 * Event listeners (`App\Listeners\Notifications\CreateNotifications`, registered by class-string in `NotificationServiceProvider`, skipped if the event class does not exist):
 
   | Event | Recipients | Level |
@@ -76,7 +77,14 @@ throw new RuleViolation('seat_unavailable', __('Room A is full.'));             
   | `PaymentPosted` | `payments.collect` or `payments.void` of that branch (not the actor) | urgent |
   | `StudentAdmitted` | `students.update` of that branch (managers, receptionists) | success |
   | `CertificateIssued` | `certificates.view` of that branch | success |
+  | `LifecycleEvent` row "enrolled" | `enrollments.view` of that branch (not the actor) | success |
+  | `LifecycleEvent` row with a changed student status | `lifecycle.manage` of that branch (not the actor) | by status |
+  | `PayrollRun` created (draft) | `payroll.approve` of that branch (not the actor) | urgent |
+  | late fees applied (`LateFeeService`) | `invoices.view`, one per branch and day | warning |
   | `InvoiceRepriced` | `invoices.view`, one per branch and day | warning |
+
+* Enrolments and status changes go through `NotificationDigest`: what one request, command or job collects is sent when it ends, several of a kind as ONE summary
+  (freezing 200 students = one line, for managers and for each teacher).
 
 * Scheduled `ims:notifications:scan` (hourly, idempotent through dedupe keys): failed messages (24 h) -> `messages.view` (error), overdue invoices -> `cashbook.close` (warning),
   slots with <= 2 free seats in the next 14 days -> `enrollments.create` (warning), applied fee revisions -> `fees.view` (info).

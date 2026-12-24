@@ -97,6 +97,11 @@ const ur: Dict<typeof en> = {
     'filters.active': 'لاگو فلٹرز',
     'filters.remove': '{name} ہٹائیں',
     'filters.any': 'کوئی بھی',
+    'filters.all': 'سب',
+    'filters.today': 'آج',
+    'filters.thisWeek': 'اس ہفتے',
+    'filters.thisMonth': 'اس مہینے',
+    'filters.custom': 'اپنی مرضی',
     'filters.from': 'سے',
     'filters.to': 'تک',
     'filters.min': 'کم از کم',
@@ -115,6 +120,8 @@ const ur: Dict<typeof en> = {
     'list.rowActions': 'مزید کام',
     'list.selectAll': 'اس صفحے کی سب منتخب کریں',
     'list.selectRow': 'قطار منتخب کریں',
+    'list.selectAllMatching': 'تمام {n} منتخب کریں',
+    'list.selectAllTooMany': '{n} ملے: سب منتخب کرنے کے لیے فلٹر سے {max} یا کم کریں',
     'list.selected': '{n} منتخب',
     'list.pagination': 'صفحات',
     'list.range': '{total} میں سے {from}–{to}',
@@ -135,6 +142,7 @@ const ur: Dict<typeof en> = {
     'views.saved': 'ویو محفوظ ہو گیا',
     'views.delete': '{name} ویو حذف کریں',
 
+    'combo.search': 'تلاش کریں…',
     'combo.choose': 'منتخب کریں…',
     'combo.typeToSearch': 'تلاش کے لیے لکھیں…',
     'combo.minChars': 'کم از کم {n} حروف لکھیں',
@@ -211,6 +219,13 @@ const ur: Dict<typeof en> = {
     'status.pending': 'زیرِ التوا',
     'status.draft': 'مسودہ',
     'status.inactive': 'غیر فعال',
+    'print.by': '{date} کو {name} نے پرنٹ کیا',
+    'print.tel': 'فون: {n}',
+    'print.allBranches': 'تمام برانچز',
+    'print.currency': 'رقوم پاکستانی روپے میں',
+    'print.sign.prepared': 'تیار کنندہ',
+    'print.sign.checked': 'جانچ کنندہ',
+    'print.sign.approved': 'منظور کنندہ',
 };
 
 export default ur;

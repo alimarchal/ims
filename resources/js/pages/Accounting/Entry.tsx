@@ -1,11 +1,11 @@
-import { useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
-import { router } from '@inertiajs/react';
-import { Button, Card, IconButton, Input, LinkButton, SegmentedControl, Select, Tabs } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, IconButton, Input, LinkButton, SegmentedControl, Select, Tabs } from '@/components/ui';
 import { DateInput, FileDrop, Form, FormActions, MoneyInput } from '@/components/form';
-import { Amount, type BranchOption } from '@/components/accounting/parts';
+import { Amount, voucherLabel, type BranchOption, type VoucherRow } from '@/components/accounting/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
+import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 type Kind = 'in' | 'out' | 'transfer' | 'journal';
@@ -20,6 +20,8 @@ interface Props {
     form_key: string;
     can_journal: boolean;
     can_entries: boolean;
+    /** null = the user may not see vouchers. */
+    recent: VoucherRow[] | null;
 }
 
 const META: Record<Kind, { title: MessageKey; hint: MessageKey; url: string }> = {
@@ -63,26 +65,36 @@ export default function AccountingEntry(props: Props) {
         form.post(meta.url, { forceFormData: true, preserveScroll: true });
     };
 
+    const money = form.data.method === 'bank' ? t('accounting.preview.bank') : t('accounting.preview.cash');
+    const other = categories[form.data.category] ?? t('accounting.preview.pick');
+    const amount = cents(form.data.amount);
+    const pair = (dr: string, cr: string): Posting[] => [{ account: dr, debit: amount, credit: 0 }, { account: cr, debit: 0, credit: amount }];
+    const posting: Posting[] = kind === 'in' ? pair(money, other)
+        : kind === 'out' ? pair(other, money)
+        : kind === 'transfer' ? (form.data.direction === 'cash_to_bank' ? pair(t('accounting.preview.bank'), t('accounting.preview.cash')) : pair(t('accounting.preview.cash'), t('accounting.preview.bank')))
+        : form.data.lines.filter((l) => l.account).map((l) => ({ account: accounts.find((a) => a.code === l.account)?.name ?? l.account, debit: cents(l.debit), credit: cents(l.credit) }));
+
     const accountOptions = accounts.map((a) => ({ value: a.code, label: `${a.code} · ${a.name}` }));
 
     return (
-        <AppLayout title={t(meta.title)} subtitle={t(meta.hint)} backHref="/accounting" narrow={kind !== 'journal'}>
+        <AppLayout title={t(meta.title)} subtitle={t(meta.hint)} backHref="/accounting">
             {props.can_entries ? (
                 <Tabs<Kind> label={t('accounting.quick')} value={kind} className="mb-4" onChange={(k) => router.get(`${META[k].url}/create`)}
                     tabs={[{ key: 'in', label: t('accounting.moneyIn') }, { key: 'out', label: t('accounting.moneyOut') }, { key: 'transfer', label: t('accounting.transfer') },
                         ...(props.can_journal ? [{ key: 'journal' as Kind, label: t('accounting.journal') }] : [])]} />
             ) : null}
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
             <Form onSubmit={submit}>
                 <Card className="flex flex-col gap-5">
                     {kind === 'in' || kind === 'out' ? (
                         <fieldset>
                             <legend className="mb-2 text-[13px] font-medium text-ink-2">{t('accounting.field.category')}</legend>
-                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" data-testid="categories">
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4" role="radiogroup" data-testid="categories">
                                 {Object.entries(categories).map(([key, account]) => (
                                     <button
                                         key={key} type="button" role="radio" aria-checked={form.data.category === key} title={account}
                                         onClick={() => form.setData('category', key)}
-                                        className={cn('rounded-xl border px-3 py-2.5 text-start text-[14px] font-medium transition', form.data.category === key ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-surface text-ink hover:bg-hover')}
+                                        className={cn('min-h-11 rounded-xl border px-3 py-2.5 text-start text-[14px] font-medium transition', form.data.category === key ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-surface text-ink hover:bg-hover')}
                                     >
                                         {t(`accounting.cat.${key}` as MessageKey)}
                                     </button>
@@ -97,7 +109,7 @@ export default function AccountingEntry(props: Props) {
                             options={[{ value: 'cash_to_bank', label: t('accounting.direction.cash_to_bank') }, { value: 'bank_to_cash', label: t('accounting.direction.bank_to_cash') }]} />
                     ) : null}
 
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
                         {kind !== 'journal' ? <MoneyInput label={t('accounting.field.amount')} required decimals={2} value={form.data.amount} error={err.amount} onChange={(v) => form.setData('amount', v)} data-autofocus /> : null}
                         <DateInput label={t('accounting.field.date')} required value={form.data.date} error={err.date} onChange={(v) => form.setData('date', v)} />
                         {kind === 'in' || kind === 'out' ? (
@@ -157,6 +169,83 @@ export default function AccountingEntry(props: Props) {
                     <Button type="submit" variant="primary" loading={form.processing} disabled={kind === 'journal' && (debit !== credit || debit === 0)} data-testid="save-entry">{t('accounting.save')}</Button>
                 </FormActions>
             </Form>
+            <aside className="grid gap-5 md:grid-cols-2 xl:sticky xl:top-20 xl:grid-cols-1">
+                <VoucherPreview posting={posting} date={form.data.date} description={form.data.description} branch={branches.find((b) => b.id === form.data.branch_id)?.name ?? null} />
+                {props.recent ? <RecentEntries rows={props.recent} today={props.today} /> : null}
+            </aside>
+            </div>
         </AppLayout>
+    );
+}
+
+interface Posting { account: string; debit: number; credit: number }
+
+/** Live debit / credit of what the form will post (accounts of the chosen category and method). */
+function VoucherPreview({ posting, date, description, branch }: { posting: Posting[]; date: string; description: string; branch: string | null }) {
+    const { t } = useT();
+    const debit = posting.reduce((s, l) => s + l.debit, 0);
+    const credit = posting.reduce((s, l) => s + l.credit, 0);
+    return (
+        <Card data-testid="voucher-preview">
+            <CardHeader title={t('accounting.preview')} description={t('accounting.preview.hint')} />
+            <p className="mt-3 flex flex-wrap gap-x-2 text-[13px] text-ink-3"><span>{formatDate(date)}</span>{branch ? <span>· {branch}</span> : null}</p>
+            {description ? <p className="mt-1 text-[14px] break-words text-ink">{description}</p> : null}
+            <table className="mt-3 w-full text-[13.5px]">
+                <thead>
+                    <tr className="border-b border-line text-[12px] text-ink-3">
+                        <th className="py-1.5 text-start font-medium">{t('accounting.field.account')}</th>
+                        <th className="py-1.5 ps-2 text-end font-medium">{t('accounting.field.debit')}</th>
+                        <th className="py-1.5 ps-2 text-end font-medium">{t('accounting.field.credit')}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {posting.map((l, i) => (
+                        <tr key={i} className="border-b border-line">
+                            <td className="py-2 pe-2 text-ink">{l.account}</td>
+                            <td className="py-2 ps-2 text-end">{l.debit ? <Amount value={l.debit / 100} /> : <span className="text-ink-4">-</span>}</td>
+                            <td className="py-2 ps-2 text-end">{l.credit ? <Amount value={l.credit / 100} /> : <span className="text-ink-4">-</span>}</td>
+                        </tr>
+                    ))}
+                </tbody>
+                <tfoot>
+                    <tr className="font-semibold text-ink">
+                        <td className="pt-2">{t('accounting.preview.total')}</td>
+                        <td className="pt-2 ps-2 text-end"><Amount value={debit / 100} strong /></td>
+                        <td className="pt-2 ps-2 text-end"><Amount value={credit / 100} strong /></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </Card>
+    );
+}
+
+function RecentEntries({ rows, today }: { rows: VoucherRow[]; today: string }) {
+    const { t } = useT();
+    const n = rows.filter((r) => r.date === today).length;
+    return (
+        <Card flush data-testid="recent-entries">
+            <div className="p-5 pb-3">
+                <CardHeader title={t('accounting.recentKind')} description={t('accounting.todayTotal', { n })}
+                    actions={<Link href="/accounting/vouchers" className="text-[13px] font-medium text-accent">{t('accounting.viewAll')}</Link>} />
+            </div>
+            {rows.length === 0 ? <EmptyState compact title={t('accounting.recentKind.empty')} /> : (
+                <ul className="divide-y divide-line">
+                    {rows.map((v) => (
+                        <li key={v.number}>
+                            <Link href={`/accounting/vouchers/${v.number}`} className="flex min-h-11 items-center gap-3 px-5 py-2.5 hover:bg-hover">
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[13.5px] font-medium text-ink">{v.description}</span>
+                                    <span className="block text-[12px] text-ink-3"><span className="ltr-iso">{v.number}</span> · {formatDate(v.date)}</span>
+                                </span>
+                                <span className="text-end">
+                                    <Amount value={v.amount} strong />
+                                    {v.reversed || v.is_reversal ? <Badge tone="warning">{t(v.reversed ? 'accounting.reversed' : 'accounting.reversal')}</Badge> : <span className="block text-[12px] text-ink-3">{voucherLabel(t, v)}</span>}
+                                </span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
     );
 }

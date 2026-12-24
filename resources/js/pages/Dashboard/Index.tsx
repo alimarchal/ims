@@ -15,14 +15,14 @@ import { HBarChart } from '@/components/dashboard/charts/HBarChart';
 import type { DashboardData } from '@/components/dashboard/types';
 
 const GRID = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4';
-const CARDS = 'mt-4 grid gap-4 lg:grid-cols-2';
+const CARDS = 'mt-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0';
 
 export default function DashboardIndex({ dashboard: d, ai }: { dashboard: DashboardData; ai: boolean }) {
     const { t, locale } = useT();
     const subtitleKey = `dashboard.subtitle.${d.kind}` as const;
 
     return (
-        <AppLayout title={t('dashboard.title')} subtitle={`${t(subtitleKey)} · ${formatDate(d.today)}`} wide>
+        <AppLayout title={t('dashboard.title')} subtitle={`${t(subtitleKey)} · ${formatDate(d.today)}`}>
             <Can perm="search.use">
                 <GlobalSearchBox className="mb-4 max-w-xl" />
             </Can>

@@ -77,9 +77,11 @@ export default function MessagingSettings({ providers, values, template_keys, ai
     const cloud = providers.whatsapp.mode === 'cloud';
 
     return (
-        <AppLayout title={t('messaging.settings.title')} subtitle={t('messaging.settings.subtitle')} narrow
+        <AppLayout title={t('messaging.settings.title')} subtitle={t('messaging.settings.subtitle')} crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}
             actions={<Button variant="primary" loading={saving} onClick={save}>{t('messaging.settings.save')}</Button>}>
-            <Card className="mb-4">
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
+            <div className="flex min-w-0 flex-col gap-5">
+            <Card>
                 <h2 className="mb-3 text-[17px] font-semibold">{t('messaging.settings.providers')}</h2>
                 <ul className="divide-y divide-line">
                     {rows.map(({ kind, icon: Icon, label, p }) => (
@@ -120,27 +122,7 @@ export default function MessagingSettings({ providers, values, template_keys, ai
                 ) : null}
             </Card>
 
-            <Card className="mb-4 flex flex-col gap-5">
-                <h2 className="text-[17px] font-semibold">{t('messaging.settings.policy')}</h2>
-                <fieldset>
-                    <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('messaging.settings.defaultChannels')}</legend>
-                    <div className="flex flex-wrap gap-x-5">
-                        {(['whatsapp', 'email', 'sms'] as const).map((c) => <Checkbox key={c} label={t(`messaging.channel.${c}` as MessageKey)} checked={v.default_channels.includes(c)} onChange={(e) => toggleChannel(c, e.target.checked)} />)}
-                    </div>
-                    {errors.default_channels ? <p className="mt-1 text-[12px] text-danger" role="alert">{errors.default_channels}</p> : null}
-                </fieldset>
-                <Select label={t('messaging.settings.defaultLocale')} value={v.default_locale} onChange={(e) => set('default_locale', e.target.value as 'en' | 'ur')} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
-                <div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <TimeInput label={t('messaging.settings.quietStart')} value={v.quiet_hours.start} error={errors['quiet_hours.start']} onChange={(x: string) => set('quiet_hours', { ...v.quiet_hours, start: x })} />
-                        <TimeInput label={t('messaging.settings.quietEnd')} value={v.quiet_hours.end} error={errors['quiet_hours.end']} onChange={(x: string) => set('quiet_hours', { ...v.quiet_hours, end: x })} />
-                    </div>
-                    <p className="mt-1.5 text-[12px] text-ink-3">{t('messaging.settings.quietHint')}</p>
-                </div>
-                <Input label={t('messaging.settings.dailyCap')} hint={t('messaging.settings.dailyCapHint')} type="number" min={0} max={100000} value={v.daily_cap} error={errors.daily_cap} onChange={(e) => set('daily_cap', Math.max(0, Number(e.target.value) || 0))} />
-            </Card>
-
-            <Card className="mb-4 flex flex-col gap-4">
+            <Card className="flex flex-col gap-4">
                 <div>
                     <h2 className="text-[17px] font-semibold">{t('messaging.settings.weekly')}</h2>
                     <p className="text-[13px] text-ink-3">{t('messaging.settings.weeklyHint')}</p>
@@ -160,21 +142,8 @@ export default function MessagingSettings({ providers, values, template_keys, ai
                 ) : null}
             </Card>
 
-            <Card className="mb-4 flex flex-col gap-4">
-                <h2 className="text-[17px] font-semibold">{t('messaging.settings.ai')}</h2>
-                {providers.ai.real ? (
-                    <>
-                        <Switch label={t('messaging.settings.aiConsent')} description={t('messaging.settings.aiConsentHint')} checked={v.ai_enabled} onChange={(x) => set('ai_enabled', x)} />
-                        <Input label={t('messaging.settings.aiLimit')} type="number" min={1} max={1000} value={v.ai_daily_calls} error={errors.ai_daily_calls} onChange={(e) => set('ai_daily_calls', Math.max(1, Number(e.target.value) || 1))} />
-                        {ai_usage ? <p className="text-[12px] text-ink-3">{t('messaging.settings.aiUsage', { n: ai_usage.calls, max: ai_usage.limit })}</p> : null}
-                    </>
-                ) : (
-                    <p className="text-[13px] text-ink-3">{t('messaging.settings.aiNoKey')}</p>
-                )}
-            </Card>
-
             {cloud ? (
-                <Card className="mb-4 flex flex-col gap-3">
+                <Card className="flex flex-col gap-3">
                     <div>
                         <h2 className="text-[17px] font-semibold">{t('messaging.settings.waNames')}</h2>
                         <p className="text-[13px] text-ink-3">{t('messaging.settings.waNamesHint')}</p>
@@ -187,6 +156,43 @@ export default function MessagingSettings({ providers, values, template_keys, ai
                     </div>
                 </Card>
             ) : null}
+            </div>
+            <div className="flex min-w-0 flex-col gap-5">
+            <Card className="flex flex-col gap-5">
+                <h2 className="text-[17px] font-semibold">{t('messaging.settings.policy')}</h2>
+                <fieldset>
+                    <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('messaging.settings.defaultChannels')}</legend>
+                    <div className="flex flex-wrap gap-x-5">
+                        {(['whatsapp', 'email', 'sms'] as const).map((c) => <Checkbox key={c} label={t(`messaging.channel.${c}` as MessageKey)} checked={v.default_channels.includes(c)} onChange={(e) => toggleChannel(c, e.target.checked)} />)}
+                    </div>
+                    {errors.default_channels ? <p className="mt-1 text-[12px] text-danger" role="alert">{errors.default_channels}</p> : null}
+                </fieldset>
+                <Select label={t('messaging.settings.defaultLocale')} value={v.default_locale} onChange={(e) => set('default_locale', e.target.value as 'en' | 'ur')} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
+                <div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <TimeInput label={t('messaging.settings.quietStart')} value={v.quiet_hours.start} error={errors['quiet_hours.start']} onChange={(x: string) => set('quiet_hours', { ...v.quiet_hours, start: x })} />
+                        <TimeInput label={t('messaging.settings.quietEnd')} value={v.quiet_hours.end} error={errors['quiet_hours.end']} onChange={(x: string) => set('quiet_hours', { ...v.quiet_hours, end: x })} />
+                    </div>
+                    <p className="mt-1.5 text-[12px] text-ink-3">{t('messaging.settings.quietHint')}</p>
+                </div>
+                <Input label={t('messaging.settings.dailyCap')} hint={t('messaging.settings.dailyCapHint')} type="number" min={0} max={100000} value={v.daily_cap} error={errors.daily_cap} onChange={(e) => set('daily_cap', Math.max(0, Number(e.target.value) || 0))} />
+            </Card>
+
+            <Card className="flex flex-col gap-4">
+                <h2 className="text-[17px] font-semibold">{t('messaging.settings.ai')}</h2>
+                {providers.ai.real ? (
+                    <>
+                        <Switch label={t('messaging.settings.aiConsent')} description={t('messaging.settings.aiConsentHint')} checked={v.ai_enabled} onChange={(x) => set('ai_enabled', x)} />
+                        <Input label={t('messaging.settings.aiLimit')} type="number" min={1} max={1000} value={v.ai_daily_calls} error={errors.ai_daily_calls} onChange={(e) => set('ai_daily_calls', Math.max(1, Number(e.target.value) || 1))} />
+                        {ai_usage ? <p className="text-[12px] text-ink-3">{t('messaging.settings.aiUsage', { n: ai_usage.calls, max: ai_usage.limit })}</p> : null}
+                    </>
+                ) : (
+                    <p className="text-[13px] text-ink-3">{t('messaging.settings.aiNoKey')}</p>
+                )}
+            </Card>
+
+            </div>
+            </div>
 
             <Modal open={test !== null} onClose={() => setTest(null)} title={t('messaging.settings.testTitle')} size="sm"
                 footer={<div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setTest(null)}>{t('common.close')}</Button><Button variant="primary" loading={test?.busy} disabled={!test?.address.trim()} onClick={() => void runTest()}>{t('messaging.settings.testSend')}</Button></div>}>

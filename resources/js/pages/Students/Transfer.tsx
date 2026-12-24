@@ -47,7 +47,7 @@ export default function StudentsTransfer({ student, branches, today }: Props) {
                 <Card>
                     <p className="mb-4 text-[14px] text-ink-2">{t('students.transfer.from', { branch: student.branch.name })}</p>
                     {choices.length === 0 ? <p className="text-[14px] text-ink-3">{t('students.transfer.noBranches')}</p> : (
-                        <RadioGroup label={t('students.transfer.to')} variant="cards" value={to} onChange={setTo} error={errors.to_branch_id}
+                        <RadioGroup label={t('students.transfer.to')} variant="cards" columns={3} value={to} onChange={setTo} error={errors.to_branch_id}
                             options={choices.map((b) => ({ value: b.id, label: b.name, description: [b.code, b.city, b.address].filter(Boolean).join(' · '), icon: <Building2 className="size-5" aria-hidden /> }))} />
                     )}
                 </Card>
@@ -64,6 +64,7 @@ export default function StudentsTransfer({ student, branches, today }: Props) {
                 return Object.keys(e).length ? fail(e) : true;
             },
             render: () => (
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <Card>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <DateInput label={t('students.transfer.effective')} value={date} min={student.admitted_on} required error={errors.effective_on} onChange={setDate} />
@@ -72,6 +73,13 @@ export default function StudentsTransfer({ student, branches, today }: Props) {
                         </div>
                     </div>
                 </Card>
+                <Card>
+                    <DescriptionList columns={1} items={[
+                        { label: t('students.col.name'), value: `${student.name} (${student.admission_no})` },
+                        { label: t('students.transfer.to'), value: `${student.branch.name} → ${target?.name ?? ''}` },
+                    ]} />
+                </Card>
+                </div>
             ),
         },
         {
@@ -109,7 +117,7 @@ export default function StudentsTransfer({ student, branches, today }: Props) {
     };
 
     return (
-        <AppLayout title={t('students.transfer.title')} subtitle={`${student.name} · ${student.admission_no}`} backHref={`/students/${student.uuid}`} narrow
+        <AppLayout title={t('students.transfer.title')} subtitle={`${student.name} · ${student.admission_no}`} backHref={`/students/${student.uuid}`}
             crumbs={[{ label: t('students.title'), href: '/students' }, { label: student.name, href: `/students/${student.uuid}` }, { label: t('students.transfer.title') }]}>
             <Wizard steps={steps} onFinish={submit} busy={busy} finishLabel={t('students.transfer.confirm')} onCancel={() => router.visit(`/students/${student.uuid}`)} />
         </AppLayout>

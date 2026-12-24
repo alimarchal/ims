@@ -23,7 +23,7 @@ Route::prefix('academics')->name('catalog.')->group(function () {
     Route::get('/courses', [CourseController::class, 'index'])->middleware('permission:catalog.view')->name('courses.index');
     Route::post('/courses', [CourseController::class, 'store'])->middleware('permission:catalog.manage')->name('courses.store');
     Route::put('/courses/{course}', [CourseController::class, 'update'])->middleware('permission:catalog.manage')->whereUuid('course')->name('courses.update');
-    Route::delete('/courses/{course}', [CourseController::class, 'destroy'])->middleware('permission:catalog.manage')->whereUuid('course')->name('courses.destroy');
+    Route::patch('/courses/{course}/status', [CourseController::class, 'status'])->middleware('permission:catalog.manage')->whereUuid('course')->name('courses.status');
 
     Route::get('/programs', [ProgramController::class, 'index'])->middleware('permission:catalog.view')->name('programs.index');
     Route::post('/programs', [ProgramController::class, 'store'])->middleware('permission:catalog.manage')->name('programs.store');
@@ -31,12 +31,12 @@ Route::prefix('academics')->name('catalog.')->group(function () {
     Route::put('/programs/{program}', [ProgramController::class, 'update'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.update');
     Route::put('/programs/{program}/composition', [ProgramController::class, 'composition'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.composition');
     Route::put('/programs/{program}/courses', [ProgramController::class, 'courses'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.courses');
-    Route::delete('/programs/{program}', [ProgramController::class, 'destroy'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.destroy');
+    Route::patch('/programs/{program}/status', [ProgramController::class, 'status'])->middleware('permission:catalog.manage')->whereUuid('program')->name('programs.status');
 
     Route::get('/pace-plans', [PacePlanController::class, 'index'])->middleware('permission:catalog.view')->name('pace-plans.index');
     Route::post('/pace-plans', [PacePlanController::class, 'store'])->middleware('permission:catalog.manage')->name('pace-plans.store');
     Route::put('/pace-plans/{pacePlan}', [PacePlanController::class, 'update'])->middleware('permission:catalog.manage')->whereUuid('pacePlan')->name('pace-plans.update');
-    Route::delete('/pace-plans/{pacePlan}', [PacePlanController::class, 'destroy'])->middleware('permission:catalog.manage')->whereUuid('pacePlan')->name('pace-plans.destroy');
+    Route::patch('/pace-plans/{pacePlan}/status', [PacePlanController::class, 'status'])->middleware('permission:catalog.manage')->whereUuid('pacePlan')->name('pace-plans.status');
 
     Route::get('/import', [CatalogImportController::class, 'index'])->middleware('permission:catalog.manage')->name('import');
     Route::get('/import/template', [CatalogImportController::class, 'download'])->middleware('permission:catalog.manage')->name('import.template');
@@ -50,10 +50,10 @@ Route::prefix('academics')->name('catalog.')->group(function () {
     Route::get('/rooms', [RoomController::class, 'index'])->middleware('permission:catalog.view')->name('rooms.index');
     Route::post('/rooms', [RoomController::class, 'storeRoom'])->middleware('permission:catalog.manage')->name('rooms.store');
     Route::put('/rooms/{room}', [RoomController::class, 'updateRoom'])->middleware('permission:catalog.manage')->whereUuid('room')->name('rooms.update');
-    Route::delete('/rooms/{room}', [RoomController::class, 'destroyRoom'])->middleware('permission:catalog.manage')->whereUuid('room')->name('rooms.destroy');
+    Route::patch('/rooms/{room}/status', [RoomController::class, 'roomStatus'])->middleware('permission:catalog.manage')->whereUuid('room')->name('rooms.status');
     Route::post('/slots', [RoomController::class, 'storeSlot'])->middleware('permission:catalog.manage')->name('slots.store');
     Route::put('/slots/{slot}', [RoomController::class, 'updateSlot'])->middleware('permission:catalog.manage')->whereUuid('slot')->name('slots.update');
-    Route::delete('/slots/{slot}', [RoomController::class, 'destroySlot'])->middleware('permission:catalog.manage')->whereUuid('slot')->name('slots.destroy');
+    Route::patch('/slots/{slot}/status', [RoomController::class, 'slotStatus'])->middleware('permission:catalog.manage')->whereUuid('slot')->name('slots.status');
 });
 
 Route::prefix('calendar')->name('calendar.')->group(function () {
@@ -75,13 +75,13 @@ Route::prefix('fees')->name('fees.')->group(function () {
     Route::get('/types', [FeeTypeController::class, 'index'])->middleware('permission:fees.view')->name('types.index');
     Route::post('/types', [FeeTypeController::class, 'store'])->middleware('permission:fees.rates.manage')->name('types.store');
     Route::put('/types/{feeType}', [FeeTypeController::class, 'update'])->middleware('permission:fees.rates.manage')->whereUuid('feeType')->name('types.update');
-    Route::delete('/types/{feeType}', [FeeTypeController::class, 'destroy'])->middleware('permission:fees.rates.manage')->whereUuid('feeType')->name('types.destroy');
+    Route::patch('/types/{feeType}/status', [FeeTypeController::class, 'status'])->middleware('permission:fees.rates.manage')->whereUuid('feeType')->name('types.status');
     Route::post('/late-fee-rules', [FeeTypeController::class, 'storeLateRule'])->middleware('permission:fees.rates.manage')->name('late-rules.store');
 
     Route::get('/discounts', [DiscountSchemeController::class, 'index'])->middleware('permission:fees.view')->name('discounts.index');
     Route::post('/discounts', [DiscountSchemeController::class, 'store'])->middleware('permission:fees.discounts.manage')->name('discounts.store');
     Route::put('/discounts/{scheme}', [DiscountSchemeController::class, 'update'])->middleware('permission:fees.discounts.manage')->whereUuid('scheme')->name('discounts.update');
-    Route::delete('/discounts/{scheme}', [DiscountSchemeController::class, 'destroy'])->middleware('permission:fees.discounts.manage')->whereUuid('scheme')->name('discounts.destroy');
+    Route::patch('/discounts/{scheme}/status', [DiscountSchemeController::class, 'status'])->middleware('permission:fees.discounts.manage')->whereUuid('scheme')->name('discounts.status');
 
     Route::get('/price-list', [PriceListController::class, 'index'])->middleware('permission:fees.view')->name('price-list');
 

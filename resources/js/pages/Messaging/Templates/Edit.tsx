@@ -67,7 +67,7 @@ export default function TemplateEdit(props: Props) {
     const len = renderSample(sms, samples).length;
 
     return (
-        <AppLayout title={pick(label)} subtitle={t('messaging.templates.subtitle')} backHref="/messages/templates" wide
+        <AppLayout title={pick(label)} subtitle={t('messaging.templates.subtitle')} backHref="/messages/templates"
             actions={<Button variant="primary" loading={saving} disabled={!dirty} onClick={save}>{t('messaging.templates.save')}</Button>}>
             <div className="mb-4 flex flex-wrap items-center gap-3">
                 <SegmentedControl label={t('messaging.templates.language')} value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />

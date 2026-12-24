@@ -22,7 +22,7 @@ export default function BuilderRun({ report, fields, columns, result, can_export
     const go = (page: number) => router.get(`/reporting/builder/run/${report.id}`, { page }, { preserveScroll: true });
 
     return (
-        <AppLayout wide title={report.name} backHref="/reporting/builder"
+        <AppLayout title={report.name} backHref="/reporting/builder"
             subtitle={<span className="flex flex-wrap items-center gap-1.5"><Badge>{pick(report.source_label)}</Badge>{report.shared ? <Badge tone="accent">{t('reporting.builder.shared')}</Badge> : null}<span>{t('reporting.builder.rows', { n: result.total })}</span></span>}
             actions={
                 <div className="flex gap-2">

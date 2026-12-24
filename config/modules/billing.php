@@ -37,9 +37,9 @@ return [
     'nav' => [
         ['group' => 'students', 'key' => 'enrollments', 'label' => ['en' => 'Enrolments', 'ur' => 'اندراج'], 'href' => '/enrollments', 'icon' => 'enrollments', 'permission' => 'enrollments.view', 'order' => 30],
         ['group' => 'fees', 'key' => 'collect', 'label' => ['en' => 'Collect fee', 'ur' => 'فیس وصولی'], 'href' => '/payments/collect', 'icon' => 'payments', 'permission' => 'payments.collect', 'order' => 1],
-        ['group' => 'fees', 'key' => 'invoices', 'label' => ['en' => 'Invoices', 'ur' => 'انوائسز'], 'href' => '/invoices', 'icon' => 'invoices', 'permission' => 'invoices.view', 'order' => 2],
-        ['group' => 'fees', 'key' => 'receipts', 'label' => ['en' => 'Receipts', 'ur' => 'رسیدیں'], 'href' => '/payments', 'icon' => 'receipts', 'permission' => 'payments.view', 'order' => 3],
+        ['group' => 'fees', 'key' => 'invoices', 'label' => ['en' => 'Fee invoices', 'ur' => 'فیس انوائسز'], 'href' => '/invoices', 'icon' => 'invoices', 'permission' => 'invoices.view', 'order' => 3],
+        ['group' => 'fees', 'key' => 'receipts', 'label' => ['en' => 'Receipts', 'ur' => 'رسیدیں'], 'href' => '/payments', 'icon' => 'receipts', 'permission' => 'payments.view', 'order' => 2],
         ['group' => 'fees', 'key' => 'defaulters', 'label' => ['en' => 'Defaulters', 'ur' => 'نادہندگان'], 'href' => '/billing/defaulters', 'icon' => 'defaulters', 'permission' => 'invoices.view', 'order' => 4],
-        ['group' => 'fees', 'key' => 'daybook', 'label' => ['en' => 'Day book', 'ur' => 'روزنامچہ'], 'href' => '/cashbook', 'icon' => 'books', 'permission' => 'cashbook.view', 'order' => 5],
+        ['group' => 'fees', 'key' => 'daybook', 'label' => ['en' => 'Day cash book', 'ur' => 'روزانہ کیش بک'], 'href' => '/cashbook', 'icon' => 'books', 'permission' => 'cashbook.view', 'order' => 6],
     ],
 ];

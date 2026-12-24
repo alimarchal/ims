@@ -5,7 +5,7 @@ namespace App\Services\Certificates;
 use Illuminate\Container\Container;
 
 /**
- * Sample PDFs and gallery thumbnails for the template picker. Thumbnails are PNG (via pdftoppm when installed) and
+ * Sample PDFs and gallery thumbnails for the template picker. Thumbnails are PNG (via pdftoppm, or sips on a Mac) and
  * otherwise a generated SVG sketch, cached on disk and rebuilt whenever the template view or the engine changes.
  */
 final class CertificatePreview
@@ -27,13 +27,13 @@ final class CertificatePreview
     /** First page of a PDF as PNG bytes at $dpi (null without pdftoppm). */
     public static function pdfToPng(string $pdf, int $dpi = 72): ?string
     {
-        if (! self::hasPdftoppm()) {
+        if (! self::canRasterise($dpi)) {
             return null;
         }
 
         $base = tempnam(sys_get_temp_dir(), 'imspv');
         file_put_contents($base.'.pdf', $pdf);
-        @exec('pdftoppm -r '.max(20, min(600, $dpi)).' -png -singlefile -f 1 -l 1 '.escapeshellarg($base.'.pdf').' '.escapeshellarg($base).' 2>&1', $o, $code);
+        @exec(self::command($base.'.pdf', $base, max(20, min(600, $dpi))), $o, $code);
         $png = is_file($base.'.png') ? (string) file_get_contents($base.'.png') : null;
         @unlink($base);
         @unlink($base.'.pdf');
@@ -47,6 +47,20 @@ final class CertificatePreview
         static $has = null;
 
         return $has ??= (function_exists('exec') && trim((string) @shell_exec('command -v pdftoppm 2>/dev/null')) !== '');
+    }
+
+    /** pdftoppm, or on a Mac its own `sips` (screen resolution only, so not for print sizes). */
+    public static function canRasterise(int $dpi = 72): bool
+    {
+        return self::hasPdftoppm() || ($dpi <= 110 && PHP_OS_FAMILY === 'Darwin' && function_exists('exec') && is_executable('/usr/bin/sips'));
+    }
+
+    /** Shell command writing page 1 of $pdf to $base.png. */
+    private static function command(string $pdf, string $base, int $dpi): string
+    {
+        return self::hasPdftoppm()
+            ? 'pdftoppm -r '.$dpi.' -png -singlefile -f 1 -l 1 '.escapeshellarg($pdf).' '.escapeshellarg($base).' 2>&1'
+            : '/usr/bin/sips -s format png '.escapeshellarg($pdf).' --out '.escapeshellarg($base.'.png').' 2>&1';
     }
 
     /**
@@ -82,7 +96,8 @@ final class CertificatePreview
 
         $base = $this->directory().'/thumbs/'.$key.'-'.$stamp;
 
-        foreach (['png', 'svg'] as $ext) {
+        // a sketch made before a converter was available is replaced by the real picture
+        foreach (self::canRasterise(70) ? ['png'] : ['png', 'svg'] as $ext) {
             if (is_file("{$base}.{$ext}")) {
                 return "{$base}.{$ext}";
             }
@@ -92,7 +107,7 @@ final class CertificatePreview
             @unlink($old);
         }
 
-        if (self::hasPdftoppm()) {
+        if (self::canRasterise(70)) {
             $tmp = $base.'.pdf';
             file_put_contents($tmp, ($this->renderer ?? new CertificateRenderer)->pdf(CertificateData::sample(), $key));
             $png = $this->rasterise($tmp, $base, 70);
@@ -110,11 +125,11 @@ final class CertificatePreview
 
     private function rasterise(string $pdf, string $basePath, int $dpi): ?string
     {
-        if (! self::hasPdftoppm()) {
+        if (! self::canRasterise($dpi)) {
             return null;
         }
 
-        @exec('pdftoppm -r '.(int) $dpi.' -png -singlefile -f 1 -l 1 '.escapeshellarg($pdf).' '.escapeshellarg($basePath).' 2>&1', $o, $code);
+        @exec(self::command($pdf, $basePath, $dpi), $o, $code);
 
         return $code === 0 && is_file($basePath.'.png') ? $basePath.'.png' : null;
     }

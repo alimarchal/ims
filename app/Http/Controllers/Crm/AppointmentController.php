@@ -39,7 +39,7 @@ class AppointmentController extends Controller
         $staff = $request->query('staff');
 
         $rows = Appointment::query()->with(['staff:id,name', 'room:id,name'])
-            ->where('starts_at', '>=', $from->utc())->where('starts_at', '<', $to->utc())
+            ->where('starts_at', '>=', $from->setTimezone(config('app.timezone')))->where('starts_at', '<', $to->setTimezone(config('app.timezone')))
             ->when($staff === 'me', fn ($q) => $q->where('staff_id', $request->user()->id))
             ->when(is_numeric($staff), fn ($q) => $q->where('staff_id', (int) $staff))
             ->orderBy('starts_at')->limit(600)->get();
@@ -88,7 +88,7 @@ class AppointmentController extends Controller
             'except' => ['nullable', 'uuid'], 'branch_id' => ['nullable', 'uuid']]);
         $tz = MessagingSettings::timezone();
         $branch = app(CurrentTenant::class)->branchId() ?? (in_array($d['branch_id'] ?? '', $this->accessibleBranches($request), true) ? $d['branch_id'] : null);
-        $found = $this->service->conflicts(CarbonImmutable::parse($d['starts_at'], $tz)->utc(), (int) $d['duration_minutes'], isset($d['staff_id']) ? (int) $d['staff_id'] : null, $d['room_id'] ?? null, $d['except'] ?? null, $branch);
+        $found = $this->service->conflicts(CarbonImmutable::parse($d['starts_at'], $tz)->setTimezone(config('app.timezone')), (int) $d['duration_minutes'], isset($d['staff_id']) ? (int) $d['staff_id'] : null, $d['room_id'] ?? null, $d['except'] ?? null, $branch);
 
         return response()->json(['conflicts' => array_map(fn (Appointment $a) => [
             'id' => $a->id, 'with' => $a->contact_name, 'starts_at' => $a->starts_at->setTimezone($tz)->toIso8601String(), 'duration' => $a->duration_minutes,
@@ -128,7 +128,7 @@ class AppointmentController extends Controller
     private function input(Request $request): array
     {
         $d = $request->validated();
-        $d['starts_at'] = CarbonImmutable::parse($d['starts_at'], MessagingSettings::timezone())->utc();
+        $d['starts_at'] = CarbonImmutable::parse($d['starts_at'], MessagingSettings::timezone())->setTimezone(config('app.timezone'));
 
         return $d;
     }

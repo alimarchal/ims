@@ -16,7 +16,9 @@ import { formatDate, formatMoney, formatPhone, relativeTime } from '@/lib/format
 import { useT, type MessageKey } from '@/lib/i18n';
 import { CardPreview } from '@/components/students/CardPreview';
 import { ContactsSheet, GuardiansSheet, ShareModal, StatusModal } from '@/components/students/ProfileDialogs';
-import type { ContactRow, DocumentRow, StudentDetail, StudentOptions } from '@/components/students/types';
+import { missingDocuments, SINGLE_DOCUMENTS } from '@/components/students/documents';
+import type { ContactRow, DocumentRow, DocumentType, StudentDetail, StudentOptions } from '@/components/students/types';
+import { StatusDialog, type StatusTarget } from '@/components/lifecycle/StatusDialog';
 import { StudentTimeline } from '@/components/lifecycle/StudentTimeline';
 import { StudentProgress } from '@/components/lifecycle/StudentProgress';
 
@@ -57,10 +59,14 @@ export default function StudentsShow({ student, enrolments, notes, options, link
     const { t, pick } = useT();
     const perm = usePermission();
     const dialog = useDialog();
-    const [tab, setTab] = useState<Tab>('overview');
+    const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('tab') === 'progress' ? 'progress' : 'overview'));
+    const [target, setTarget] = useState<StatusTarget | null>(null);
+    const [version, setVersion] = useState(0);
     const [modal, setModal] = useState<null | 'status' | 'contacts' | 'guardians' | 'share' | 'profile' | 'card'>(null);
     const close = () => setModal(null);
     const archived = student.archived_at !== null;
+    // the full dialog follows the enrolments (seats, fees); without that permission only the plain status change is left
+    const changeStatus = can.lifecycle ? () => setTarget({ ids: [student.uuid] }) : can.update ? () => setModal('status') : null;
 
     const archive = async () => {
         const r = await dialog.confirm({ title: t('students.archive.title'), description: t('students.archive.body'), danger: true, confirmLabel: t('students.archive.do'), reason: { required: true, minLength: 3 } });
@@ -86,12 +92,6 @@ export default function StudentsShow({ student, enrolments, notes, options, link
                         <MenuItem icon={<IdCard className="size-4" aria-hidden />} onClick={() => { closeMenu(); setModal('card'); }}>{t('students.print.card')}</MenuItem>
                         <MenuItem icon={<MessageCircle className="size-4" aria-hidden />} onClick={() => { closeMenu(); setModal('share'); }}>{t('students.share.title')}</MenuItem>
                         {perm.can('promotions.send') ? <MenuItem icon={<Ticket className="size-4" aria-hidden />} onClick={() => { closeMenu(); router.visit(`/promotions/send?student=${student.uuid}`); }}>{t('promotions.send')}</MenuItem> : null}
-                        {can.update && !archived ? (
-                            <>
-                                <MenuSeparator />
-                                <MenuItem icon={<BadgeCheck className="size-4" aria-hidden />} onClick={() => { closeMenu(); setModal('status'); }}>{t('students.status.change')}</MenuItem>
-                            </>
-                        ) : null}
                         {can.transfer && !archived ? (
                             <MenuItem icon={<ArrowLeftRight className="size-4" aria-hidden />} onClick={() => { closeMenu(); router.visit(`/students/${student.uuid}/transfer`); }}>{t('students.transfer.title')}</MenuItem>
                         ) : null}
@@ -124,41 +124,61 @@ export default function StudentsShow({ student, enrolments, notes, options, link
 
     return (
         <AppLayout title={student.name} backHref="/students" crumbs={[{ label: t('students.title'), href: '/students' }, { label: student.name }]} actions={actions}>
-            <Card className="mb-5">
-                <div className="flex flex-wrap items-center gap-4 sm:gap-5">
-                    <Avatar name={student.name} src={student.photo_url} size="xl" />
-                    <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="ltr-iso text-[15px] font-semibold text-ink-2">{student.admission_no}</span>
-                            {student.status ? <StatusPill status={student.status.code} label={pick(student.status)} /> : null}
-                            {archived ? <Badge tone="danger">{t('students.archived')}</Badge> : null}
-                            {student.branch ? <Badge>{student.branch.name}</Badge> : null}
+            <div className="grid gap-5 xl:grid-cols-[20rem_minmax(0,1fr)] xl:items-start [&>*]:min-w-0">
+                <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-24" data-testid="student-summary">
+                    <Card>
+                        <div className="flex flex-wrap items-center gap-4 sm:gap-5 xl:flex-col xl:text-center">
+                            <Avatar name={student.name} src={student.photo_url} size="xl" />
+                            <div className="min-w-[13rem] flex-1 xl:w-full xl:min-w-0 xl:flex-none">
+                                <div className="flex flex-wrap items-center gap-2 xl:justify-center">
+                                    <span className="ltr-iso text-[15px] font-semibold whitespace-nowrap text-ink-2">{student.admission_no}</span>
+                                    {student.status ? <StatusPill status={student.status.code} label={pick(student.status)} /> : null}
+                                    {changeStatus && !archived ? <Button size="sm" variant="tinted" icon={<BadgeCheck className="size-4" aria-hidden />} onClick={changeStatus} data-testid="change-status">{t('students.status.change')}</Button> : null}
+                                    {archived ? <Badge tone="danger">{t('students.archived')}</Badge> : null}
+                                    {student.branch ? <Badge>{student.branch.name}</Badge> : null}
+                                </div>
+                                <p className="mt-1 text-[13px] text-ink-3">
+                                    {t(`students.gender.${student.gender}` as MessageKey)}
+                                    {student.age !== null ? ` · ${t('students.ageYears', { n: student.age })}` : ''}
+                                    {` · ${t('students.admittedOn', { date: formatDate(student.admitted_on) })}`}
+                                </p>
+                            </div>
+                            {can.fees ? (
+                                <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-72 xl:w-full xl:min-w-0 xl:grid-cols-1">
+                                    <Stat label={t('students.fees.due')} value={<Money v={enrolments.totals.due} />} tone={Number(enrolments.totals.due) > 0 ? 'danger' : undefined} />
+                                    <Stat label={t('students.fees.paid')} value={<Money v={enrolments.totals.paid} />} />
+                                </div>
+                            ) : null}
                         </div>
-                        <p className="mt-1 text-[13px] text-ink-3">
-                            {t(`students.gender.${student.gender}` as MessageKey)}
-                            {student.age !== null ? ` · ${t('students.ageYears', { n: student.age })}` : ''}
-                            {` · ${t('students.admittedOn', { date: formatDate(student.admitted_on) })}`}
-                        </p>
-                    </div>
-                    {can.fees ? (
-                        <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-72">
-                            <Stat label={t('students.fees.due')} value={<Money v={enrolments.totals.due} />} tone={Number(enrolments.totals.due) > 0 ? 'danger' : undefined} />
-                            <Stat label={t('students.fees.paid')} value={<Money v={enrolments.totals.paid} />} />
-                        </div>
+                    </Card>
+                    {student.contacts.some((c) => c.is_primary) ? (
+                        <Card className="hidden xl:block">
+                            <ul className="flex flex-col gap-2">
+                                {student.contacts.filter((c) => c.is_primary).map((c) => (
+                                    <li key={c.id} className="flex items-center justify-between gap-3 text-[13px]">
+                                        <span className="text-ink-3">{t(`students.contact.${c.kind}` as MessageKey)}</span>
+                                        <span className="min-w-0 truncate"><ContactLink c={c} /></span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
                     ) : null}
+                </aside>
+
+                <div className="flex min-w-0 flex-col gap-5">
+                    <Tabs label={t('students.profileTabs')} tabs={tabs} value={tab} onChange={setTab} />
+
+                    {tab === 'overview' ? <Overview student={student} can={can} onGuardians={() => setModal('guardians')} /> : null}
+                    {tab === 'contacts' ? <Contacts contacts={student.contacts} can={can.update && !archived} onEdit={() => setModal('contacts')} /> : null}
+                    {tab === 'enrolments' ? <Enrolments data={enrolments} fees={can.fees} enrol={can.enrol && !archived ? links.enrol : null} /> : null}
+                    {tab === 'progress' ? <StudentProgress key={version} studentId={student.uuid} /> : null}
+                    {tab === 'documents' ? <Documents student={student} can={can.documents && !archived} types={options.document_types ?? []} /> : null}
+                    {tab === 'notes' ? <Notes student={student} notes={notes} can={can.notes && !archived} canDelete={can.archive} /> : null}
+                    {tab === 'history' ? <StudentTimeline key={version} studentId={student.uuid} enrolments={enrolments.items.map((e) => ({ id: e.id, program: e.program?.name ?? null }))} fees={can.fees} pdfHref={`/students/${student.uuid}/history.pdf`} /> : null}
                 </div>
-            </Card>
+            </div>
 
-            <Tabs label={t('students.profileTabs')} tabs={tabs} value={tab} onChange={setTab} className="mb-5" />
-
-            {tab === 'overview' ? <Overview student={student} can={can} onGuardians={() => setModal('guardians')} /> : null}
-            {tab === 'contacts' ? <Contacts contacts={student.contacts} can={can.update && !archived} onEdit={() => setModal('contacts')} /> : null}
-            {tab === 'enrolments' ? <Enrolments data={enrolments} fees={can.fees} enrol={can.enrol && !archived ? links.enrol : null} /> : null}
-            {tab === 'progress' ? <StudentProgress studentId={student.uuid} /> : null}
-            {tab === 'documents' ? <Documents student={student} can={can.documents && !archived} /> : null}
-            {tab === 'notes' ? <Notes student={student} notes={notes} can={can.notes && !archived} canDelete={can.archive} /> : null}
-            {tab === 'history' ? <StudentTimeline studentId={student.uuid} enrolments={enrolments.items.map((e) => ({ id: e.id, program: e.program?.name ?? null }))} fees={can.fees} pdfHref={`/students/${student.uuid}/history.pdf`} /> : null}
-
+            <StatusDialog target={target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); setVersion((v) => v + 1); router.reload(); }} onMore={() => setTab('progress')} />
             <StatusModal open={modal === 'status'} onClose={close} student={student} options={options} />
             <ContactsSheet open={modal === 'contacts'} onClose={close} student={student} options={options} />
             <GuardiansSheet open={modal === 'guardians'} onClose={close} student={student} options={options} />
@@ -173,7 +193,7 @@ function Overview({ student, can, onGuardians }: { student: StudentDetail; can: 
     const { t, pick } = useT();
     const v = (x: { en: string; ur: string } | null) => (x ? pick(x) : '—');
     return (
-        <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <div className="grid gap-5 2xl:grid-cols-[3fr_2fr] 2xl:items-start">
             <Card>
                 <CardHeader title={t('students.section.personal')} icon={<UserRound className="size-4" aria-hidden />} />
                 <DescriptionList
@@ -305,18 +325,18 @@ function Enrolments({ data, enrol, fees }: { data: Props['enrolments']; enrol: s
     );
 }
 
-const DOC_KINDS: DocumentRow['kind'][] = ['photo', 'cnic_front', 'cnic_back', 'other'];
-
-function Documents({ student, can }: { student: StudentDetail; can: boolean }) {
-    const { t } = useT();
+function Documents({ student, can, types }: { student: StudentDetail; can: boolean; types: DocumentType[] }) {
+    const { t, pick } = useT();
     const dialog = useDialog();
     const [open, setOpen] = useState(false);
-    const [kind, setKind] = useState<DocumentRow['kind']>('photo');
+    const [kind, setKind] = useState('photo');
     const [file, setFile] = useState<File | null>(null);
     const [files, setFiles] = useState<File[]>([]);
     const [busy, setBusy] = useState(false);
     const [view, setView] = useState<DocumentRow | null>(null);
-    const chosen = kind === 'other' ? (files[0] ?? null) : file;
+    const single = SINGLE_DOCUMENTS.includes(kind);
+    const chosen = single ? file : (files[0] ?? null);
+    const missing = can ? missingDocuments(types, student.documents.map((d) => d.kind)) : [];
     const upload = () => {
         if (!chosen) return;
         router.post(`/students/${student.uuid}/documents`, { kind, file: chosen }, {
@@ -327,23 +347,24 @@ function Documents({ student, can }: { student: StudentDetail; can: boolean }) {
         });
     };
     const remove = async (d: DocumentRow) => {
-        const r = await dialog.confirm({ title: t('students.doc.removeTitle'), description: t(`students.doc.${d.kind}` as MessageKey), danger: true, confirmLabel: t('common.remove') });
+        const r = await dialog.confirm({ title: t('students.doc.removeTitle'), description: pick(d.label), danger: true, confirmLabel: t('common.remove') });
         if (r.confirmed) router.delete(`/students/${student.uuid}/documents/${d.id}`, { preserveScroll: true });
     };
     return (
         <Card>
             <CardHeader title={t('students.tab.documents')} description={t('students.doc.privacy')} icon={<IdCard className="size-4" aria-hidden />}
                 actions={can ? <Button size="sm" variant="tinted" icon={<Upload className="size-3.5" aria-hidden />} onClick={() => setOpen(true)}>{t('students.doc.add')}</Button> : null} />
+            {missing.length > 0 ? <p className="mb-4 rounded-xl bg-warning-soft px-3.5 py-2.5 text-[13px] text-warning" data-testid="documents-missing">{t('students.doc.remind', { names: missing.map((m) => pick(m)).join(', ') })}</p> : null}
             {student.documents.length === 0 ? <EmptyState icon={CreditCard} title={t('students.doc.none')} compact /> : (
                 <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {student.documents.map((d) => (
                         <li key={d.id} className="overflow-hidden rounded-2xl border border-line bg-surface-2">
                             <button type="button" onClick={() => setView(d)} className="block aspect-[4/3] w-full bg-surface-3">
-                                {d.mime.startsWith('image/') ? <img src={d.url} alt={t(`students.doc.${d.kind}` as MessageKey)} loading="lazy" className="size-full object-cover" /> : <FileText className="mx-auto size-10 text-ink-3" aria-hidden />}
+                                {d.mime.startsWith('image/') ? <img src={d.url} alt={pick(d.label)} loading="lazy" className="size-full object-cover" /> : <FileText className="mx-auto size-10 text-ink-3" aria-hidden />}
                             </button>
                             <div className="flex items-center gap-2 px-3 py-2">
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate text-[13px] font-medium">{t(`students.doc.${d.kind}` as MessageKey)}</p>
+                                    <p className="truncate text-[13px] font-medium">{pick(d.label)}</p>
                                     <p className="text-[11px] text-ink-3">{d.created_at ? formatDate(d.created_at) : ''}</p>
                                 </div>
                                 {can ? <IconButton label={t('common.remove')} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => void remove(d)} /> : null}
@@ -355,15 +376,15 @@ function Documents({ student, can }: { student: StudentDetail; can: boolean }) {
             <Modal open={open} onClose={() => setOpen(false)} title={t('students.doc.add')} size="md"
                 footer={<><Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!chosen} onClick={upload}>{t('common.save')}</Button></>}>
                 <div className="flex flex-col gap-4">
-                    <Select label={t('students.doc.kind')} value={kind} options={DOC_KINDS.map((k) => ({ value: k, label: t(`students.doc.${k}` as MessageKey) }))} onChange={(e) => setKind(e.target.value as DocumentRow['kind'])} />
-                    {kind === 'other' ? (
+                    <Select label={t('students.doc.kind')} value={kind} options={types.map((k) => ({ value: k.value, label: pick(k) }))} onChange={(e) => { setKind(e.target.value); setFile(null); setFiles([]); }} />
+                    {!single ? (
                         <FileDrop label={t('students.doc.file')} files={files} onChange={setFiles} accept="image/*,application/pdf" maxSizeMb={10} />
                     ) : (
-                        <CameraCapture label={t(`students.doc.${kind}` as MessageKey)} value={file} onChange={setFile} shape={kind === 'photo' ? 'portrait' : 'document'} maxPx={kind === 'photo' ? 800 : 1400} />
+                        <CameraCapture label={pick(types.find((k) => k.value === kind)) || t('students.doc.file')} value={file} onChange={setFile} shape={kind === 'photo' ? 'portrait' : 'document'} maxPx={kind === 'photo' ? 800 : 1400} />
                     )}
                 </div>
             </Modal>
-            <Modal open={view !== null} onClose={() => setView(null)} title={view ? t(`students.doc.${view.kind}` as MessageKey) : ''} size="lg"
+            <Modal open={view !== null} onClose={() => setView(null)} title={view ? pick(view.label) : ''} size="lg"
                 footer={view ? <a href={`${view.url}?download=1`} className="inline-flex h-11 items-center rounded-[11px] px-4 text-[15px] font-medium text-accent hover:bg-accent-soft lg:h-9 lg:text-sm">{t('students.doc.download')}</a> : null}>
                 {view && view.mime.startsWith('image/') ? <img src={view.url} alt="" className="mx-auto max-h-[65dvh] rounded-xl object-contain" /> : view ? <iframe src={view.url} title="document" className="h-[65dvh] w-full rounded-xl" /> : null}
             </Modal>
@@ -386,7 +407,7 @@ function Notes({ student, notes, can, canDelete }: { student: StudentDetail; not
         if (r.confirmed) router.delete(`/students/${student.uuid}/notes/${n.id}`, { preserveScroll: true });
     };
     return (
-        <div className="grid gap-5 lg:grid-cols-[2fr_3fr]">
+        <div className="grid gap-5 2xl:grid-cols-[2fr_3fr]">
             {can ? (
                 <Card className="self-start">
                     <CardHeader title={t('students.note.add')} icon={<StickyNote className="size-4" aria-hidden />} />
@@ -394,7 +415,7 @@ function Notes({ student, notes, can, canDelete }: { student: StudentDetail; not
                     <div className="mt-3 flex justify-end"><Button variant="primary" loading={busy} disabled={!body.trim()} onClick={add}>{t('students.note.save')}</Button></div>
                 </Card>
             ) : null}
-            <Card flush className={can ? '' : 'lg:col-span-2'}>
+            <Card flush className={can ? '' : '2xl:col-span-2'}>
                 {notes.length === 0 ? <EmptyState icon={StickyNote} title={t('students.note.none')} compact /> : (
                     <ul className="divide-y divide-line">
                         {notes.map((n) => (

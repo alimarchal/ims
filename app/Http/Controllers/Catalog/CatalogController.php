@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Catalog;
 
 use App\Exceptions\RuleViolation;
 use App\Http\Controllers\Controller;
+use App\Services\Audit\AuditLogger;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Spatie\QueryBuilder\AllowedFilter;
 
 /** Shared helpers of the catalog / calendar / fees controllers. */
 abstract class CatalogController extends Controller
@@ -58,16 +59,30 @@ abstract class CatalogController extends Controller
         ];
     }
 
-    /** Delete a row; a foreign-key violation (row still referenced) becomes the "in use" modal instead of a 500. */
-    protected function deleteOrExplain(Model $model, string $reason, string $message): void
+    /**
+     * Master data is never deleted, only switched off: inactive rows leave every picker, price list and report while history keeps
+     * its names. `is_active` true = back in use.
+     */
+    protected function setActive(Request $request, Model $model, string $event, AuditLogger $audit): RedirectResponse
     {
-        try {
-            DB::transaction(fn () => $model->delete()); // own (savepoint) transaction: a failed statement must not poison an outer one
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23503') {
-                throw new RuleViolation($reason, $message);
-            }
-            throw $e;
+        $active = (bool) $request->validate(['is_active' => ['required', 'boolean']])['is_active'];
+
+        if ((bool) $model->getAttribute('is_active') !== $active) {
+            $model->forceFill(['is_active' => $active])->save();
+            $audit->log($event.($active ? '.activated' : '.deactivated'), $model, ['is_active' => $active]);
         }
+        $name = (string) ($model->getAttribute('name') ?? $model->getAttribute('label'));
+
+        return back()->with('success', $active ? __(':name is active again.', ['name' => $name]) : __(':name is now inactive. Old records keep showing it.', ['name' => $name]));
+    }
+
+    /** `filter[status]` = active (default) | inactive | all. */
+    protected function statusFilter(): AllowedFilter
+    {
+        return AllowedFilter::callback('status', fn ($q, $v) => match ($v) {
+            'all' => $q,
+            'inactive' => $q->where('is_active', false),
+            default => $q->where('is_active', true),
+        })->default('active');
     }
 }

@@ -71,6 +71,11 @@ class PdfFactory
 
         $this->warm($tmp);
 
+        // mPDF refuses HTML longer than this limit; a full ledger or a batch of 300 slips is a few MB
+        if ((int) ini_get('pcre.backtrack_limit') < 20_000_000) {
+            ini_set('pcre.backtrack_limit', '20000000');
+        }
+
         $mpdf = $this->mute(fn () => new Mpdf($config + $this->formatConfig($format) + [
             'mode' => 'utf-8',
             'tempDir' => $tmp,
@@ -135,13 +140,59 @@ class PdfFactory
      */
     public function fromView(string $view, array $data = [], string $format = self::A4, bool $blackAndWhite = false, ?string $title = null, array $config = []): string
     {
-        $html = View::make($view, $data + [
+        return $this->fromHtml($this->html($view, $data, $format, $blackAndWhite), $format, $config, $title);
+    }
+
+    /** The HTML of a document view, with the variables every document view gets. @param array<string, mixed> $data */
+    public function html(string $view, array $data, string $format = self::A4, bool $blackAndWhite = false): string
+    {
+        return View::make($view, $data + [
             'bw' => $blackAndWhite,
             'format' => $format,
             'fonts' => ['sans' => self::FONT_SANS, 'serif' => self::FONT_SERIF, 'urdu' => self::FONT_URDU, 'naskh' => self::FONT_NASKH],
         ])->render();
+    }
 
-        return $this->fromHtml($html, $format, $config, $title);
+    /**
+     * Many documents in one PDF, each starting on its own page with its own "page x of y". Built in ONE mPDF instance, so
+     * hundreds of documents are one quick job. On the 80 mm roll every document is one page as long as its content, so the
+     * printer cuts after each slip.
+     *
+     * @param  list<string>  $documents  HTML of each document
+     */
+    public function batch(array $documents, string $format = self::A4, ?string $title = null): string
+    {
+        return $this->mute(function () use ($documents, $format, $title) {
+            $roll = $format === self::RECEIPT_80MM;
+            $heights = $roll ? $this->rollHeights($documents) : [];
+            $mpdf = $this->make($format, $roll ? ['format' => [80, $heights[0] ?? 297]] : []);
+
+            if ($title !== null) {
+                $mpdf->SetTitle($title);
+            }
+
+            foreach ($documents as $i => $html) {
+                $mpdf->AddPageByArray(['resetpagenum' => 1] + ($roll ? ['orientation' => 'P', 'sheet-size' => [80, $heights[$i]]] : []));
+                $mpdf->WriteHTML($html);
+            }
+
+            return $mpdf->Output('', 'S');
+        });
+    }
+
+    /** Paper length (mm) each slip needs on the roll. @param list<string> $documents @return list<int> */
+    private function rollHeights(array $documents): array
+    {
+        $probe = $this->make(self::RECEIPT_80MM, ['format' => [80, 2000]]);
+        $heights = [];
+
+        foreach ($documents as $html) {
+            $probe->AddPage();
+            $probe->WriteHTML($html);
+            $heights[] = (int) max(90, min(1990, ceil($probe->y) + 8));
+        }
+
+        return $heights;
     }
 
     /** Inline PDF HTTP response (opens in the browser's viewer, prints from there). */

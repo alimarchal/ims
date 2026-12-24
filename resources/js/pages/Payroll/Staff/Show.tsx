@@ -1,59 +1,66 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Ban, CalendarX, HandCoins, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import { DateInput, MoneyInput, today, PercentInput } from '@/components/form';
-import { DateText, Money, PayrollNav, PdfMenu, RunStatus, SimpleTable, monthName, type Option } from '@/components/payroll/parts';
-import { AbsenceModal, Footer, ProfileModal, useSubmit } from '@/components/payroll/staff';
+import { Ban, CalendarX, HandCoins, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
+import { DateInput, MoneyInput, today } from '@/components/form';
+import { DateText, Money, PayrollNav, PdfMenu, RunStatus, SimpleTable, periodName, type Option } from '@/components/payroll/parts';
+import type { ItemType } from '@/components/payroll/ItemTypes';
+import { PaySetup, type Setup } from '@/components/payroll/PaySetup';
+import { AbsenceModal, Footer, LeaveList, type Leave, ProfileModal, useSubmit } from '@/components/payroll/staff';
 import { Badge, Button, Card, DescriptionList, EmptyState, IconButton, Input, Modal, SegmentedControl, Select, Tabs, useDialog } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatCnic, formatMoney, formatPhone } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
-interface Rule { id: string; kind: string; amount: string | null; percent: string | null; unit: string | null; cap: string | null; label: string | null; branch: string | null; course: string | null; program: string | null; from: string; to: string | null; reason: string | null; state: 'current' | 'future' | 'ended' }
+interface Rule { id: string; kind: string; amount: string | null; percent: string | null; unit: string | null; cap: string | null; label: string | null; branch: string | null; course: string | null; program: string | null; student: string | null; time_from: string | null; time_to: string | null; from: string; to: string | null; reason: string | null; state: 'current' | 'future' | 'ended' }
 interface Absence { id: string; date: string; kind: string; is_paid: boolean; classes: number; amount: string | null; reason: string | null }
 interface Advance { id: string; kind: string; amount: string; instalment: string; given_on: string; method: string; status: string; reason: string | null; voucher: string | null; recovered: string; outstanding: string }
 interface SecEntry { id: string; kind: string; amount: string; entry_on: string; note: string | null; voucher_number: string | null; branch_id: string; branch: string }
-interface Slip { run_id: string; line_id: string; number: string; period: string; status: string; branch: string; earnings: string; deductions: string; retention: string; recovery: string; net: string; paid_on: string | null }
+interface Slip { run_id: string; line_id: string; number: string; starts_on: string; ends_on: string; status: string; branch: string; earnings: string; deductions: string; retention: string; recovery: string; net: string; paid_on: string | null }
 interface Profile { id: string; name: string; designation: string | null; phone: string | null; cnic: string | null; bank_account: string | null; joined_on: string; left_on: string | null; is_active: boolean; notes: string | null; branch: string | null; branch_id: string; user: string | null }
 interface Props {
-    profile: Profile; rules: Rule[]; absences: Absence[]; advances: Advance[];
+    profile: Profile; rules: Rule[]; absences: Absence[]; leaves: Leave[]; advances: Advance[];
     security: { entries: SecEntry[]; by_branch: { branch_id: string; branch: string; held: string }[]; held: string };
     payslips: Slip[];
+    carry: { branch: string; amount: string; held: string }[];
+    setup: Setup;
+    item_types: ItemType[];
     options: { courses: Option[]; programs: Option[]; branches: Option[] };
     can: { manage: boolean; approve: boolean; pay: boolean; rules: boolean };
 }
 type Tab = 'pay' | 'absences' | 'advances' | 'security' | 'payslips';
 
-const PERCENT = ['fee_share', 'security_retention'];
+/** `?tab=advances&add=1`: links from the lists open the right section (and the form). */
+function startAt(): { tab: Tab; add: boolean } {
+    const q = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+    const tab = q.get('tab') as Tab;
+    return { tab: ['pay', 'absences', 'advances', 'security', 'payslips'].includes(tab) ? tab : 'pay', add: q.get('add') === '1' };
+}
+
 const SCOPED = ['fee_share', 'per_class', 'per_hour', 'per_student'];
 
 function ruleValue(r: Rule, t: (k: MessageKey) => string): string {
+    if (r.kind === 'work_hours') return `${Number(r.amount)}${r.time_from && r.time_to ? ` (${r.time_from.slice(0, 5)}-${r.time_to.slice(0, 5)})` : ''}`;
     const v = r.percent !== null ? `${Number(r.percent)}%` : formatMoney(r.amount);
     return r.unit ? `${v} ${t(`payroll.rule.unit.${r.unit}` as MessageKey)}` : v;
 }
 
-export default function StaffShow({ profile: p, rules, absences, advances, security, payslips, options, can }: Props) {
+export default function StaffShow({ profile: p, rules, absences, leaves, advances, security, payslips, carry, setup, item_types: types, options, can }: Props) {
     const { t, locale } = useT();
-    const [tab, setTab] = useState<Tab>('pay');
+    const [start] = useState(startAt);
+    const [tab, setTab] = useState<Tab>(start.tab);
     const [edit, setEdit] = useState(false);
-    const [ruleOpen, setRuleOpen] = useState(false);
     const [absOpen, setAbsOpen] = useState(false);
-    const [advOpen, setAdvOpen] = useState(false);
+    const [advOpen, setAdvOpen] = useState(start.add && start.tab === 'advances' && can.pay);
     const [refund, setRefund] = useState(false);
     const dialog = useDialog();
     const current = rules.filter((r) => r.state !== 'ended');
-    const ended = rules.filter((r) => r.state === 'ended');
 
-    const endRule = async (r: Rule) => {
-        const res = await dialog.confirm({ title: t('payroll.rule.endTitle'), description: `${t(`payroll.rule.${r.kind}` as MessageKey)} · ${ruleValue(r, t)}`, confirmLabel: t('payroll.rule.end'), danger: true });
-        if (res.confirmed) router.post(`/payroll/rules/${r.id}/end`, { date: today() }, { preserveScroll: true });
-    };
     const delAbsence = async (a: Absence) => {
         const res = await dialog.confirm({ title: `${t('common.delete')}: ${a.date}`, danger: true, confirmLabel: t('common.delete') });
         if (res.confirmed) router.delete(`/payroll/absences/${a.id}`, { preserveScroll: true });
     };
     const voidAdvance = async (a: Advance) => {
-        const res = await dialog.confirm({ title: t('payroll.advance.voidTitle'), description: formatMoney(a.amount), danger: true, confirmLabel: t('payroll.advance.void'), reason: { required: true, minLength: 3 } });
+        const res = await dialog.confirm({ title: t('payroll.advance.voidTitle'), description: formatMoney(a.amount), danger: true, confirmLabel: t('payroll.advance.voidYes'), cancelLabel: t('payroll.advance.voidNo'), reason: { required: true, minLength: 3 } });
         if (res.confirmed) router.post(`/payroll/advances/${a.id}/void`, { reason: res.reason }, { preserveScroll: true });
     };
 
@@ -82,49 +89,44 @@ export default function StaffShow({ profile: p, rules, absences, advances, secur
                         ...(p.bank_account ? [{ label: t('payroll.staff.bank'), value: <span className="ltr-iso">{p.bank_account}</span> }] : []),
                     ]} />
                 </Card>
+                {p.left_on && Number(security.held) > 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-warning-soft px-4 py-2.5 text-[14px]">
+                        <span>{t('payroll.security.leftHint', { amount: formatMoney(security.held) })}</span>
+                        {can.pay ? <Button size="sm" variant="secondary" onClick={() => setRefund(true)}>{t('payroll.security.refund')}</Button> : null}
+                    </div>
+                ) : null}
+                {carry.map((c) => (
+                    <div key={c.branch} className="rounded-[14px] bg-warning-soft px-4 py-2.5 text-[14px]">
+                        <p>{t('payroll.carry.staff', { amount: formatMoney(c.amount), branch: c.branch })}</p>
+                        {p.left_on && Number(c.held) > 0 ? <p className="text-[13px] text-ink-2">{t('payroll.carry.staffLeft', { amount: formatMoney(c.held) })}</p> : null}
+                    </div>
+                ))}
                 <Tabs<Tab> value={tab} onChange={setTab} label={p.name} tabs={[
                     { key: 'pay', label: t('payroll.tab.pay'), count: current.length },
-                    { key: 'absences', label: t('payroll.tab.absences.person'), count: absences.length },
+                    { key: 'absences', label: t('payroll.tab.absences.person'), count: absences.length + leaves.length },
                     { key: 'advances', label: t('payroll.tab.advances'), count: advances.filter((a) => a.status === 'active').length },
                     { key: 'security', label: t('payroll.tab.security') },
                     { key: 'payslips', label: t('payroll.tab.payslips'), count: payslips.length },
                 ]} />
 
                 {tab === 'pay' ? (
-                    <Card>
-                        <div className="mb-3 flex items-center justify-between gap-2">
-                            <p className="text-[13px] text-ink-3">{t('payroll.rule.hint')}</p>
-                            {can.rules ? <Button variant="primary" size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRuleOpen(true)}>{t('payroll.rule.add')}</Button> : null}
-                        </div>
-                        {current.length === 0 ? <p className="py-6 text-center text-ink-3">{t('payroll.rule.none')}</p> : (
-                            <ul className="divide-y divide-line/60">
-                                {current.map((r) => (
-                                    <li key={r.id} className="flex items-center gap-3 py-2.5">
-                                        <div className="min-w-0 flex-1">
-                                            <p className="font-medium">{r.label ?? t(`payroll.rule.${r.kind}` as MessageKey)} <span className="ltr-iso font-semibold">{ruleValue(r, t)}</span></p>
-                                            <p className="text-[12.5px] text-ink-3">
-                                                {SCOPED.includes(r.kind) ? `${[r.course, r.program, r.branch].filter(Boolean).join(' · ') || t('payroll.rule.everywhere')} · ` : ''}
-                                                {t('payroll.rule.from')} <DateText value={r.from} />{r.to ? <> → <DateText value={r.to} /></> : null}{r.cap ? ` · max ${formatMoney(r.cap)}` : ''}
-                                            </p>
-                                        </div>
-                                        {r.state === 'future' ? <Badge tone="info">{t('payroll.rule.future')}</Badge> : <Badge tone="success">{t('payroll.rule.current')}</Badge>}
-                                        {can.rules && !r.to ? <Button variant="ghost" size="sm" onClick={() => void endRule(r)}>{t('payroll.rule.end')}</Button> : null}
-                                    </li>
-                                ))}
-                            </ul>
+                    <div className="flex flex-col gap-5">
+                        {can.rules ? <PaySetup key={`${setup.version}:${setup.extras.map((x) => x.id).join()}`} profileId={p.id} setup={setup} types={types} options={options} held={security.held} /> : (
+                            <Card>{current.length === 0 ? <EmptyState compact title={t('payroll.rule.none')} /> : <RuleList rules={current} />}</Card>
                         )}
-                        {ended.length ? (
-                            <details className="mt-3 text-[13px]">
-                                <summary className="cursor-pointer text-ink-3">{t('payroll.rule.history')} ({ended.length})</summary>
-                                <ul className="mt-2 flex flex-col gap-1 text-ink-2">
-                                    {ended.map((r) => <li key={r.id}>{t(`payroll.rule.${r.kind}` as MessageKey)} <span className="ltr-iso">{ruleValue(r, t)}</span> · <DateText value={r.from} /> → <DateText value={r.to} />{r.reason ? ` · ${r.reason}` : ''}</li>)}
-                                </ul>
-                            </details>
+                        {rules.length ? (
+                            <Card>
+                                <details className="text-[14px]">
+                                    <summary className="cursor-pointer text-ink-2">{t('payroll.setup.history')} ({rules.length})</summary>
+                                    <RuleList rules={[...rules].sort((a, b) => b.from.localeCompare(a.from))} />
+                                </details>
+                            </Card>
                         ) : null}
-                    </Card>
+                    </div>
                 ) : null}
 
-                {tab === 'absences' ? (
+                {tab === 'absences' ? (<>
+                    <LeaveList leaves={leaves} canManage={can.manage} />
                     <Card>
                         <div className="mb-3 flex justify-end">{can.manage ? <Button variant="primary" size="sm" icon={<CalendarX className="size-4" aria-hidden />} onClick={() => setAbsOpen(true)}>{t('payroll.absence.add')}</Button> : null}</div>
                         {absences.length === 0 ? <p className="py-6 text-center text-ink-3">{t('payroll.absence.none')}</p> : (
@@ -141,7 +143,7 @@ export default function StaffShow({ profile: p, rules, absences, advances, secur
                             </SimpleTable>
                         )}
                     </Card>
-                ) : null}
+                </>) : null}
 
                 {tab === 'advances' ? (
                     <Card>
@@ -191,7 +193,7 @@ export default function StaffShow({ profile: p, rules, absences, advances, secur
                             <SimpleTable head={<tr><th>{t('payroll.month')}</th><th>{t('payroll.status')}</th><th className="!text-end">{t('payroll.earnings')}</th><th className="!text-end">{t('payroll.cuts')}</th><th className="!text-end">{t('payroll.net')}</th><th>{t('payroll.paid')}</th></tr>}>
                                 {payslips.map((s) => (
                                     <tr key={s.line_id}>
-                                        <td><Link href={`/payroll/runs/${s.run_id}`} className="font-medium hover:underline">{monthName(s.period, locale)}</Link><div className="ltr-iso text-[11.5px] text-ink-3">{s.number}</div></td>
+                                        <td><Link href={`/payroll/runs/${s.run_id}`} className="font-medium hover:underline">{periodName(s.starts_on, s.ends_on, locale)}</Link><div className="ltr-iso text-[11.5px] text-ink-3">{s.number}</div></td>
                                         <td><RunStatus status={s.status} /></td>
                                         <td className="text-end"><Money value={s.earnings} /></td>
                                         <td className="text-end"><Money value={Number(s.deductions) + Number(s.retention) + Number(s.recovery)} /></td>
@@ -209,57 +211,31 @@ export default function StaffShow({ profile: p, rules, absences, advances, secur
                 id: p.id, name: p.name, designation: p.designation ?? '', phone: p.phone ?? '', cnic: p.cnic ?? '', bank_account: p.bank_account ?? '',
                 joined_on: p.joined_on, left_on: p.left_on ?? '', is_active: p.is_active, notes: p.notes ?? '',
             }} /> : null}
-            {ruleOpen ? <RuleModal profileId={p.id} options={options} onClose={() => setRuleOpen(false)} /> : null}
-            {absOpen ? <AbsenceModal url={`/payroll/staff/${p.id}/absences`} onClose={() => setAbsOpen(false)} /> : null}
+            {absOpen ? <AbsenceModal url={`/payroll/staff/${p.id}/absences`} profileId={p.id} onClose={() => setAbsOpen(false)} /> : null}
             {advOpen ? <AdvanceModal profileId={p.id} onClose={() => setAdvOpen(false)} /> : null}
             {refund ? <RefundModal profileId={p.id} byBranch={security.by_branch} onClose={() => setRefund(false)} /> : null}
         </AppLayout>
     );
 }
 
-function RuleModal({ profileId, options, onClose }: { profileId: string; options: Props['options']; onClose: () => void }) {
+/** Pay rules with their dates (history, and the whole pay for people who may only look). */
+function RuleList({ rules }: { rules: Rule[] }) {
     const { t } = useT();
-    const { busy, errors, post } = useSubmit(onClose);
-    const [kind, setKind] = useState('base_salary');
-    const [value, setValue] = useState('');
-    const [unit, setUnit] = useState('per_day');
-    const [cap, setCap] = useState('');
-    const [label, setLabel] = useState('');
-    const [course, setCourse] = useState('');
-    const [program, setProgram] = useState('');
-    const [branch, setBranch] = useState('');
-    const [from, setFrom] = useState(today().slice(0, 8) + '01');
-    const [reason, setReason] = useState('');
-    const pct = PERCENT.includes(kind);
-    const kinds = ['base_salary', 'fee_share', 'per_class', 'per_hour', 'per_student', 'allowance', 'absence_deduction', 'monthly_fine', 'security_retention'];
-    const save = () => post(`/payroll/staff/${profileId}/rules`, {
-        kind, amount: pct ? null : value, percent: pct ? value : null, unit: kind === 'absence_deduction' || kind === 'security_retention' ? unit : null,
-        cap: kind === 'security_retention' ? cap || null : null, label: label || null, course_id: course || null, program_id: program || null, branch_id: branch || null,
-        effective_from: from, reason: reason || null,
-    });
-    const pickKind = (k: string) => { setKind(k); setUnit(k === 'security_retention' ? 'share' : 'per_day'); };
     return (
-        <Modal open onClose={onClose} size="lg" title={t('payroll.rule.addTitle')} description={t('payroll.rule.hint')} footer={<Footer onClose={onClose} onSave={save} busy={busy} />}>
-            <div className="grid gap-3 sm:grid-cols-2">
-                <Select label={t('payroll.rule.kind')} value={kind} onChange={(e) => pickKind(e.target.value)} options={kinds.map((k) => ({ value: k, label: t(`payroll.rule.${k}` as MessageKey) }))} fieldClassName="sm:col-span-2" />
-                {pct ? <PercentInput label={t('payroll.rule.percent')} value={value} onChange={setValue} error={errors.percent} />
-                    : <MoneyInput label={t('payroll.rule.amount')} value={value} onChange={setValue} error={errors.amount} />}
-                {kind === 'absence_deduction' ? <Select label={t('payroll.rule.unit')} value={unit} onChange={(e) => setUnit(e.target.value)} options={['per_day', 'per_class'].map((u) => ({ value: u, label: t(`payroll.rule.unit.${u}` as MessageKey) }))} error={errors.unit} /> : null}
-                {kind === 'security_retention' ? <Select label={t('payroll.rule.unit')} value={unit} onChange={(e) => setUnit(e.target.value)} options={['share', 'pay'].map((u) => ({ value: u, label: t(`payroll.rule.unit.${u}` as MessageKey) }))} error={errors.unit} /> : null}
-                {kind === 'security_retention' ? <MoneyInput label={t('payroll.rule.cap')} value={cap} onChange={setCap} error={errors.cap} /> : null}
-                {kind === 'allowance' || kind === 'monthly_fine' ? <Input label={t('payroll.rule.label')} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} error={errors.label} /> : null}
-                <DateInput label={t('payroll.rule.from')} value={from} onChange={setFrom} error={errors.effective_from} />
-                {SCOPED.includes(kind) ? (
-                    <fieldset className="grid gap-3 rounded-[14px] bg-surface-2 p-3 sm:col-span-2 sm:grid-cols-3">
-                        <legend className="sr-only">{t('payroll.rule.scope')}</legend>
-                        <Select label={t('payroll.rule.course')} value={course} onChange={(e) => { setCourse(e.target.value); if (e.target.value) setProgram(''); }} options={[{ value: '', label: t('payroll.rule.anyCourse') }, ...options.courses]} error={errors.course_id} />
-                        <Select label={t('payroll.rule.program')} value={program} disabled={!!course} onChange={(e) => setProgram(e.target.value)} options={[{ value: '', label: t('payroll.rule.anyProgram') }, ...options.programs]} error={errors.program_id} />
-                        <Select label={t('payroll.branch')} value={branch} onChange={(e) => setBranch(e.target.value)} options={[{ value: '', label: t('payroll.rule.anyBranch') }, ...options.branches]} error={errors.branch_id} />
-                    </fieldset>
-                ) : null}
-                <Input label={t('payroll.rule.reason')} value={reason} maxLength={255} onChange={(e) => setReason(e.target.value)} fieldClassName="sm:col-span-2" error={errors.reason} />
-            </div>
-        </Modal>
+        <ul className="mt-2 divide-y divide-line/60">
+            {rules.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                    <div className="min-w-0 flex-1">
+                        <p className="font-medium">{r.label ?? t(`payroll.rule.${r.kind}` as MessageKey)} <span className="ltr-iso font-semibold">{ruleValue(r, t)}</span></p>
+                        <p className="text-[12.5px] text-ink-3">
+                            {SCOPED.includes(r.kind) ? `${[r.student, r.course, r.program, r.branch].filter(Boolean).join(' · ') || t('payroll.rule.everywhere')} · ` : ''}
+                            <DateText value={r.from} />{r.to ? <> → <DateText value={r.to} /></> : null}{r.cap ? ` · max ${formatMoney(r.cap)}` : ''}{r.reason ? ` · ${r.reason}` : ''}
+                        </p>
+                    </div>
+                    <Badge tone={r.state === 'current' ? 'success' : r.state === 'future' ? 'info' : 'neutral'}>{t(`payroll.rule.${r.state}` as MessageKey)}</Badge>
+                </li>
+            ))}
+        </ul>
     );
 }
 

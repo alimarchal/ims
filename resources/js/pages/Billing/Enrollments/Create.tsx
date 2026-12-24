@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
-import { Armchair, CalendarClock, Lock } from 'lucide-react';
+import { Armchair, Lock } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
 import { Badge, Button, Card, Checkbox, EmptyState, Input, RadioGroup, Select, Skeleton, Switch, Wizard, useDialog } from '@/components/ui';
+import { AttachmentField, uploadAttachment } from '@/components/billing/Attachment';
+import { hasManual, ManualDiscount, NO_DISCOUNT, type ManualDiscountValue } from '@/components/billing/ManualDiscount';
 import { Money, StudentPicker, type Option, type StudentRef } from '@/components/billing/parts';
 import { PlanView, type Plan, type Suggestion } from '@/components/billing/plan';
+import { hoursFrom, revalidate, SeatMap, tapHour, type Seat, type Seats } from '@/components/billing/SeatMap';
 import { CouponBox } from '@/components/promotions/CouponBox';
 import AppLayout from '@/layouts/AppLayout';
-import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { api, HttpError } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -17,9 +19,6 @@ interface ElectiveGroup { id: string; name: string; min: number; max: number; co
 interface ProgramOpt { id: string; code: string; name: string; name_ur: string | null; kind: string; months: number | null; courses: number; electives?: ElectiveGroup[] }
 interface PaceOpt { id: string; code: string; name: string; name_ur: string | null; hours_per_day: string }
 interface Scheme { id: string; name: string; type: string; value: string; requires_approval: boolean; kinds: string[] }
-interface SeatSlot { slot_id: string; label: string; starts_at: string; ends_at: string; taken: number; free: number; bookable: boolean }
-interface SeatRoom { room_id: string; room: string; capacity: number; slots: SeatSlot[] }
-interface Seats { from: string; to: string | null; slot_count: number; rooms: SeatRoom[] }
 
 interface Props {
     student: StudentRef | null;
@@ -31,6 +30,7 @@ interface Props {
     reasons: { value: string; label: I18nLabel }[];
     methods: Option[];
     today: string;
+    manual_discount: { enabled: boolean; max_percent: string };
     prefill?: { coupon: string | null; program: string | null; joining?: string | null; room?: string | null; slot?: string | null };
     can: { approve_discount: boolean; collect: boolean };
 }
@@ -46,7 +46,9 @@ export default function EnrollmentCreate(props: Props) {
     const [programId, setProgramId] = useState(programs.find((p) => p.id === props.prefill?.program)?.id ?? (programs.length === 1 ? programs[0]!.id : ''));
     const [paceId, setPaceId] = useState(paces.find((p) => p.code === 'regular')?.id ?? paces[0]?.id ?? '');
     const [joining, setJoining] = useState(props.prefill?.joining ?? today);
-    const [seat, setSeat] = useState<{ room_id: string; slot_id: string } | null>(props.prefill?.room && props.prefill.slot ? { room_id: props.prefill.room, slot_id: props.prefill.slot } : null);
+    const [seat, setSeat] = useState<Seat | null>(props.prefill?.room && props.prefill.slot ? { room_id: props.prefill.room, slot_ids: [props.prefill.slot] } : null);
+    // one hour came from a link or a suggestion: tick the rest of the day's hours as soon as the map is known
+    const expand = useRef(seat !== null);
     const [noSeat, setNoSeat] = useState(false);
     const [teacher, setTeacher] = useState('');
     const [electives, setElectives] = useState<string[]>([]);
@@ -56,36 +58,55 @@ export default function EnrollmentCreate(props: Props) {
     const [priceLock, setPriceLock] = useState(false);
     const [reason, setReason] = useState('');
     const [note, setNote] = useState('');
+    const [manual, setManual] = useState<ManualDiscountValue>(NO_DISCOUNT);
     const [scope, setScope] = useState<Scope>('first');
     const [amount, setAmount] = useState('');
     const [method, setMethod] = useState('cash');
     const [reference, setReference] = useState('');
+    const [file, setFile] = useState<File | null>(null);
     const [busy, setBusy] = useState(false);
 
     // ---- live seat map
     const [seats, setSeats] = useState<Seats | null>(null);
     const [seatsLoading, setSeatsLoading] = useState(false);
+    const groups = programs.find((p) => p.id === programId)?.electives ?? [];
+    const electivesReady = groups.every((g) => { const n = g.courses.filter((c) => electives.includes(c.id)).length; return n >= g.min && n <= g.max; });
+    const electiveKey = groups.length > 0 && electivesReady ? electives.join(',') : '';
     useEffect(() => {
         if (!programId || !paceId || !joining || !branch_ready) return;
         const ac = new AbortController();
         setSeatsLoading(true);
         const id = window.setTimeout(() => {
-            api.get<Seats>('/enrollments/seats', { program_id: programId, pace_plan_id: paceId, joining_date: joining }, ac.signal)
-                .then((s) => { setSeats(s); setSeatsLoading(false); })
+            api.get<Seats>('/enrollments/seats', { program_id: programId, pace_plan_id: paceId, joining_date: joining, electives: electiveKey }, ac.signal)
+                .then((s) => {
+                    setSeats(s);
+                    setSeatsLoading(false);
+                    const grow = expand.current;
+                    expand.current = false;
+                    setSeat((cur) => {
+                        const kept = revalidate(s, cur);
+                        const room = grow && kept ? s.rooms.find((r) => r.room_id === kept.room_id) : undefined;
+                        return kept && room ? { ...kept, slot_ids: hoursFrom(room, kept.slot_ids[0]!, s.slot_count) } : kept;
+                    });
+                })
                 .catch((e: unknown) => { if (!ac.signal.aborted) { setSeats(null); setSeatsLoading(false); if (e instanceof HttpError && e.isRule) void dialog.error(e); } });
         }, 250);
         return () => { window.clearTimeout(id); ac.abort(); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [programId, paceId, joining, branch_ready]);
+    }, [programId, paceId, joining, electiveKey, branch_ready]);
+    const need = seats?.slot_count ?? 1;
+    // an unfinished choice (2 of 3 hours) is not sent: the preview shows the plan without a seat until it is complete
+    const ready = !noSeat && seats !== null && seat !== null && seat.slot_ids.length === need ? seat : null;
 
     // ---- live preview (nothing written)
     const body = useMemo(() => ({
         student_id: student?.id ?? null, program_id: programId, pace_plan_id: paceId, joining_date: joining,
-        room_id: noSeat ? null : seat?.room_id ?? null, slot_id: noSeat ? null : seat?.slot_id ?? null, teacher_id: teacher || null,
+        room_id: ready?.room_id ?? null, slot_id: ready?.slot_ids[0] ?? null, slot_ids: ready?.slot_ids ?? null, teacher_id: teacher || null,
         discount_scheme_ids: schemeIds, coupon_code: coupon.trim() || null, extra_fee_type_ids: extras, price_lock: priceLock,
         concession_reason_id: reason || null, discount_note: note.trim() || null,
+        manual_discount: props.manual_discount.enabled && can.approve_discount && hasManual(manual) ? { ...manual, note: note.trim() || null } : null,
         ...(programs.find((p) => p.id === programId)?.electives?.length ? { elective_course_ids: electives } : {}),
-    }), [student, programId, paceId, joining, seat, noSeat, teacher, schemeIds, coupon, extras, priceLock, reason, note, electives, programs]);
+    }), [student, programId, paceId, joining, ready, teacher, schemeIds, coupon, extras, priceLock, reason, note, manual, electives, programs, props.manual_discount.enabled, can.approve_discount]);
     const [plan, setPlan] = useState<Plan | null>(null);
     const [planError, setPlanError] = useState<HttpError | null>(null);
     const [planning, setPlanning] = useState(false);
@@ -117,10 +138,14 @@ export default function EnrollmentCreate(props: Props) {
     const pace = paces.find((p) => p.id === paceId);
     const name = (o: { name: string; name_ur: string | null }) => (locale === 'ur' && o.name_ur ? o.name_ur : o.name);
     const chosenSchemes = schemes.filter((s) => schemeIds.includes(s.id));
+    const maxPercent = Number(props.manual_discount.max_percent);
     const needsApproval = chosenSchemes.some((s) => s.requires_approval) && !can.approve_discount;
 
     const useSuggestion = (s: Suggestion) => {
-        setSeat({ room_id: s.room_id, slot_id: s.slot_id });
+        // another time = new hours from there; another room or date keeps the chosen hours
+        const room = seats?.rooms.find((r) => r.room_id === s.room_id);
+        const slot_ids = s.kind === 'slot' && room ? hoursFrom(room, s.slot_id, need) : seat?.slot_ids ?? [s.slot_id];
+        setSeat({ room_id: s.room_id, slot_ids });
         setNoSeat(false);
         if (s.kind === 'date') setJoining(s.starts_on);
     };
@@ -140,6 +165,11 @@ export default function EnrollmentCreate(props: Props) {
         setBusy(true);
         try {
             const r = await api.post<{ enrollment_id: string; payment_id: string | null; redirect: string }>('/enrollments', { ...body, student_id: student.id, payment: pay });
+            // the enrolment is safe from here on: a file that cannot be stored is reported, never undone
+            if (file && r.payment_id) {
+                try { await uploadAttachment(r.payment_id, file); }
+                catch (e) { await dialog.alert({ title: t('billing.attach.failedTitle'), message: `${t('billing.attach.failedEnrol')} ${e instanceof Error ? e.message : ''}`, tone: 'warning' }); }
+            }
             router.visit(r.redirect);
         } catch (e) {
             setBusy(false);
@@ -197,11 +227,14 @@ export default function EnrollmentCreate(props: Props) {
         {
             key: 'schedule', title: t('billing.enrol.step.schedule'),
             validate: async () => {
-                if (!seat && !noSeat) { await dialog.alert({ title: t('billing.enrol.needSeat'), message: t('billing.enrol.needSeatHint') }); return false; }
+                if (noSeat) return true;
+                if (seatsLoading) return false;
+                if (!seat) { await dialog.alert({ title: t('billing.enrol.needSeat'), message: t('billing.enrol.needSeatHint') }); return false; }
+                if (!ready) { await dialog.alert({ title: t('billing.seats.needHours', { n: need }), message: t('billing.seats.needHoursHint', { got: seat.slot_ids.length, n: need, left: need - seat.slot_ids.length }) }); return false; }
                 return true;
             },
             render: () => (
-                <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+                <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
                     <Card className="flex h-fit flex-col gap-4">
                         <RadioGroup label={t('billing.pace')} variant="cards" columns={1} value={paceId} onChange={(v) => { setPaceId(v); setSeat(null); }}
                             options={paces.map((p) => ({ value: p.id, label: name(p), description: t('billing.enrol.hoursPerDay', { n: Number(p.hours_per_day) }) }))} />
@@ -212,12 +245,13 @@ export default function EnrollmentCreate(props: Props) {
                     <Card className="min-w-0">
                         <div className="mb-3 flex flex-wrap items-center gap-2">
                             <h3 className="flex items-center gap-2 text-[15px] font-semibold"><Armchair className="size-4 text-accent" aria-hidden />{t('billing.seats.title')}</h3>
-                            {seats ? <span className="text-[12.5px] text-ink-3">{t('billing.seats.period', { from: formatDate(seats.from), to: formatDate(seats.to ?? seats.from) })}{seats.slot_count > 1 ? ` · ${t('billing.seats.multi', { n: seats.slot_count })}` : ''}</span> : null}
+                            {seats ? <span className="text-[12.5px] text-ink-3">{t('billing.seats.period', { from: formatDate(seats.from), to: formatDate(seats.to ?? seats.from) })}{seats.slot_count > 1 ? ` · ${t('billing.seats.perDay', { n: seats.slot_count })}` : ''}</span> : null}
+                            {seats && !noSeat ? <Badge tone={ready ? 'success' : seat ? 'warning' : 'neutral'}><span data-testid="hours-counter" aria-live="polite">{t('billing.seats.counter', { got: seat?.slot_ids.length ?? 0, n: need })}</span></Badge> : null}
                             <div className="flex-1" />
                             <Switch label={t('billing.seats.later')} checked={noSeat} onChange={(v) => { setNoSeat(v); if (v) setSeat(null); }} />
                         </div>
                         {seatsLoading && !seats ? <Skeleton className="h-40 w-full" /> : seats && seats.rooms.length > 0 ? (
-                            <SeatGrid seats={seats} value={noSeat ? null : seat} onPick={(room_id, slot_id) => { setSeat({ room_id, slot_id }); setNoSeat(false); }} />
+                            <SeatMap seats={seats} value={noSeat ? null : seat} onTap={(room, slot) => { setSeat(tapHour(seats, noSeat ? null : seat, room, slot)); setNoSeat(false); }} />
                         ) : <EmptyState title={t('billing.seats.none')} description={t('billing.seats.noneHint')} />}
                         <p className="mt-3 text-[12.5px] text-ink-3">{t('billing.seats.legend')}</p>
                     </Card>
@@ -227,13 +261,15 @@ export default function EnrollmentCreate(props: Props) {
         {
             key: 'discounts', title: t('billing.enrol.step.discounts'),
             validate: async () => {
-                if (planError?.isRule) { await dialog.error(planError); return false; }
+                if (planError) { await dialog.error(planError); return false; }
+                if (body.manual_discount && Number(manual.value) > maxPercent && manual.type === 'percent') { await dialog.alert({ title: t('billing.manual.max', { n: maxPercent }) }); return false; }
+                if (body.manual_discount && !reason && !note.trim()) { await dialog.alert({ title: t('billing.manual.needReason'), message: t('billing.manual.needReasonHint') }); return false; }
                 if (needsApproval) { await dialog.alert({ title: t('billing.enrol.needApproval'), tone: 'warning' }); return false; }
                 return true;
             },
             render: () => (
-                <div className="grid gap-4 lg:grid-cols-2">
-                    <Card className="flex flex-col gap-3">
+                <div className={props.manual_discount.enabled ? 'grid gap-4 lg:grid-cols-2 xl:grid-cols-3' : 'grid gap-4 lg:grid-cols-2'}>
+                    <Card className="flex h-fit flex-col gap-3">
                         <h3 className="text-[15px] font-semibold">{t('billing.discounts')}</h3>
                         {schemes.length === 0 ? <p className="text-[13px] text-ink-3">{t('billing.discounts.none')}</p> : schemes.map((s) => (
                             <Checkbox key={s.id} checked={schemeIds.includes(s.id)} onChange={(e) => setSchemeIds((c) => (e.target.checked ? [...c, s.id] : c.filter((x) => x !== s.id)))}
@@ -242,13 +278,17 @@ export default function EnrollmentCreate(props: Props) {
                         <p className="text-[12.5px] text-ink-3">{t('billing.discounts.rule')}</p>
                         <CouponBox value={coupon} onChange={setCoupon} studentId={student?.id} programId={programId} joining={joining}
                             error={planError?.reason?.startsWith('coupon') || planError?.reason?.startsWith('discount') ? planError.message : undefined} />
-                        {schemeIds.length > 0 || coupon ? (
-                            <div className="grid gap-3 sm:grid-cols-2">
+                        {schemeIds.length > 0 || coupon || body.manual_discount ? (
+                            <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
                                 <Select label={t('billing.discounts.reason')} value={reason} onChange={(e) => setReason(e.target.value)} options={[{ value: '', label: '—' }, ...reasons.map((r) => ({ value: r.value, label: pick(r.label) }))]} />
                                 <Input label={t('billing.discounts.note')} value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} />
                             </div>
                         ) : null}
                     </Card>
+                    {props.manual_discount.enabled ? (
+                        <ManualDiscount value={manual} onChange={setManual} maxPercent={maxPercent} allowed={can.approve_discount}
+                            given={planning ? null : plan?.discounts.find((d) => d.manual)?.total ?? null} error={planError?.reason?.startsWith('manual_discount') ? planError.message : undefined} />
+                    ) : null}
                     <Card className="flex h-fit flex-col gap-3">
                         <Switch label={t('billing.priceLock')} description={t('billing.priceLockHint')} checked={priceLock} onChange={setPriceLock} />
                         {plan && plan.optional_fees.length > 0 ? (
@@ -300,7 +340,7 @@ export default function EnrollmentCreate(props: Props) {
                 return true;
             },
             render: () => (
-                <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
                     <Card className="flex flex-col gap-4">
                         <RadioGroup label={t('billing.pay.now')} variant="cards" columns={2} value={scope} onChange={(v) => setScope(v as Scope)} options={[
                             { value: 'first', label: t('billing.pay.first'), description: <Money value={first} /> },
@@ -313,6 +353,7 @@ export default function EnrollmentCreate(props: Props) {
                                 <MoneyInput label={t('billing.amount')} value={amount} onChange={(v) => { setAmount(v); if (scope !== 'custom') setScope('custom'); }} />
                                 <Select label={t('billing.method')} value={method} onChange={(e) => setMethod(e.target.value)} options={methods} />
                                 {method !== 'cash' ? <Input label={t('billing.reference')} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /> : null}
+                                <div className="sm:col-span-2 xl:max-w-xl"><AttachmentField file={file} onChange={setFile} /></div>
                             </div>
                         ) : null}
                     </Card>
@@ -328,7 +369,7 @@ export default function EnrollmentCreate(props: Props) {
     ];
 
     return (
-        <AppLayout title={t('billing.enrol.title')} subtitle={student ? `${student.name} · ${student.admission_no}` : t('billing.enrol.subtitle')} backHref="/enrollments" wide>
+        <AppLayout title={t('billing.enrol.title')} subtitle={student ? `${student.name} · ${student.admission_no}` : t('billing.enrol.subtitle')} backHref="/enrollments">
             <Wizard steps={steps} step={step} onStepChange={(i) => setStep((c) => (i <= c + 1 ? i : c))} busy={busy}
                 finishLabel={t('billing.enrol.confirm')} onFinish={finish} onCancel={() => router.visit(student ? `/students/${student.id}` : '/enrollments')} />
         </AppLayout>
@@ -337,46 +378,4 @@ export default function EnrollmentCreate(props: Props) {
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
     return <div className="flex items-center justify-between gap-3"><span className="text-ink-2">{label}</span>{value}</div>;
-}
-
-/** Rooms x time slots with free seats for the whole run; tap a green cell to book it. */
-function SeatGrid({ seats, value, onPick }: { seats: Seats; value: { room_id: string; slot_id: string } | null; onPick: (room: string, slot: string) => void }) {
-    const { t } = useT();
-    const slots = seats.rooms[0]?.slots ?? [];
-    return (
-        <div className="-mx-1 overflow-x-auto px-1">
-            <table className="w-full border-separate border-spacing-1 text-[12.5px]">
-                <thead>
-                    <tr>
-                        <th className="sticky start-0 bg-surface px-1 text-start font-medium text-ink-3"><CalendarClock className="size-4" aria-label={t('billing.col.time')} /></th>
-                        {seats.rooms.map((r) => <th key={r.room_id} className="min-w-20 px-1 text-start font-medium">{r.room}<span className="block text-[11px] font-normal text-ink-3">{t('billing.seats.cap', { n: r.capacity })}</span></th>)}
-                    </tr>
-                </thead>
-                <tbody>
-                    {slots.map((s, si) => (
-                        <tr key={s.slot_id}>
-                            <th className="sticky start-0 bg-surface px-1 text-start font-medium whitespace-nowrap ltr-iso tabular-nums">{s.starts_at.slice(0, 5)}</th>
-                            {seats.rooms.map((r) => {
-                                const c = r.slots[si];
-                                if (!c) return <td key={r.room_id} />;
-                                const on = value?.room_id === r.room_id && value.slot_id === c.slot_id;
-                                return (
-                                    <td key={r.room_id}>
-                                        <button type="button" disabled={!c.bookable} onClick={() => onPick(r.room_id, c.slot_id)} aria-pressed={on}
-                                            aria-label={`${r.room} ${s.starts_at.slice(0, 5)}: ${t('billing.seats.free', { n: c.free })}`}
-                                            className={cn('h-10 w-full rounded-[10px] px-2 text-[12.5px] font-semibold tabular-nums transition',
-                                                on ? 'bg-accent text-white shadow-[var(--shadow-sm)]'
-                                                    : c.bookable ? (c.free <= 2 ? 'bg-warning-soft text-warning hover:brightness-95' : 'bg-success-soft text-success hover:brightness-95')
-                                                        : 'cursor-not-allowed bg-active text-ink-3 line-through')}>
-                                            {c.free}
-                                        </button>
-                                    </td>
-                                );
-                            })}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
 }

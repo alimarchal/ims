@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Activity, PhoneCall, UserRoundCheck, Users } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Stat, StatusPill } from '@/components/ui';
-import { DateInput } from '@/components/form';
+import { Badge, Card, EmptyState, Stat, StatusPill } from '@/components/ui';
+import { FilterBar, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -25,18 +24,24 @@ const TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 /** Who is active, who left mid-course, who came back: counts by status, changes in a period and a follow-up list. */
 export default function LifecycleReport({ filters, students, enrolments, moves, recent, follow_up }: Props) {
     const { t, pick } = useT();
-    const [from, setFrom] = useState(filters.from);
-    const [to, setTo] = useState(filters.to);
+    const defs: FilterDef[] = [{ key: 'period', label: t('life.report.period'), type: 'dateRange', fromKey: 'from', toKey: 'to' }];
+    /** A half-open choice keeps the other end, without ever ending before it starts. No dates = this month. */
+    const show = (from?: string, to?: string) => {
+        const end = to ?? (from && from > filters.to ? from : filters.to);
+        const start = from ?? (end < filters.from ? end : filters.from);
+        router.get('/lifecycle', from || to ? { from: start, to: end } : {}, { preserveState: true, preserveScroll: true });
+    };
     const days = (d: string) => Math.max(0, Math.round((Date.now() - new Date(`${d}T00:00:00`).getTime()) / 86400000));
 
     return (
         <AppLayout title={t('life.report.title')} subtitle={t('life.report.subtitle')}>
             <Card className="mb-5">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); router.get('/lifecycle', { from, to }, { preserveState: true }); }}>
-                    <DateInput fieldClassName="min-w-40 flex-1 sm:flex-none" label={t('life.tl.from')} value={from} onChange={setFrom} />
-                    <DateInput fieldClassName="min-w-40 flex-1 sm:flex-none" label={t('life.tl.to')} value={to} onChange={setTo} />
-                    <Button type="submit" variant="primary">{t('life.report.apply')}</Button>
-                </form>
+                <FilterBar
+                    id="lifecycle"
+                    values={{ ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) }}
+                    onChange={(next) => show(next.from, next.to)}
+                    filters={defs}
+                />
             </Card>
 
             <h2 className="mb-2 text-[15px] font-semibold">{t('life.report.students')}</h2>

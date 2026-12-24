@@ -1,8 +1,8 @@
-@php $m = fn ($v) => number_format((float) $v, 2); @endphp
-<html><head>@include('billing.pdf._style')</head>
+@php($m = fn ($v) => \App\Services\Pdf\Figure::money($v))
+<html><head>@include('print.style')</head>
 <body>
-@include('payroll.pdf._footer')
-@include('billing.pdf._header', ['title' => 'Staff statement'])
+@include('print.footer', ['title' => 'Staff statement'])
+@include('print.letterhead', ['title' => 'Staff Account Statement', 'period' => 'As at '.now()->format('d-M-Y')])
 <table class="meta"><tr><td class="muted">Name</td><td class="bold">{{ $profile->name }}</td><td class="muted">&nbsp; Designation</td><td>{{ $profile->designation ?: '-' }}</td>
     <td class="muted">&nbsp; Joined</td><td>{{ $profile->joined_on->format('d-M-Y') }}</td>@if ($profile->left_on)<td class="muted">&nbsp; Left</td><td>{{ $profile->left_on->format('d-M-Y') }}</td>@endif</tr></table>
 @if ($urdu)<p class="ur">یہ گوشوارہ آپ کی منظور شدہ تنخواہوں، ادائیگیوں، ایڈوانس اور سیکیورٹی ڈپازٹ کی تفصیل ہے۔</p>@endif
@@ -11,7 +11,7 @@
 <table class="grid">
     <thead><tr><th>Month</th><th>Payroll</th><th class="right">Earnings</th><th class="right">Deductions</th><th class="right">Security held</th><th class="right">Advance recovered</th><th class="right">Net</th><th>Paid</th></tr></thead>
     @forelse ($slips as $s)
-        <tr><td>{{ \Carbon\Carbon::parse($s->period)->format('M Y') }}</td><td>{{ $s->number }}</td><td class="right">{{ $m($s->earnings) }}</td><td class="right">{{ $m($s->deductions) }}</td>
+        <tr><td>{{ \App\Services\Payroll\PayPeriod::title($s->starts_on, $s->ends_on) }}</td><td>{{ $s->number }}</td><td class="right">{{ $m($s->earnings) }}</td><td class="right">{{ $m($s->deductions) }}</td>
             <td class="right">{{ $m($s->retention) }}</td><td class="right">{{ $m($s->recovery) }}</td><td class="right bold">{{ $m($s->net) }}</td>
             <td class="small">{{ $s->paid_on ? \Carbon\Carbon::parse($s->paid_on)->format('d-M-Y').' '.$s->paid_method.' '.$s->payment_voucher : 'unpaid' }}</td></tr>
     @empty
@@ -43,4 +43,5 @@
     @endforelse
 </table>
 <p>Unpaid salary: <b>Rs {{ $m($totals['unpaid']) }}</b> &nbsp; Advances outstanding: <b>Rs {{ $m($totals['advances']) }}</b> &nbsp; Security deposit held: <b>Rs {{ $m($totals['security']) }}</b></p>
+@include('print.signatures', ['signs' => ['Prepared by', 'Checked by', 'Staff member']])
 </body></html>

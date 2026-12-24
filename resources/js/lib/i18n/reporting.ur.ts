@@ -279,6 +279,20 @@ const ur: Dict<typeof en> = {
     "reporting.builder.page": "صفحہ {page} از {pages}",
     "reporting.builder.prev": "پچھلا",
     "reporting.builder.next": "اگلا",
+    'reporting.feeday.a4': 'A4 صفحات',
+    'reporting.feeday.slips': '80 ملی میٹر تھرمل پرچیاں، ہر دستاویز کی الگ',
+    'reporting.feeday.both': 'انوائس اور رسیدیں',
+    'reporting.feeday.invoicesOnly': 'صرف انوائس',
+    'reporting.feeday.receiptsOnly': 'صرف رسیدیں',
+    'reporting.feeday.preparing': 'پرنٹ تیار ہو رہا ہے',
+    'reporting.feeday.search': 'طالب علم، آئی ڈی یا دستاویز نمبر تلاش کریں',
+    'reporting.feeday.selected': '{n} منتخب',
+    'reporting.feeday.clearSel': 'انتخاب ختم کریں',
+    'reporting.builder.owner': 'کس کی رپورٹ',
+    'reporting.builder.mine': 'میری',
+    'reporting.builder.search': 'رپورٹ کا نام تلاش کریں',
+    'reporting.rem.search': 'طالب علم کا نام یا آئی ڈی تلاش کریں',
+    'reporting.rem.setting': 'ترتیب',
 };
 
 export default ur;

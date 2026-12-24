@@ -46,6 +46,8 @@ const en = {
     'notif.toast.open': 'Open',
     'notif.net.offline': 'You are offline. Changes are not saved until the connection returns.',
     'notif.net.online': 'Back online.',
+    'notif.show': 'Show',
+    'notif.levelFilter': 'Kind',
 } as const;
 
 export default en;

@@ -5,11 +5,14 @@ namespace App\Services\Reporting;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Billing\Invoice;
 use App\Models\Messaging\ReminderRule;
+use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Dashboard\DashboardScope;
 use App\Services\Messaging\RuleDefaults;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The fee-reminder screen: the rules (institute / branch / programme), what the scheduler WILL send in the next days (computed from
@@ -23,19 +26,62 @@ final class ReminderPlan
 
     private DashboardScope $scope;
 
+    /** @var array<string, list<string>> */
+    private array $filter = [];
+
     public function __construct(private readonly User $user)
     {
         $this->scope = DashboardScope::forUser($user);
         RuleDefaults::ensure($this->scope->companyId);
     }
 
+    /** @param array<string, mixed> $filter q, event, channel, status, branch, program: one value or a comma list */
+    public function filter(array $filter): self
+    {
+        foreach ($filter as $k => $v) {
+            $list = array_values(array_filter(array_map('trim', is_array($v) ? array_map(strval(...), array_filter($v, is_scalar(...))) : explode(',', (string) $v)), fn ($x) => $x !== ''));
+            $this->filter[$k] = in_array($k, ['branch', 'program'], true) ? array_values(array_filter($list, fn ($x) => Str::isUuid($x))) : $list;
+        }
+
+        return $this;
+    }
+
+    /** @return list<string> chosen values, [] = no filter */
+    private function chosen(string $key): array
+    {
+        return $this->filter[$key] ?? [];
+    }
+
+    /** @return list<string> */
+    private function events(): array
+    {
+        return array_values($this->chosen('event') === [] ? self::EVENTS : array_intersect(self::EVENTS, $this->chosen('event')));
+    }
+
+    /** Branches of the list on screen: those in scope, narrowed by the branch filter. @return list<string> */
+    private function shownBranches(): array
+    {
+        return array_values($this->chosen('branch') === [] ? $this->branchIds() : array_intersect($this->branchIds(), $this->chosen('branch')));
+    }
+
+    private function search(): string
+    {
+        return implode(',', $this->chosen('q'));
+    }
+
+    /** Students matching the search box, as a subquery. */
+    private function found(): Builder
+    {
+        return Student::query()->search($this->search())->select('id');
+    }
+
     /** @return list<array<string, mixed>> rules visible here: company-wide + the branches in scope */
     public function rules(): array
     {
-        $branches = $this->branchIds();
-
-        return ReminderRule::query()->whereIn('event', self::EVENTS)->with('channels')
-            ->where(fn ($q) => $q->whereNull('branch_id')->orWhereIn('branch_id', $branches))
+        return ReminderRule::query()->whereIn('event', $this->events())->with('channels')
+            ->where(fn ($q) => $q->whereIn('branch_id', $this->shownBranches())->when($this->chosen('branch') === [], fn ($w) => $w->orWhereNull('branch_id')))
+            ->when($this->chosen('program') !== [], fn ($q) => $q->whereIn('program_id', $this->chosen('program')))
+            ->when($this->chosen('channel') !== [], fn ($q) => $q->whereHas('channels', fn ($c) => $c->whereIn('channel', $this->chosen('channel'))))
             ->orderByRaw('program_id IS NOT NULL, branch_id IS NOT NULL')->orderBy('event')->orderBy('offset_days')->get()
             ->map(fn (ReminderRule $r) => [
                 'id' => $r->id, 'event' => $r->event->value, 'offset_days' => $r->offset_days, 'send_time' => substr((string) $r->getRawOriginal('send_time'), 0, 5),
@@ -54,8 +100,10 @@ final class ReminderPlan
         $today = $this->scope->today;
         $until = $today->addDays($days);
         $out = [];
-        $rules = ReminderRule::query()->whereIn('event', self::EVENTS)->where('is_active', true)->with('channels')
-            ->where(fn ($q) => $q->whereNull('branch_id')->orWhereIn('branch_id', $this->branchIds()))->get();
+        $rules = ReminderRule::query()->whereIn('event', $this->events())->where('is_active', true)->with('channels')
+            ->where(fn ($q) => $q->whereNull('branch_id')->orWhereIn('branch_id', $this->shownBranches()))->get();
+        $students = $this->search() !== '';
+        $chosenPrograms = $this->chosen('program');
         $programs = DB::table('programs')->where('company_id', $this->scope->companyId)->pluck('name', 'id');
 
         foreach ($rules as $rule) {
@@ -69,7 +117,8 @@ final class ReminderPlan
 
             if ($rule->event->value === 'class_start') {
                 $q = EnrollmentItem::query()->whereBetween('starts_on', [$from->toDateString(), $to->toDateString()])->where('status', 'planned')
-                    ->whereHas('enrollment', fn ($e) => $e->where('status', 'active')->whereIn('branch_id', $rule->branch_id ? [$rule->branch_id] : $this->branchIds()));
+                    ->whereHas('enrollment', fn ($e) => $e->where('status', 'active')->whereIn('branch_id', $rule->branch_id ? [$rule->branch_id] : $this->shownBranches())
+                        ->when($students, fn ($w) => $w->whereIn('student_id', $this->found()))->when($chosenPrograms !== [], fn ($w) => $w->whereIn('program_id', $chosenPrograms)));
                 ReminderPolicy::programScope($q, $rule);
                 $q->whereHas('enrollment', fn ($e) => ReminderPolicy::notMuted($e, 'enrollments.student_id', $today));
                 foreach ($q->with(['enrollment.student:id,admission_no,first_name,last_name', 'enrollment:id,student_id,program_id', 'course:id,name'])->limit(self::MAX_PLANNED)->get() as $item) {
@@ -83,7 +132,9 @@ final class ReminderPlan
 
             $q = Invoice::query()->whereBetween('due_date', [$from->toDateString(), $to->toDateString()])
                 ->whereIn('status', $rule->event->value === 'fee_due' ? ['scheduled', 'issued', 'partial'] : ['issued', 'partial'])
-                ->where('balance', '>', 0)->whereNull('voided_at')->whereIn('branch_id', $rule->branch_id ? [$rule->branch_id] : $this->branchIds());
+                ->where('balance', '>', 0)->whereNull('voided_at')->whereIn('branch_id', $rule->branch_id ? [$rule->branch_id] : $this->shownBranches())
+                ->when($students, fn ($w) => $w->whereIn('student_id', $this->found()))
+                ->when($chosenPrograms !== [], fn ($w) => $w->whereHas('enrollment', fn ($e) => $e->whereIn('program_id', $chosenPrograms)));
             ReminderPolicy::programScope($q, $rule);
             ReminderPolicy::notMuted($q, 'invoices.student_id', $today);
             foreach ($q->with(['student:id,admission_no,first_name,last_name', 'enrollment:id,program_id'])->limit(self::MAX_PLANNED)->get() as $inv) {
@@ -106,7 +157,7 @@ final class ReminderPlan
             $r['reachable'] = array_values(array_filter($r['channels'], fn ($ch) => isset($reach[$ch][$r['student_id']])));
         }
         unset($r);
-        $out = array_values(array_filter($out, fn ($r) => $r['channels'] !== []));
+        $out = array_values(array_filter($out, fn ($r) => $r['channels'] !== [] && ($this->chosen('channel') === [] || array_intersect($r['channels'], $this->chosen('channel')) !== [])));
         usort($out, fn ($a, $b) => [$a['send_on'], $a['time'], $a['student']] <=> [$b['send_on'], $b['time'], $b['student']]);
 
         return array_slice($out, 0, self::MAX_PLANNED);
@@ -116,8 +167,11 @@ final class ReminderPlan
     public function sent(int $days = 14): array
     {
         return DB::table('message_outbox as m')->where('m.company_id', $this->scope->companyId)
-            ->where(fn ($q) => $q->whereNull('m.branch_id')->orWhereIn('m.branch_id', $this->branchIds()))
-            ->whereIn('m.template_key', ['fee_due_soon', 'fee_overdue', 'class_start'])
+            ->where(fn ($q) => $q->whereIn('m.branch_id', $this->shownBranches())->when($this->chosen('branch') === [], fn ($w) => $w->orWhereNull('m.branch_id')))
+            ->whereIn('m.template_key', array_map(fn ($e) => $e === 'fee_due' ? 'fee_due_soon' : $e, $this->events()))
+            ->when($this->chosen('channel') !== [], fn ($q) => $q->whereIn('m.channel', $this->chosen('channel')))
+            ->when($this->chosen('status') !== [], fn ($q) => $q->whereIn('m.status', $this->chosen('status')))
+            ->when($this->search() !== '', fn ($q) => $q->where('m.related_type', 'student')->whereIn('m.related_id', $this->found()))
             ->where('m.created_at', '>=', $this->scope->today->subDays($days)->startOfDay())
             ->leftJoin('students as s', fn ($j) => $j->on('s.id', '=', 'm.related_id')->where('m.related_type', 'student'))
             ->orderByDesc('m.created_at')->limit(300)
@@ -129,7 +183,10 @@ final class ReminderPlan
     /** @return list<array<string, mixed>> students with their own reminder settings */
     public function students(): array
     {
-        return DB::table('student_reminder_settings as r')->where('r.company_id', $this->scope->companyId)->whereIn('r.branch_id', $this->branchIds())
+        return DB::table('student_reminder_settings as r')->where('r.company_id', $this->scope->companyId)->whereIn('r.branch_id', $this->shownBranches())
+            ->when($this->search() !== '', fn ($q) => $q->whereIn('r.student_id', $this->found()))
+            ->when($this->chosen('setting') === ['muted'], fn ($q) => $q->where('r.muted', true))
+            ->when($this->chosen('setting') === ['limited'], fn ($q) => $q->whereNotNull('r.channels'))
             ->join('students as s', 's.id', '=', 'r.student_id')->orderBy('s.first_name')->limit(300)
             ->get(['s.id as student_id', 's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'r.muted', 'r.muted_until', 'r.channels', 'r.note'])
             ->map(fn ($r) => array_merge((array) $r, ['channels' => $r->channels ? explode(',', $r->channels) : null]))->all();

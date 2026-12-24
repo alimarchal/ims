@@ -96,6 +96,11 @@ const en = {
     'filters.active': 'Active filters',
     'filters.remove': 'Remove {name}',
     'filters.any': 'Any',
+    'filters.all': 'All',
+    'filters.today': 'Today',
+    'filters.thisWeek': 'This week',
+    'filters.thisMonth': 'This month',
+    'filters.custom': 'Custom',
     'filters.from': 'From',
     'filters.to': 'To',
     'filters.min': 'Min',
@@ -114,6 +119,8 @@ const en = {
     'list.rowActions': 'More actions',
     'list.selectAll': 'Select all on this page',
     'list.selectRow': 'Select row',
+    'list.selectAllMatching': 'Select all {n} matching',
+    'list.selectAllTooMany': '{n} match: filter to {max} or fewer to select them all',
     'list.selected': '{n} selected',
     'list.pagination': 'Pages',
     'list.range': '{from}–{to} of {total}',
@@ -134,6 +141,7 @@ const en = {
     'views.saved': 'View saved',
     'views.delete': 'Delete view {name}',
 
+    'combo.search': 'Search…',
     'combo.choose': 'Choose…',
     'combo.typeToSearch': 'Type to search…',
     'combo.minChars': 'Type at least {n} letters',
@@ -210,6 +218,13 @@ const en = {
     'status.pending': 'Pending',
     'status.draft': 'Draft',
     'status.inactive': 'Inactive',
+    'print.by': 'Printed {date} by {name}',
+    'print.tel': 'Tel: {n}',
+    'print.allBranches': 'All branches',
+    'print.currency': 'Amounts in Pakistani Rupees (Rs)',
+    'print.sign.prepared': 'Prepared by',
+    'print.sign.checked': 'Checked by',
+    'print.sign.approved': 'Approved by',
 };
 
 export default en;

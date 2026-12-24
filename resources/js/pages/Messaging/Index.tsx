@@ -116,7 +116,6 @@ export default function MessagesIndex({ messages, counts, templates, whatsapp_mo
         <AppLayout
             title={t('messaging.title')}
             subtitle={t('messaging.subtitle')}
-            wide
             actions={has('messages.send') ? <LinkButton href="/messages/compose" variant="primary" icon={<Plus className="size-4" />}>{t('messaging.new')}</LinkButton> : undefined}
         >
             <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -149,7 +148,7 @@ export default function MessagesIndex({ messages, counts, templates, whatsapp_mo
                 meta={messages.meta}
                 rowKey={(m) => m.id}
                 onRowClick={(m) => setOpen(m)}
-                searchKey="q"
+                searchKey="q" quickKey="status"
                 searchPlaceholder={t('messaging.search')}
                 filters={filters}
                 columns={columns}

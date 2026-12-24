@@ -23,6 +23,6 @@ return [
 
     'nav' => [
         ['group' => 'academics', 'key' => 'my-classes', 'label' => ['en' => 'My classes', 'ur' => 'میری کلاسیں'], 'href' => '/teaching', 'icon' => 'academics', 'permission' => 'teaching.portal', 'order' => 1],
-        ['group' => 'settings', 'key' => 'teacher-permissions', 'label' => ['en' => 'Teacher permissions', 'ur' => 'اساتذہ کے اختیارات'], 'href' => '/teaching/permissions', 'icon' => 'roles', 'permission' => 'teaching.manage', 'order' => 25],
+        ['group' => 'settings', 'key' => 'teacher-permissions', 'label' => ['en' => 'Teacher permissions', 'ur' => 'اساتذہ کے اختیارات'], 'href' => '/teaching/permissions', 'icon' => 'roles', 'permission' => 'teaching.manage', 'order' => 40],
     ],
 ];

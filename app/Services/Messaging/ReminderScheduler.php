@@ -51,7 +51,7 @@ final class ReminderScheduler
                     continue;
                 }
 
-                $at = $today->setTimeFromTimeString(substr((string) $rule->getRawOriginal('send_time'), 0, 8))->setTimezone('UTC');
+                $at = $today->setTimeFromTimeString(substr((string) $rule->getRawOriginal('send_time'), 0, 8))->setTimezone(config('app.timezone'));
                 $at = $at->isPast() ? null : $at;
                 $event = $rule->event->value;
 

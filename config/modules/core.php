@@ -40,12 +40,15 @@ return [
     ],
 
     'nav' => [
-        ['group' => 'settings', 'key' => 'users', 'label' => ['en' => 'Users', 'ur' => 'صارفین'], 'href' => '/admin/users', 'icon' => 'users', 'permission' => 'users.view', 'order' => 10],
-        ['group' => 'settings', 'key' => 'roles', 'label' => ['en' => 'Roles & permissions', 'ur' => 'کردار اور اختیارات'], 'href' => '/admin/roles', 'icon' => 'roles', 'permission' => 'roles.view', 'order' => 20],
+        // group 'settings', in the order of the settings hub: institute, people, how things work (other modules: 60-85), history
+        ['group' => 'settings', 'key' => 'settings-hub', 'label' => ['en' => 'All settings', 'ur' => 'تمام ترتیبات'], 'href' => '/admin/setup', 'icon' => 'hub', 'permission' => ['settings.manage', 'company.manage', 'users.view'], 'order' => 5],
+        ['group' => 'settings', 'key' => 'company', 'label' => ['en' => 'Institute', 'ur' => 'ادارہ'], 'href' => '/admin/company', 'icon' => 'institute', 'permission' => 'company.manage', 'order' => 10],
         // a branch list is only useful to people who manage branches (the branch switcher already shows the user's branches)
-        ['group' => 'settings', 'key' => 'branches', 'label' => ['en' => 'Branches', 'ur' => 'برانچیں'], 'href' => '/admin/branches', 'icon' => 'branches', 'permission' => ['branches.create', 'branches.update'], 'order' => 30],
-        ['group' => 'settings', 'key' => 'company', 'label' => ['en' => 'Institute', 'ur' => 'ادارہ'], 'href' => '/admin/company', 'icon' => 'institute', 'permission' => 'company.manage', 'order' => 40],
-        ['group' => 'settings', 'key' => 'settings', 'label' => ['en' => 'Settings', 'ur' => 'ترتیبات'], 'href' => '/admin/settings', 'icon' => 'settings', 'permission' => 'settings.manage', 'order' => 50],
+        ['group' => 'settings', 'key' => 'branches', 'label' => ['en' => 'Branches', 'ur' => 'برانچیں'], 'href' => '/admin/branches', 'icon' => 'branches', 'permission' => ['branches.create', 'branches.update'], 'order' => 20],
+        ['group' => 'settings', 'key' => 'users', 'label' => ['en' => 'Users', 'ur' => 'صارفین'], 'href' => '/admin/users', 'icon' => 'users', 'permission' => 'users.view', 'order' => 30],
+        ['group' => 'settings', 'key' => 'roles', 'label' => ['en' => 'Roles & permissions', 'ur' => 'کردار اور اختیارات'], 'href' => '/admin/roles', 'icon' => 'roles', 'permission' => 'roles.view', 'order' => 35],
+        ['group' => 'settings', 'key' => 'settings', 'label' => ['en' => 'General settings', 'ur' => 'عمومی ترتیبات'], 'href' => '/admin/settings', 'icon' => 'settings', 'permission' => 'settings.manage', 'order' => 50],
+        ['group' => 'settings', 'key' => 'lists', 'label' => ['en' => 'Form lists', 'ur' => 'فارم کی فہرستیں'], 'href' => '/admin/lists', 'icon' => 'lists', 'permission' => 'settings.manage', 'order' => 55],
         ['group' => 'settings', 'key' => 'audit', 'label' => ['en' => 'Audit log', 'ur' => 'آڈٹ لاگ'], 'href' => '/admin/audit', 'icon' => 'audit', 'permission' => 'audit.view', 'order' => 90],
     ],
 

@@ -42,6 +42,9 @@ class ScheduleRebuilder
         return DbRules::guard(fn () => DB::transaction(function () use ($enrollment, $from, $reason, $manual) {
             /** @var Enrollment $e */
             $e = Enrollment::allBranches()->with('pacePlan')->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
+            if ($manual) {
+                $this->capacity->lockRooms($e->branch_id); // before any seat check: locking room by room in course order could deadlock
+            }
             $calendar = WorkingCalendar::for($e->company_id, $e->branch_id);
             $from = CarbonImmutable::parse($from->toDateString());
             $items = EnrollmentItem::query()->with(['course', 'slot'])->where('enrollment_id', $e->id)->orderBy('sequence')->lockForUpdate()->get();
@@ -122,9 +125,9 @@ class ScheduleRebuilder
             // write new dates (sequence order), checking seats for manual shifts
             foreach ($moved as [$item, $start, $end]) {
                 if ($manual && $item->room_id !== null) {
-                    $this->capacity->assertAvailable($item->room_id, $item->slot_id, $start, $end, $item->slot_count, $e->id, ['course' => $item->course->name]);
+                    $this->capacity->assertAvailable($item->room_id, $item->slot_id, $start, $end, $item->slot_count, $e->id, ['course' => $item->course->name], $item->slot_ids);
                     $this->timetable->assertFree($e->student_id, $e->branch_id, $item->room_id, $item->slot_id, $item->slot_count,
-                        $start->toDateString(), $end->toDateString(), $e->id, ['course' => $item->course->name]);
+                        $start->toDateString(), $end->toDateString(), $e->id, ['course' => $item->course->name], $item->slot_ids);
                 }
                 $item->forceFill(['starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString()])->save();
             }

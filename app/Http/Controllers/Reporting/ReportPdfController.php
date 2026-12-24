@@ -3,15 +3,13 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\PrintLayout;
 use App\Services\Reports\ReportContext;
 use App\Services\Reports\ReportRegistry;
 use App\Services\Reports\ReportRunner;
-use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -33,7 +31,6 @@ class ReportPdfController extends Controller
         $cols = $def->columns($ctx);
         $rows = $runner->ordered($ctx, is_string($sort) ? $sort : null)->limit(self::MAX_ROWS)->get()->map(fn ($r) => (array) $r)->all();
         $layout = PrintLayout::forColumns(count($cols), (string) $request->query('orient', 'auto'));
-        $tenant = app(CurrentTenant::class);
         $branchId = $ctx->scope()->branchId;
         $ur = app()->getLocale() === 'ur' ? 'ur' : 'en';
 
@@ -41,9 +38,7 @@ class ReportPdfController extends Controller
             'title' => $def->title()['en'], 'subtitle' => $def->description()['en'], 'period' => $def->period($ctx)['en'] ?? null,
             'columns' => array_map(fn ($c) => $c + ['text' => $c['label']['en']], $cols), 'rows' => $rows, 'totals' => $runner->totals($ctx),
             'truncated' => count($rows) >= self::MAX_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($def->filters($ctx), $ctx->filters),
-            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branchId && $branchId !== ReportContext::NO_BRANCH ? Branch::query()->find($branchId) : null,
-            'printedBy' => $request->user()->name,
-        ], $layout['format'], true, $def->title()['en']);
+        ] + Letterhead::data($branchId && $branchId !== ReportContext::NO_BRANCH ? $branchId : null), $layout['format'], true, $def->title()['en']);
         app(AuditLogger::class)->log('report.printed', null, ['report' => $def->key(), 'filters' => $ctx->filters]);
 
         return PdfFactory::inline($bytes, $def->key().'-'.$ctx->today()->toDateString().'.pdf');

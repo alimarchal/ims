@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Bell, CalendarDays, CheckCircle2, Search, School, UserPlus } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, EmptyState, SegmentedControl, buttonClass } from '@/components/ui';
+import { Bell, CalendarDays, CheckCircle2, School, UserPlus } from 'lucide-react';
+import { Badge, Button, Card, CardHeader, EmptyState, SegmentedControl, Select, buttonClass } from '@/components/ui';
 import { Money } from '@/components/billing/parts';
 import { HeatStrip, PromiseModal, RemindModal, Ring, SheetMenu, StudentCard } from '@/components/collections/parts';
 import type { Admission, ClassRow, DayCell, DeskCan, DeskRow, Group, GroupKind, Paged } from '@/components/collections/types';
+import { FilterBar, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { formatDate, formatNumber } from '@/lib/format';
@@ -14,37 +15,35 @@ interface Totals {
     remaining: string; due_today: string; overdue: string; students: number; invoices: number; promised_amount: string; promised_students: number;
     collected: { amount: string; receipts: number; mine: string };
 }
-interface Filters { group: GroupKind; key: string | null; view: 'all' | 'today' | 'overdue'; scope: 'open' | 'promised'; q: string; sort: 'oldest' | 'amount' | 'name' }
+interface Filters { group: GroupKind; key: string | null; view: 'all' | 'today' | 'overdue'; scope: 'open' | 'promised'; q: string; sort: 'oldest' | 'amount' | 'name'; only: Record<string, string> }
 interface Props {
-    today: string; all_branches: boolean; filters: Filters; totals: Totals; groups: Group[]; rows: Paged<DeskRow>;
+    today: string; all_branches: boolean; filters: Filters; totals: Totals; shown: { amount: string; students: number }; choices: Record<GroupKind, { value: string; label: string }[]>; groups: Group[]; rows: Paged<DeskRow>;
     classes: ClassRow[]; admissions: { count: number; rows: Admission[] }; strip: DayCell[]; can: DeskCan; channels: { messaging: boolean };
 }
 
-export default function Desk({ today, all_branches, filters, totals, groups, rows, classes, admissions, strip, can, channels }: Props) {
+export default function Desk({ today, all_branches, filters, totals, shown, choices, groups, rows, classes, admissions, strip, can, channels }: Props) {
     const { t } = useT();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [remind, setRemind] = useState<DeskRow[] | null>(null);
     const [promise, setPromise] = useState<DeskRow | null>(null);
-    const [q, setQ] = useState(filters.q);
+    const onlyKey = JSON.stringify(filters.only);
     const [allClasses, setAllClasses] = useState(false);
-    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     const go = (patch: Partial<Filters> & { page?: number }) => {
         const next = { ...filters, ...patch };
         const query: Record<string, string | number> = { group: next.group, view: next.view, scope: next.scope, sort: next.sort };
         if (next.key) query.key = next.key;
         if (next.q) query.q = next.q;
+        Object.entries(next.only).forEach(([k, v]) => { if (v) query[`filter[${k}]`] = v; });
         if (patch.page && patch.page > 1) query.page = patch.page;
-        router.get('/collections', query, { preserveState: true, preserveScroll: true, replace: true, only: ['filters', 'groups', 'rows', 'totals'] });
+        router.get('/collections', query, { preserveState: true, preserveScroll: true, replace: true, only: ['filters', 'groups', 'rows', 'totals', 'shown'] });
     };
-    useEffect(() => () => clearTimeout(timer.current), []);
-    useEffect(() => { setSelected(new Set()); }, [filters.group, filters.key, filters.view, filters.scope, filters.q, rows.meta.current_page]);
+    useEffect(() => { setSelected(new Set()); }, [filters.group, filters.key, filters.view, filters.scope, filters.q, onlyKey, rows.meta.current_page]);
 
-    const onSearch = (v: string) => {
-        setQ(v);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => go({ q: v, key: filters.key }), 350);
-    };
+    const status = filters.scope === 'promised' ? 'promised' : filters.view === 'all' ? '' : filters.view;
+    const values: Record<string, string> = { ...filters.only, ...(filters.q ? { q: filters.q } : {}), ...(status ? { status } : {}) };
+    const applyFilters = ({ q = '', status: s = '', ...only }: Record<string, string>) =>
+        go({ q, only, key: q === filters.q && JSON.stringify(only) === onlyKey ? filters.key : null, scope: s === 'promised' ? 'promised' : 'open', view: s === 'today' || s === 'overdue' ? s : 'all' });
 
     const collected = Number(totals.collected.amount);
     const remaining = Number(totals.remaining);
@@ -57,6 +56,12 @@ export default function Desk({ today, all_branches, filters, totals, groups, row
         { value: 'slot', label: t('collections.group.slot') }, { value: 'program', label: t('collections.group.program') },
         ...(all_branches ? [{ value: 'branch' as GroupKind, label: t('collections.group.branch') }] : []),
     ];
+    const defs: FilterDef[] = [
+        { key: 'q', label: t('collections.search'), type: 'text' },
+        { key: 'status', label: t('reporting.rem.status'), type: 'select', options: [{ value: 'today', label: t('collections.view.today') }, { value: 'overdue', label: t('collections.view.overdue') },
+            { value: 'promised', label: `${t('collections.view.promised')}${totals.promised_students ? ` (${totals.promised_students})` : ''}` }] },
+        ...groupOptions.map((g): FilterDef => ({ key: g.value, label: g.label, type: 'multiselect', options: choices[g.value] })),
+    ];
     const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
     const groupLabel = (g: Group) => (g.label || t('collections.group.none')) + (all_branches && g.branch && filters.group !== 'branch' && (filters.group === 'room' || filters.group === 'slot') ? ` · ${g.branch}` : '');
 
@@ -64,7 +69,7 @@ export default function Desk({ today, all_branches, filters, totals, groups, row
         <AppLayout title={t('collections.title')} subtitle={`${formatDate(today)} · ${t('collections.subtitle')}`}
             actions={<>
                 <Link href="/collections/upcoming" className={buttonClass('secondary', 'md')}><CalendarDays className="size-4" aria-hidden />{t('collections.upcoming')}</Link>
-                <SheetMenu group={filters.group} keyValue={filters.key} />
+                <SheetMenu group={filters.group} keyValue={filters.key} only={filters.only} />
             </>}>
 
             <Card className="mb-5 !p-4 sm:!p-5">
@@ -84,28 +89,19 @@ export default function Desk({ today, all_branches, filters, totals, groups, row
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 <div className="min-w-0 space-y-4">
+                    <Card flush className="px-4 py-4 sm:px-6">
+                        <FilterBar id="collections" values={values} filters={defs} searchKey="q" searchPlaceholder={t('collections.search')} quickKey="status" onChange={applyFilters} />
+                    </Card>
                     <div className="flex flex-col gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="overflow-x-auto max-w-full"><SegmentedControl label={t('collections.group.by')} value={filters.group} options={groupOptions} onChange={(g) => go({ group: g, key: null })} /></div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <div className="overflow-x-auto max-w-full">
-                                <SegmentedControl label={t('collections.view.all')} value={filters.scope === 'promised' ? 'promised' : filters.view}
-                                    options={[{ value: 'all', label: t('collections.view.all') }, { value: 'today', label: t('collections.view.today') }, { value: 'overdue', label: t('collections.view.overdue') },
-                                        { value: 'promised', label: `${t('collections.view.promised')}${totals.promised_students ? ` (${totals.promised_students})` : ''}` }]}
-                                    onChange={(v) => (v === 'promised' ? go({ scope: 'promised', view: 'all' }) : go({ scope: 'open', view: v }))} />
-                            </div>
-                            <label className="relative min-w-48 flex-1">
-                                <span className="sr-only">{t('collections.search')}</span>
-                                <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-                                <input type="search" value={q} onChange={(e) => onSearch(e.target.value)} placeholder={t('collections.search')}
-                                    className="h-11 w-full rounded-[12px] bg-surface ps-9 pe-3 text-[15px] text-ink shadow-[var(--shadow-sm)] outline-none focus:ring-2 focus:ring-accent lg:h-10" />
-                            </label>
+                            <Select label={t('collections.sort')} hideLabel value={filters.sort} fieldClassName="w-44 max-sm:w-full" onChange={(e) => go({ sort: e.target.value as Filters['sort'] })}
+                                options={(['oldest', 'amount', 'name'] as const).map((v) => ({ value: v, label: t(`collections.sort.${v}`) }))} />
                         </div>
                     </div>
 
                     <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="list" aria-label={t('collections.group.by')}>
-                        <GroupChip on={!filters.key} onClick={() => go({ key: null })} label={t('collections.group.all')} amount={totals.remaining} students={totals.students} />
+                        <GroupChip on={!filters.key} onClick={() => go({ key: null })} label={t('collections.group.all')} amount={shown.amount} students={shown.students} />
                         {groups.map((g) => <GroupChip key={g.key} on={filters.key === g.key} onClick={() => go({ key: g.key })} label={groupLabel(g)} amount={g.amount} students={g.students} />)}
                     </div>
 

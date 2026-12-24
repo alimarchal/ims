@@ -9,16 +9,24 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
 
 class PacePlanController extends CatalogController
 {
     public function index(Request $request): Response
     {
         return Inertia::render('Catalog/PacePlans/Index', [
-            'plans' => PacePlan::query()->orderBy('sort')->orderBy('hours_per_day')->withCount('enrollments')
+            'plans' => QueryBuilder::for(PacePlan::query()->withCount('enrollments'))
+                ->allowedFilters([
+                    AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
+                    $this->statusFilter(),
+                ])
+                ->orderBy('sort')->orderBy('hours_per_day')
                 ->get(['id', 'code', 'name', 'name_ur', 'hours_per_day', 'sort', 'is_active'])
                 ->map(fn (PacePlan $p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'name_ur' => $p->name_ur, 'hours_per_day' => (string) $p->hours_per_day,
                     'sort' => $p->sort, 'is_active' => $p->is_active, 'enrollments_count' => $p->enrollments_count]),
+            'counts' => ['active' => PacePlan::query()->where('is_active', true)->count(), 'inactive' => PacePlan::query()->where('is_active', false)->count()],
             'can' => ['manage' => $request->user()->can('catalog.manage')],
         ]);
     }
@@ -41,11 +49,8 @@ class PacePlanController extends CatalogController
         return back()->with('success', __('Pace plan saved.'));
     }
 
-    public function destroy(PacePlan $pacePlan, AuditLogger $audit): RedirectResponse
+    public function status(Request $request, PacePlan $pacePlan, AuditLogger $audit): RedirectResponse
     {
-        $this->deleteOrExplain($pacePlan, 'pace_plan_in_use', __('This pace plan is used by enrolments or fee rates. Deactivate it instead.'));
-        $audit->log('pace_plan.deleted', $pacePlan, ['code' => $pacePlan->code]);
-
-        return back()->with('success', __('Pace plan deleted.'));
+        return $this->setActive($request, $pacePlan, 'pace_plan', $audit);
     }
 }

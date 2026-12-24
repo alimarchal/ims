@@ -17,7 +17,7 @@
 <div class="line"></div>
 <table width="100%">
 @foreach ($payment->allocations as $a)
-    <tr><td>{{ $a->invoice?->number ?? 'Advance' }}<br><span class="small">{{ \Illuminate\Support\Str::limit($a->invoice?->lines->pluck('description')->implode(', '), 40) }}</span></td>
+    <tr><td>{{ $a->invoice?->number ?? 'Advance' }}<br><span class="small">{{ \Illuminate\Support\Str::limit($a->invoice?->lines->pluck('description')->implode(', '), 40) }}</span>@if ((float) $a->invoice?->discount_total > 0)<br><span class="small">Discount Rs {{ number_format((float) $a->invoice->discount_total, 2) }}</span>@endif</td>
         <td class="right">{{ number_format((float) $a->amount, 2) }}</td></tr>
 @endforeach
 @if ((float) $credit_left > 0)<tr><td>Advance</td><td class="right">{{ number_format((float) $credit_left, 2) }}</td></tr>@endif

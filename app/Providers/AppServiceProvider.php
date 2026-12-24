@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Services\Access\EffectivePermissions;
+use App\Support\Console\FreshCommand;
 use App\Support\Tenancy\CurrentTenant;
 use App\Support\Tenancy\RawQueryScope;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Console\Migrations\FreshCommand as BaseFreshCommand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -19,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
         // scoped = one instance per request / per queued job (Octane and queue safe)
         $this->app->scoped(CurrentTenant::class);
         $this->app->scoped(EffectivePermissions::class);
+
+        // migrate:fresh gains --empty (a real, empty institute)
+        $this->app->extend(BaseFreshCommand::class, fn ($command, $app) => new FreshCommand($app['migrator']));
     }
 
     public function boot(): void

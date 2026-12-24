@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Lifecycle;
 
+use App\Events\Calendar\CalendarChanged;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\EnrollmentItemTeacher;
 use App\Models\User;
 use App\Services\Enrollment\ScheduleGenerator;
+use App\Support\Access\NavBuilder;
 use App\Support\Rbac\DefaultRoles;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +27,7 @@ beforeEach(function () {
 });
 
 test('a teacher lands on My classes and sees only own classes and students', function () {
-    expect(\App\Support\Access\NavBuilder::landing($this->t1))->toBe('/teaching');
+    expect(NavBuilder::landing($this->t1))->toBe('/teaching');
     $p = $this->actingAs($this->t1)->get('/teaching')->assertOk()->viewData('page')['props'];
     expect($p['classes'])->toHaveCount(2) // course 1 running + course 2 planned, same room and slot
         ->and(collect($p['classes'])->pluck('course')->all())->toContain('Test One')
@@ -95,22 +98,22 @@ test('daily pending reminder and class-starting-soon are sent once', function ()
     expect($this->notes($this->t1, 'pending:'))->toBe(1)->and($this->notes($this->t2, 'pending:'))->toBe(1);
 
     $start = substr((string) $this->slots[0]->starts_at, 0, 5);
-    $at = \Carbon\CarbonImmutable::parse("2027-03-01 $start")->subMinutes(10)->format('Y-m-d H:i');
+    $at = CarbonImmutable::parse("2027-03-01 $start")->subMinutes(10)->format('Y-m-d H:i');
     Artisan::call('ims:teachers:class-soon', ['--at' => $at]);
     Artisan::call('ims:teachers:class-soon', ['--at' => $at]);
     expect($this->notes($this->t1, 'soon:'))->toBe(1)->and($this->notes($this->t2, 'soon:'))->toBe(0);
 
     // on a holiday nothing is sent
     $sunday = '2027-03-07 '.$start;
-    Artisan::call('ims:teachers:class-soon', ['--at' => \Carbon\CarbonImmutable::parse($sunday)->subMinutes(10)->format('Y-m-d H:i')]);
+    Artisan::call('ims:teachers:class-soon', ['--at' => CarbonImmutable::parse($sunday)->subMinutes(10)->format('Y-m-d H:i')]);
     expect($this->notes($this->t1, 'soon:'))->toBe(1);
 });
 
 test('a holiday change from a date warns the teachers with classes after it', function () {
-    event(new \App\Events\Calendar\CalendarChanged('2027-03-03', $this->company->id, $this->branchA->id));
+    event(new CalendarChanged('2027-03-03', $this->company->id, $this->branchA->id));
     expect($this->notes($this->t1, 'calendar:'))->toBe(1)->and($this->notes($this->t2, 'calendar:'))->toBe(1);
     // nothing for a date after every run
-    event(new \App\Events\Calendar\CalendarChanged('2027-06-01', $this->company->id, $this->branchA->id));
+    event(new CalendarChanged('2027-06-01', $this->company->id, $this->branchA->id));
     expect($this->notes($this->t1, 'calendar:2027-06-01'))->toBe(0);
 });
 

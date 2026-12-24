@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard;
 
 use App\Models\User;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,8 @@ class DashboardService
         $scope = DashboardScope::forUser($user);
         $ttl = (int) config('modules.dashboard.cache_seconds', 60);
 
-        return Cache::remember($scope->cacheKey(), $ttl, fn () => $this->build($scope, $user));
+        // the marker changes when an enrolment is frozen, dropped, re-joined ... (LifecycleServiceProvider), so freed seats show at once
+        return Cache::remember($scope->cacheKey(':'.Cache::get('dash:seats:'.$scope->companyId, '0')), $ttl, fn () => $this->build($scope, $user));
     }
 
     /** Uncached build (tests and the cache miss path). @return array<string, mixed> */
@@ -139,12 +141,12 @@ class DashboardService
     /** @return array<string, mixed> */
     private function teacher(DashboardScope $s): array
     {
-        $classes = $this->classes($s, teacher: $s->userId);
+        $classes = $this->classes($s, teacher: $s->userId, people: $people);
 
         return [
             'kpis' => [
                 'classes_today' => count($classes),
-                'students_today' => array_sum(array_column($classes, 'students')),
+                'students_today' => $people, // a student who comes for two hours is one student
             ],
             'classes' => $classes,
         ];
@@ -381,7 +383,7 @@ class DashboardService
     }
 
     /**
-     * Seat occupancy per room x time slot today (heat map). A course run holds `slot_count` consecutive slots from its first one.
+     * Seat occupancy per room x time slot today (heat map). A course run counts in every hour it holds (ItemSlots).
      *
      * @return array{slots: list<array{id: string, label: string}>, rooms: list<array<string,mixed>>}
      */
@@ -390,8 +392,7 @@ class DashboardService
         $d = $s->today->toDateString();
         $used = $s->q('rooms as r2')
             ->join('enrollment_items as ei', 'ei.room_id', '=', 'r2.id')
-            ->join('time_slots as fs', 'fs.id', '=', 'ei.slot_id')
-            ->join('time_slots as ts2', fn ($j) => $j->on('ts2.branch_id', '=', 'fs.branch_id')->whereRaw('ts2.sort between fs.sort and fs.sort + ei.slot_count - 1'))
+            ->join('time_slots as ts2', fn ($j) => $j->on('ts2.branch_id', '=', 'r2.branch_id')->whereRaw(ItemSlots::covers('ei', 'ts2.id')))
             ->where('ei.company_id', $s->companyId)->whereIn('ei.status', ['planned', 'running'])
             ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d])
             ->selectRaw('r2.id as room_id, ts2.id as slot_id, count(*) as used')->groupBy('r2.id', 'ts2.id');
@@ -400,20 +401,20 @@ class DashboardService
             ->join('time_slots as ts', fn ($j) => $j->on('ts.branch_id', '=', 'r.branch_id')->where('ts.is_active', true))
             ->leftJoinSub($used, 'u', fn ($j) => $j->on('u.room_id', '=', 'r.id')->on('u.slot_id', '=', 'ts.id'))
             ->where('r.is_active', true)
-            ->selectRaw('r.id as room_id, r.name as room, r.capacity, b.code as branch, ts.id as slot_id, ts.label, ts.sort, coalesce(u.used, 0) as used')
-            ->orderBy('b.code')->orderBy('r.name')->orderBy('ts.sort')->limit(600)->get();
+            ->selectRaw('r.id as room_id, r.name as room, r.capacity, b.code as branch, ts.id as slot_id, ts.label, ts.starts_at, coalesce(u.used, 0) as used')
+            ->orderBy('b.code')->orderBy('r.name')->orderBy('ts.starts_at')->limit(600)->get();
 
         $slots = [];
         $rooms = [];
         foreach ($rows as $r) {
-            $slots[$r->sort.'|'.$r->label] = ['id' => $r->slot_id, 'label' => $r->label, 'sort' => (int) $r->sort];
+            $slots[$r->starts_at.'|'.$r->label] = ['id' => $r->slot_id, 'label' => $r->label];
             $rooms[$r->room_id] ??= ['id' => $r->room_id, 'name' => $r->room, 'branch' => $r->branch, 'capacity' => (int) $r->capacity, 'cells' => []];
             $rooms[$r->room_id]['cells'][$r->label] = (int) $r->used;
         }
-        ksort($slots, SORT_NATURAL);
+        ksort($slots);
 
         return [
-            'slots' => array_values(array_map(fn ($x) => ['id' => $x['id'], 'label' => $x['label']], array_slice($slots, 0, 14))),
+            'slots' => array_values(array_slice($slots, 0, 14)),
             'rooms' => array_slice(array_values($rooms), 0, 16),
         ];
     }
@@ -421,18 +422,19 @@ class DashboardService
     /** Course runs starting in the next 7 days. @return array{total: int, items: list<array<string,mixed>>} */
     private function upcoming(DashboardScope $s, int $limit): array
     {
+        $hours = app(ItemSlots::class);
         $rows = $s->q('enrollments as e')
             ->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
             ->join('students as st', 'st.id', '=', 'e.student_id')->join('courses as c', 'c.id', '=', 'ei.course_id')
             ->leftJoin('time_slots as ts', 'ts.id', '=', 'ei.slot_id')
             ->where('ei.company_id', $s->companyId)->where('ei.status', 'planned')
             ->whereBetween('ei.starts_on', [$s->today->toDateString(), $s->today->addDays(7)->toDateString()])
-            ->selectRaw("st.id as student_id, st.first_name || ' ' || coalesce(st.last_name, '') as student, c.name as course, c.name_ur as course_ur, ei.starts_on, ts.label as slot, count(*) over () as total")
-            ->orderBy('ei.starts_on')->orderBy('ts.sort')->orderBy('ei.id')->limit($limit)->get();
+            ->selectRaw("st.id as student_id, st.first_name || ' ' || coalesce(st.last_name, '') as student, c.name as course, c.name_ur as course_ur, ei.starts_on, e.branch_id, ei.slot_id, ei.slot_count, ei.slot_ids, count(*) over () as total")
+            ->orderBy('ei.starts_on')->orderBy('ts.starts_at')->orderBy('ei.id')->limit($limit)->get();
 
         return [
             'total' => (int) ($rows->first()->total ?? 0),
-            'items' => $rows->map(fn ($r) => ['student_id' => $r->student_id, 'student' => trim($r->student), 'course' => $r->course, 'course_ur' => $r->course_ur ?: $r->course, 'starts_on' => $r->starts_on, 'slot' => $r->slot])->all(),
+            'items' => $rows->map(fn ($r) => ['student_id' => $r->student_id, 'student' => trim($r->student), 'course' => $r->course, 'course_ur' => $r->course_ur ?: $r->course, 'starts_on' => $r->starts_on, 'slot' => $hours->label($r->branch_id, $r)])->all(),
         ];
     }
 
@@ -464,17 +466,19 @@ class DashboardService
     }
 
     /**
-     * Today's classes (course runs in progress or starting today) grouped by course + room + slot.
+     * Today's classes (course runs in progress or starting today) grouped by course + room + slot; a run of several hours is
+     * listed at each of them.
      *
      * @return list<array<string,mixed>>
      */
-    private function classes(DashboardScope $s, bool $startingToday = false, ?int $teacher = null): array
+    private function classes(DashboardScope $s, bool $startingToday = false, ?int $teacher = null, ?int &$people = null): array
     {
         $d = $s->today->toDateString();
         $q = $s->q('enrollments as e')
             ->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
             ->join('courses as c', 'c.id', '=', 'ei.course_id')->join('students as st', 'st.id', '=', 'e.student_id')
-            ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')->leftJoin('time_slots as ts', 'ts.id', '=', 'ei.slot_id')
+            ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
+            ->leftJoin('time_slots as ts', fn ($j) => $j->on('ts.branch_id', '=', 'e.branch_id')->whereRaw(ItemSlots::covers()))
             ->where('ei.company_id', $s->companyId)->whereIn('ei.status', ['planned', 'running']);
 
         if ($startingToday) {
@@ -486,11 +490,15 @@ class DashboardService
             $q->whereIn('ei.id', TeacherLinks::itemIds($teacher, $s->companyId));
         }
 
+        if ($teacher !== null) {
+            $people = $q->clone()->distinct()->count('e.student_id');
+        }
+
         return $q->selectRaw(
-            "c.id as course_id, c.name as course, c.name_ur as course_ur, r.name as room, ts.label as slot, to_char(ts.starts_at, 'HH24:MI') as starts_at, to_char(ts.ends_at, 'HH24:MI') as ends_at, ts.sort,
+            "c.id as course_id, c.name as course, c.name_ur as course_ur, r.name as room, ts.label as slot, to_char(ts.starts_at, 'HH24:MI') as starts_at, to_char(ts.ends_at, 'HH24:MI') as ends_at,
              count(distinct e.student_id) as students, (array_agg(st.first_name || ' ' || coalesce(st.last_name, '') order by st.first_name))[1:5] as sample",
-        )->groupBy('c.id', 'c.name', 'c.name_ur', 'r.name', 'ts.label', 'ts.starts_at', 'ts.ends_at', 'ts.sort')
-            ->orderBy('ts.sort')->orderBy('c.name')->limit(30)->get()
+        )->groupBy('c.id', 'c.name', 'c.name_ur', 'r.name', 'ts.label', 'ts.starts_at', 'ts.ends_at')
+            ->orderBy('ts.starts_at')->orderBy('c.name')->limit(60)->get()
             ->map(fn ($r) => ['course_id' => $r->course_id, 'course' => $r->course, 'course_ur' => $r->course_ur ?: $r->course, 'room' => $r->room, 'slot' => $r->slot,
                 'starts_at' => $r->starts_at, 'ends_at' => $r->ends_at, 'students' => (int) $r->students,
                 'sample' => array_map('trim', $this->pgArray($r->sample))])->all();

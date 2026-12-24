@@ -29,6 +29,7 @@ export default function Profile({ profile }: Props) {
                     </div>
                 </div>
                 <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+                    <div className="grid gap-4 sm:grid-cols-2">
                     <Input label={t('core.common.name')} required autoComplete="name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} error={form.errors.name} />
                     <EmailInput label={t('core.common.email')} required autoComplete="email" value={form.data.email} onChange={(v) => form.setData('email', v)} error={form.errors.email} />
                     <MobileInput label={t('core.common.phone')} value={form.data.phone} onChange={(v) => form.setData('phone', v)} error={form.errors.phone} />
@@ -45,12 +46,13 @@ export default function Profile({ profile }: Props) {
                         />
                         <p className="mt-1.5 text-[12px] text-ink-3">{t('access.profile.languageHint')}</p>
                     </div>
+                    </div>
                     {profile.last_login_at ? (
                         <p className="text-[12.5px] text-ink-3">
                             {t('access.profile.lastLogin')}: <span className="ltr-iso">{formatDate(profile.last_login_at)}</span>
                         </p>
                     ) : null}
-                    <div>
+                    <div className="flex justify-end">
                         <Button type="submit" variant="primary" loading={form.processing} disabled={!form.isDirty}>{t('access.profile.save')}</Button>
                     </div>
                 </form>

@@ -21,6 +21,6 @@ return [
     ],
 
     'nav' => [
-        ['group' => 'fees', 'key' => 'promotions', 'label' => ['en' => 'Offers & coupons', 'ur' => 'آفرز اور کوپن'], 'href' => '/promotions', 'icon' => 'discounts', 'permission' => 'promotions.view', 'order' => 35],
+        ['group' => 'fees', 'key' => 'promotions', 'label' => ['en' => 'Offers & coupons', 'ur' => 'آفرز اور کوپن'], 'href' => '/promotions', 'icon' => 'discounts', 'permission' => 'promotions.view', 'order' => 15],
     ],
 ];

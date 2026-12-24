@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reports\ReportRunner;
 use App\Services\Reports\Teachers\TeacherReports;
@@ -40,13 +39,10 @@ class TeacherReportsController extends Controller
     {
         $r = $this->reports($request);
         $view = $this->view($request);
-        $tenant = app(CurrentTenant::class);
-        $branch = ($id = $r->applied()['branch'] ?? $tenant->branchId()) ? Branch::query()->find($id) : null;
         $bytes = $pdf->fromView('reports.teachers.pdf', [
             'view' => $view, 'data' => $this->data($r, $view), 'from' => $r->from, 'to' => $r->to,
-            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branch, 'printedBy' => $request->user()->name,
             'title' => self::titles()[$view], 'teacher' => $r->ownOnly ? $request->user()->name : null,
-        ], $view === 'timetable' || $view === 'slots' ? PdfFactory::A4_LANDSCAPE : PdfFactory::A4, true, 'Teacher report');
+        ] + Letterhead::data($r->applied()['branch'] ?? app(CurrentTenant::class)->branchId()), $view === 'timetable' || $view === 'slots' ? PdfFactory::A4_LANDSCAPE : PdfFactory::A4, true, 'Teacher report');
         app(AuditLogger::class)->log('report.printed', null, ['report' => 'teachers.'.$view, 'filters' => $r->applied()]);
 
         return PdfFactory::inline($bytes, 'teacher-'.$view.'-'.$r->from->toDateString().'.pdf');

@@ -65,7 +65,7 @@ final class StudentCards
             ->where('e.student_id', $s->id)->orderByDesc('e.enrolled_on')->limit(1)->pluck('p.name') : $programs;
         $emergency = $s->studentGuardians->sortByDesc(fn ($g) => [$g->is_emergency, $g->is_primary])->first();
         $ephone = $emergency?->guardian?->contactPoints->first(fn ($c) => $c->kind->value === 'mobile');
-        $photo = $s->documents->first(fn ($d) => $d->kind === StudentDocumentKind::Photo);
+        $photo = $s->documents->first(fn ($d) => $d->kind === StudentDocumentKind::Photo->value);
         $path = $photo ? StudentFiles::absolutePath($photo) : null;
 
         return [

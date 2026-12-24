@@ -57,6 +57,34 @@ function watch(page, add) {
     page.on('pageerror', (e) => add('high', `page error: ${e.message}`, page.url()));
 }
 
+/**
+ * Choose in a dropdown by `{ value }`, `{ label }` or `{ index }`. The kit's Select is a button (role=combobox, `data-value`)
+ * that opens a searchable listbox in <body>; plain <select> elements (public pages) still work.
+ */
+export async function pick(field, choice) {
+    if ((await field.evaluate((e) => e.tagName)) === 'SELECT') return field.selectOption(choice);
+    const page = field.page();
+    await field.click();
+    const list = page.locator(`[id="${await field.getAttribute('aria-controls')}"]`);
+    const option = choice.value !== undefined
+        ? list.locator(`[role=option][data-value="${choice.value}"]`)
+        : choice.label !== undefined
+            ? list.getByRole('option', { name: choice.label, exact: true })
+            : list.getByRole('option').nth(choice.index);
+    await option.click();
+}
+
+/** The non-empty values a dropdown offers (kit Select or native). */
+export async function optionValues(field) {
+    if ((await field.evaluate((e) => e.tagName)) === 'SELECT') return field.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
+    const page = field.page();
+    await field.click();
+    const list = page.locator(`[id="${await field.getAttribute('aria-controls')}"]`);
+    const values = await list.locator('[role=option]').evaluateAll((o) => o.map((x) => x.getAttribute('data-value')).filter(Boolean));
+    await page.keyboard.press('Escape');
+    return values;
+}
+
 export async function login(page, email, password = 'password') {
     await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
     await page.fill('input[type=email]', email);

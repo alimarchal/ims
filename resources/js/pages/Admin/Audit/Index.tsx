@@ -1,72 +1,111 @@
-import { useState, type FormEvent } from 'react';
-import { router } from '@inertiajs/react';
-import { History, Search } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Input } from '@/components/ui';
+import { useMemo, useState } from 'react';
+import { Link } from '@inertiajs/react';
+import { Activity, LogIn, ShieldAlert, Users } from 'lucide-react';
+import { Badge, Stat } from '@/components/ui';
+import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import type { I18nLabel, PageMeta } from '@/types/core';
+import { AuditDetails } from '@/pages/Admin/Audit/Details';
+import type { AuditRow } from '@/pages/Admin/Audit/types';
 
-interface Entry {
-    id: number;
-    event: string | null;
-    description: string;
-    subject_type: string | null;
-    subject_id: string | null;
-    properties: Record<string, unknown> | null;
-    ip_address: string | null;
-    causer_name: string | null;
-    created_at: string;
-}
+type Choice = { value: string } & I18nLabel;
 
 interface Props {
-    entries: { data: Entry[]; page: number; has_more: boolean };
-    filters: { event: string };
+    entries: { data: AuditRow[]; meta: PageMeta };
+    tiles: { today: number; users: number; sensitive: number; signins: number };
+    options: { users: { value: string; label: string }[]; branches: { value: string; label: string }[]; areas: Choice[]; actions: Choice[]; types: Choice[] };
+    today: string;
 }
 
-export default function AuditIndex({ entries, filters }: Props) {
-    const { t } = useT();
-    const [event, setEvent] = useState(filters.event);
-    const go = (page: number) => router.get('/admin/audit', { ...(event ? { event } : {}), page }, { preserveState: true, preserveScroll: true });
+/** Audit log: who changed what and when, in sentences. One group per day; a row opens the before / after details. */
+export default function AuditIndex({ entries, tiles, options, today }: Props) {
+    const { t, pick, locale } = useT();
+    const list = useInertiaList({ only: ['entries'] });
+    const [open, setOpen] = useState<AuditRow | null>(null);
+
+    const filters = useMemo<FilterDef[]>(() => {
+        const choices = (list: Choice[]) => list.map((c) => ({ value: c.value, label: pick(c) }));
+        return [
+            { key: 'q', type: 'text', label: t('admin.audit.search') },
+            { key: 'date', type: 'dateRange', label: t('admin.audit.date'), fromKey: 'from', toKey: 'to' },
+            { key: 'user', type: 'select', label: t('admin.audit.user'), options: [...options.users, { value: 'system', label: t('admin.audit.system') }] },
+            { key: 'area', type: 'multiselect', label: t('admin.audit.area'), options: choices(options.areas) },
+            { key: 'action', type: 'multiselect', label: t('admin.audit.action'), options: choices(options.actions) },
+            { key: 'type', type: 'select', label: t('admin.audit.type'), options: choices(options.types) },
+            ...(options.branches.length > 1 ? [{ key: 'branch', type: 'select' as const, label: t('admin.audit.branch'), options: options.branches }] : []),
+            { key: 'ip', type: 'text', label: t('admin.audit.ip'), placeholder: '192.168.' },
+            { key: 'sensitive', type: 'boolean', label: t('admin.audit.sensitiveOnly') },
+        ];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [options, locale, t, pick]);
+
+    const yesterday = useMemo(() => {
+        const d = new Date(`${today}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() - 1);
+        return d.toISOString().slice(0, 10);
+    }, [today]);
+    const dayLabel = (day: string) => (day === today ? `${t('admin.audit.today')} · ${formatDate(day)}` : day === yesterday ? `${t('admin.audit.yesterday')} · ${formatDate(day)}` : formatDate(day));
+
+    const columns: DataListColumn<AuditRow>[] = [
+        {
+            key: 'what', header: t('admin.audit.what'), required: true, wrap: true, card: 'title', value: (r) => pick(r.sentence),
+            cell: (r) => (
+                <span className="flex min-w-64 items-center gap-2 py-1.5 whitespace-normal">
+                    <span dir="auto" className="font-medium">{pick(r.sentence)}</span>
+                    {r.sensitive ? <ShieldAlert className="size-4 shrink-0 text-danger" aria-label={t('admin.audit.sensitive')} /> : null}
+                </span>
+            ),
+        },
+        { key: 'action', header: t('admin.audit.action'), card: 'badge', value: (r) => pick(r.action), cell: (r) => <Badge tone={r.action.tone}>{pick(r.action)}</Badge> },
+        {
+            key: 'record', header: t('admin.audit.record'), show: 'lg', value: (r) => r.record?.name ?? '',
+            cell: (r) => r.record ? (
+                <span className="block max-w-64">
+                    {r.record.href && r.record.name ? (
+                        <Link href={r.record.href} onClick={(e) => e.stopPropagation()} className="relative z-[1] block truncate text-accent hover:underline" dir="auto">{r.record.name}</Link>
+                    ) : <span className="block truncate" dir="auto">{r.record.name ?? '—'}</span>}
+                    <span className="block text-[12px] text-ink-3">{pick(r.record)}</span>
+                </span>
+            ) : '—',
+        },
+        { key: 'who', header: t('admin.audit.user'), value: (r) => r.who ?? t('admin.audit.system'), cell: (r) => r.who ?? <span className="text-ink-3">{t('admin.audit.system')}</span> },
+        { key: 'area', header: t('admin.audit.area'), show: 'xl', cell: (r) => <span className="text-ink-2">{pick(r.area)}</span> },
+        { key: 'branch', header: t('admin.audit.branch'), show: 'xl', cell: (r) => r.branch ?? <span className="text-ink-3">{t('admin.audit.institute')}</span> },
+        { key: 'ip', header: t('admin.audit.ip'), defaultHidden: true, card: 'hidden', cell: (r) => (r.ip ? <span className="ltr-iso">{r.ip}</span> : '—') },
+        { key: 'time', header: t('admin.audit.time'), align: 'end', value: (r) => `${r.day} ${r.time}`, cell: (r) => <span className="ltr-iso text-ink-2">{r.time}</span> },
+    ];
 
     return (
-        <AppLayout title={t('core.audit.title')} subtitle={t('core.audit.subtitle')} wide>
-            <Card flush>
-                <form
-                    className="border-b border-line p-4"
-                    onSubmit={(e: FormEvent) => {
-                        e.preventDefault();
-                        go(1);
-                    }}
-                >
-                    <Input label={t('core.audit.filter')} hideLabel dir="ltr" type="search" placeholder={t('core.audit.filter')} leading={<Search className="size-4" aria-hidden />} value={event} onChange={(e) => setEvent(e.target.value)} />
-                </form>
-                {entries.data.length === 0 ? (
-                    <EmptyState icon={History} title={t('core.audit.empty')} compact />
-                ) : (
-                    <ul className="divide-y divide-line">
-                        {entries.data.map((e) => (
-                            <li key={e.id} className="px-4 py-3 sm:px-6">
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                    <Badge tone="accent"><span className="ltr-iso">{e.event ?? e.description}</span></Badge>
-                                    {e.subject_type ? <span className="text-[13px] text-ink-2">{e.subject_type}</span> : null}
-                                    <span className="text-[13px] text-ink-2">{t('core.audit.by')} {e.causer_name ?? 'system'}</span>
-                                    <span className="ms-auto text-[12px] text-ink-3">{formatDate(e.created_at, true)}</span>
-                                </div>
-                                {e.properties && Object.keys(e.properties).length ? (
-                                    <details className="mt-1">
-                                        <summary className="cursor-pointer text-[12px] text-ink-3">…</summary>
-                                        <pre className="ltr-iso mt-1 overflow-x-auto rounded-lg bg-surface-2 p-2 text-[12px]" dir="ltr">{JSON.stringify(e.properties, null, 2)}</pre>
-                                    </details>
-                                ) : null}
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <div className="flex justify-between p-4">
-                    <Button variant="ghost" size="sm" disabled={entries.page <= 1} onClick={() => go(entries.page - 1)}>{t('core.common.previous')}</Button>
-                    <Button variant="ghost" size="sm" disabled={!entries.has_more} onClick={() => go(entries.page + 1)}>{t('core.common.next')}</Button>
-                </div>
-            </Card>
+        <AppLayout title={t('core.audit.title')} subtitle={t('core.audit.subtitle')} crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}>
+            <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <Stat label={t('admin.audit.tileToday')} value={formatNumber(tiles.today)} icon={<Activity className="size-4.5" aria-hidden />} />
+                <Stat label={t('admin.audit.tileUsers')} value={formatNumber(tiles.users)} icon={<Users className="size-4.5" aria-hidden />} tone="info" />
+                <Stat label={t('admin.audit.tileSignins')} value={formatNumber(tiles.signins)} icon={<LogIn className="size-4.5" aria-hidden />} tone="neutral" />
+                <Stat label={t('admin.audit.tileSensitive')} value={formatNumber(tiles.sensitive)} hint={t('admin.audit.tileSensitiveHint')} icon={<ShieldAlert className="size-4.5" aria-hidden />} tone={tiles.sensitive > 0 ? 'danger' : 'success'} />
+            </div>
+            <DataList
+                id="audit"
+                title={t('core.audit.title')}
+                list={list}
+                columns={columns}
+                rows={entries.data}
+                meta={entries.meta}
+                rowKey={(r) => String(r.id)}
+                filters={filters}
+                searchKey="q"
+                searchPlaceholder={t('admin.audit.search')}
+                onRowClick={setOpen}
+                groupBy={(r) => ({ key: r.day, label: dayLabel(r.day) })}
+                exports={[
+                    { label: t('admin.audit.exportAll'), onClick: (qs) => window.location.assign(`/admin/audit/export${qs ? `?${qs}` : ''}`) },
+                    { label: t('admin.audit.printAll'), onClick: (qs) => window.open(`/admin/audit/print${qs ? `?${qs}` : ''}`, '_blank', 'noopener') },
+                ]}
+                emptyTitle={t('core.audit.empty')}
+                emptyDescription={t('admin.audit.emptyHint')}
+            />
+            <AuditDetails row={open} onClose={() => setOpen(null)} />
         </AppLayout>
     );
 }

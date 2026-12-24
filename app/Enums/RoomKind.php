@@ -26,6 +26,18 @@ enum RoomKind: string
         };
     }
 
+    /**
+     * May a course that asks for THIS kind run in a room of kind $room? 'lab' (generic) and 'computer_lab' are the same thing, and
+     * design software also runs in a computer lab; the design lab itself is only for courses that ask for it.
+     */
+    public function accepts(?self $room): bool
+    {
+        return $room !== null && ($room === $this || match ($this) {
+            self::Lab, self::ComputerLab, self::DesignLab => in_array($room, [self::Lab, self::ComputerLab], true),
+            default => false,
+        });
+    }
+
     /** @return list<string> */
     public static function values(): array
     {

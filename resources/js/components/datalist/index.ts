@@ -1,4 +1,5 @@
-export { DataList, type DataListProps } from '@/components/datalist/DataList';
+export { DataList, type AllMatching, type DataListProps } from '@/components/datalist/DataList';
+export { FilterBar, type FilterBarProps } from '@/components/datalist/FilterBar';
 export { DataTable, type Selection } from '@/components/datalist/DataTable';
 export { DataCards } from '@/components/datalist/DataCards';
 export { RowActions } from '@/components/datalist/RowActions';

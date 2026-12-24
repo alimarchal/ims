@@ -130,7 +130,7 @@ final class ReportRunner
             $out[$col['key']] = $col['type'] === 'money' ? number_format((float) $row[$col['key']], 2, '.', '') : (int) round((float) $row[$col['key']]);
         }
 
-        return $out;
+        return array_replace($out, $this->report->ownTotals($c));
     }
 
     /** CSV text cells must not start a formula in Excel/Sheets. */

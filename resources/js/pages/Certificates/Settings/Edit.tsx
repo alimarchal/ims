@@ -45,11 +45,12 @@ interface Settings {
     programs: ProgramPrint[];
 }
 
-type Tab = 'branding' | 'print' | 'rules' | 'verify' | 'grading';
+const TABS = ['branding', 'print', 'rules', 'verify', 'grading'] as const;
+type Tab = (typeof TABS)[number];
 
 export default function CertificateSettings({ settings: s, templates, extra_catalog }: { settings: Settings; templates: Option[]; extra_catalog: CatalogItem[] }) {
     const { t } = useT();
-    const [tab, setTab] = useState<Tab>('branding');
+    const [tab, setTab] = useState<Tab>(() => TABS.find((k) => k === new URLSearchParams(window.location.search).get('tab')) ?? 'branding');
     const form = useForm({
         require_fee_clearance: s.require_fee_clearance,
         require_pass: s.require_pass,
@@ -112,7 +113,7 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
         form.setData('signers', form.data.signers.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
     return (
-        <AppLayout title={t('cert.set.title')} subtitle={t('cert.set.subtitle')} narrow={tab !== 'print'}>
+        <AppLayout title={t('cert.set.title')} subtitle={t('cert.set.subtitle')} crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}>
             <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
                 <Tabs<Tab>
                     label={t('cert.set.title')}
@@ -122,7 +123,7 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                 />
 
                 {tab === 'branding' ? (
-                    <>
+                    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                         <Card className="flex flex-col gap-4">
                             <CardHeader title={t('cert.set.logo')} description={s.company_logo ? t('cert.set.logoCompany') : t('cert.set.logoHint')} />
                             {s.logo_url && !form.data.remove_logo ? (
@@ -136,8 +137,9 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                         </Card>
                         <Card className="flex flex-col gap-5">
                             <CardHeader title={t('cert.set.signers')} description={t('cert.set.signersHint')} />
+                            <div className="grid gap-4 2xl:grid-cols-2">
                             {form.data.signers.map((sg, i) => (
-                                <div key={i} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3.5">
+                                <div key={i} className="flex min-w-0 flex-col gap-3 rounded-xl bg-surface-2 p-3.5">
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         <Input label={t('cert.set.signerName', { n: i + 1 })} value={sg.name} maxLength={80} onChange={(e) => setSigner(i, { name: e.target.value })} error={err[`signers.${i}.name`]} />
                                         <Input label={t('cert.set.signerTitle')} value={sg.title} maxLength={80} onChange={(e) => setSigner(i, { title: e.target.value })} error={err[`signers.${i}.title`]} />
@@ -151,8 +153,9 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                                     <FileDrop label={t('cert.set.signature')} accept="image/png,image/jpeg,image/webp" maxSizeMb={1} files={sg.image ? [sg.image] : []} onChange={(f) => setSigner(i, { image: f[0] ?? null })} error={err[`signers.${i}.image`]} />
                                 </div>
                             ))}
+                            </div>
                         </Card>
-                    </>
+                    </div>
                 ) : null}
 
                 {tab === 'print' ? (
@@ -168,7 +171,7 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                 ) : null}
 
                 {tab === 'rules' ? (
-                    <>
+                    <div className="grid items-start gap-5 xl:grid-cols-2">
                         <Card className="flex flex-col gap-4">
                             <CardHeader title={t('cert.set.eligibility')} description={t('cert.set.eligibilityHint')} />
                             <Switch checked={form.data.require_fee_clearance} onChange={(v) => form.setData('require_fee_clearance', v)} label={t('cert.set.feeClearance')} description={t('cert.set.feeClearanceHint')} />
@@ -190,11 +193,11 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                                 <div><Button type="button" size="sm" variant="tinted" icon={<Plus className="size-4" aria-hidden />} disabled={form.data.grade_bands.length >= 10} onClick={() => form.setData('grade_bands', [...form.data.grade_bands, { min: '', grade: '' }])}>{t('cert.set.addBand')}</Button></div>
                             </div>
                         </Card>
-                    </>
+                    </div>
                 ) : null}
 
                 {tab === 'verify' ? (
-                    <>
+                    <div className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
                         <Card className="flex flex-col gap-4">
                             <CardHeader title={t('cert.set.verification')} description={t('cert.set.verificationHint')} />
                             <Input label={t('cert.set.baseUrl')} dir="ltr" placeholder={s.effective_base_url} hint={t('cert.set.baseUrlHint', { url: s.effective_base_url })} value={form.data.verification_base_url} onChange={(e) => form.setData('verification_base_url', e.target.value)} error={err.verification_base_url} />
@@ -214,7 +217,7 @@ export default function CertificateSettings({ settings: s, templates, extra_cata
                             <CardHeader title={t('cert.set.digest')} description={t('cert.set.digestHint')} />
                             <Textarea label={t('cert.set.recipients')} rows={3} dir="ltr" placeholder="name@example.com" value={form.data.digest_recipients} onChange={(e) => form.setData('digest_recipients', e.target.value)} error={err.digest_recipients} />
                         </Card>
-                    </>
+                    </div>
                 ) : null}
 
                 {tab === 'grading' ? <GradingTab /> : null}

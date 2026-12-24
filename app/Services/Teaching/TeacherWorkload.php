@@ -6,6 +6,7 @@ use App\Models\Academic\EnrollmentItem;
 use App\Models\User;
 use App\Services\Calendar\WorkingCalendar;
 use App\Services\Certificates\Assessment\ResultCalculator;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
 use App\Services\Students\ContactNormalizer;
 use App\Services\Students\StudentAccess;
@@ -39,7 +40,8 @@ final class TeacherWorkload
     }
 
     /**
-     * Classes (course + room + slot) with counts, newest first by time of day.
+     * Classes (course + room + slot) with counts, by time of day. A run of several hours belongs to the class of every hour, so
+     * adding the counts up counts such a student more than once: see students().
      *
      * @return list<array<string, mixed>>
      */
@@ -49,8 +51,8 @@ final class TeacherWorkload
         $rows = $this->items($teacher)
             ->join('courses as c', 'c.id', '=', 'enrollment_items.course_id')
             ->leftJoin('rooms as r', 'r.id', '=', 'enrollment_items.room_id')
-            ->leftJoin('time_slots as ts', 'ts.id', '=', 'enrollment_items.slot_id')
-            ->groupBy('c.id', 'c.name', 'c.code', 'r.id', 'r.name', 'ts.id', 'ts.label', 'ts.starts_at', 'ts.ends_at', 'ts.sort')
+            ->leftJoin('time_slots as ts', fn ($j) => $j->on('ts.company_id', '=', 'enrollment_items.company_id')->whereRaw(ItemSlots::covers('enrollment_items')))
+            ->groupBy('c.id', 'c.name', 'c.code', 'r.id', 'r.name', 'ts.id', 'ts.label', 'ts.starts_at', 'ts.ends_at')
             ->selectRaw("c.id as course_id, c.name as course, c.code as course_code, r.id as room_id, r.name as room, ts.id as slot_id, ts.label as slot,
                 to_char(ts.starts_at, 'HH24:MI') as starts_at, to_char(ts.ends_at, 'HH24:MI') as ends_at,
                 count(*) filter (where enrollment_items.status = 'running') as running,
@@ -58,7 +60,7 @@ final class TeacherWorkload
                 count(*) filter (where enrollment_items.status = 'done') as done,
                 count(*) filter (where ? between enrollment_items.starts_on and enrollment_items.ends_on and enrollment_items.status = 'running') as today,
                 min(enrollment_items.starts_on) as first_day, max(enrollment_items.ends_on) as last_day", [$today])
-            ->orderByRaw('ts.sort nulls last')->orderBy('ts.starts_at')->orderBy('c.name')
+            ->orderBy('ts.starts_at')->orderBy('c.name')
             ->toBase()->get();
 
         return $rows->map(fn ($r) => [
@@ -69,6 +71,13 @@ final class TeacherWorkload
             'running' => (int) $r->running, 'planned' => (int) $r->planned, 'done' => (int) $r->done, 'today' => (int) $r->today,
             'first_day' => $r->first_day, 'last_day' => $r->last_day,
         ])->all();
+    }
+
+    /** Students of the teacher's running and planned classes, each once. */
+    public function students(User $teacher): int
+    {
+        return $this->items($teacher)->whereIn('enrollment_items.status', ['planned', 'running'])
+            ->join('enrollments as se', 'se.id', '=', 'enrollment_items.enrollment_id')->distinct()->count('se.student_id');
     }
 
     /**
@@ -148,7 +157,7 @@ final class TeacherWorkload
         $today = CarbonImmutable::today()->toDateString();
         $items = $this->items($teacher)->where('enrollment_items.course_id', $courseId)
             ->when($roomId !== null, fn ($q) => $q->where('enrollment_items.room_id', $roomId), fn ($q) => $q->whereNull('enrollment_items.room_id'))
-            ->when($slotId !== null, fn ($q) => $q->where('enrollment_items.slot_id', $slotId), fn ($q) => $q->whereNull('enrollment_items.slot_id'))
+            ->when($slotId !== null, fn ($q) => $q->whereRaw(ItemSlots::covers('enrollment_items', '?'), [$slotId]), fn ($q) => $q->whereNull('enrollment_items.slot_id'))
             ->with(['enrollment:id,student_id,status', 'enrollment.student:id,first_name,last_name,admission_no', 'marks', 'attendance' => fn ($q) => $q->select('id', 'company_id', 'enrollment_item_id', 'date', 'status')])
             ->orderBy('enrollment_items.starts_on')->limit(200)->get();
 

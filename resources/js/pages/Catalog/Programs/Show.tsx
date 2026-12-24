@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, X } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, EmptyState, IconButton, Input, MenuItem, Popover, Select, Switch } from '@/components/ui';
-import { FormModal, kindKey, nm } from '@/components/catalog/parts';
+import { FormModal, kindKey, nm, nvqfOptions, useActivator } from '@/components/catalog/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -12,7 +12,7 @@ interface Opt { value: string; label: string }
 interface Group { key: string; name: string; min: number; max: number }
 type PC = C & { is_active: boolean; group?: string | null; duration_value?: number | null; duration_unit?: string | null };
 interface Props {
-    program: { id: string; code: string; name: string; name_ur: string | null; kind: string; duration_months: number | null; is_active: boolean; category: string; billing_mode: string; course_mode?: string };
+    program: { id: string; code: string; name: string; name_ur: string | null; kind: string; duration_months: number | null; is_active: boolean; category: string; billing_mode: string; course_mode?: string; nvqf_level: number | null; note: string | null };
     courses: PC[];
     groups: Group[];
     categories: Opt[];
@@ -32,7 +32,8 @@ export default function ProgramShow({ program, courses, groups, categories, bill
     const [edit, setEdit] = useState(false);
     useEffect(() => setOrder(courses), [courses]);
     const dirty = order.map((c) => c.id).join() !== courses.map((c) => c.id).join();
-    const form = useForm({ code: program.code, name: program.name, name_ur: program.name_ur ?? '', kind: program.kind, duration_months: program.duration_months ? String(program.duration_months) : '', is_active: program.is_active, category: program.category, billing_mode: program.billing_mode, course_mode: program.course_mode ?? 'sequential' });
+    const form = useForm({ code: program.code, name: program.name, name_ur: program.name_ur ?? '', kind: program.kind, duration_months: program.duration_months ? String(program.duration_months) : '', is_active: program.is_active, category: program.category, billing_mode: program.billing_mode, course_mode: program.course_mode ?? 'sequential', nvqf_level: program.nvqf_level ? String(program.nvqf_level) : '', note: program.note ?? '' });
+    const toggle = useActivator();
 
     const move = (from: number, to: number) => {
         if (to < 0 || to >= order.length || from === to) return;
@@ -50,8 +51,8 @@ export default function ProgramShow({ program, courses, groups, categories, bill
     return (
         <AppLayout
             title={nm(program, isRtl)} backHref="/academics/programs"
-            subtitle={<span className="inline-flex flex-wrap items-center gap-2"><span className="ltr-iso">{program.code}</span><Badge>{t(kindKey('catalog.kind', program.kind))}</Badge>{program.is_active ? null : <Badge>{t('catalog.inactive')}</Badge>}</span>}
-            actions={can.manage ? <Button icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(true)}>{t('catalog.program.edit')}</Button> : null}
+            subtitle={<span className="inline-flex flex-wrap items-center gap-2"><span className="ltr-iso">{program.code}</span><Badge>{t(kindKey('catalog.kind', program.kind))}</Badge>{program.nvqf_level ? <Badge>NVQF {program.nvqf_level}</Badge> : null}{program.is_active ? null : <Badge>{t('catalog.inactive')}</Badge>}</span>}
+            actions={can.manage ? <><Button variant="ghost" onClick={() => void toggle(`/academics/programs/${program.id}`, program.name, program.is_active)}>{program.is_active ? t('catalog.deactivate') : t('catalog.activate')}</Button><Button icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(true)}>{t('catalog.program.edit')}</Button></> : null}
         >
             <Card flush>
                 <div className="p-5 pb-0 sm:p-6 sm:pb-0">
@@ -127,6 +128,8 @@ export default function ProgramShow({ program, courses, groups, categories, bill
                     options={['sequential', 'parallel'].map((m) => ({ value: m, label: t(m === 'parallel' ? 'reporting.courseMode.parallel' : 'reporting.courseMode.sequential') }))}
                     onChange={(e) => form.setData('course_mode', e.target.value)} />
                 <Select label={t('catalog.program.kind')} value={form.data.kind} options={kinds.map((k) => ({ value: k, label: t(kindKey('catalog.kind', k)) }))} onChange={(e) => form.setData('kind', e.target.value)} />
+                <Select label={t('catalog.nvqf')} placeholder={t('catalog.none')} value={form.data.nvqf_level} options={nvqfOptions()} error={form.errors.nvqf_level} onChange={(e) => form.setData('nvqf_level', e.target.value)} />
+                <Input label={t('catalog.program.note')} maxLength={255} value={form.data.note} error={form.errors.note} onChange={(e) => form.setData('note', e.target.value)} />
                 <Switch label={t('catalog.active')} checked={form.data.is_active} onChange={(v) => form.setData('is_active', v)} />
             </FormModal>
         </AppLayout>

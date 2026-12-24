@@ -115,6 +115,7 @@ it('prints phones and CNIC in their familiar grouping', function () {
     expect(Pk::displayPhone('+923001234567'))->toBe('0300-1234567')
         ->and(Pk::displayPhone('+92511234567'))->toBe('051-1234567')
         ->and(Pk::displayPhone('+925822123456'))->toBe('05822-123456')
+        ->and(Pk::displayPhone('+92-5822-000000'))->toBe('05822-000000')
         ->and(Pk::displayPhone('+442079460958'))->toBe('+442079460958')
         ->and(Pk::displayPhone(null))->toBeNull()
         ->and(Pk::displayCnic('8210112345671'))->toBe('82101-1234567-1');

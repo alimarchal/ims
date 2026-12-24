@@ -252,15 +252,25 @@ html[lang='ur'] .h-10 { min-height: 2.5rem; }
 html[lang='ur'] .h-11 { min-height: 2.75rem; }
 html[lang='ur'] .h-12 { min-height: 3rem; }
 /* numbers, codes, phone numbers, CNIC stay LTR inside RTL text */
-.ltr-iso { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.ltr-iso { direction: ltr; unicode-bidi: isolate; }
+@layer base { .ltr-iso { display: inline-block; } } /* in a layer, so that `block` or `hidden` on the same element wins */
 html[lang='ur'] .ltr-iso, html[lang='ur'] [dir='ltr'] { font-family: var(--font-sans); }
 
 /* ---------- Print kit ---------- */
 .print-only { display: none; }
-@page { size: A4; margin: 12mm; }
-@page receipt { size: 80mm auto; margin: 3mm; }
+@page {
+    size: A4; margin: 12mm 12mm 15mm;
+    @bottom-right { content: counter(page) ' / ' counter(pages); font: 7.5pt sans-serif; color: #000; }
+}
+@page receipt { size: 80mm auto; margin: 3mm; @bottom-right { content: none; } }
 
 @media print {
+    /* paper is always black on white, also when the screen is in dark mode */
+    :root, .dark, html.dark {
+        color-scheme: light;
+        --bg: #fff; --surface: #fff; --surface-2: #fff; --surface-3: #fff; --active: #fff; --hover: #fff;
+        --text: #000; --text-2: #000; --text-3: #333; --border: #999; --border-strong: #666;
+    }
     html, body {
         background: #fff !important;
         color: #000 !important;
@@ -276,12 +286,21 @@ html[lang='ur'] .ltr-iso, html[lang='ur'] [dir='ltr'] { font-family: var(--font-
     .print-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.3; }
     .print-table thead { display: table-header-group; }
     .print-table tr { break-inside: avoid; }
-    .print-table th, .print-table td { border: 0.25pt solid #8a8a8e; padding: 1.2mm 1.8mm; text-align: start; vertical-align: top; }
-    .print-table th { background: #efeff1 !important; font-weight: 600; }
+    .print-table th, .print-table td { border: 0; border-bottom: 0.25pt solid #aaa; padding: 1.1mm 1.4mm; text-align: start; vertical-align: top; }
+    .print-table thead th { border-block: 0.75pt solid #000; font-weight: 600; vertical-align: bottom; }
     .print-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .print-head { margin-bottom: 4mm; }
-    .print-head h1 { font-size: 14pt; font-weight: 700; margin: 0; }
-    .print-head p { margin: 1mm 0 0; font-size: 8.5pt; color: #333; }
+    /* totals: one rule above, double rule under the figures */
+    .print-table tfoot { display: table-row-group; }
+    .print-table tfoot td { border-top: 0.75pt solid #000; border-bottom: 0; font-weight: 700; }
+    .print-table tfoot :is(td.num, td.text-end) { border-bottom: 2.25pt double #000; }
+    .print-head { display: flex; justify-content: space-between; gap: 8mm; margin-bottom: 4mm; padding-bottom: 2.5mm; border-bottom: 1pt solid #000; break-after: avoid; }
+    .print-head .print-inst { font-size: 14pt; font-weight: 700; margin: 0; }
+    .print-head .print-title { text-align: end; }
+    .print-head .print-period { font-size: 9.5pt; font-weight: 600; }
+    .print-head h1 { font-size: 13pt; font-weight: 700; margin: 0; }
+    .print-head p { margin: 0.5mm 0 0; font-size: 8.5pt; color: #000; }
+    .print-sign { display: flex; gap: 10mm; margin-top: 18mm; break-inside: avoid; }
+    .print-sign span { flex: 1; border-top: 0.75pt solid #000; padding-top: 1mm; text-align: center; font-size: 8.5pt; }
     /* scoped print: only the .print-scope subtree is printed */
     html.printing-scoped body *:not(:has(.print-scope)):not(.print-scope):not(.print-scope *) { display: none !important; }
     html.printing-scoped body *:has(.print-scope) {

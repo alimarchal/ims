@@ -15,6 +15,7 @@ use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 
 uses(HardeningTestHelpers::class);
@@ -138,6 +139,8 @@ test('login certificate verify and search are throttled', function () {
 
 test('security headers and session cookie flags', function () {
     config(['ims.security.csp_mode' => 'enforce']);
+    $this->app->usePublicPath(storage_path('framework/testing/public')); // no `hot` file there: a running `npm run dev` relaxes the CSP
+    $this->assertFalse(Vite::isRunningHot());
     $res = $this->get('/login')->assertOk();
 
     $csp = (string) $res->headers->get('Content-Security-Policy');

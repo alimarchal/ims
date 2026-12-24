@@ -125,9 +125,23 @@ class EntryController extends AccountingController
             'categories' => in_array($kind, ['in', 'out'], true) ? $this->books->categories($company)[$kind] : [],
             'accounts' => $kind === 'journal' ? $this->books->postingAccounts($company) : [],
             'today' => now()->toDateString(),
+            'recent' => $user->can('accounting.view') ? $this->recent($request, $kind) : null,
             'form_key' => (string) Str::uuid(),
             'can_journal' => $user->can('accounting.vouchers.create'),
             'can_entries' => $user->can('accounting.entries.create'),
         ]);
+    }
+
+    /** The last manual vouchers of the same kind in the user's scope, shown beside the form. @return list<array<string, mixed>> */
+    private function recent(Request $request, string $kind): array
+    {
+        $types = match ($kind) {
+            'in' => ['CRV', 'BRV'], 'out' => ['CPV', 'BPV'], default => [null],
+        };
+        $scope = AccountingScope::forUser($this->user($request));
+
+        return collect($types)
+            ->flatMap(fn (?string $type) => $this->books->vouchers($scope, array_filter(['origin' => 'manual', 'type' => $type]), 1, 8)['data'])
+            ->sortByDesc(fn (array $v) => $v['date'].'|'.$v['number'])->take(8)->values()->all();
     }
 }

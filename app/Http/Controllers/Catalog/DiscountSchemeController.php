@@ -23,7 +23,16 @@ class DiscountSchemeController extends CatalogController
         $schemes = QueryBuilder::for(DiscountScheme::query()->with('feeKinds:id,discount_scheme_id,fee_kind')->withCount('redemptions'))
             ->allowedFilters([
                 AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('coupon_code', 'ilike', '%'.$v.'%'))),
-                AllowedFilter::callback('status', fn ($q, $v) => $q->where('is_active', $v === 'active')),
+                AllowedFilter::callback('kind', fn ($q, $v) => $q->whereHas('feeKinds', fn ($w) => $w->whereIn('fee_kind', array_intersect((array) $v, FeeKind::values())))),
+                AllowedFilter::callback('coupon', fn ($q) => $q->whereNotNull('coupon_code')),
+                AllowedFilter::callback('approval', fn ($q) => $q->where('requires_approval', true)),
+                AllowedFilter::callback('validity', fn ($q, $v) => match ($v) {
+                    'running' => $q->where(fn ($w) => $w->whereNull('valid_from')->orWhere('valid_from', '<=', today()))->where(fn ($w) => $w->whereNull('valid_to')->orWhere('valid_to', '>=', today())),
+                    'upcoming' => $q->where('valid_from', '>', today()),
+                    'expired' => $q->where('valid_to', '<', today()),
+                    default => $q,
+                }),
+                $this->statusFilter(),
                 AllowedFilter::callback('type', fn ($q, $v) => $q->whereIn('type', array_intersect((array) $v, DiscountType::values()))),
             ])
             ->allowedSorts(['name', 'value', 'valid_to'])->defaultSort('name')
@@ -69,12 +78,9 @@ class DiscountSchemeController extends CatalogController
         return back()->with('success', __('Discount saved. Students who already received it keep their granted value.'));
     }
 
-    public function destroy(DiscountScheme $scheme, AuditLogger $audit): RedirectResponse
+    public function status(Request $request, DiscountScheme $scheme, AuditLogger $audit): RedirectResponse
     {
-        $this->deleteOrExplain($scheme, 'discount_in_use', __('Students already received this discount. Deactivate it instead.'));
-        $audit->log('discount_scheme.deleted', $scheme, ['code' => $scheme->code]);
-
-        return back()->with('success', __('Discount deleted.'));
+        return $this->setActive($request, $scheme, 'discount_scheme', $audit);
     }
 
     /** @param list<string> $kinds */

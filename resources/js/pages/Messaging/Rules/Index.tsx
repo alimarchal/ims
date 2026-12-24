@@ -107,7 +107,7 @@ export default function RulesIndex({ rules, branches, templates, can_all_branche
             {grouped.length === 0 ? (
                 <Card><EmptyState title={t('messaging.rules.empty')} /></Card>
             ) : (
-                <div className="flex flex-col gap-5">
+                <div className="grid gap-5 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
                     {grouped.map((g) => (
                         <section key={g.event} aria-label={t(`messaging.rules.event.${g.event}` as MessageKey)}>
                             <h2 className="mb-2 px-1 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{t(`messaging.rules.event.${g.event}` as MessageKey)}</h2>

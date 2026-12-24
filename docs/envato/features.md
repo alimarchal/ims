@@ -71,7 +71,7 @@
 
 ## Administration and platform
 - Multi-institute, multi-branch tenancy, head-office "All branches" view
-- 9 default roles, 102 permissions, role copy, per-branch access
+- 9 default roles, 108 permissions, role copy, per-branch access
 - Audit log, notifications with sounds (per type, quiet mode)
 - Settings per institute or per branch; setup checklist
 - English/Urdu, light/dark/auto theme, optional Urdu digits

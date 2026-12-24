@@ -3,6 +3,7 @@
 namespace Tests\Feature\Core;
 
 use App\Exceptions\TenantViolationException;
+use App\Http\Middleware\ResolveTenant;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Support\Tenancy\CurrentTenant;
@@ -55,6 +56,30 @@ test('branch locked user sees only own branch and cannot switch', function () {
     $this->actingAs($receptionist)->post('/branch/switch', ['branch_id' => $this->a['b2']->id])->assertSessionHasErrors('branch_id');
     $this->actingAs($receptionist)->post('/branch/switch', ['branch_id' => null])->assertSessionHasErrors('branch_id');
     $this->actingAs($receptionist)->get('/_test/notes')->assertExactJson(['a-ho']);
+});
+
+test('a record page opens in the chosen branch, not only in the default branch', function () {
+    // asked before any other request, as in a real page load: the branch must be known when {note} is looked up
+    Route::middleware(['web', 'auth'])->get('/_test/notes/{note}', fn (CoreTestNote $note) => [$note->body]);
+    [$own, $other, $foreign] = app(CurrentTenant::class)->withoutTenancy(fn () => array_map(
+        fn (string $body) => CoreTestNote::query()->where('body', $body)->firstOrFail()->id, ['a-ho', 'a-b2', 'b-ho']));
+    $owner = $this->a['owner'];
+    $open = function (?string $branch, string $note, $user) {
+        app()->forgetInstance(CurrentTenant::class);
+        app()->forgetInstance(ResolveTenant::class);
+
+        return $this->actingAs($user)->withSession(['current_branch_id' => $branch])->get('/_test/notes/'.$note);
+    };
+
+    $open($this->a['b2']->id, $other, $owner)->assertOk()->assertExactJson(['a-b2']);
+    $open($this->a['b2']->id, $own, $owner)->assertNotFound();
+    $open(null, $other, $owner)->assertOk();
+    $open(null, $foreign, $owner)->assertNotFound();
+
+    $receptionist = $this->staff($this->a['company'], ['receptionist'], [$this->a['branch']]);
+    $open($this->a['b2']->id, $other, $receptionist)->assertNotFound();
+    $open($this->a['branch']->id, $own, $receptionist)->assertOk();
+    $open(null, $own, $this->staff($this->a['company'], ['receptionist'], []))->assertNotFound();
 });
 
 test('user without any branch sees no branch rows', function () {

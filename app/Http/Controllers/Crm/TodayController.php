@@ -26,7 +26,7 @@ class TodayController extends Controller
         $user = $request->user();
 
         $appointments = $user->can('appointments.view')
-            ? Appointment::query()->with(['staff:id,name'])->where('starts_at', '>=', $start->utc())->where('starts_at', '<', $start->addDay()->utc())->orderBy('starts_at')->limit(60)->get()
+            ? Appointment::query()->with(['staff:id,name'])->where('starts_at', '>=', $start->setTimezone(config('app.timezone')))->where('starts_at', '<', $start->addDay()->setTimezone(config('app.timezone')))->orderBy('starts_at')->limit(60)->get()
             : collect();
 
         $followUps = Lead::query()->with(['assignee:id,name'])->whereIn('status', Lead::OPEN)->whereDate('next_follow_up_on', '<=', $today)->orderBy('next_follow_up_on')->limit(40)->get();

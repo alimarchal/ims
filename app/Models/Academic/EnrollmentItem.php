@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One course run of an enrolment: room + first slot (+ slot_count consecutive slots), teacher, dates.
+ * One course run of an enrolment: room + daily hours, teacher, dates. The hours are exactly slot_ids
+ * (slot_id = the first, slot_count = their number): always read them through App\Services\Enrollment\ItemSlots.
  *
  * Table `enrollment_items`. uuid primary key (v7, app generated); relations are never auto-loaded (no $with).
  */
@@ -31,6 +32,7 @@ class EnrollmentItem extends Model
         'room_id',
         'slot_id',
         'slot_count',
+        'slot_ids',
         'teacher_id',
         'starts_on',
         'ends_on',
@@ -42,6 +44,7 @@ class EnrollmentItem extends Model
         return [
             'sequence' => 'integer',
             'slot_count' => 'integer',
+            'slot_ids' => 'array',
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
             'status' => EnrollmentItemStatus::class,

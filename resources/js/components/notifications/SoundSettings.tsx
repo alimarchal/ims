@@ -32,10 +32,10 @@ export function SoundSettings() {
     };
 
     return (
-        <div className="grid gap-4" data-testid="sound-settings">
-            <Card className="grid gap-1 !p-2">
+        <div className="grid items-start gap-5 2xl:grid-cols-2" data-testid="sound-settings">
+            <Card flush className="divide-y divide-line [&>*]:px-4 [&>*]:py-3.5 sm:[&>*]:px-5">
                 <Switch label={t('notif.settings.sound')} description={t('notif.settings.soundHint')} checked={prefs.sound_enabled} onChange={(v) => void save({ sound_enabled: v })} />
-                <div className={cn('flex items-center gap-3 px-3 py-3', !prefs.sound_enabled && 'opacity-45')}>
+                <div className={cn('flex items-center gap-3', !prefs.sound_enabled && 'opacity-45')}>
                     <Volume2 className="size-5 shrink-0 text-ink-3" aria-hidden />
                     <label htmlFor="feedback-volume" className="shrink-0 text-[14px] font-medium text-ink">
                         {t('notif.settings.volume')}
@@ -63,7 +63,7 @@ export function SoundSettings() {
                 <h2 className="text-[15px] font-semibold text-ink">{t('notif.settings.test')}</h2>
                 <p className="mt-0.5 text-[13px] text-ink-3">{t('notif.settings.testHint')}</p>
                 {locked ? <p className="mt-2 text-[12px] text-warning">{t('notif.settings.locked')}</p> : null}
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {SOUND_LEVELS.map((l) => {
                         const Icon = LEVEL_ICON[l];
                         return (

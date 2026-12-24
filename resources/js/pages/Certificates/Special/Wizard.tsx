@@ -100,10 +100,12 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
             validate: () => { if (!recipientsOk) { void dialog.alert({ title: t('cert.sp.needRecipient'), message: '', tone: 'warning' }); return false; } return true; },
             render: () => (
                 <div className="flex flex-col gap-4">
-                    <Select label={t('cert.sp.type')} value={type} options={types.map((x) => ({ value: x.key, label: x.title }))} onChange={(e) => setType(e.target.value)} hint={t('cert.sp.series', { prefix: info.serial_prefix })} />
-                    <SegmentedControl<Mode> label={t('cert.sp.recipient')} value={mode} onChange={setMode} options={[{ value: 'manual', label: t('cert.sp.mode.manual') }, { value: 'student', label: t('cert.sp.mode.student') }, { value: 'bulk', label: t('cert.sp.mode.bulk') }]} />
+                    <div className="grid items-start gap-4 md:grid-cols-[minmax(0,24rem)_auto] md:justify-start">
+                        <Select label={t('cert.sp.type')} value={type} options={types.map((x) => ({ value: x.key, label: x.title }))} onChange={(e) => setType(e.target.value)} hint={t('cert.sp.series', { prefix: info.serial_prefix })} />
+                        <SegmentedControl<Mode> className="md:mt-6" label={t('cert.sp.recipient')} value={mode} onChange={setMode} options={[{ value: 'manual', label: t('cert.sp.mode.manual') }, { value: 'student', label: t('cert.sp.mode.student') }, { value: 'bulk', label: t('cert.sp.mode.bulk') }]} />
+                    </div>
                     {mode === 'manual' ? (
-                        <Card className="grid gap-3 sm:grid-cols-2">
+                        <Card className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             <Input label={t('cert.sp.name')} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
                             <Input label={t('cert.sp.nameUr')} dir="rtl" value={nameUr} maxLength={80} onChange={(e) => setNameUr(e.target.value)} />
                             {has('organisation') ? <Input label={t('cert.sp.father')} value={father} maxLength={80} onChange={(e) => setFather(e.target.value)} /> : null}
@@ -117,9 +119,9 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
                     ) : null}
                     {mode === 'student' ? (
                         <Card className="flex flex-col gap-3">
-                            <Input label={t('cert.sp.studentSearch')} value={q} onChange={(e) => setQ(e.target.value)} />
+                            <Input fieldClassName="max-w-xl" label={t('cert.sp.studentSearch')} value={q} onChange={(e) => setQ(e.target.value)} />
                             {hits.length > 0 ? (
-                                <ul className="divide-y divide-line rounded-xl bg-surface-2">
+                                <ul className="max-w-xl divide-y divide-line rounded-xl bg-surface-2">
                                     {hits.map((h) => (
                                         <li key={h.id}><button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-[14px] hover:bg-hover" onClick={() => { if (!picked.some((p) => p.id === h.id)) setPicked([...picked, h]); setQ(''); }}>
                                             <span className="flex-1 truncate">{h.name}</span><span className="ltr-iso text-[12px] text-ink-3">{h.admission_no}</span></button></li>
@@ -146,8 +148,8 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
             key: 'event', title: t('cert.sp.step.event'),
             validate: () => { if (ev.title.trim() === '') { void dialog.alert({ title: t('cert.sp.needTitle'), message: '', tone: 'warning' }); return false; } return true; },
             render: () => (
-                <Card className="flex flex-col gap-4">
-                    <div className="grid gap-3 sm:grid-cols-2">
+                <Card className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
                         <Input label={t('cert.sp.eventTitle')} value={ev.title} maxLength={140} onChange={setE('title')} />
                         <Input label={t('cert.sp.eventTitleUr')} dir="rtl" value={ev.title_ur} maxLength={140} onChange={setE('title_ur')} />
                         {has('dates') ? <Input type="date" label={t('cert.sp.start')} value={ev.start} onChange={setE('start')} /> : null}
@@ -172,7 +174,7 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
         {
             key: 'design', title: t('cert.issue.step.design'),
             render: () => (
-                <div className="flex flex-col gap-4">
+                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
                     <TemplatePicker templates={templates} value={template} onChange={setTemplate} defaultKey={info.template} />
                     <Card className="flex flex-col gap-4">
                         <SegmentedControl<Language> label={t('cert.issue.language')} value={language} onChange={setLanguage} options={LANGUAGES.map((l) => ({ value: l, label: t(`cert.lang.${l}` as 'cert.lang.en') }))} />
@@ -206,7 +208,7 @@ export default function SpecialWizard({ types, field_labels, templates, defaults
     ];
 
     return (
-        <AppLayout title={t('cert.sp.title')} subtitle={t('cert.sp.subtitle')} backHref="/certificates" narrow>
+        <AppLayout title={t('cert.sp.title')} subtitle={t('cert.sp.subtitle')} backHref="/certificates">
             <Wizard steps={steps} onFinish={finish} finishLabel={t('cert.sp.finish', { n: count })} busy={busy} onCancel={() => router.get('/certificates')} />
             <PdfPreview open={preview !== null} onClose={() => setPreview(null)} title={ev.title} src={preview} />
             {done ? (

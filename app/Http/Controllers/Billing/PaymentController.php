@@ -8,6 +8,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
+use App\Models\User;
 use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\PaymentService;
 use App\Services\Pdf\PdfFactory;
@@ -28,18 +29,24 @@ class PaymentController extends BillingController
 {
     public function index(Request $request): Response
     {
-        $split = fn ($v) => is_string($v) ? explode(',', $v) : (array) $v;
-        $rows = QueryBuilder::for(Payment::query()->with(['student:id,admission_no,first_name,last_name', 'receiver:id,name']))
+        $rows = QueryBuilder::for(Payment::query()->with(['student:id,admission_no,first_name,last_name', 'receiver:id,name', 'branch:id,code'])->withCount('attachments'))
             ->allowedFilters([
                 AllowedFilter::callback('q', function ($q, $v) {
                     $v = trim((string) $v);
                     $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
                         ->orWhereIn('student_id', Student::query()->select('id')->search($v)));
                 }),
-                AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect($split($v), PaymentMethod::values()))),
-                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect($split($v), ['posted', 'void']))),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('received_on', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('received_on', '<=', $v)),
+                AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect(self::many($v), PaymentMethod::values()))),
+                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), ['posted', 'void']))),
+                self::dateFilter('from', 'received_on', '>='),
+                self::dateFilter('to', 'received_on', '<='),
+                self::amountFilter('amount_min', 'amount', '>='),
+                self::amountFilter('amount_max', 'amount', '<='),
+                AllowedFilter::callback('branch', fn ($q, $v) => $q->whereIn('branch_id', self::uuids($v))),
+                AllowedFilter::callback('cashier', fn ($q, $v) => $q->whereIn('received_by', User::query()->select('id')->whereIn('uuid', self::uuids($v)))),
+                AllowedFilter::callback('attachment', fn ($q, $v) => match ((string) $v) {
+                    'yes' => $q->has('attachments'), 'no' => $q->doesntHave('attachments'), default => $q
+                }),
                 AllowedFilter::callback('student', fn ($q, $v) => Str::isUuid((string) $v) ? $q->where('student_id', $v) : $q),
             ])
             ->allowedSorts(['received_on', 'amount', 'number'])
@@ -50,8 +57,11 @@ class PaymentController extends BillingController
             'payments' => $this->page($rows, fn (Payment $p) => [
                 'id' => $p->id, 'number' => $p->number, 'student' => self::student($p->student), 'received_on' => $p->received_on->toDateString(),
                 'method' => $p->method->value, 'amount' => (string) $p->amount, 'status' => $p->status->value, 'cashier' => $p->receiver?->name,
-                'reference' => $p->reference,
+                'reference' => $p->reference, 'branch' => $p->branch?->code, 'attachments' => (int) $p->attachments_count,
             ]),
+            'cashiers' => User::query()->whereIn('id', Payment::query()->select('received_by')->distinct())->orderBy('name')->limit(200)->get(['uuid', 'name'])
+                ->map(fn (User $u) => ['value' => $u->uuid, 'label' => $u->name]),
+            'branches' => $this->branchOptions(),
             'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'can' => ['collect' => $request->user()->can('payments.collect')],
         ]);
@@ -114,7 +124,7 @@ class PaymentController extends BillingController
     public function show(Request $request, Payment $payment, PaymentService $payments): Response
     {
         $payment->load(['student:id,admission_no,first_name,last_name', 'receiver:id,name', 'voider:id,name',
-            'allocations.invoice:id,number,due_date,total,balance,status', 'refunds.creator:id,name']);
+            'allocations.invoice:id,number,due_date,total,balance,status', 'refunds.creator:id,name', 'attachments' => fn ($q) => $q->with('uploader:id,name')->orderBy('created_at')]);
         $user = $request->user();
         $unallocated = $payments->unallocated($payment);
 
@@ -127,11 +137,15 @@ class PaymentController extends BillingController
                 'unallocated' => $unallocated,
                 'allocations' => $payment->allocations->map(fn ($a) => ['invoice_id' => $a->invoice_id, 'number' => $a->invoice?->number,
                     'due_date' => $a->invoice?->due_date->toDateString(), 'status' => $a->invoice?->status->value, 'amount' => (string) $a->amount])->all(),
+                'attachments' => $payment->attachments->map(fn ($a) => ['id' => $a->id, 'name' => $a->original_name, 'mime' => $a->mime, 'size' => $a->size_bytes,
+                    'at' => $a->created_at?->toIso8601String(), 'by' => $a->uploader?->name,
+                    'url' => route('payments.attachments.show', [$payment->id, $a->id], false)])->all(),
                 'refunds' => $payment->refunds->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'date' => $r->refunded_on->toDateString(),
                     'method' => $r->method->value, 'amount' => (string) $r->amount, 'reason' => $r->reason, 'status' => $r->status->value, 'by' => $r->creator?->name])->all(),
             ],
             'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'can' => [
+                'attach' => $user->can('payments.collect'),
                 'void' => $payment->status->value === 'posted' && $user->can('payments.void') && $payment->refunds->where('status.value', 'posted')->isEmpty(),
                 'refund' => $payment->status->value === 'posted' && $user->can('payments.refund') && (float) $unallocated > 0,
             ],

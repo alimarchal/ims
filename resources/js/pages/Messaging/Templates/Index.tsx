@@ -17,7 +17,7 @@ export default function TemplatesIndex({ templates }: { templates: Item[] }) {
 
     return (
         <AppLayout title={t('messaging.templates.title')} subtitle={t('messaging.templates.subtitle')}>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {templates.map((x) => (
                     <Link key={x.key} href={`/messages/templates/${x.key}`} className="group block rounded-[20px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
                         <Card className="h-full transition group-hover:bg-hover">

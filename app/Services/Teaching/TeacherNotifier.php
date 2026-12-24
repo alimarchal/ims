@@ -4,6 +4,7 @@ namespace App\Services\Teaching;
 
 use App\Models\User;
 use App\Notifications\ImsNotification;
+use App\Services\Notifications\NotificationDigest;
 use App\Services\Notifications\Notifier;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class TeacherNotifier
 {
-    public function __construct(private readonly Notifier $notifier, private readonly CurrentTenant $tenant) {}
+    public function __construct(private readonly Notifier $notifier, private readonly CurrentTenant $tenant, private readonly NotificationDigest $digest) {}
 
     /** A teacher became lead or co-teacher of a course run. */
     public function assigned(string $companyId, string $itemId, int $teacherId): void
@@ -56,8 +57,15 @@ final class TeacherNotifier
                 'drop' => ['warning', 'Student dropped', 'طالب علم نے کورس چھوڑ دیا', "{$who} dropped the course.", "{$who} نے کورس چھوڑ دیا ہے۔"],
                 default => ['info', 'Course completed', 'کورس مکمل', "{$who}'s enrolment was completed.", "{$who} کا کورس مکمل ہو گیا۔"],
             };
-            $this->send($teachers, $companyId, $branchId, new ImsNotification($level, ['en' => $en, 'ur' => $ur], ['en' => $ben, 'ur' => $bur],
-                '/students/'.$studentId, 'students', $companyId, $branchId, "lifecycle:{$enrollmentId}:{$action}:{$stamp}"));
+            // several students of one teacher changed together (bulk action): one summary at the end of the request
+            foreach ($teachers as $teacher) {
+                $this->digest->add("teacher:{$teacher}:{$companyId}:{$branchId}:{$action}", $studentId,
+                    new ImsNotification($level, ['en' => $en, 'ur' => $ur], ['en' => $ben, 'ur' => $bur],
+                        '/students/'.$studentId, 'students', $companyId, $branchId, "lifecycle:{$enrollmentId}:{$action}:{$stamp}"),
+                    fn (ImsNotification $n) => $this->send([$teacher], $companyId, $branchId, $n),
+                    fn (int $n) => new ImsNotification($level, ['en' => 'Students of your classes changed', 'ur' => 'آپ کی کلاسوں کے طلبہ میں تبدیلی'],
+                        ['en' => "{$n} students: {$en}.", 'ur' => "{$n} طلبہ: {$ur}۔"], '/teaching', 'students', $companyId, $branchId, "lifecycle:many:{$enrollmentId}:{$action}:{$stamp}"));
+            }
         });
     }
 

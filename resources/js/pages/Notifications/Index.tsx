@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { BellOff, CheckCheck, Settings2, SlidersHorizontal } from 'lucide-react';
+import { BellOff, CheckCheck, Settings2 } from 'lucide-react';
+import { FilterBar, type FilterDef } from '@/components/datalist';
 import { NotificationList } from '@/components/notifications/NotificationList';
-import { levelLabel, LEVEL_TONE } from '@/components/notifications/parts';
+import { levelLabel } from '@/components/notifications/parts';
 import { Button, Card, EmptyState, LinkButton, Pagination } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { markAllRead, markRead, removeNotification, type AppNotification } from '@/lib/notifications';
 import { SOUND_LEVELS, type SoundLevel } from '@/lib/sound';
@@ -17,11 +17,10 @@ interface Props {
     filters: { level: SoundLevel | null; unread: boolean };
 }
 
-/** /notifications: the full list, grouped by day. Filters are hidden behind the Filters button. */
+/** /notifications: the full list, grouped by day. Same filter toolbar as every other list. */
 export default function NotificationsIndex({ data, meta, unread, filters }: Props) {
     const { t } = useT();
     const [rows, setRows] = useState(data);
-    const [open, setOpen] = useState(Boolean(filters.level || filters.unread));
     useEffect(() => setRows(data), [data]);
 
     const visit = (next: Partial<{ level: string | null; unread: boolean; page: number }>) => {
@@ -30,6 +29,10 @@ export default function NotificationsIndex({ data, meta, unread, filters }: Prop
         if (q.unread === false) delete q.unread;
         router.get('/notifications', q as Record<string, string | number>, { preserveScroll: true, preserveState: true, only: ['data', 'meta', 'unread', 'filters'] });
     };
+    const defs: FilterDef[] = [
+        { key: 'unread', label: t('notif.show'), type: 'select', options: [{ value: '1', label: t('notif.onlyUnread') }] },
+        { key: 'level', label: t('notif.levelFilter'), type: 'select', options: SOUND_LEVELS.map((l) => ({ value: l, label: levelLabel(l) })) },
+    ];
     const read = (id: string) => {
         setRows((r) => r.map((n) => (n.id === id ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n)));
         void markRead(id);
@@ -43,12 +46,8 @@ export default function NotificationsIndex({ data, meta, unread, filters }: Prop
         <AppLayout
             title={t('notif.title')}
             subtitle={unread > 0 ? t('notif.unread', { n: unread }) : t('notif.subtitle')}
-            narrow
             actions={
                 <>
-                    <Button icon={<SlidersHorizontal className="size-4" aria-hidden />} onClick={() => setOpen((o) => !o)} aria-pressed={open}>
-                        {t('notif.filters')}
-                    </Button>
                     <LinkButton href="/notifications/settings" icon={<Settings2 className="size-4" aria-hidden />}>
                         {t('notif.settings')}
                     </LinkButton>
@@ -66,21 +65,23 @@ export default function NotificationsIndex({ data, meta, unread, filters }: Prop
                 </>
             }
         >
-            {open ? (
-                <div className="mb-4 flex flex-wrap gap-2" data-testid="notification-page-filters">
-                    <button type="button" aria-pressed={filters.unread} onClick={() => visit({ unread: !filters.unread, page: 1 })} className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', filters.unread ? 'bg-accent-solid text-white' : 'bg-active text-ink-2 hover:text-ink')}>
-                        {t('notif.onlyUnread')}
-                    </button>
-                    {SOUND_LEVELS.map((l) => (
-                        <button key={l} type="button" aria-pressed={filters.level === l} onClick={() => visit({ level: filters.level === l ? null : l, page: 1 })} className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', filters.level === l ? 'bg-accent-solid text-white' : LEVEL_TONE[l])}>
-                            {levelLabel(l)}
-                        </button>
-                    ))}
-                </div>
-            ) : null}
+            <div className="mb-4">
+                <FilterBar
+                    id="notifications"
+                    values={{ ...(filters.level ? { level: filters.level } : {}), ...(filters.unread ? { unread: '1' } : {}) }}
+                    onChange={(next) => visit({ level: next.level ?? null, unread: next.unread === '1', page: 1 })}
+                    filters={defs}
+                    quickKey="unread"
+                />
+            </div>
 
             <Card className="!p-1.5">
-                {rows.length === 0 ? <EmptyState icon={BellOff} title={t('notif.empty')} description={t('notif.emptyHint')} /> : <NotificationList items={rows} onRead={read} onRemove={remove} />}
+                {rows.length === 0 ? <EmptyState
+                        icon={BellOff}
+                        title={filters.level || filters.unread ? t('list.emptyFiltered') : t('notif.empty')}
+                        description={filters.level || filters.unread ? t('list.emptyFilteredHint') : t('notif.emptyHint')}
+                        action={filters.level || filters.unread ? <Button onClick={() => visit({ level: null, unread: false, page: 1 })}>{t('filters.clearAll')}</Button> : undefined}
+                    /> : <NotificationList items={rows} onRead={read} onRemove={remove} />}
             </Card>
 
             {meta.last_page > 1 ? (

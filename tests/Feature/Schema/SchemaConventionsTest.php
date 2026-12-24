@@ -115,7 +115,6 @@ trait SchemaConventionsTestHelpers
         'students.gender' => Enums\Gender::class,
         'student_guardians.relationship' => Enums\GuardianRelationship::class,
         'contact_points.kind' => Enums\ContactKind::class,
-        'student_documents.kind' => Enums\StudentDocumentKind::class,
         'lookups.type' => Enums\LookupType::class,
         'districts.region' => Enums\DistrictRegion::class,
         'programs.kind' => Enums\ProgramKind::class,

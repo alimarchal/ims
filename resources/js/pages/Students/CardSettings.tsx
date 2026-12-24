@@ -1,9 +1,11 @@
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
-import { Button, Card, Input, Select, Switch, Textarea, buttonClass } from '@/components/ui';
+import { Button, Card, CardHeader, Input, Select, Switch, Textarea, buttonClass } from '@/components/ui';
 import { FormActions, FormSection, FullRow } from '@/components/form';
+import { CardMock } from '@/components/settings/CardMock';
 import AppLayout from '@/layouts/AppLayout';
 import { useT, type MessageKey } from '@/lib/i18n';
+import type { SharedProps } from '@/types/core';
 
 interface Values {
     design: string; color: string; orientation: string; brand_color: string; logo_position: string; logo_size: number;
@@ -21,6 +23,7 @@ interface Props {
 /** Student ID card settings: institute default, or a branch override. Progressive: look first, then details. */
 export default function CardSettings({ values, branch_id, branches, overridden, options, preview }: Props) {
     const { t } = useT();
+    const { company } = usePage<SharedProps>().props;
     const form = useForm<Values & { branch_id: string | null }>({ ...values, branch_id });
     const set = <K extends keyof Values>(k: K, v: Values[K]) => form.setData(k, v as never);
     const opt = (group: string, list: string[]) => list.map((v) => ({ value: v, label: t(`students.card.${group}.${v}` as MessageKey) }));
@@ -28,9 +31,19 @@ export default function CardSettings({ values, branch_id, branches, overridden, 
     const err = form.errors as Record<string, string>;
 
     return (
-        <AppLayout title={t('students.cards.title')} subtitle={t('students.cards.subtitle')} backHref="/students" narrow
+        <AppLayout title={t('students.cards.title')} subtitle={t('students.cards.subtitle')} crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}
             actions={preview ? <a href={preview} target="_blank" rel="noopener" className={buttonClass('secondary')} data-testid="card-sample"><ExternalLink className="size-4" aria-hidden />{t('students.cards.sample')}</a> : undefined}>
             <form noValidate onSubmit={(e) => { e.preventDefault(); form.put('/students/cards/settings', { preserveScroll: true }); }} className="flex flex-col gap-5">
+                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+                <Card className="order-first xl:sticky xl:top-20 xl:order-last" data-testid="card-live-preview">
+                    <CardHeader title={t('admin.card.preview')} />
+                    <CardMock
+                        design={form.data.design} color={form.data.color} orientation={form.data.orientation} brand={form.data.brand_color} logoPosition={form.data.logo_position}
+                        logoSize={Math.min(16, Math.max(6, form.data.logo_size || 6))} showName={form.data.show_name} photoShape={form.data.photo_shape} terms={form.data.terms}
+                        company={company?.name ?? ''} logo={company?.logo_url ?? null}
+                    />
+                </Card>
+                <div className="flex min-w-0 flex-col gap-5">
                 {branches.length > 1 ? (
                     <Card>
                         <Select label={t('students.cards.scope')} value={branch_id ?? ''} hint={t('students.cards.scopeHint')}
@@ -39,7 +52,7 @@ export default function CardSettings({ values, branch_id, branches, overridden, 
                     </Card>
                 ) : null}
                 <Card>
-                    <FormSection title={t('students.cards.look')} description={t('students.cards.lookHint')}>
+                    <FormSection columns={3} title={t('students.cards.look')} description={t('students.cards.lookHint')}>
                         <Select label={t('students.card.design') + mark('design')} value={form.data.design} options={opt('design', options.designs)} error={err.design} onChange={(e) => set('design', e.target.value)} />
                         <Select label={t('students.card.color') + mark('color')} value={form.data.color} options={opt('color', options.colors)} error={err.color} onChange={(e) => set('color', e.target.value)} />
                         <Select label={t('students.card.orientation') + mark('orientation')} value={form.data.orientation} options={opt('orientation', options.orientations)} onChange={(e) => set('orientation', e.target.value)} />
@@ -67,6 +80,8 @@ export default function CardSettings({ values, branch_id, branches, overridden, 
                         <FullRow><Textarea label={t('students.cards.terms')} hint={t('students.cards.termsHint')} rows={4} maxLength={600} value={form.data.terms} error={err.terms} onChange={(e) => set('terms', e.target.value)} /></FullRow>
                     </FormSection>
                 </Card>
+                </div>
+                </div>
                 <FormActions>
                     <Button type="submit" variant="primary" loading={form.processing}>{t('common.save')}</Button>
                 </FormActions>

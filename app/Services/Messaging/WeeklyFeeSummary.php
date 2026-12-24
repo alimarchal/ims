@@ -3,6 +3,7 @@
 namespace App\Services\Messaging;
 
 use App\Models\Platform\Setting;
+use App\Services\Enrollment\ItemSlots;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,12 +32,14 @@ final class WeeklyFeeSummary
             ->where('ei.status', 'planned')->whereBetween('ei.starts_on', [$from->toDateString(), $from->addDays(7)->toDateString()])
             ->when($branchId, fn ($q) => $q->where('e.branch_id', $branchId))
             ->orderBy('u.name')->orderBy('ts.starts_at')->orderBy('ei.starts_on')->orderBy('s.first_name')
-            ->get(['u.name as teacher', 'ts.label as slot', 'ei.starts_on', 'c.name as course', 's.first_name', 's.last_name', 's.admission_no', 'il.description', 'il.amount', 'i.number as invoice_no', 'i.due_date']));
+            ->get(['u.name as teacher', 'e.branch_id', 'ei.slot_id', 'ei.slot_count', 'ei.slot_ids', 'ei.starts_on', 'c.name as course', 's.first_name', 's.last_name', 's.admission_no', 'il.description', 'il.amount', 'i.number as invoice_no', 'i.due_date']));
 
         $groups = [];
         $total = 0.0;
+        $hours = app(ItemSlots::class);
 
         foreach ($rows as $r) {
+            $r->slot = $hours->label($r->branch_id, $r);
             $k = ($r->teacher ?? '-').'|'.($r->slot ?? '-');
             $groups[$k] ??= ['teacher' => $r->teacher ?? '-', 'slot' => $r->slot ?? '-', 'lines' => [], 'total' => 0.0];
             $groups[$k]['lines'][] = ['student' => trim($r->first_name.' '.$r->last_name), 'admission_no' => $r->admission_no, 'course' => $r->course, 'starts_on' => (string) $r->starts_on,

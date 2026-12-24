@@ -19,6 +19,7 @@ use App\Services\Messaging\TemplateDefaults;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,7 @@ class CampaignController extends Controller
 
     public function index(Request $request): Response
     {
-        $page = Campaign::query()->with('creator:id,name')->orderByDesc('created_at')->paginate($this->perPage($request))->withQueryString();
+        $page = $this->filtered($request)->with('creator:id,name')->orderByDesc('created_at')->paginate($this->perPage($request))->withQueryString();
         $ids = collect($page->items())->pluck('id')->all();
         $stats = DB::table('campaign_recipients as r')->leftJoin('message_outbox as o', 'o.id', '=', 'r.outbox_id')
             ->where('r.company_id', app(CurrentTenant::class)->companyId())->whereIn('r.campaign_id', $ids)
@@ -48,6 +49,21 @@ class CampaignController extends Controller
             'campaigns' => ['data' => collect($page->items())->map(fn (Campaign $c) => $this->row($c) + ['stats' => $this->fold($stats[$c->id] ?? collect())])->all(), 'meta' => $this->meta($page)],
             'whatsapp_mode' => app(ProviderRegistry::class)->whatsapp()->mode(),
         ]);
+    }
+
+    /** `filter[q|status|channel|from|to]` of the list; anything malformed is ignored. */
+    private function filtered(Request $request): Builder
+    {
+        $filter = $request->query('filter');
+        $value = fn (string $key): string => is_array($filter) && is_string($filter[$key] ?? null) ? trim($filter[$key]) : '';
+        $isDate = fn (string $v): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+
+        return Campaign::query()
+            ->when($value('q') !== '', fn (Builder $q) => $q->where('name', 'ilike', '%'.addcslashes($value('q'), '%_\\').'%'))
+            ->when($value('status') !== '', fn (Builder $q) => $q->whereIn('status', explode(',', $value('status'))))
+            ->when($value('channel') !== '', fn (Builder $q) => $q->whereJsonContains('channels', $value('channel')))
+            ->when($isDate($value('from')), fn (Builder $q) => $q->whereDate('created_at', '>=', $value('from')))
+            ->when($isDate($value('to')), fn (Builder $q) => $q->whereDate('created_at', '<=', $value('to')));
     }
 
     public function create(Request $request): Response
@@ -106,7 +122,7 @@ class CampaignController extends Controller
 
         $tenant = app(CurrentTenant::class);
         $later = $d['when'] === 'later';
-        $at = $later ? CarbonImmutable::parse($d['scheduled_at'], MessagingSettings::timezone())->utc() : null;
+        $at = $later ? CarbonImmutable::parse($d['scheduled_at'], MessagingSettings::timezone())->setTimezone(config('app.timezone')) : null;
         $c = new Campaign;
         $c->forceFill([
             'id' => (string) Str::uuid7(), 'branch_id' => $tenant->branchId(), 'name' => trim($d['name']), 'status' => $later ? 'scheduled' : 'running', 'audience' => $aud, 'channels' => array_values(array_unique($d['channels'])),

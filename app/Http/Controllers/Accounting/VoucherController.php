@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
-use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,8 +47,7 @@ class VoucherController extends AccountingController
     {
         $scope = $this->objectScope($request);
         $data = $this->books->voucher($scope, $voucher);
-        $company = DB::table('companies')->where('id', app(CurrentTenant::class)->companyId())->first(['name', 'address', 'city', 'phone', 'email']);
-        $bytes = $pdf->fromView('accounting.pdf.voucher', ['v' => $data, 'company' => $company, 'printed_at' => now()->format('d-M-Y H:i')], PdfFactory::A4, $request->boolean('bw', true), 'Voucher '.$voucher);
+        $bytes = $pdf->fromView('accounting.pdf.voucher', ['v' => $data] + Letterhead::data($data['branch_id'] ?? null), PdfFactory::A4, $request->boolean('bw', true), 'Voucher '.$voucher);
 
         return PdfFactory::inline($bytes, 'voucher-'.$voucher.'.pdf');
     }
@@ -62,11 +60,11 @@ class VoucherController extends AccountingController
         return to_route('accounting.vouchers.show', $number)->with('success', __('Voucher :v reversed by :n.', ['v' => $voucher, 'n' => $number]));
     }
 
-    public function attachment(Request $request, string $voucher, int $attachment): HttpResponse
+    public function attachment(Request $request, string $voucher, int $file): HttpResponse
     {
-        $file = $this->books->attachment($this->objectScope($request), $voucher, $attachment);
-        abort_unless(Storage::disk($file['disk'])->exists($file['path']), 404);
+        $doc = $this->books->attachment($this->objectScope($request), $voucher, $file);
+        abort_unless(Storage::disk($doc['disk'])->exists($doc['path']), 404);
 
-        return Storage::disk($file['disk'])->response($file['path'], $file['name'], ['Content-Type' => $file['mime'] ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk($doc['disk'])->response($doc['path'], $doc['name'], ['Content-Type' => $doc['mime'] ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

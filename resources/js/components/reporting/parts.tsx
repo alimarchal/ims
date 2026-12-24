@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, FileText, Printer, SlidersHorizontal } from 'lucide-react';
-import { Button, MenuItem, MenuLabel, MenuSeparator, Modal, Popover, buttonClass } from '@/components/ui';
+import { ChevronLeft, ChevronRight, Download, FileText, Printer } from 'lucide-react';
+import { MenuItem, MenuLabel, MenuSeparator, Popover, buttonClass } from '@/components/ui';
 import { PdfPreview } from '@/components/print';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -36,27 +36,6 @@ export function DayStepper({ value, onChange, today }: { value: string; onChange
                 <button type="button" className="h-11 rounded-[10px] px-3 text-[13px] font-medium text-accent hover:bg-hover lg:h-9" onClick={() => onChange(today)}>{t('reporting.today')}</button>
             ) : null}
         </div>
-    );
-}
-
-/** "Filters" button with a count badge; the fields live in a side sheet (hidden by default, per the UI rules). */
-export function FilterSheet({ count, children, onApply, onReset }: { count: number; children: ReactNode; onApply: () => void; onReset: () => void }) {
-    const { t } = useT();
-    const [open, setOpen] = useState(false);
-    return (
-        <>
-            <Button variant="secondary" onClick={() => setOpen(true)} icon={<SlidersHorizontal className="size-4" aria-hidden />} data-testid="filters-open">
-                {t('reporting.filters')}
-                {count > 0 ? <span className="ms-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent-solid px-1.5 text-[11px] font-semibold text-white">{count}</span> : null}
-            </Button>
-            <Modal open={open} onClose={() => setOpen(false)} title={t('reporting.filters')} placement="end" size="sm"
-                footer={<>
-                    <Button variant="ghost" onClick={() => { onReset(); setOpen(false); }}>{t('reporting.reset')}</Button>
-                    <Button variant="primary" onClick={() => { onApply(); setOpen(false); }} data-testid="filters-apply">{t('reporting.apply')}</Button>
-                </>}>
-                <div className="grid gap-4">{children}</div>
-            </Modal>
-        </>
     );
 }
 

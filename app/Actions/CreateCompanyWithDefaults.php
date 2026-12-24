@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Support\Rbac\DefaultRoles;
 use App\Support\Tenancy\CurrentTenant;
+use Database\Seeders\LookupSeeder;
 use Database\Seeders\TechnicalCatalogSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Onboards one institute in ONE transaction: company, head-office branch, owner user (role owner, all branches),
- * default settings (PKR, Asia/Karachi, Sunday off, July fiscal year). Accounting books are provisioned later by the
+ * default settings (PKR, Asia/Karachi, Sunday off, July fiscal year) and the form lists (LookupSeeder). Accounting books are provisioned later by the
  * accounting module (listens for nothing here: it reads companies.accounting_company_id IS NULL).
  *
  * @param array{name:string, short_name?:?string, slug?:?string, phone?:?string, email?:?string, address?:?string, city?:?string,
@@ -92,6 +93,8 @@ class CreateCompanyWithDefaults
             foreach ($defaults['settings'] as $key => $value) {
                 Setting::put($key, $value, companyId: $company->id);
             }
+
+            LookupSeeder::seedFor($company->id); // form lists: districts, qualifications, networks, statuses ...
 
             app(AuditLogger::class)->log('company.created', $company, ['owner' => $email], companyId: $company->id);
 

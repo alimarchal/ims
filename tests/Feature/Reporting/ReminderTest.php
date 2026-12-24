@@ -81,13 +81,25 @@ test('a muted student gets nothing and a channel limit narrows the channels', fu
         ->and($this->runReminders())->toBe(2);                                // run day is after 2027-03-01: Ali is back
 });
 
+test('the reminder sections can be filtered', function () {
+    $rows = fn (string $tab, string $qs, string $prop) => $this->actingAs($this->owner)->get("/reporting/reminders?tab=$tab&days=30$qs")->assertOk()->viewData('page')['props'][$prop];
+
+    $all = $rows('plan', '', 'planned');
+    expect(array_unique(array_column($rows('plan', '&filter[event]=fee_due', 'planned'), 'event')))->each->toBe('fee_due');
+    expect($rows('plan', '&filter[q]=nobody-by-this-name', 'planned'))->toBe([]);
+    expect(count($rows('plan', '&filter[branch]='.$this->branchA->id, 'planned')))->toBeLessThanOrEqual(count($all));
+    expect(array_values(array_unique(array_column($rows('rules', '&filter[event]=class_start', 'rules'), 'event'))))->toBe(['class_start']);
+    $rows('sent', '&filter[status]=failed&filter[channel]=sms,whatsapp&filter[q]=ali', 'sent');
+    $rows('students', '&filter[setting]=muted&filter[q]=ali', 'students');
+});
+
 test('permissions: teachers cannot see it, reception cannot change rules, other branches cannot change a student', function () {
     $this->actingAs($this->staff($this->company, ['teacher'], [$this->branchA]))->get('/reporting/reminders')->assertForbidden();
     $this->actingAs($this->cashier('receptionist'))->get('/reporting/reminders')->assertOk();
     $this->actingAs($this->cashier('receptionist'))->post('/reporting/reminders/rules', ['event' => 'fee_due', 'offset_days' => -1, 'template_key' => 'fee_due_soon',
         'send_time' => '09:00', 'channels' => ['sms'], 'is_active' => true])->assertForbidden();
     $this->actingAs($this->cashier('receptionist'))->put("/reporting/reminders/students/{$this->ali->id}", ['muted' => true])->assertForbidden();
-    $this->actingAs($this->staff($this->company, ['branch_manager'], [$this->branchB]))->put("/reporting/reminders/students/{$this->ali->id}", ['muted' => true])->assertForbidden();
+    $this->actingAs($this->staff($this->company, ['branch_manager'], [$this->branchB]))->put("/reporting/reminders/students/{$this->ali->id}", ['muted' => true])->assertNotFound();
 
     // a branch-B manager does not see branch-A reminders in the plan
     $planned = $this->actingAs($this->staff($this->company, ['branch_manager'], [$this->branchB]))->get('/reporting/reminders?tab=plan')->viewData('page')['props']['planned'];

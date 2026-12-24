@@ -110,9 +110,9 @@ export default function CampaignCreate(p: Props) {
         {
             key: 'audience', title: t('crm.campaign.step.audience'),
             render: () => (
-                <div className="flex flex-col gap-4">
+                <div className="grid gap-4 xl:grid-cols-3 xl:items-start [&>*]:min-w-0">
                     <SourceCard icon={<Users className="size-4" />} title={t('crm.campaign.src.students')} on={aud.students.enabled} onToggle={(v) => setAud({ ...aud, students: { ...aud.students, enabled: v } })}>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                             <Select label={t('crm.campaign.program')} value={aud.students.program_id} placeholder={t('crm.campaign.any')} onChange={(e) => setAud({ ...aud, students: { ...aud.students, program_id: e.target.value } })} options={p.programs.map((x) => ({ value: x.id, label: pick({ en: x.name, ur: x.name_ur ?? x.name }) }))} />
                             <Select label={t('crm.campaign.fees')} value={aud.students.fee} onChange={(e) => setAud({ ...aud, students: { ...aud.students, fee: e.target.value } })} options={(['any', 'any_due', 'overdue', 'due_soon'] as const).map((v) => ({ value: v, label: t(`crm.campaign.fee.${v}` as MessageKey) }))} />
                             <MultiSelect label={t('crm.campaign.studentStatus')} value={aud.students.statuses} onChange={(v) => setAud({ ...aud, students: { ...aud.students, statuses: v } })} options={p.statuses.map((s) => ({ value: s.code, label: pick({ en: s.label_en, ur: s.label_ur ?? s.label_en }) }))} />
@@ -120,13 +120,13 @@ export default function CampaignCreate(p: Props) {
                         </div>
                     </SourceCard>
                     <SourceCard icon={<Users className="size-4" />} title={t('crm.campaign.src.leads')} on={aud.leads.enabled} onToggle={(v) => setAud({ ...aud, leads: { ...aud.leads, enabled: v } })}>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                             <MultiSelect label={t('crm.col.status')} value={aud.leads.statuses} onChange={(v) => setAud({ ...aud, leads: { ...aud.leads, statuses: v } })} options={p.lead_statuses.map((s) => ({ value: s, label: t(`crm.status.${s}` as MessageKey) }))} />
                             <Select label={t('crm.campaign.program')} value={aud.leads.program_id} placeholder={t('crm.campaign.any')} onChange={(e) => setAud({ ...aud, leads: { ...aud.leads, program_id: e.target.value } })} options={p.programs.map((x) => ({ value: x.id, label: pick({ en: x.name, ur: x.name_ur ?? x.name }) }))} />
                         </div>
                     </SourceCard>
                     <SourceCard icon={<Users className="size-4" />} title={t('crm.campaign.src.contacts')} on={aud.contacts.enabled} onToggle={(v) => setAud({ ...aud, contacts: { ...aud.contacts, enabled: v } })}>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
                             <MultiSelect label={t('crm.contact.tags')} value={aud.contacts.tags} onChange={(v) => setAud({ ...aud, contacts: { ...aud.contacts, tags: v } })} options={p.tags.map((x) => ({ value: x, label: x }))} placeholder={t('crm.campaign.allTags')} />
                             <Select label={t('crm.lead.source')} value={aud.contacts.source} placeholder={t('crm.campaign.any')} onChange={(e) => setAud({ ...aud, contacts: { ...aud.contacts, source: e.target.value } })} options={p.sources.map((s) => ({ value: s, label: t(`crm.csource.${s}` as MessageKey) }))} />
                         </div>
@@ -141,6 +141,7 @@ export default function CampaignCreate(p: Props) {
         {
             key: 'message', title: t('crm.campaign.step.message'),
             render: () => (
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                 <Card>
                     <div className="flex flex-col gap-4">
                         <ChannelPicker label={t('crm.campaign.channels')} value={channels} onChange={setChannels} />
@@ -154,13 +155,16 @@ export default function CampaignCreate(p: Props) {
                         {channels.includes('email') ? <Input label={t('crm.campaign.subject')} value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} /> : null}
                         <Textarea label={t('crm.campaign.text')} rows={5} required value={body} maxLength={1500} dir={lang === 'ur' ? 'rtl' : 'ltr'} onChange={(e) => { setBody(e.target.value); setTemplate(''); }}
                             hint={t('crm.campaign.placeholders', { list: p.placeholders.map((x) => `{${x}}`).join(' ') })} />
-                        <div className="rounded-[14px] bg-surface-2 p-3.5">
-                            <p className="mb-1 text-[12px] font-medium text-ink-3">{t('crm.campaign.preview')}</p>
-                            <p className="text-[14px] whitespace-pre-wrap" dir={lang === 'ur' ? 'rtl' : 'ltr'}>{sample || '...'}</p>
-                            <p className="mt-2 text-[12px] text-ink-3" dir={lang === 'ur' ? 'rtl' : 'ltr'}>{footer}</p>
-                        </div>
                     </div>
                 </Card>
+                <Card className="xl:sticky xl:top-24">
+                    <p className="mb-2 text-[13px] font-medium text-ink-2">{t('crm.campaign.preview')}</p>
+                    <div className="rounded-[14px] bg-surface-2 p-3.5">
+                        <p className="text-[14px] whitespace-pre-wrap" dir={lang === 'ur' ? 'rtl' : 'ltr'}>{sample || '...'}</p>
+                        <p className="mt-2 text-[12px] text-ink-3" dir={lang === 'ur' ? 'rtl' : 'ltr'}>{footer}</p>
+                    </div>
+                </Card>
+                </div>
             ),
             validate: () => {
                 if (channels.length === 0 || body.trim().length < 3) {
@@ -176,8 +180,8 @@ export default function CampaignCreate(p: Props) {
                 <Card>
                     <CardHeader title={t('crm.campaign.reviewTitle')} description={t('crm.campaign.reviewHint')} />
                     {loading && !preview ? <p className="text-ink-3">...</p> : preview ? (
-                        <div className="flex flex-col gap-4">
-                            <div className="grid grid-cols-3 gap-3">
+                        <div className="grid gap-4 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
+                            <div className="grid grid-cols-3 gap-3 xl:col-span-2">
                                 <Num label={t('crm.campaign.matching')} value={preview.total} />
                                 <Num label={t('crm.campaign.willGet')} value={preview.reachable} tone="text-success" />
                                 <Num label={t('crm.campaign.excluded')} value={preview.excluded} tone={preview.excluded ? 'text-warning' : undefined} />
@@ -210,6 +214,7 @@ export default function CampaignCreate(p: Props) {
             key: 'schedule', title: t('crm.campaign.step.schedule'),
             render: () => (
                 <Card>
+                    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
                     <div className="flex flex-col gap-4">
                         <Input label={t('crm.campaign.name')} value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={t('crm.campaign.nameHint')} data-autofocus />
                         <SegmentedControl<'now' | 'later'> label={t('crm.campaign.when')} value={when} onChange={setWhen} options={[{ value: 'now', label: t('crm.campaign.now') }, { value: 'later', label: t('crm.campaign.later') }]} className="self-start" />
@@ -220,6 +225,7 @@ export default function CampaignCreate(p: Props) {
                                 <p className="col-span-2 text-[12px] text-ink-3">{t('crm.campaign.tz', { tz: p.timezone })}</p>
                             </div>
                         ) : null}
+                    </div>
                         <div className="flex items-start gap-2 rounded-[14px] bg-info-soft p-3.5 text-[13px] text-ink-2">
                             <Clock className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
                             <p>{t('crm.campaign.rules', { start: p.defaults.quiet.start || '-', end: p.defaults.quiet.end || '-', cap: p.defaults.cap || t('crm.campaign.noCap') })} {p.whatsapp_mode === 'link' ? t('crm.campaign.linkMode') : ''}</p>

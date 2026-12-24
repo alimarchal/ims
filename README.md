@@ -30,17 +30,21 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 
 **Front desk**
 - Five-step admission with masked CNIC (`00000-0000000-0`) and mobile (`0300-1234567`) fields, network detection, duplicate checks, guardians, documents and a live camera photo.
+- Kinds of student documents (domicile, result card ...) are added in Settings > Form lists and show at once in admission, edit and the Documents tab.
 - Student profile with fees, enrolments, documents, notes and history; profile PDF, ID cards (CR80, A4 sheets with crop marks), transfer between branches.
+- Change status (freeze, inactive, re-join, drop, complete) for one student or many selected ones, with a preview; a frozen or inactive student's hours are free at once, and re-joining offers another hour or room when the old one is full.
 - Global search for students, invoices, receipts and certificates; command palette (`Ctrl K`).
 
 **Courses, seats and schedules**
 - Courses, programmes (certificates/diplomas made of courses), pace plans (1, 2, 3, 4 hours a day), rooms and labs with seat counts, daily time slots, Pakistan holiday calendar.
 - Default rule **one course at a time**: a 3-course certificate runs Word → Excel → PowerPoint in the same slot; regular ~1 month per course, fast track ~15 days, crash ~7 days. Other modes can be selected per programme.
+- Enrolment asks for exactly as many hours as the pace has (2 hours a day = 2 hours booked), together or apart, and books a seat in each.
 - Seats are reserved for the whole course period, so a lab can never be overbooked.
 
 **Fees and collections**
 - Fee schedule generated at enrolment; invoices issued on their due date; late fees by rule; price history with branch overrides and price lock.
 - Bulk fee revision with preview and undo; discounts, scholarships, approval-required concessions, coupon codes, offers and printable coupon cards.
+- Manual discount at enrolment (an amount or a percentage of the whole fee), switched on or off in Settings; a picture or PDF can be attached to bank transfers and cheques.
 - Collect fee (oldest first or chosen lines, advance credit), thermal 80 mm and A4 receipts, void with reason, day book and day closing by cashier.
 - Today desk grouped by teacher, class, hour or programme; promise-to-pay; collection sheet PDF; defaulters with ageing.
 - Daily fee print: all of a day's invoices/receipts by class hour, printed at once or sent to every student.
@@ -58,7 +62,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 **Accounts and payroll**
 - Double-entry books per branch through [alimarchal/laravel-chart-of-accounts](https://github.com/alimarchal/laravel-chart-of-accounts): every fee, receipt and expense posts itself.
 - Money in/out, cash ⇄ bank, journal vouchers, trial balance, income statement, balance sheet, cash and bank books, general ledger, receivables ageing, month closing.
-- Payroll: fixed, per-class or fee-share pay, absences, English/Urdu payslips, "My payslips" for staff.
+- Payroll: fixed, per-class, per-hour, per-student or fee-share pay (all students or chosen ones), security deposit, advances, absences over a range of days, own pay period (e.g. 5th to 4th), payslips by hand, approval of one person or all; English/Urdu payslips, "My payslips" for staff.
 
 **Reports**
 - Timetable & capacity matrices (teachers × hours, teacher free capacity, classes/labs, courses) printable on A4 portrait or landscape.
@@ -66,7 +70,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 - Report builder: choose a dataset, columns, conditions, grouping and totals; save and share.
 
 **Administration**
-- Multi-institute, multi-branch tenancy; 9 default roles and 102 permissions with per-role editing; audit log; notifications with sounds; light/dark; English/Urdu with optional Urdu digits.
+- Multi-institute, multi-branch tenancy; 9 default roles and 108 permissions with per-role editing; audit log with filters; searchable settings page and form lists (districts, qualifications, admission types, documents ...); notifications with sounds; light/dark; English/Urdu with optional Urdu digits.
 
 ## Tech stack
 
@@ -77,7 +81,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 | PDFs | mPDF (Urdu Nastaliq), dompdf |
 | Auth and access | Laravel session auth, optional two-step verification, spatie/laravel-permission |
 | Accounting | alimarchal/laravel-chart-of-accounts |
-| Tests | Pest 4 (500+ tests) |
+| Tests | Pest 4 (800+ tests) |
 
 ## Requirements
 
@@ -126,6 +130,17 @@ php artisan queue:work --sleep=2 --tries=3 --max-time=3600   # run under systemd
 ```
 
 Point the web server's document root at `public/`, set `APP_URL` to the address users open (it is printed in QR codes and campaign links), and use HTTPS in production.
+
+## Start with an empty institute (real use)
+
+```bash
+php artisan migrate:fresh --seed --empty     # WIPES the database, then sets up a real, empty institute
+php artisan ims:fresh --empty --company="My Institute" --owner-email=me@example.pk   # the same, with options
+```
+
+`--empty` loads all master data (roles, form lists, holidays, courses, programmes, fee types and rates, rooms, slots, discount schemes, message
+templates, accounting books) and one owner login, but no students, staff, documents or money. The owner's password is printed once unless you
+set one. Details: [docs/installation.md](docs/installation.md#7-empty-setup-or-demo-data).
 
 ## Demo data
 

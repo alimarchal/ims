@@ -103,3 +103,25 @@ test('profile page renders with tabs data', function () {
     $this->assertTrue($page['props']['can']['transfer']);
     $this->assertFalse($page['props']['can']['archive']);
 });
+
+test('edit wizard saves person, contacts and guardians together and leaves untouched lists alone', function () {
+    $id = $this->admit();
+    $reception = $this->staff(['receptionist'], [$this->main]);
+    $guardians = fn () => DB::table('student_guardians')->where('student_id', $id)->pluck('guardian_id')->all();
+    $mobiles = fn () => DB::table('contact_points')->where('student_id', $id)->pluck('value')->sort()->values()->all();
+    [$g, $m] = [$guardians(), $mobiles()];
+
+    $person = ['first_name' => 'Renamed', 'gender' => 'male', 'admitted_on' => now()->toDateString()];
+    $this->actingAs($reception)->putJson("/students/{$id}", $person)->assertOk();
+    expect($guardians())->toBe($g)->and($mobiles())->toBe($m);
+
+    $this->actingAs($reception)->putJson("/students/{$id}", $person + [
+        'contacts' => [['kind' => 'mobile', 'value' => '03331234567', 'is_primary' => true]],
+        'guardians' => [],
+    ])->assertOk();
+    expect($mobiles())->toBe(['+923331234567'])->and($guardians())->toBe([]);
+
+    // one bad list: nothing is saved
+    $this->actingAs($reception)->putJson("/students/{$id}", ['first_name' => 'Never'] + $person + ['contacts' => [['kind' => 'mobile', 'value' => '123']]])->assertStatus(422);
+    expect(DB::table('students')->where('id', $id)->value('first_name'))->toBe('Renamed');
+});

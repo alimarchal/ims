@@ -23,13 +23,13 @@ export default function ImportPreview({ token, file, warnings, sheets, totals, e
 
     const save = async () => {
         const ok = await confirm({ title: t('catalog.preview.applyConfirm'), description: t('catalog.preview.applyBody', { n: apply, e: totals.error }), confirmLabel: t('catalog.preview.apply', { n: apply }) });
-        if (!ok) return;
+        if (!ok.confirmed) return;
         setBusy(true);
         router.post(`/academics/import/${token}/apply`, {}, { onFinish: () => setBusy(false) });
     };
 
     return (
-        <AppLayout title={t('catalog.preview.title')} subtitle={t('catalog.preview.file', { file })} backHref="/academics/import" wide
+        <AppLayout title={t('catalog.preview.title')} subtitle={t('catalog.preview.file', { file })} backHref="/academics/import"
             actions={<>
                 <Button variant="secondary" onClick={() => router.delete(`/academics/import/${token}`)}>{t('catalog.preview.cancel')}</Button>
                 <Button variant="primary" disabled={apply === 0 || busy} loading={busy} onClick={() => void save()} data-testid="apply">{apply ? t('catalog.preview.apply', { n: apply }) : t('catalog.preview.nothing')}</Button>

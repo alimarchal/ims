@@ -75,10 +75,21 @@ export function setNumerals(n: 'latn' | 'arab'): void {
     emit();
 }
 
+/** English texts are written in the plural ("{n} students"); with exactly one it reads "1 student". In Urdu only "students" changes. */
+const PLURAL = /\{(\w+)\} (students|courses|months|seats|days|hours|classes|invoices|payments|receipts|lines|rows|programmes|fees|records|branches|teachers|items|minutes|weeks|years|messages|certificates|enrolments|rooms|files|results|changes|entries|documents)\b/g;
+const singular = (w: string) => (w === 'classes' || w === 'branches' ? w.slice(0, -2) : w === 'entries' ? 'entry' : w.slice(0, -1));
+
 /** Translate a key. Falls back to English, then to the key. `{name}` placeholders are replaced from `vars`. */
 export function t(key: MessageKey, vars?: Vars): string {
-    const raw = dictionaries[current][key] || dictionaries.en[key] || key;
+    let raw = dictionaries[current][key] || dictionaries.en[key] || key;
+    if (vars && current === 'en') raw = raw.replace(PLURAL, (m, k: string, w: string) => (String(vars[k]) === '1' ? `{${k}} ${singular(w)}` : m));
+    if (vars && current === 'ur') raw = raw.replace(/\{(\w+)\} طلبہ/g, (m, k: string) => (String(vars[k]) === '1' ? `{${k}} طالب علم` : m));
     return vars ? raw.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`)) : raw;
+}
+
+/** Text of a key in one given language (search over both languages); undefined when that dictionary does not have it. */
+export function textIn(key: MessageKey, locale: Locale): string | undefined {
+    return dictionaries[locale][key] || undefined;
 }
 
 /** Pick the right side of a server `{en, ur}` label. */

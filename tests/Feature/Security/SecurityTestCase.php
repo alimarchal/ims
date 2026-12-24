@@ -115,6 +115,8 @@ abstract class SecurityTestCase extends CoreTestCase
         $p['note'] = $first('student_notes', ['student_id' => $student]);
         $this->actingAs($owner)->post("/students/{$student}/documents", ['kind' => 'other', 'file' => UploadedFile::fake()->image('doc.jpg', 300, 300)]);
         $p['document'] = $first('student_documents', ['student_id' => $student]);
+        $this->actingAs($owner)->post("/payments/{$p['payment']}/attachments", ['file' => UploadedFile::fake()->image('slip.jpg', 300, 300)])->assertSessionHasNoErrors();
+        $p['attachment'] = $first('payment_attachments', ['payment_id' => $p['payment']]);
         $this->forgetAuth();
 
         $ledgerBranch = DB::table('branches')->where('id', $b)->value('accounting_branch_id');

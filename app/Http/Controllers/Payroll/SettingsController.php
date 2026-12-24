@@ -19,11 +19,12 @@ class SettingsController extends PayrollController
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'share_basis' => ['required', 'in:collected,invoiced'],
+            'share_basis' => ['required', 'in:'.implode(',', PayrollSettings::BASES)],
+            'period_start_day' => ['nullable', 'integer', 'between:1,28'],
             'share_fee_kinds' => ['required', 'array', 'min:1'],
             'share_fee_kinds.*' => ['in:'.implode(',', PayrollSettings::KINDS)],
         ]);
-        PayrollSettings::save((string) $this->tenant()->companyId(), $data['share_basis'], $data['share_fee_kinds']);
+        PayrollSettings::save((string) $this->tenant()->companyId(), $data['share_basis'], $data['share_fee_kinds'], isset($data['period_start_day']) ? (int) $data['period_start_day'] : null);
         app(AuditLogger::class)->log('payroll.settings_saved', null, $data);
 
         return Flash::back('success', __('Payroll settings saved. New payrolls use them.'));

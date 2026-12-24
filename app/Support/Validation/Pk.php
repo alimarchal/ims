@@ -103,7 +103,7 @@ final class Pk
             return $e164;
         }
 
-        $local = '0'.substr($e164, 3);
+        $local = '0'.preg_replace('/\D+/', '', substr($e164, 3)); // older records hold +92-5822-000000
         $area = str_starts_with($local, '03') ? 4 : (in_array(substr($local, 1, 2), self::AREA2, true) ? 3 : (str_starts_with($local, '058') ? 5 : 4));
 
         return substr($local, 0, $area).'-'.substr($local, $area);

@@ -26,7 +26,8 @@ class ReminderPlanController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $plan = new ReminderPlan($user);
+        $filter = array_filter(array_intersect_key((array) $request->query('filter', []), array_flip(['q', 'event', 'channel', 'status', 'setting', 'branch', 'program'])), fn ($v) => is_string($v) && $v !== '');
+        $plan = (new ReminderPlan($user))->filter($filter);
         $tab = in_array($request->query('tab'), ['plan', 'sent', 'rules', 'students'], true) ? $request->query('tab') : 'plan';
         $days = max(1, min(60, (int) $request->query('days', 14)));
         $tenant = app(CurrentTenant::class);
@@ -34,6 +35,7 @@ class ReminderPlanController extends Controller
         return Inertia::render('Reporting/Reminders', [
             'tab' => $tab,
             'days' => $days,
+            'applied' => (object) $filter,
             'rules' => $plan->rules(),
             // heavy lists only for the tab on screen
             'planned' => $tab === 'plan' ? $plan->planned($days) : [],

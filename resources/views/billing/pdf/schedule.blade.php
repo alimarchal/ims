@@ -1,6 +1,8 @@
-<html><head>@include('billing.pdf._style')</head>
+@php $F = \App\Services\Pdf\Figure::class; $tone = $bw ? '#000' : ($accent ?? '#000'); @endphp
+<html><head>@include('print.style')</head>
 <body>
-@include('billing.pdf._header', ['title' => 'Course & fee schedule'])
+@include('print.footer', ['title' => 'Course and fee schedule '.$student?->admission_no])
+@include('print.letterhead', ['title' => 'Course & fee schedule'])
 @include('billing.pdf._student')
 <table class="meta" width="100%">
     <tr><td width="18%" class="muted">Program</td><td width="40%" class="bold">{{ $enrollment->program->name }}</td>
@@ -14,7 +16,7 @@
     <thead><tr><th>#</th><th>Course</th><th>From</th><th>To</th><th>Time</th><th>Room</th><th>Teacher</th><th>Status</th></tr></thead>
     @foreach ($enrollment->items as $item)
         <tr><td>{{ $item->sequence }}</td><td>{{ $item->course->name }}</td><td>{{ $item->starts_on->format('d-M-Y') }}</td><td>{{ $item->ends_on->format('d-M-Y') }}</td>
-            <td>{{ $item->slot ? substr($item->slot->starts_at, 0, 5) : '-' }}{{ $item->slot_count > 1 ? ' ('.$item->slot_count.' h)' : '' }}</td>
+            <td>{{ $hours->label($enrollment->branch_id, $item) ?? '-' }}</td>
             <td>{{ $item->room?->name ?? '-' }}</td><td>{{ $item->teacher?->name ?? '-' }}</td><td>{{ $item->status->label() }}</td></tr>
     @endforeach
 </table>
@@ -25,13 +27,13 @@
     @foreach ($enrollment->invoices as $inv)
         @php $sub = (float) $inv->subtotal + (float) $inv->fine_total; if ($inv->status->value !== 'void') { $gross += $sub; $disc += (float) $inv->discount_total; $paid += (float) $inv->paid_amount; } @endphp
         <tr><td>{{ $inv->due_date->format('d-M-Y') }}</td><td>{{ $inv->number ?? '-' }}</td><td>{{ $inv->lines->pluck('description')->implode(', ') }}</td>
-            <td class="right">{{ number_format($sub, 2) }}</td><td class="right">{{ (float) $inv->discount_total > 0 ? number_format((float) $inv->discount_total, 2) : '' }}</td>
-            <td class="right">{{ number_format((float) $inv->paid_amount, 2) }}</td><td class="right">{{ number_format((float) $inv->balance, 2) }}</td>
+            <td class="right">{{ $F::money($sub) }}</td><td class="right">{{ $F::money($inv->discount_total) }}</td>
+            <td class="right">{{ $F::money($inv->paid_amount) }}</td><td class="right">{{ $F::money($inv->balance) }}</td>
             <td>{{ $inv->status->label() }}</td></tr>
     @endforeach
-    <tr class="total"><td colspan="3" class="right">Total</td><td class="right">{{ number_format($gross, 2) }}</td><td class="right">{{ number_format($disc, 2) }}</td>
-        <td class="right">{{ number_format($paid, 2) }}</td><td class="right">{{ number_format($remaining, 2) }}</td><td></td></tr>
+    <tr class="total"><td colspan="3" class="right">Total</td><td class="right">{{ $F::money($gross) }}</td><td class="right">{{ $F::money($disc) }}</td>
+        <td class="right">{{ $F::money($paid) }}</td><td class="right">{{ $F::money($remaining) }}</td><td></td></tr>
 </table>
+@if ($enrollment->discounts->isNotEmpty())<p class="small">Discount: {{ $enrollment->discounts->map(fn ($d) => $d->summary())->implode('; ') }}</p>@endif
 <p class="small muted">Classes run on working days only (weekly off days and holidays are skipped). Fees fall due on the first day of each course.</p>
-@include('billing.pdf._footer')
 </body></html>

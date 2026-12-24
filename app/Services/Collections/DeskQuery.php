@@ -3,6 +3,7 @@
 namespace App\Services\Collections;
 
 use App\Models\Student\Student;
+use App\Services\Enrollment\ItemSlots;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -37,15 +38,16 @@ final class DeskQuery
      *
      * @param  list<string>  $statuses
      * @param  string  $promises  'visible' (promise not in the future) | 'hidden' (promised for later) | 'all'
+     * @param  array<string, list<string>>  $only  dimension (GROUPS) => wanted ids
      */
-    public function base(?string $from, string $through, array $statuses = ['issued', 'partial'], string $promises = 'visible', ?string $q = null): Builder
+    public function base(?string $from, string $through, array $statuses = ['issued', 'partial'], string $promises = 'visible', ?string $q = null, array $only = []): Builder
     {
         $until = $through;
         $query = DB::table('invoices as i')->forCompany()->forBranch()
             ->join('students as s', fn ($j) => $j->on('s.id', '=', 'i.student_id')->on('s.company_id', '=', 'i.company_id'))
             ->leftJoin('enrollments as e', fn ($j) => $j->on('e.id', '=', 'i.enrollment_id')->on('e.company_id', '=', 'i.company_id'))
             ->leftJoinLateral(
-                "SELECT ei.room_id, ei.slot_id, ei.teacher_id FROM enrollment_items ei
+                "SELECT ei.room_id, ei.slot_id, ei.slot_ids, ei.teacher_id FROM enrollment_items ei
                   WHERE ei.company_id = i.company_id AND ei.enrollment_id = i.enrollment_id
                   ORDER BY (EXISTS (SELECT 1 FROM invoice_lines il WHERE il.invoice_id = i.id AND il.enrollment_item_id = ei.id)) DESC,
                            CASE ei.status WHEN 'running' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, ei.starts_on LIMIT 1",
@@ -67,6 +69,16 @@ final class DeskQuery
             ->when($from !== null, fn ($w) => $w->where('i.due_date', '>=', $from))
             ->when($promises === 'visible', fn ($w) => $w->whereRaw('(pr.promised_date IS NULL OR pr.promised_date <= ?)', [$this->today]))
             ->when($promises === 'hidden', fn ($w) => $w->whereRaw('pr.promised_date > ?', [$this->today]))
+            ->when(array_intersect_key(array_filter($only), array_flip(self::GROUPS)), function ($w, array $chosen) {
+                foreach ($chosen as $dimension => $ids) {
+                    if ($dimension === 'slot') { // any hour of the run; the invoice stays one row, grouped under the first hour
+                        $w->whereExists(fn ($x) => $x->selectRaw('1')->from('time_slots as fs')->whereIn('fs.id', $ids)->whereRaw(ItemSlots::covers('it', 'fs.id')));
+
+                        continue;
+                    }
+                    $w->whereIn(['teacher' => 't.uuid', 'room' => 'r.id', 'program' => 'p.id', 'branch' => 'i.branch_id'][$dimension], $ids);
+                }
+            })
             ->when($q !== null && trim($q) !== '', fn ($w) => $w->whereIn('i.student_id', Student::query()->search($q)->select('id')));
 
         return $query->selectRaw(<<<'SQL'
@@ -74,7 +86,7 @@ final class DeskQuery
             s.admission_no, trim(s.first_name || ' ' || COALESCE(s.last_name, '')) AS sname,
             t.uuid::text AS teacher_key, t.name AS teacher_name,
             r.id::text AS room_key, r.name AS room_name,
-            ts.id::text AS slot_key, ts.label AS slot_name, ts.starts_at AS slot_start,
+            ts.id::text AS slot_key, ts.label AS slot_name, ts.starts_at AS slot_start, it.slot_ids,
             p.id::text AS program_key, COALESCE(p.name, '') AS program_name,
             i.branch_id::text AS branch_key, b.name AS branch_name
 SQL);
@@ -127,6 +139,35 @@ SQL);
             'key' => (string) $r->gkey, 'label' => (string) $r->glabel, 'branch' => (string) $r->gbranch, 'students' => (int) $r->students, 'invoices' => (int) $r->invoices,
             'amount' => self::money($r->amount), 'due_today' => self::money($r->due_today), 'overdue' => self::money($r->overdue),
         ])->all();
+    }
+
+    /** Amount and students of exactly what a base query lists. @return array{amount: string, students: int} */
+    public function sum(Builder $base): array
+    {
+        $r = DB::query()->fromSub($base, 'd')->selectRaw('COALESCE(sum(balance), 0) AS amount, count(DISTINCT student_id) AS students')->first();
+
+        return ['amount' => self::money($r->amount), 'students' => (int) $r->students];
+    }
+
+    /** Filter choices: the teachers, rooms, hours, programs and branches that have something to collect today. @return array<string, list<array{value: string, label: string}>> */
+    public function choices(): array
+    {
+        $rows = DB::query()->fromSub($this->base(null, $this->today, promises: 'all'), 'd')->distinct()
+            ->get(['teacher_key', 'teacher_name', 'room_key', 'room_name', 'slot_key', 'slot_name', 'slot_start', 'slot_ids', 'program_key', 'program_name', 'branch_key', 'branch_name']);
+        $out = [];
+        foreach (self::GROUPS as $group) {
+            [$key, $label, $sort] = self::dimension($group);
+            $out[$group] = $rows->whereNotNull($key)->unique($key)->sortBy($sort)
+                ->map(fn ($r) => ['value' => (string) $r->{$key}, 'label' => (string) $r->{$label}.($group === 'room' || $group === 'slot' ? ($rows->pluck('branch_key')->unique()->count() > 1 ? ' · '.$r->branch_name : '') : '')])->values()->all();
+        }
+        // every hour of a run is a choice, not only the first (the group list keeps one hour per invoice, so its amounts add up)
+        $hours = $rows->flatMap(fn ($r) => ItemSlots::decode($r->slot_ids) ?? array_filter([$r->slot_key]))->unique()->values();
+        $slots = DB::table('time_slots as ts')->forCompany()->join('branches as b', 'b.id', '=', 'ts.branch_id')->whereIn('ts.id', $hours)
+            ->orderBy('ts.starts_at')->orderBy('b.name')->get(['ts.id', 'ts.label', 'b.name as branch']);
+        $many = $rows->pluck('branch_key')->unique()->count() > 1;
+        $out['slot'] = $slots->map(fn ($s) => ['value' => (string) $s->id, 'label' => $s->label.($many ? ' · '.$s->branch : '')])->all();
+
+        return $out;
     }
 
     /** One row per student of the (already wrapped) base: totals, oldest due date, invoice ids. */
@@ -248,7 +289,7 @@ SQL, [$this->today])->groupBy('student_id')->orderByRaw($order);
 
     /**
      * Course runs of today by room and slot: students expected, free seats, who teaches, how many start / end today.
-     * A run occupies `slot_count` consecutive branch slots (same rule as CapacityService).
+     * A run counts in every hour it holds (ItemSlots).
      *
      * @return list<array{room: string, room_id: string, slot: string, starts_at: string, ends_at: string, branch: string, capacity: int, students: int, free: int, starting: int, ending: int, teachers: string, courses: string}>
      */
@@ -268,15 +309,15 @@ SQL, [$this->today])->groupBy('student_id')->orderByRaw($order);
         }
         $bindings = array_merge($bindings, [$company, $this->today, $this->today, $this->today, $this->today]);
 
+        $covers = ItemSlots::covers('runs', 'c.id');
+
         $rows = DB::select(<<<SQL
             WITH slots AS (
-                SELECT ts.id, ts.branch_id, ts.label, ts.starts_at, ts.ends_at,
-                       row_number() OVER (PARTITION BY ts.branch_id ORDER BY ts.sort, ts.starts_at) AS rn
+                SELECT ts.id, ts.branch_id, ts.label, ts.starts_at, ts.ends_at
                 FROM time_slots ts WHERE ts.company_id = ? AND ts.is_active {$branchSql}
             ), runs AS (
-                SELECT ei.id, ei.room_id, ei.teacher_id, ei.starts_on, ei.ends_on, ei.slot_count, ei.course_id, s.rn AS rn0, s.branch_id
+                SELECT ei.id, ei.room_id, ei.teacher_id, ei.starts_on, ei.ends_on, ei.slot_id, ei.slot_ids, ei.course_id, e.branch_id
                 FROM enrollment_items ei
-                JOIN slots s ON s.id = ei.slot_id
                 JOIN enrollments e ON e.company_id = ei.company_id AND e.id = ei.enrollment_id AND e.status = 'active'
                 WHERE ei.company_id = ? AND ei.status IN ('planned', 'running') AND ei.starts_on <= ? AND ei.ends_on >= ?
             )
@@ -285,7 +326,7 @@ SQL, [$this->today])->groupBy('student_id')->orderByRaw($order);
                    count(*) FILTER (WHERE runs.starts_on = ?) AS starting, count(*) FILTER (WHERE runs.ends_on = ?) AS ending,
                    COALESCE(string_agg(DISTINCT u.name, ', '), '') AS teachers, COALESCE(string_agg(DISTINCT co.name, ', '), '') AS courses
             FROM runs
-            JOIN slots c ON c.branch_id = runs.branch_id AND c.rn BETWEEN runs.rn0 AND runs.rn0 + runs.slot_count - 1
+            JOIN slots c ON c.branch_id = runs.branch_id AND {$covers}
             JOIN rooms ro ON ro.id = runs.room_id
             JOIN branches b ON b.id = runs.branch_id
             LEFT JOIN users u ON u.id = runs.teacher_id

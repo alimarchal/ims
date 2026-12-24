@@ -33,7 +33,8 @@ class LookupSeeder extends Seeder
         ['Other', 'دیگر'],
     ];
 
-    public const PHONE_NETWORKS = [['jazz', 'Jazz'], ['zong', 'Zong'], ['telenor', 'Telenor'], ['ufone', 'Ufone'], ['scom', 'SCOM'], ['other', 'Other']];
+    public const PHONE_NETWORKS = [['jazz', 'Jazz', 'جاز'], ['zong', 'Zong', 'زونگ'], ['telenor', 'Telenor', 'ٹیلی نار'], ['ufone', 'Ufone', 'یوفون'],
+        ['scom', 'SCOM', 'ایس کام'], ['other', 'Other', 'دیگر']];
 
     public const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -72,6 +73,10 @@ class LookupSeeder extends Seeder
             'deserving' => ['Financial need', 'مالی ضرورت'], 'staff_family' => ['Staff family', 'عملے کا خاندان'], 'promotion' => ['Promotion / coupon', 'پروموشن'],
             'other' => ['Other', 'دیگر'],
         ],
+        'document_type' => [
+            'photo' => ['Student photo', 'طالب علم کی تصویر'], 'cnic_front' => ['CNIC front', 'شناختی کارڈ (سامنے)'],
+            'cnic_back' => ['CNIC back', 'شناختی کارڈ (پیچھے)'], 'other' => ['Other document', 'دیگر دستاویز'],
+        ],
     ];
 
     public function run(): void
@@ -97,7 +102,7 @@ class LookupSeeder extends Seeder
         ));
 
         DB::table('phone_networks')->insertOrIgnore(array_map(
-            fn ($n, $i) => $row(['code' => $n[0], 'name' => $n[1], 'sort' => $i + 1]),
+            fn ($n, $i) => $row(['code' => $n[0], 'name' => $n[1], 'name_ur' => $n[2], 'sort' => $i + 1]),
             self::PHONE_NETWORKS, array_keys(self::PHONE_NETWORKS),
         ));
 
@@ -117,7 +122,8 @@ class LookupSeeder extends Seeder
         foreach (self::LOOKUPS as $type => $codes) {
             $sort = 0;
             foreach ($codes as $code => [$en, $ur]) {
-                $lookups[] = $row(['type' => $type, 'code' => $code, 'label_en' => $en, 'label_ur' => $ur, 'sort' => ++$sort]);
+                $lookups[] = $row(['type' => $type, 'code' => $code, 'label_en' => $en, 'label_ur' => $ur, 'sort' => ++$sort,
+                    'is_system' => $type === 'document_type']); // the program uses these four itself
             }
         }
         DB::table('lookups')->insertOrIgnore($lookups);

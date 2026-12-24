@@ -10,10 +10,12 @@ use App\Models\Billing\Invoice;
 use App\Models\Student\Student;
 use App\Services\Billing\InvoiceService;
 use App\Services\Billing\PaymentService;
+use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Lifecycle\LifecycleService;
 use App\Support\Rbac\DefaultRoles;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +56,7 @@ test('freeze pauses runs, releases the seat, holds the scheduled fee and records
         ->and(DB::table('enrollment_items')->where('enrollment_id', $e->id)->pluck('status')->unique()->all())->toBe(['paused']);
     expect(DB::table('invoices')->where('id', $closing['id'])->value('held_at'))->not->toBeNull();
     // seat is free again
-    $this->as($this->branchA, fn () => expect(app(\App\Services\Enrollment\CapacityService::class)->freeSeats($this->room->id, $this->slots[0]->id, '2027-03-03', '2027-03-09'))->toBe(2));
+    $this->as($this->branchA, fn () => expect(app(CapacityService::class)->freeSeats($this->room->id, $this->slots[0]->id, '2027-03-03', '2027-03-09'))->toBe(2));
 
     expect($this->studentStatus($s))->toBe('frozen');
     $events = DB::table('lifecycle_events')->where('student_id', $s->id)->orderBy('created_at')->pluck('event')->all();
@@ -73,7 +75,7 @@ test('a held invoice is never issued until the student re-joins', function () {
 
     $this->as($this->branchA, fn () => expect(fn () => app(InvoiceService::class)->issue($held->fresh()))->toThrow(RuleViolation::class));
     // the DB refuses a held invoice that is issued behind the service's back
-    expect(fn () => DB::table('invoices')->where('id', $held->id)->update(['status' => 'issued', 'number' => 'X-1']))->toThrow(\Illuminate\Database\QueryException::class);
+    expect(fn () => DB::table('invoices')->where('id', $held->id)->update(['status' => 'issued', 'number' => 'X-1']))->toThrow(QueryException::class);
 });
 
 test('re-join books the paused runs again from the return date and releases held fees', function () {
@@ -173,7 +175,7 @@ test('a completed enrolment is final: no action reopens it, not even a direct up
             expect($ex->reason)->toBe('enrollment_completed_final');
         }
     }
-    expect(fn () => DB::table('enrollments')->where('id', $e->id)->update(['status' => 'active']))->toThrow(\Illuminate\Database\QueryException::class);
+    expect(fn () => DB::table('enrollments')->where('id', $e->id)->update(['status' => 'active']))->toThrow(QueryException::class);
 });
 
 test('a returning student keeps the same record and gets a new enrolment with its own history', function () {

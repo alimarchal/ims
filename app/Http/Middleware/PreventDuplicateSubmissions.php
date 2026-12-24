@@ -17,12 +17,14 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * - Concurrent duplicates are serialized by a cache lock: the second waits for the first, then replays its result.
  * - An explicit `X-Idempotency-Key` header (any client may send one) replaces the body fingerprint and lives longer.
- * - Only successful outcomes are remembered: validation errors and refused business rules can be fixed and sent again.
+ * - Only successful outcomes are remembered: validation errors and refused business rules can be fixed and sent again, and so can a
+ *   bulk action that reports `failed` > 0 (its service skips what is already done).
  * Business code keeps its own guards (row locks, status checks, unique keys); this layer only stops accidental repeats.
  */
 class PreventDuplicateSubmissions
 {
-    private const EXCLUDED = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password', 'locale', 'notifications/*'];
+    private const EXCLUDED = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password', 'locale', 'notifications/*',
+        'lifecycle/*/preview']; // read-only previews must always show the present state
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -77,6 +79,9 @@ class PreventDuplicateSubmissions
     private function succeeded(Request $request, Response $response): bool
     {
         if ($response->getStatusCode() >= 400) {
+            return false;
+        }
+        if ($response instanceof JsonResponse && (int) (((array) $response->getData(true))['failed'] ?? 0) > 0) {
             return false;
         }
         $session = $request->hasSession() ? $request->session() : null;

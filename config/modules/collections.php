@@ -22,6 +22,6 @@ return [
     ],
 
     'nav' => [
-        ['group' => 'fees', 'key' => 'today_desk', 'label' => ['en' => 'Today desk', 'ur' => 'آج کا ڈیسک'], 'href' => '/collections', 'icon' => 'tasks', 'permission' => 'collections.view', 'order' => 0],
+        ['group' => 'fees', 'key' => 'today_desk', 'label' => ['en' => 'Today: fees to collect', 'ur' => 'آج: وصولی کی فیس'], 'href' => '/collections', 'icon' => 'tasks', 'permission' => 'collections.view', 'order' => 0],
     ],
 ];

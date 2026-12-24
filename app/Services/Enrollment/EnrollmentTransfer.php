@@ -2,6 +2,7 @@
 
 namespace App\Services\Enrollment;
 
+use App\Enums\DiscountType;
 use App\Enums\EnrollmentItemStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\InvoiceStatus;
@@ -23,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  *    (scheduled) invoices are removed (any advance allocated to them goes back to the receipt as credit, refundable there).
  *  - At the new branch a new enrolment continues with the remaining courses (same program, pace, price lock and discounts), from
  *    the later of today and the next planned start, WITHOUT a room/slot (the new branch assigns a seat) and without a second
- *    admission fee. Its fee schedule is priced with the new branch's rates.
+ *    admission fee. Its fee schedule is priced with the new branch's rates; fees that were on the removed invoices are charged even
+ *    when their fee type was switched off meanwhile.
  */
 class EnrollmentTransfer
 {
@@ -57,6 +59,9 @@ class EnrollmentTransfer
                     ->whereIn('id', InvoiceLine::query()->select('invoice_lines.invoice_id')->join('fee_types', 'fee_types.id', '=', 'invoice_lines.fee_type_id')
                         ->whereIn('fee_types.kind', ['diploma', 'exam', 'other']))->exists();
 
+                $manual = self::manualDiscount($e, $scheduled->pluck('id')->all());
+                $pendingTypes = InvoiceLine::query()->whereIn('invoice_id', $scheduled->pluck('id'))->distinct()->pluck('fee_type_id')->all();
+
                 foreach ($scheduled as $inv) {
                     PaymentAllocation::query()->where('invoice_id', $inv->id)->delete();
                     InvoiceLine::query()->where('invoice_id', $inv->id)->delete();   // lines first: the totals trigger must not touch a row being deleted
@@ -72,7 +77,7 @@ class EnrollmentTransfer
                         'program_id' => $e->program_id, 'pace_plan_id' => $e->pace_plan_id, 'teacher_id' => null,
                         'course_ids' => $planned->pluck('course_id')->all(), 'first_start' => $planned->first()->starts_on->toDateString(),
                         'price_locked_as_of' => $e->price_locked_as_of?->toDateString(),
-                        'discount_scheme_ids' => $e->discounts->pluck('discount_scheme_id')->all(), 'charge_closing' => $closingPending,
+                        'discount_scheme_ids' => $e->discounts->pluck('discount_scheme_id')->filter()->values()->all(), 'manual_discount' => $manual, 'charge_closing' => $closingPending, 'fee_type_ids' => $pendingTypes,
                         'from_enrollment' => $e->id,
                     ];
                 }
@@ -89,8 +94,8 @@ class EnrollmentTransfer
                 $enrollment = $this->generator->create($student, [
                     'program_id' => $c['program_id'], 'pace_plan_id' => $c['pace_plan_id'], 'branch_id' => $toBranchId,
                     'joining_date' => max($today, $c['first_start']), 'enrolled_on' => $today, 'course_ids' => $c['course_ids'],
-                    'price_locked_as_of' => $c['price_locked_as_of'], 'discount_scheme_ids' => $c['discount_scheme_ids'],
-                    'charge_registration' => false, 'charge_closing' => $c['charge_closing'], 'skip_discount_checks' => true,
+                    'price_locked_as_of' => $c['price_locked_as_of'], 'discount_scheme_ids' => $c['discount_scheme_ids'], 'manual_discount' => $c['manual_discount'],
+                    'charge_registration' => false, 'charge_closing' => $c['charge_closing'], 'skip_discount_checks' => true, 'carried_fee_type_ids' => $c['fee_type_ids'],
                 ]);
                 $this->audit->log('enrollment.transferred_in', $enrollment, ['from_enrollment' => $c['from_enrollment']]);
 
@@ -99,5 +104,25 @@ class EnrollmentTransfer
         }
 
         return $created;
+    }
+
+    /**
+     * The manual discount for the rest of the programme. A percentage and an amount per course go on unchanged; of an amount "once
+     * over the whole plan" only the part on the fees not yet issued moves along (the rest was already given at the old branch).
+     *
+     * @param  list<string>  $scheduledInvoiceIds
+     * @return array{type: string, value: string, scope: string, note: ?string}|null
+     */
+    private static function manualDiscount(Enrollment $e, array $scheduledInvoiceIds): ?array
+    {
+        $d = $e->discounts->first(fn ($d) => $d->isManual());
+        if ($d === null) {
+            return null;
+        }
+        $value = $d->type === DiscountType::Flat && $d->manual_scope === 'plan'
+            ? (string) InvoiceLine::query()->whereIn('invoice_id', $scheduledInvoiceIds)->where('enrollment_discount_id', $d->id)->sum('discount_amount')
+            : (string) $d->value;
+
+        return ['type' => $d->type->value, 'value' => $value, 'scope' => $d->manual_scope, 'note' => $d->note];
     }
 }

@@ -176,7 +176,7 @@ export default function RevisionWizard({ options, can_all_branches, today }: Pro
     ];
 
     return (
-        <AppLayout title={t('catalog.rev.wizardTitle')} subtitle={t('catalog.rev.wizardHint')} backHref="/fees/revisions" narrow={step < 2}>
+        <AppLayout title={t('catalog.rev.wizardTitle')} subtitle={t('catalog.rev.wizardHint')} backHref="/fees/revisions">
             <Wizard steps={wizardSteps} step={step} onStepChange={setStep} onFinish={finish} busy={busy} finishLabel={t('catalog.rev.apply')} onCancel={() => router.visit('/fees/revisions')} />
         </AppLayout>
     );

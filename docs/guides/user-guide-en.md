@@ -29,7 +29,7 @@ Screens show the demo institute (`php artisan ims:demo`); your names and amounts
 | 6 | Receptionist | **Students → New admission** (photo from the camera) | [5.2](#admission) |
 | 7 | Receptionist | **Enrol**: programme, pace, seat, discounts, schedule, first fee | [5.4](#enrol) |
 | 8 | Receptionist | Print the receipt and the schedule | [5.4](#enrol) |
-| 9 | Accountant | Evening: expenses in **Money out**, then **Day book → Close the day** | [12](#accounts) |
+| 9 | Accountant | Evening: expenses in **Money out**, then **Day cash book → Close the day** | [12](#accounts) |
 | 10 | Owner | Weekly: business report, capacity report, copy the backup off the server | [13](#reports), [15](#backups) |
 
 ## Roles and what they can do
@@ -93,6 +93,17 @@ npm ci && npm run build && php artisan optimize
 3. Start the **scheduler** (cron, every minute) and the **queue worker**. Without them invoices are not issued on their date, reminders are not sent and backups do not run.
 4. Run `php artisan ims:doctor`: it must show `0 failed`.
 
+**Start with an empty institute.** After a trial, one command removes everything and sets IMS up ready for the first student:
+
+```bash
+php artisan migrate:fresh --seed --empty
+```
+
+It **wipes the whole database**, so take a backup first ([chapter 15](#backups)). Roles, form lists, courses, fee rates, rooms,
+holidays and the books are loaded; students, invoices, receipts and payroll are not. Check the prices before the first admission.
+Your own names go into the same job with `php artisan ims:fresh --empty --company="…" --short-name=… --city=… --owner-email=…`.
+Without a password, a temporary one is printed once.
+
 IMS needs no internet inside the office: fonts and scripts are on your server. Internet is needed only for WhatsApp/SMS/e-mail and the public forms.
 
 ### 1.2 Sign in
@@ -133,7 +144,7 @@ Legend: **1** (see) Today's admissions · **2** (see) Cash collected today (your
 Legend: **1** (see) Your classes today · **2** (see) Students you teach today · **3** (see) Time, course, room and students of each class
 <!-- /legend -->
 
-Teachers also have **My classes** with their pending work ([chapter 16.6](#lifecycle)).
+Teachers also have **My classes** with their pending work ([chapter 16.7](#lifecycle)).
 
 The whole system also runs in Urdu, right to left, and on phones:
 
@@ -225,17 +236,40 @@ Every change of roles is written to the audit log ([2.7](#audit)).
 
 ### 2.5 General settings
 
-**Settings & Admin → Settings**
+**Settings & Admin → All settings** shows every settings page as a card.
 
-![Settings](../screenshots/guide-en/14-settings.png)
+![All settings](../screenshots/guide-en/18-settings-hub.png)
+
+<!-- legend:18-settings-hub -->
+Legend: **1** Search: discount, document, logo ... · **2** Open a settings page · **3** Straight to one part of a page
+<!-- /legend -->
+
+Type what you want to change [1] ("discount", "logo", "CNIC"), or open a card [2]. The blue links [3] go straight to one part of a page.
+
+**Settings & Admin → General settings**
+
+![General settings](../screenshots/guide-en/14-settings.png)
 
 <!-- legend:14-settings -->
-Legend: **1** Applies to: whole institute or one branch · **2** Weekly off days · **3** First month of the financial year · **4** Save
+Legend: **1** Applies to: whole institute or one branch · **2** Weekly off days · **3** First month of the financial year · **4** Save · **5** Discounts typed at the desk: on or off
 <!-- /legend -->
 
 1. **Applies to** [1]: the whole institute, or one branch (a branch value overrides the institute value).
-2. Weekly off days [2], first month of the financial year [3] (7 = July in Pakistan), currency, time zone, date format.
-3. **Save** [4].
+2. Weekly off days [2], first month of the financial year [3] (July in Pakistan), currency, time zone, date format.
+3. **Allow manual discount** [5]: on, a manager may type a discount while enrolling ([5.4](#enrol)); off, only the ready discount schemes are used. The highest percent is set below it.
+4. **Save** [4].
+
+**Settings & Admin → Form lists**: the choices offered on the admission and enrolment forms.
+
+![Form lists](../screenshots/guide-en/19-form-lists.png)
+
+<!-- legend:19-form-lists -->
+Legend: **1** Choose a list · **2** Add a value · **3** Move up or down (order in the forms) · **4** Edit, or switch off · **5** Show the values that are switched off
+<!-- /legend -->
+
+1. Choose a list [1]: districts, qualifications, phone networks, admission types, computer knowledge, referral sources, document types, certificate required, concession reasons, student statuses, blood groups.
+2. **Add value** [2] in English and Urdu; the arrows [3] change the order in the forms; the pencil [4] renames.
+3. Nothing is deleted: a value you no longer want is switched off. Students who have it keep it, and **Inactive** [5] shows it again.
 
 <a id="checklist"></a>
 ### 2.6 Setup checklist
@@ -256,8 +290,11 @@ Legend: **1** (see) Branches · **2** (see) Courses · **3** (see) Fee rates · 
 ![Audit log](../screenshots/guide-en/17-audit.png)
 
 <!-- legend:17-audit -->
-Legend: **1** Filter by event (auth, payment, offer ...) · **2** (see) Who did what, and when
+Legend: **1** (see) Counts of today: actions, people, sign-ins, sensitive actions · **2** Search a person, record or reason · **3** Filters: who, what, branch, dates · **4** Click a row for the full details · **5** Export (CSV)
 <!-- /legend -->
+
+The counters [1] show today's actions, people, sign-ins and sensitive actions (such as voids). Search a person, record or reason [2] or
+use **Filters** [3]. Every line is a plain sentence; click it [4] for the values before and after. **Export** [5] gives a CSV file.
 
 ---
 
@@ -274,7 +311,7 @@ Legend: **1** Filter by event (auth, payment, offer ...) · **2** (see) Who did 
 Legend: **1** New course · **2** Filters, columns, saved views, export and print
 <!-- /legend -->
 
-**New course** [1]: name, code, hours, category. Every list in IMS has the same tools [2]: search, **Filters**, **Views** (saved filters), **Columns**, export (CSV) and print. Big catalogues: **Academics → Import / export** (CSV).
+**New course** [1]: name, code, hours, category. Every list in IMS has the same bar [2]: search, **Filters**, **Views** (saved filters), **Columns**, export (CSV) and print. Each filter you set appears as a chip under the bar; click its × to remove it, or **Clear all**. Dropdowns in forms can be searched: open one and type. Big catalogues: **Academics → Import / export** (CSV).
 
 ### 3.2 Programmes
 
@@ -312,6 +349,16 @@ Legend: **1** New room (name, type, seats) · **2** Room rules: which course in 
 2. **Room rules** [2]: which courses may use which room.
 3. **Time slots** [3]: the class hours of the day.
 
+**Deactivate instead of delete.** Courses, programmes, pace plans, rooms, time slots, fee types and discounts are not deleted. **Deactivate** first tells you who still uses the item:
+
+![Deactivate a room](../screenshots/guide-en/28-deactivate.png)
+
+<!-- legend:28-deactivate -->
+Legend: **1** (see) Who still uses it; nothing they have is changed · **2** Deactivate (Activate brings it back)
+<!-- /legend -->
+
+The students keep what they have [1]; after **Deactivate** [2] the item is no longer offered to new students. **Activate** brings it back at any time.
+
 A full room or slot cannot be booked: enrolment checks the free seats over the whole course period, so capacity is always right.
 
 <a id="calendar"></a>
@@ -338,7 +385,7 @@ Religious dates are estimates: confirm each after moon sighting. Class dates and
 <a id="fee-rates"></a>
 ### 4.1 Fee rates
 
-**Fees & Billing → Fee rates**
+**Fees & Billing → Set fee rates**
 
 ![Fee rates](../screenshots/guide-en/24-fee-rates.png)
 
@@ -351,7 +398,7 @@ Legend: **1** Revise fees (many at once) · **2** New rate · **3** Change one p
 
 ### 4.2 Fee revision (many prices at once)
 
-**Fee rates → Revise fees** [1]
+**Set fee rates → Revise fees**, or **Fees & Billing → Fee increase / change**
 
 ![Fee revision](../screenshots/guide-en/25-fee-revision.png)
 
@@ -366,7 +413,7 @@ Legend: **1** (see) Four steps: what, who, preview, confirm · **2** New amount 
 
 ### 4.3 Discounts, scholarships and coupon codes
 
-**Fees & Billing → Discounts**
+**Fees & Billing → Discount schemes**
 
 ![Discounts](../screenshots/guide-en/26-discounts.png)
 
@@ -377,6 +424,7 @@ Legend: **1** New discount or scholarship · **2** (see) Coupon code typed on th
 1. **New discount** [1]: amount or percent, fee types, validity, usage limit, optional coupon code [2].
 2. **Needs approval**: a manager approves before it applies.
 3. Discounts do not add up: on each fee line the single best discount applies.
+4. A one-time discount for one student is typed while enrolling: see **Manual discount** in [5.4](#enrol).
 
 <a id="offers"></a>
 ### 4.4 Offers and coupon cards
@@ -411,6 +459,7 @@ Legend: **1** New admission · **2** Search: name, mobile, admission no., CNIC �
 <!-- /legend -->
 
 **New admission** [1]; search by name, mobile, admission number or CNIC [2]; **Filters** [3] (branch, status, district); export [4]; print [5].
+The buttons under the search (Applicant, Active, Frozen ...) show one status with one click. Tick students to change the status of many at once ([16.4](#lifecycle)).
 
 <a id="admission"></a>
 ### 5.2 New admission in five short steps
@@ -457,12 +506,23 @@ The browser allows the camera only on HTTPS or `localhost`.
 ![Student profile](../screenshots/guide-en/34-student-profile.png)
 
 <!-- legend:34-student-profile -->
-Legend: **1** More: profile PDF, ID card, status, transfer · **2** Enrolments & fees · **3** Documents · **4** Enrol in a programme
+Legend: **1** More: profile PDF, ID card, status, transfer · **2** Enrolments & fees · **3** Documents · **4** Enrol in a programme · **5** Change status: freeze, inactive, re-join ...
 <!-- /legend -->
 
-1. **More** [1]: admission form PDF, ID card, send the profile by WhatsApp / e-mail, change status, transfer to another branch.
+1. **More** [1]: admission form PDF, ID card, send the profile by WhatsApp / e-mail, transfer to another branch.
 2. **Enrolments & fees** [2]: courses, schedules and fees; **Documents** [3]: scanned CNIC, results.
-3. **Enrol** [4] starts an enrolment. "Due now" and "Paid" at the top show the balance at a glance.
+3. **Enrol** [4] starts an enrolment. "Due now" and "Paid" under the photo show the balance at a glance.
+4. **Change status** [5]: freeze, inactive, re-join, drop, completed ([chapter 16](#lifecycle)).
+
+**Edit** (at the top) opens the same five steps as a new admission:
+
+![Edit a student](../screenshots/guide-en/36-student-edit.png)
+
+<!-- legend:36-student-edit -->
+Legend: **1** The same five steps as an admission; click any step · **2** Applied for: search and add programmes · **3** Save changes from any step · **4** Or go on to the next step
+<!-- /legend -->
+
+Go to any step by clicking it [1]. **Applied for** [2]: search the programmes the student is interested in; they are ticked on the printed admission form (enrolment is separate). **Save changes** [3] saves from any step; **Continue** [4] goes to the next one.
 
 <a id="enrol"></a>
 ### 5.4 Enrolment: programme, seat, fees
@@ -482,11 +542,22 @@ Pick the student [1] (or arrive from the profile), choose the programme [2], **C
 ![Enrolment step 2](../screenshots/guide-en/41-enrol-seat.png)
 
 <!-- legend:41-enrol-seat -->
-Legend: **1** Pace: regular, fast track, crash · **2** Joining date · **3** Click a free seat (number = free seats) · **4** Or assign the seat later
+Legend: **1** Pace: regular, fast track, crash · **2** Joining date · **3** Click a free hour (number = free seats) · **4** Or assign the seat later · **5** (see) Counter: hours chosen of the hours needed
 <!-- /legend -->
 
 1. Pace [1] and joining date [2]; Sundays and holidays are skipped.
-2. Click a free seat [3]: the number is the free seats for the whole course period (green free, amber almost full, grey full). Or **Assign seat later** [4].
+2. Click a free hour [3]: the number is the free seats for the whole course period (green free, amber almost full, grey full). Rooms that do not suit the course are locked, with the reason.
+3. The pace decides how many hours are needed. At 2 hours a day one click ticks two hours in a row, and the counter [5] shows "2 of 2 hours selected". Or **Assign seat later** [4].
+
+The hours need not be next to each other, e.g. 10:00 and 15:00:
+
+![Hours that are apart](../screenshots/guide-en/47-enrol-hours-apart.png)
+
+<!-- legend:47-enrol-hours-apart -->
+Legend: **1** Click a ticked hour again to untick it · **2** Click another hour, not next to the first · **3** (see) The number of hours is right
+<!-- /legend -->
+
+Click a ticked hour again to untick it [1], then click the hour you want [2]. The counter [3] must show the full number before you continue.
 
 **Step 3: discounts**
 
@@ -498,6 +569,19 @@ Legend: **1** Tick a discount that applies · **2** Type a coupon code and check
 
 Tick a discount [1] or type a coupon code and **Check** [2]. **Price lock** [3] fixes today's prices for the whole programme. Add **Extra fees** [4] (board, exam).
 
+**Manual discount** (owner or manager): a discount for this one student.
+
+![Manual discount](../screenshots/guide-en/48-enrol-manual-discount.png)
+
+<!-- legend:48-enrol-manual-discount -->
+Legend: **1** (see) Manual discount: percent or amount · **2** Switch to an amount in rupees · **3** Or press a ready percent · **4** Reason (or write a note) · **5** (see) New total at once
+<!-- /legend -->
+
+1. In **Manual discount** [1] press a ready percent [3], or switch to an amount in rupees [2]. Choose whether it counts once on the whole fee or on every course.
+2. Choose the concession reason or write a note [4]: without one the enrolment does not go on. The new total [5] shows at once.
+
+A receptionist sees "Ask a manager" here. The box appears only while **Allow manual discount** is on in **General settings** ([2.5](#admin)). A manual discount does not add up with others: the better one counts.
+
 **Step 4: schedules**
 
 ![Enrolment step 4](../screenshots/guide-en/43-enrol-schedule.png)
@@ -506,7 +590,7 @@ Tick a discount [1] or type a coupon code and **Check** [2]. **Price lock** [3] 
 Legend: **1** (see) Course schedule: dates of each course · **2** (see) Fee schedule: date and amount of each instalment
 <!-- /legend -->
 
-Check the course schedule [1] (each course after the other) and the fee schedule [2] (date and amount of each instalment). Future invoices are created automatically on their issue date.
+Check the course schedule [1] (each course after the other) and the fee schedule [2] (date and amount of each instalment, with the discount in its own column). Future invoices are created automatically on their issue date.
 
 **Step 5: payment**
 
@@ -517,7 +601,8 @@ Legend: **1** First fee now · **2** Or another amount · **3** Payment method �
 <!-- /legend -->
 
 1. **First fee** [1] or **Other amount** [2] (more becomes advance; **Pay later** is possible).
-2. Method [3]: cash, bank, cheque, JazzCash, Easypaisa ... **Confirm enrolment** [4].
+2. Method [3]: cash, bank transfer, cheque, JazzCash, Easypaisa ... For bank and cheque write the reference number. A photo of the slip or cheque can be added under **Attachment** (optional).
+3. **Confirm enrolment** [4].
 
 ![Enrolment saved](../screenshots/guide-en/45-enrol-done.png)
 
@@ -549,18 +634,19 @@ From the enrolment: **Print schedule** [1] and **Statement** [2] (every invoice 
 ![Collect fee](../screenshots/guide-en/50-collect.png)
 
 <!-- legend:50-collect -->
-Legend: **1** Find the student · **2** (see) What is due · **3** Oldest first, or choose amounts · **4** Amount received · **5** Payment method · **6** Receive payment
+Legend: **1** Find the student · **2** (see) What is due · **3** Oldest first, or choose amounts · **4** Amount received · **5** Payment method · **6** Receive payment · **7** Photo of the slip or cheque (optional)
 <!-- /legend -->
 
 1. Find the student [1] (name, admission no., phone, CNIC). What is due [2] is listed, overdue first.
 2. **Oldest first** [3] pays the oldest fee first, or **Choose amounts** to pick lines.
-3. Amount [4] and method [5], then **Receive payment** [6]. Print the receipt or send it by WhatsApp.
+3. Amount [4] and method [5]. For a bank transfer or cheque write the reference and, if you like, add a photo of the slip [7] (JPG, PNG, WebP or PDF, up to 5 MB).
+4. **Receive payment** [6]. Print the receipt or send it by WhatsApp. A slip can also be added later on the receipt's page.
 
 Overpayment is kept as advance and used on the next invoice.
 
 ### 6.2 Today desk
 
-**Fees & Billing → Today desk**: who should pay today and whom to call.
+**Fees & Billing → Today: fees to collect**: who should pay today and whom to call.
 
 ![Today desk](../screenshots/guide-en/51-today-desk.png)
 
@@ -602,9 +688,19 @@ Legend: **1** Previous / next day · **2** Due or paid · **3** One hour or all 
 
 Pick the day [1], due or paid [2], one hour or all [3]; **Print all** [4] (A4, thermal or list) or **Send to students** [5] by WhatsApp.
 
+To print only some students, tick them:
+
+![Print the ticked students](../screenshots/guide-en/5a-fee-day-print.png)
+
+<!-- legend:5a-fee-day-print -->
+Legend: **1** Tick the students · **2** Print the ticked ones · **3** A4 pages · **4** 80 mm thermal slips, one per document · **5** One A4 list with tick boxes
+<!-- /legend -->
+
+Tick the students [1] and press **Print** [2]. Choose A4 pages [3], 80 mm slips for the thermal printer [4], or one A4 list with tick boxes [5]. Everything comes in one file, so you print once.
+
 ### 6.5 Invoices and receipts
 
-**Fees & Billing → Invoices**
+**Fees & Billing → Fee invoices**
 
 ![Invoices](../screenshots/guide-en/53-invoices.png)
 
@@ -622,11 +718,11 @@ Legend: **1** Filters: status, dates, branch · **2** Search an invoice or stude
 Legend: **1** Print · **2** Send by WhatsApp / e-mail · **3** Void (reason required)
 <!-- /legend -->
 
-**Print** [1], **Send** [2]. A wrong receipt is **Void**ed [3] with a reason: it is never deleted; a reversing entry is posted and the invoice opens again.
+**Print** [1], **Send** [2]. A wrong receipt is **Void**ed [3] with a reason: it is never deleted; a reversing entry is posted and the invoice opens again. The slip or cheque photo of the payment is under **Attachments**. Invoices, receipts, timetables and reports all print with the same letterhead of your institute.
 
 ### 6.6 Day book and closing the day
 
-**Fees & Billing → Day book**
+**Fees & Billing → Day cash book**
 
 ![Day book](../screenshots/guide-en/55-daybook.png)
 
@@ -963,19 +1059,58 @@ Design [2], orientation [3], colours and logo; **Sample card** [1] previews. Car
 Legend: **1** Make payroll (month) · **2** People and how they are paid · **3** Absences · **4** Reports
 <!-- /legend -->
 
-### 11.1 People and pay rules
+### 11.1 How a person is paid
 
-**Payroll → People** [2] → open a person → **How paid**:
+**Payroll → People** [2] → open a person → **How paid**. The whole pay is on one page with one **Save**.
 
-![Pay rules of a person](../screenshots/guide-en/a5-payroll-person.png)
+![How a person is paid](../screenshots/guide-en/a5-payroll-person.png)
 
 <!-- legend:a5-payroll-person -->
-Legend: **1** How paid: the pay rules · **2** Add or change pay (from a date) · **3** (see) Each rule with its start date
+Legend: **1** How paid: choose one or more · **2** Amount or percent of each choice · **3** (see) Live example: what this person would get · **4** Starts on: older payrolls never change · **5** Save
 <!-- /legend -->
 
-**Add or change pay** [2] from a date. Rules combine freely: fixed salary, share of student fees (%), per class / hour / student, allowances, cuts for absence, fixed monthly cuts and a security deposit. Each rule shows its start date [3]; a new rule ends the old one the day before, so past payrolls never change. Absences, advances / loans and the security deposit are on the person's other tabs (absences also under **Payroll → Absences**).
+1. Choose one or more [1]: share of fees, fixed salary, per class, per hour, per student. They are added together.
+2. Type the percent or amount [2]; another rate for a course, programme or branch is possible.
+3. Below: working hours, allowances and cuts of **every month**, items for **this month only**, cut for absence and the security deposit.
+4. The **Example** [3] shows at once what the person would get, e.g. if a student pays Rs 6,000.
+5. **Starts on** [4] and **Save** [5]. Earlier payrolls never change; **History of pay** keeps every change.
 
-### 11.2 Monthly payroll
+**Share from selected students only**
+
+![Share from selected students](../screenshots/guide-en/a7-payroll-students.png)
+
+<!-- legend:a7-payroll-students -->
+Legend: **1** All my students, or only selected ones · **2** Find and add a student · **3** Own percent (empty = the percent above) · **4** (see) Example with this student
+<!-- /legend -->
+
+**All my students** is the normal rule. With **Only selected students** [1] only the students you add [2] count. Each may have an own percent [3]; empty means the percent above. The example [4] follows.
+
+### 11.2 Absences, pay period and settings
+
+**Payroll → Absences → Add absence**
+
+![Absence over several days](../screenshots/guide-en/a8-payroll-absence.png)
+
+<!-- legend:a8-payroll-absence -->
+Legend: **1** One day, or from – to · **2** First day · **3** Last day · **4** Not paid, half paid, paid or own amount · **5** Cut the fee share too, if agreed · **6** Save
+<!-- /legend -->
+
+1. **One day**, or **From – to** [1] with the first [2] and last day [3].
+2. Pay for these days [4]: **Not paid**, **Half paid**, **Paid** (nothing is cut) or **Own amount** (only what you type is cut).
+3. The fee share is paid in full unless you tick **Cut the fee share for these days too** [5]. Allowances are never cut. **Save** [6].
+
+**Pay period and fee share: Payroll → Settings**
+
+![Payroll settings](../screenshots/guide-en/a9-pay-period.png)
+
+<!-- legend:a9-pay-period -->
+Legend: **1** Pay period: calendar month or e.g. 5th to 4th · **2** What the fee share is worked out on · **3** Save
+<!-- /legend -->
+
+1. **Pay period** [1]: the calendar month, or e.g. the 5th to the 4th of the next month. After a change the next payroll first pays the days in between, so no day is missed or paid twice.
+2. The fee share is worked out on fees received, when the course is finished, or on fees billed [2]. **Save** [3].
+
+### 11.3 Monthly payroll
 
 ![Payroll of a month](../screenshots/guide-en/a4-payroll-run.png)
 
@@ -983,13 +1118,33 @@ Legend: **1** How paid: the pay rules · **2** Add or change pay (from a date) �
 Legend: **1** (see) Net pay of the month · **2** (see) Paid on (blank = not paid yet) · **3** Pay everyone (cash or bank) · **4** Payslips, summary sheet, CSV
 <!-- /legend -->
 
-1. **Make payroll** (month, branch) on the payroll list. IMS works out each person's earnings, cuts, security and advance instalment; net pay of the month [1].
-2. Check the lines; click a person for the full working (each course's fee share, absences, advance); add a bonus or cut with a reason.
+1. **Make payroll** on the payroll list: the next pay period is proposed; **Other dates for this payroll** sets own dates once. IMS works out each person's earnings, cuts, security and advance instalment; net pay of the month [1].
+2. Check the lines; click a person for the full working (each course's fee share, absences, advance).
 3. **Approve**: booked to accounts in one journal voucher.
 4. **Pay everyone** [3] or one person (cash or bank): each payment is a voucher and the teacher is notified. Paid lines show the payment date [2].
 5. **Print** [4]: payslips (English or Urdu), branch summary sheet with signature columns; CSV.
 
 Approval can be undone (with a reason) only while nobody has been paid.
+
+**One person of the payroll**
+
+![One payslip](../screenshots/guide-en/aa-payslip-one.png)
+
+<!-- legend:aa-payslip-one -->
+Legend: **1** Write this payslip by hand · **2** Approve only this person · **3** Add a bonus or a cut
+<!-- /legend -->
+
+**Add bonus or cut** [3] needs a reason, which prints on the payslip. **Approve only this one** [2] approves this person before the others, e.g. somebody who leaves. **By hand** [1] opens the payslip for typing:
+
+![Payslip by hand](../screenshots/guide-en/ab-payslip-by-hand.png)
+
+<!-- legend:ab-payslip-by-hand -->
+Legend: **1** Change an amount · **2** Add a line · **3** Reason (required) · **4** Save
+<!-- /legend -->
+
+Change an amount [1], add a line [2], write the reason [3], **Save** [4]. **Work out again** does not touch a payslip made by hand; **Back to automatic** drops what was typed.
+
+**Cuts larger than the pay.** IMS warns, and the payroll is approved only after you confirm it for that person. If cancelled fees took back more than the person earned, nothing is paid and the rest is taken off the next payrolls.
 
 ---
 
@@ -1029,18 +1184,18 @@ A saved voucher is not edited: a mistake is corrected by reversing it.
 ![Financial reports](../screenshots/guide-en/a3-fin-reports.png)
 
 <!-- legend:a3-fin-reports -->
-Legend: **1** Trial balance · **2** Income statement · **3** Receivables ageing
+Legend: **1** (see) Income statement · **2** (see) Trial balance · **3** (see) Receivables ageing · **4** Period of all reports · **5** Open on the screen · **6** Print (PDF) at once
 <!-- /legend -->
 
-Trial balance [1], income statement [2], balance sheet, cash book, bank book, general ledger and receivables ageing [3].
+Income statement [1], balance sheet, trial balance [2], cash book, bank book, general ledger and receivables ageing [3]. Choose the period once [4], then **Open** a report on the screen [5] or **Print** it at once [6].
 
 ![Income statement](../screenshots/guide-en/a6-income-statement.png)
 
 <!-- legend:a6-income-statement -->
-Legend: **1** Filters: period, branch · **2** (see) Income and expense by account · **3** (see) Net profit (or loss) of the period · **4** PDF / CSV
+Legend: **1** Filters: period, branch · **2** (see) Income and expense by account · **3** (see) Net profit (or loss) of the period · **4** Print (PDF); CSV is next to it
 <!-- /legend -->
 
-Set the period and branch with **Filters** [1]; income and expense by account [2]; net profit [3]; **PDF** or **CSV** [4]. A closed month (**Chart & months**) can no longer change.
+Set the period and branch with **Filters** [1]; income and expense by account [2]; net profit [3]; **Print** (PDF) or **CSV** [4]. A closed month (**Chart & months**) can no longer change.
 
 ---
 
@@ -1140,7 +1295,7 @@ Test the sounds [1] [2]; mute types you do not need [3]; volume, quiet mode and 
 
 ### 14.3 Theme and language
 
-**User menu → Settings → Appearance**
+**User menu → My settings → Appearance**
 
 ![Appearance](../screenshots/guide-en/b0-appearance.png)
 
@@ -1165,6 +1320,7 @@ These are commands on the server; there is no web page for them.
 | Restore into an empty database | `pg_restore --clean --if-exists --no-owner -d ims <file>.dump` |
 | New institute on the same server | `php artisan ims:company:create --name="…" --short-name=… --owner-email=… --with-catalog` |
 | Update | `php artisan ims:backup`, `git pull`, `composer install --no-dev -o`, `npm ci && npm run build`, `php artisan migrate --force`, `php artisan ims:install --skip-company -n` |
+| Empty institute (wipes everything, see [1.1](#install)) | `php artisan migrate:fresh --seed --empty` |
 | Demo data (wipes everything; testing only) | `php artisan ims:demo --students=300` |
 
 - A backup runs every night at 02:10; the last 14 are kept in `storage/app/backups`.
@@ -1182,9 +1338,9 @@ who returns later for another course keeps the same record and gets a new enrolm
 
 | Action | When | Seats | Fees |
 |---|---|---|---|
-| **Freeze** | Planned break (travel, exams, illness) | Released | Future fees on hold |
-| **Mark inactive** | Stopped coming without notice | Released | Future fees on hold |
-| **Re-join** | Back from a freeze or inactive | Booked again from the return date | Held fees follow the new dates |
+| **Freeze** | Planned break (travel, exams, illness) | Every hour released | Future fees on hold |
+| **Mark inactive** | Stopped coming without notice | Every hour released | Future fees on hold |
+| **Re-join** | Back from a freeze or inactive | Booked again from the return date; another hour or room if the old one is full | Held fees follow the new dates |
 | **Drop** | Leaving for good (final) | Released | Unpaid future fees cancelled; paid money becomes credit or a refund |
 | **Complete** | Finished early (final, cannot be reopened) | Released | Fees of skipped courses cancelled |
 
@@ -1200,7 +1356,7 @@ Every action shows a preview first and saves everything at once or nothing (room
 Legend: **1** Marks & fees tab · **2** (see) Status of each enrolment · **3** Change status: freeze, inactive, re-join, drop, complete · **4** (see) Marks per course: who entered them and when · **5** (see) Result: percentage and grade
 <!-- /legend -->
 
-Open **Marks & fees** [1]. Each enrolment shows its status [2] and the **Change status** menu [3]. Below: marks of
+Open **Marks & fees** [1]. Each enrolment shows its status [2] and the **Change status** menu [3] of this enrolment. The **Change status** button under the photo is for the whole student. Below: marks of
 every course with the teacher who entered them and the date [4], the result and grade [5], attendance, retakes and
 **Fees: what is due when** (every invoice, due date, paid, balance, on hold).
 
@@ -1226,18 +1382,43 @@ Legend: **1** Effective date · **2** Expected return (optional) · **3** Reason
 ![Re-join](../screenshots/guide-en/c3-rejoin.png)
 
 <!-- legend:c3-rejoin -->
-Legend: **1** Return date · **2** (see) New dates of each course (held fees follow them) · **3** (see) Paused becomes planned again; the seat is booked · **4** Confirm
+Legend: **1** Return date · **2** (see) New dates of each course (held fees follow them) · **3** (see) Paused becomes planned again; the seat is booked · **4** Confirm · **5** Choose another room or hour
 <!-- /legend -->
 
 1. Return date [1] (today up to 6 months ahead) and a reason.
-2. The preview shows the new dates of each course [2] and the seat booked again [3]. A full room is refused.
-3. **Re-join** [4]. Held fees are released with the new dates.
+2. The preview shows the new dates of each course [2] and the seat booked again [3].
+3. If the old hour is full or no longer suits, press **Change room or hour** [5]:
+
+![Another room or hour](../screenshots/guide-en/ca-rejoin-seat.png)
+
+<!-- legend:ca-rejoin-seat -->
+Legend: **1** Hours that will be booked; click another free one · **2** (see) Counter: hours chosen of the hours needed · **3** Back to the old seat · **4** Confirm
+<!-- /legend -->
+
+The nearest free hours are already ticked [1]; click another free hour if needed. The counter [2] must show the full number. **Keep the old seat** [3] goes back.
+
+4. **Re-join** [4]. Held fees are released with the new dates; the amounts stay the same.
 
 **Drop** and **Complete** work the same way. Drop can also refund paid money in the same step.
 **Returning student:** in **New admission** the duplicate check (CNIC or mobile) finds the old record and offers
 **Returning student: enrol in a new course**; no second record is made.
 
-### 16.4 Timeline and printed history
+### 16.4 Change the status of one or many students quickly
+
+**Students → Students**: tick the students and press **Change status**. For one student it is also in the row menu (three dots) and on the profile.
+
+![Status of many students](../screenshots/guide-en/c9-status-many.png)
+
+<!-- legend:c9-status-many -->
+Legend: **1** What happened · **2** From which date · **3** Reason (required) · **4** (see) Preview: how many students, seats and fees · **5** Confirm
+<!-- /legend -->
+
+1. What happened [1]: freeze, mark inactive, re-join, drop or completed. Only what is possible for these students is offered.
+2. Date [2] and reason [3].
+3. The preview [4] says how many students will change, how many seats become free and how many fees go on hold. Students who cannot change are skipped, with the reason.
+4. Confirm [5]. A progress bar runs while IMS works through the students. To drop many students at once you first type their number, so it cannot happen by mistake.
+
+### 16.5 Timeline and printed history
 
 **Student → Timeline**
 
@@ -1251,7 +1432,7 @@ Legend: **1** Timeline tab · **2** Show: status changes, payments, marks ... ·
 certificates, messages, transfers, documents; also by enrolment and dates. Each line has the reason, who and when [4].
 **Print history** [3] gives an A4 report: enrolments, marks per course, fee schedule and the full timeline.
 
-### 16.5 Report: active, left and returned
+### 16.6 Report: active, left and returned
 
 **Students → Active, left & returned**
 
@@ -1264,7 +1445,7 @@ Legend: **1** (see) Students by status: active, frozen, completed ... · **2** (
 Students [1] and enrolments [2] by status; who left or came back in the period, with reason [3]; the follow-up list
 of frozen and inactive students with days since and expected return [4]. Call them every week.
 
-### 16.6 Teacher portal: My classes (teacher)
+### 16.7 Teacher portal: My classes (teacher)
 
 A teacher signs in and opens **My classes**.
 
@@ -1295,7 +1476,7 @@ appear only if the teacher's switches allow it.
 completed or back; holiday changes; a daily reminder at 15:40 on working days (attendance, marks, retakes); a class
 starting within 15 minutes.
 
-### 16.7 Teacher permissions (owner, branch manager)
+### 16.8 Teacher permissions (owner, branch manager)
 
 **Settings & Admin → Teacher permissions**
 
@@ -1305,7 +1486,7 @@ starting within 15 minutes.
 Legend: **1** (see) One card per teacher · **2** Switch on or off (saved at once, logged) · **3** (see) Role default, or changed for this teacher
 <!-- /legend -->
 
-One card per teacher [1] with four switches [2]: **Enter marks**, **Mark attendance**, **See student contacts**,
+Search a teacher at the top. One card per teacher [1] with four switches [2]: **Enter marks**, **Mark attendance**, **See student contacts**,
 **See fee status**. Each switch shows whether it is the role default or changed for this teacher [3]. Changes are
 saved at once and logged in the audit log.
 
@@ -1317,10 +1498,11 @@ saved at once and logged in the audit log.
 | Problem | What to do |
 |---|---|
 | A wrong receipt was printed | Open it, **Void** with a reason, collect again. Nothing is deleted. |
-| Fees must go up | **Fee rates → Revise fees**, preview, confirm. Paid invoices never change. |
+| Fees must go up | **Set fee rates → Revise fees**, preview, confirm. Paid invoices never change. |
 | Student moves to another branch | Profile → **More → Transfer**: balance and history move too. |
 | Who changed this record? | **Settings & Admin → Audit log**; for a student, the **Timeline** tab. |
 | A student left, then came back | Do not re-admit: **Marks & fees → Change status → Re-join** (or a new enrolment if completed or dropped). |
+| A whole group takes a break | **Students**: tick them, **Change status → Freeze** ([16.4](#lifecycle)). |
 | A teacher cannot enter marks or sees no contacts | **Settings & Admin → Teacher permissions**. |
 | Forgotten password | **Forgot password?** on the sign-in page, or the owner sets a temporary one in **Users**. |
 | Internet is down | IMS keeps working in the office. Messages wait and go out when the connection returns. |
@@ -1336,10 +1518,10 @@ saved at once and logged in the audit log.
 
 | When | Who | Task |
 |---|---|---|
-| Morning | Receptionist | Today desk; remind overdue; approve online forms; today's appointments |
+| Morning | Receptionist | **Today: fees to collect**; remind overdue; approve online forms; today's appointments |
 | Morning | Teacher | **My classes**: today's classes, attendance, the Pending list |
 | Weekly | Branch manager | **Active, left & returned**: call frozen and inactive students |
 | All day | Receptionist | Admissions, enrolments, fee collection, receipts |
-| Evening | Accountant | Expenses (**Money out**), **Day book → Close the day** |
+| Evening | Accountant | Expenses (**Money out**), **Day cash book → Close the day** |
 | Weekly | Owner | Business report, capacity report, defaulters; copy the backup off the server |
 | Monthly | Accountant / owner | Payroll, close the month, financial statements |

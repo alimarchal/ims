@@ -17,6 +17,7 @@ use App\Support\Validation\Fields;
 use App\Support\Validation\Normalize;
 use App\Support\Validation\Pk;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,6 +175,33 @@ class InboxController extends Controller
         ])->all(), 'meta' => $this->meta($page)];
     }
 
+    /**
+     * The status a booking shows: cancelled by the applicant, else its CRM appointment's (scheduled when there is none).
+     *
+     * @param  list<string>  $statuses
+     */
+    private function bookingStatus(Builder $query, array $statuses): void
+    {
+        if ($statuses === []) {
+            return;
+        }
+
+        $query->where(function (Builder $any) use ($statuses): void {
+            $any->whereRaw('false');
+            if (in_array('cancelled', $statuses, true)) {
+                $any->orWhereNotNull('online_bookings.cancelled_at');
+            }
+            $any->orWhere(function (Builder $live) use ($statuses): void {
+                $live->whereNull('online_bookings.cancelled_at')->where(function (Builder $w) use ($statuses): void {
+                    $w->whereHas('appointment', fn (Builder $a) => $a->whereIn('status', $statuses));
+                    if (in_array('scheduled', $statuses, true)) {
+                        $w->orWhereDoesntHave('appointment');
+                    }
+                });
+            });
+        });
+    }
+
     /** @return array{data: list<array<string, mixed>>, meta: array<string, mixed>} */
     private function bookings(Request $request): array
     {
@@ -181,6 +209,10 @@ class InboxController extends Controller
         $page = QueryBuilder::for(OnlineBooking::query()->with(['appointment:id,starts_at,status', 'link:id,name']))
             ->allowedFilters([
                 AllowedFilter::exact('purpose', 'online_bookings.purpose'),
+                AllowedFilter::exact('link_id', 'online_bookings.link_id'),
+                AllowedFilter::callback('status', fn ($q, $v) => $this->bookingStatus($q, array_values(array_intersect((array) $v, ['scheduled', 'done', 'no_show', 'cancelled'])))),
+                AllowedFilter::callback('created_from', fn ($q, $v) => strtotime((string) $v) ? $q->where('online_bookings.created_at', '>=', (string) $v) : $q),
+                AllowedFilter::callback('created_to', fn ($q, $v) => strtotime((string) $v) ? $q->where('online_bookings.created_at', '<', now()->parse((string) $v)->addDay()->toDateString()) : $q),
                 AllowedFilter::callback('q', function ($q, $v) {
                     $text = trim((string) $v);
                     $mobile = Pk::mobile($text);

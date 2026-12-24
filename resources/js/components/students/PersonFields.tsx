@@ -1,5 +1,5 @@
-import { Checkbox, Input, SegmentedControl, Select, Textarea } from '@/components/ui';
-import { CnicInput, DateInput, FormSection, FullRow } from '@/components/form';
+import { Input, SegmentedControl, Select, Textarea } from '@/components/ui';
+import { CnicInput, DateInput, FormSection, FullRow, MultiSelect } from '@/components/form';
 import { useT } from '@/lib/i18n';
 import type { Opt, StudentOptions } from '@/components/students/types';
 
@@ -47,7 +47,7 @@ export function PersonFields({ data, set, errors, options, today, branchRequired
     return (
         <div className="flex flex-col gap-8">
             {part !== 'background' ? (
-                <FormSection title={t('students.person.identity')} description={t('students.person.identityHint')}>
+                <FormSection columns={3} title={t('students.person.identity')} description={t('students.person.identityHint')}>
                     <Input label={t('students.person.firstName')} value={data.first_name} required maxLength={60} autoComplete="off" error={errors.first_name} onChange={(e) => set('first_name', e.target.value)} data-autofocus />
                     <Input label={t('students.person.lastName')} value={data.last_name} maxLength={60} autoComplete="off" error={errors.last_name} onChange={(e) => set('last_name', e.target.value)} />
                     <div className="flex flex-col gap-1.5">
@@ -74,7 +74,7 @@ export function PersonFields({ data, set, errors, options, today, branchRequired
                 </FormSection>
             ) : null}
             {part !== 'identity' ? (
-                <FormSection title={t('students.person.background')} description={t('students.person.backgroundHint')}>
+                <FormSection columns={3} title={t('students.person.background')} description={t('students.person.backgroundHint')}>
                     <Select label={t('students.person.qualification')} value={data.qualification_id} placeholder={t('students.choose')} options={opts(options.qualifications)} error={errors.qualification_id} onChange={(e) => set('qualification_id', e.target.value)} />
                     <Select label={t('students.person.district')} value={data.district_id} placeholder={t('students.choose')} options={opts(options.districts)} error={errors.district_id} onChange={(e) => set('district_id', e.target.value)} />
                     <Select label={t('students.person.bloodGroup')} value={data.blood_group_id} placeholder={t('students.choose')} options={opts(options.blood_groups)} error={errors.blood_group_id} onChange={(e) => set('blood_group_id', e.target.value)} />
@@ -86,16 +86,18 @@ export function PersonFields({ data, set, errors, options, today, branchRequired
                     <Select label={t('students.person.referral')} value={data.referral_source_id} placeholder={t('students.choose')} options={opts(options.referral_sources)} error={errors.referral_source_id} onChange={(e) => set('referral_source_id', e.target.value)} />
                     {options.programs?.length ? (
                         <FullRow>
-                            <fieldset>
-                                <legend className="mb-1.5 text-[13px] font-medium text-ink-2">{t('students.person.appliedFor')}</legend>
-                                <p className="mb-2 text-[12px] text-ink-3">{t('students.person.appliedForHint')}</p>
-                                <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3" data-testid="applied-for">
-                                    {options.programs.map((p) => (
-                                        <Checkbox key={p.value} label={pick(p)} checked={data.applied_program_ids.includes(p.value)}
-                                            onChange={(e) => set('applied_program_ids', e.target.checked ? [...data.applied_program_ids, p.value] : data.applied_program_ids.filter((x) => x !== p.value))} />
-                                    ))}
-                                </div>
-                            </fieldset>
+                            <div data-testid="applied-for">
+                                <MultiSelect
+                                    label={t('students.person.appliedFor')}
+                                    hint={t('students.person.appliedForHint')}
+                                    placeholder={t('students.person.appliedForSearch')}
+                                    value={data.applied_program_ids}
+                                    error={errors.applied_program_ids}
+                                    bulk={false}
+                                    options={options.programs.map((p) => ({ value: p.value, label: pick(p), description: p.code }))}
+                                    onChange={(v) => set('applied_program_ids', v)}
+                                />
+                            </div>
                         </FullRow>
                     ) : null}
                     <FullRow>

@@ -53,7 +53,7 @@ class FeeRevisionService
         $companyId = $this->tenant->companyId() ?? throw new RuleViolation('no_company', __('No institute selected.'));
 
         // ---------------------------------------------------------------- 1. which rates change
-        $query = FeeRate::query()->effectiveOn($x)
+        $query = FeeRate::query()->effectiveOn($x)->forActiveItems()
             ->when($branch, fn ($q) => $q->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $branch)))
             ->when($in['from_amount'] !== null, fn ($q) => $q->where('amount', $in['from_amount']))
             ->when($in['fee_type_ids'] !== [], fn ($q) => $q->whereIn('fee_type_id', $in['fee_type_ids']))

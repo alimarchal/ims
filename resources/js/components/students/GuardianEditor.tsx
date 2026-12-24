@@ -1,6 +1,7 @@
 import { HeartPulse, Star, Trash2, UserPlus } from 'lucide-react';
 import { Button, IconButton, Input, Select } from '@/components/ui';
 import { CnicInput } from '@/components/form';
+import { cn } from '@/lib/cn';
 import { useT, type MessageKey } from '@/lib/i18n';
 import { ContactEditor, ToggleChip } from '@/components/students/ContactEditor';
 import { RELATIONSHIPS, blankGuardian, type GuardianDraft, type Opt, type Relationship } from '@/components/students/types';
@@ -28,7 +29,8 @@ export function GuardianEditor({ value, onChange, networks, errors, max = 4 }: P
     };
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="@container">
+        <div className={cn('grid items-start gap-4', value.length > 1 && '@5xl:grid-cols-2')}>
             {value.map((g, i) => (
                 <section key={g.key} className="rounded-2xl border border-line p-4 sm:p-5" data-testid="guardian-card">
                     <div className="mb-3 flex items-center gap-2">
@@ -62,12 +64,13 @@ export function GuardianEditor({ value, onChange, networks, errors, max = 4 }: P
                 </section>
             ))}
             {value.length < max ? (
-                <div>
+                <div className="col-span-full">
                     <Button variant="tinted" icon={<UserPlus className="size-4" aria-hidden />} onClick={() => onChange([...value, blankGuardian(value.length === 0)])}>
                         {t('students.guardian.add')}
                     </Button>
                 </div>
             ) : null}
+        </div>
         </div>
     );
 }

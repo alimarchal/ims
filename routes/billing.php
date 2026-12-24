@@ -4,6 +4,7 @@ use App\Http\Controllers\Billing\CashBookController;
 use App\Http\Controllers\Billing\DefaulterController;
 use App\Http\Controllers\Billing\EnrollmentController;
 use App\Http\Controllers\Billing\InvoiceController;
+use App\Http\Controllers\Billing\PaymentAttachmentController;
 use App\Http\Controllers\Billing\PaymentController;
 use App\Http\Controllers\Billing\StatementController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,8 @@ Route::prefix('payments')->name('payments.')->group(function () {
     Route::get('/{payment}', [PaymentController::class, 'show'])->middleware('permission:payments.view')->whereUuid('payment')->name('show');
     Route::post('/{payment}/void', [PaymentController::class, 'void'])->middleware('permission:payments.void')->whereUuid('payment')->name('void');
     Route::post('/{payment}/refund', [PaymentController::class, 'refund'])->middleware('permission:payments.refund')->whereUuid('payment')->name('refund');
+    Route::post('/{payment}/attachments', [PaymentAttachmentController::class, 'store'])->middleware(['permission:payments.collect', 'throttle:60,1'])->whereUuid('payment')->name('attachments.store');
+    Route::get('/{payment}/attachments/{attachment}', [PaymentAttachmentController::class, 'show'])->middleware('permission:payments.view|payments.collect')->whereUuid(['payment', 'attachment'])->name('attachments.show');
     Route::get('/{payment}/pdf', [PaymentController::class, 'pdf'])->middleware('permission:payments.view|payments.collect')->whereUuid('payment')->name('pdf');
 });
 

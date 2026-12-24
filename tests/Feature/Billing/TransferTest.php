@@ -8,6 +8,7 @@ use App\Models\Billing\Invoice;
 use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\ScheduleGenerator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 test('unissued schedule moves to the new branch and issued invoices stay', function () {
     $s = $this->student();
@@ -39,4 +40,25 @@ test('unissued schedule moves to the new branch and issued invoices stay', funct
         $this->assertSame(['scheduled', 'scheduled', 'scheduled'], $invoices->map(fn ($i) => $i->status->value)->all());
         $this->assertSame('2027-03-15', $invoices[0]->due_date->toDateString());
     });
+});
+
+test('pending fees move along even when their fee type was switched off', function () {
+    $s = $this->student();
+    $this->as($this->branchA, fn () => app(ScheduleGenerator::class)->create($s, $this->input(['joining_date' => '2027-03-15']), $this->owner));
+
+    // tuition and diploma are retired; a new tuition head with its own price takes over for new students
+    $types = DB::table('fee_types')->where('company_id', $this->company->id);
+    $old = (clone $types)->where('code', 'tuition')->first();
+    (clone $types)->whereIn('code', ['tuition', 'diploma'])->update(['is_active' => false]);
+    $new = (string) Str::uuid7();
+    DB::table('fee_types')->insert(['id' => $new, 'code' => 'tuition2', 'name' => 'Tuition new', 'is_active' => true] + (array) $old);
+    DB::table('fee_rates')->insert(['id' => (string) Str::uuid7(), 'company_id' => $this->company->id, 'fee_type_id' => $new, 'amount' => '9000.00',
+        'effective_from' => '2025-01-01', 'created_at' => now(), 'updated_at' => now()]);
+
+    DB::table('students')->where('id', $s->id)->update(['branch_id' => $this->branchB->id]);
+    event(new StudentTransferred($s->id, $this->branchA->id, $this->branchB->id, $this->company->id, $this->branchB->id));
+
+    $lines = DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->join('fee_types as f', 'f.id', '=', 'l.fee_type_id')
+        ->where('i.branch_id', $this->branchB->id)->where('i.student_id', $s->id)->orderBy('f.code')->pluck('f.code')->all();
+    $this->assertSame(['diploma', 'tuition', 'tuition'], $lines, 'each pending fee once, with its own fee type');
 });

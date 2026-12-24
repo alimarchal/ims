@@ -19,6 +19,7 @@ use App\Services\Billing\InvoiceService;
 use App\Services\Billing\Money;
 use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\CapacityService;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\ScheduleRebuilder;
 use App\Services\Enrollment\StudentTimetable;
 use Carbon\CarbonImmutable;
@@ -61,6 +62,9 @@ final class LifecycleService
         private readonly AuditLogger $audit,
         private readonly CapacityService $capacity,
         private readonly StudentTimetable $timetable,
+        private readonly RejoinForecast $forecast,
+        private readonly ItemSlots $itemSlots,
+        private readonly RejoinSeat $seats,
     ) {}
 
     /** @return list<string> actions possible from the enrolment's current status */
@@ -74,7 +78,9 @@ final class LifecycleService
     /**
      * What the action would do (no writes, except a rolled-back trial run for re-join to show the new dates and seats).
      *
-     * @param  array{effective_on?: string, return_on?: ?string}  $in
+     * Re-join: room_id + slot_ids try another seat; `seats` is the map to choose it from.
+     *
+     * @param  array{effective_on?: string, return_on?: ?string, room_id?: ?string, slot_ids?: ?list<string>}  $in
      * @return array<string, mixed>
      */
     public function preview(Enrollment $e, string $action, array $in, User $user): array
@@ -83,7 +89,6 @@ final class LifecycleService
         $date = $this->date($e, $action, $in['effective_on'] ?? null);
         $items = $this->items($e);
         $invoices = $this->invoiceRows($e, $items, $action, $date, $user);
-        $affected = $items->filter(fn (EnrollmentItem $i) => self::newItemStatus($action, $i->status) !== null);
         $released = '0.00';
         foreach ($invoices as $row) {
             if (in_array($row['default'], ['void'], true)) {
@@ -107,7 +112,7 @@ final class LifecycleService
                 'status' => $i->status->value,
                 'new_status' => self::newItemStatus($action, $i->status),
             ])->values()->all(),
-            'seats_released' => $affected->filter(fn (EnrollmentItem $i) => $i->room_id !== null && in_array($i->status, [EnrollmentItemStatus::Planned, EnrollmentItemStatus::Running], true))->count(),
+            'seats_released' => self::seatsReleased($items, $action),
             'invoices' => $invoices,
             'credit' => $this->payments->credit($e->student_id),
             'credit_after_default' => Money::add($this->payments->credit($e->student_id), $released),
@@ -120,14 +125,63 @@ final class LifecycleService
         ];
 
         if ($action === 'rejoin') {
-            [$out['rebooked'], $out['blocked']] = $this->trialRejoin($e, $date, $user);
+            [$out['rebooked'], $out['blocked']] = $this->trialRejoin($e, $date, self::seat($in));
+            $out['seats'] = $this->seatMap($e, $date);
         }
 
         return $out;
     }
 
     /**
-     * @param  array{effective_on?: string, reason: string, expected_status?: ?string, return_on?: ?string, void_invoice_ids?: list<string>, refund_amount?: string|float|null, refund_method?: ?string}  $in
+     * The same for many enrolments with a fixed number of queries, whatever their number: the parts the "Change status" summary
+     * needs. Invoices follow the same rule table (invoiceRows) as preview(). A re-join is judged in memory (RejoinForecast) and its
+     * refusal names no other seat: that choice is made on the profile.
+     *
+     * @param  Collection<int, Enrollment>  $enrolments
+     * @param  array{effective_on?: ?string}  $in
+     * @return array<string, array{seats_released: int, invoices: list<array<string, mixed>>, blocked: array{reason: string, message: string}|null}> by enrolment id
+     */
+    public function previewMany(Collection $enrolments, string $action, array $in, User $user): array
+    {
+        $out = $dates = [];
+        foreach ($enrolments as $e) {
+            $out[$e->id] = ['seats_released' => 0, 'invoices' => [], 'blocked' => null];
+            try {
+                $this->assertAllowed($e, $action);
+                $dates[$e->id] = $this->date($e, $action, $in['effective_on'] ?? null);
+            } catch (RuleViolation $v) {
+                $out[$e->id]['blocked'] = ['reason' => $v->reason, 'message' => $v->getMessage()];
+            }
+        }
+        $valid = $enrolments->filter(fn (Enrollment $e) => isset($dates[$e->id]));
+        if ($valid->isEmpty()) {
+            return $out;
+        }
+
+        $ids = $valid->pluck('id')->all();
+        $items = EnrollmentItem::query()->whereIn('enrollment_id', $ids)->with($action === 'rejoin' ? ['course', 'slot'] : [])->orderBy('sequence')->get()->groupBy('enrollment_id');
+        $invoices = Invoice::query()->whereIn('enrollment_id', $ids)->where('status', '<>', InvoiceStatus::Void->value)
+            ->orderBy('due_date')->orderBy('id')->get()->groupBy('enrollment_id');
+        $links = DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')->whereIn('i.enrollment_id', $ids)
+            ->whereNotNull('l.enrollment_item_id')->select('l.invoice_id', 'l.enrollment_item_id')->get()->groupBy('invoice_id');
+        $mayVoid = $user->can('invoices.void');
+        // a re-join has one date for everybody (date() only checks it)
+        $blocks = $action === 'rejoin' ? $this->forecast->blocks($valid, $items, reset($dates)) : [];
+
+        foreach ($valid as $e) {
+            $mine = $items->get($e->id, collect());
+            $out[$e->id] = [
+                'seats_released' => self::seatsReleased($mine, $action),
+                'invoices' => $this->treat($e, $mine, $action, $dates[$e->id], $mayVoid, $invoices->get($e->id, collect()), $links),
+                'blocked' => $blocks[$e->id] ?? null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array{effective_on?: string, reason: string, room_id?: ?string, slot_ids?: ?list<string>, expected_status?: ?string, return_on?: ?string, void_invoice_ids?: list<string>, refund_amount?: string|float|null, refund_method?: ?string}  $in
      */
     public function apply(Enrollment $enrollment, string $action, array $in, User $user): LifecycleEvent
     {
@@ -191,12 +245,17 @@ final class LifecycleService
                     'void' => $this->invoices->void($invoice, __('Enrolment :action: :reason', ['action' => __($action), 'reason' => $reason]), $user),
                     default => null,
                 };
-                $meta[match ($do) { 'hold' => 'held', 'release' => 'released', default => 'voided' }][] = ['id' => $row['id'], 'number' => $row['number'], 'total' => $row['total'], 'paid' => $row['paid']];
+                $meta[match ($do) {
+                    'hold' => 'held', 'release' => 'released', default => 'voided'
+                }][] = ['id' => $row['id'], 'number' => $row['number'], 'total' => $row['total'], 'paid' => $row['paid']];
             }
 
             // 3. re-join: re-book the paused runs from the return date (seat + timetable checks, unpaid invoices follow)
             if ($action === 'rejoin') {
-                $this->rebook($e, $date, $reason);
+                $moved = $this->rebook($e, $date, $reason, self::seat($in));
+                if ($moved !== []) {
+                    $meta['new_seat'] = $moved;
+                }
                 $meta['rebooked'] = EnrollmentItem::query()->where('enrollment_id', $e->id)->whereIn('id', $changed)->orderBy('sequence')->get()
                     ->map(fn ($i) => ['id' => $i->id, 'starts_on' => $i->starts_on->toDateString(), 'ends_on' => $i->ends_on->toDateString()])->all();
             }
@@ -227,7 +286,8 @@ final class LifecycleService
                 $meta + ($action === 'freeze' && ! empty($in['return_on']) ? ['return_on' => $in['return_on']] : []), $user->id);
             $this->recorder->syncStudent($e->student_id, $reason, $user->id);
             $this->audit->log('enrollment.'.self::RULES[$action]['event'], $e, ['from' => $from, 'to' => $to, 'effective_on' => $date, 'reason' => $reason,
-                'runs' => count($meta['items']), 'held' => count($meta['held']), 'voided' => count($meta['voided']), 'released' => count($meta['released'])]);
+                'runs' => count($meta['items']), 'held' => count($meta['held']), 'voided' => count($meta['voided']), 'released' => count($meta['released'])]
+                + (isset($meta['new_seat']) ? ['new_seat' => count($meta['new_seat']), 'room_id' => $in['room_id'], 'slot_ids' => array_values($in['slot_ids'])] : []));
 
             event(new EnrollmentLifecycleChanged($e->id, $e->student_id, $action, $from, $to, $changed, $e->company_id, $e->branch_id));
 
@@ -300,11 +360,25 @@ final class LifecycleService
      */
     private function invoiceRows(Enrollment $e, Collection $items, string $action, string $date, User $user): array
     {
-        $affected = $items->filter(fn (EnrollmentItem $i) => self::newItemStatus($action, $i->status) !== null)->pluck('id')->all();
         $invoices = Invoice::query()->where('enrollment_id', $e->id)->where('status', '<>', InvoiceStatus::Void->value)
             ->orderBy('due_date')->orderBy('id')->get();
         $links = DB::table('invoice_lines')->whereIn('invoice_id', $invoices->pluck('id'))->whereNotNull('enrollment_item_id')
             ->select('invoice_id', 'enrollment_item_id')->get()->groupBy('invoice_id');
+
+        return $this->treat($e, $items, $action, $date, $user->can('invoices.void'), $invoices, $links);
+    }
+
+    /**
+     * The rule table itself, on loaded rows (one enrolment or many).
+     *
+     * @param  Collection<int, EnrollmentItem>  $items
+     * @param  Collection<int, Invoice>  $invoices  of this enrolment, not void, by due date
+     * @param  Collection<string, Collection<int, object>>  $links  invoice id => its course runs
+     * @return list<array<string, mixed>>
+     */
+    private function treat(Enrollment $e, Collection $items, string $action, string $date, bool $mayVoid, Collection $invoices, Collection $links): array
+    {
+        $affected = $items->filter(fn (EnrollmentItem $i) => self::newItemStatus($action, $i->status) !== null)->pluck('id')->all();
         $rows = [];
 
         foreach ($invoices as $inv) {
@@ -350,7 +424,7 @@ final class LifecycleService
                     break;
             }
 
-            if (! $forced && ! $user->can('invoices.void')) {
+            if (! $forced && ! $mayVoid) {
                 [$default, $forced, $options] = ['keep', true, []];
             }
 
@@ -374,12 +448,42 @@ final class LifecycleService
         return $rows;
     }
 
-    /** Paused runs (now planned) start again from $from: seats and the student's timetable are checked; unpaid invoices follow. */
-    private function rebook(Enrollment $e, string $from, string $reason): void
+    /** @param Collection<int, EnrollmentItem> $items */
+    private static function seatsReleased(Collection $items, string $action): int
+    {
+        return $items->filter(fn (EnrollmentItem $i) => self::newItemStatus($action, $i->status) !== null && $i->room_id !== null
+            && in_array($i->status, [EnrollmentItemStatus::Planned, EnrollmentItemStatus::Running], true))->count();
+    }
+
+    /** Another seat chosen for a re-join. @param array<string, mixed> $in @return array{room_id: string, slot_ids: list<string>}|null */
+    private static function seat(array $in): ?array
+    {
+        return empty($in['room_id']) || empty($in['slot_ids']) ? null : ['room_id' => $in['room_id'], 'slot_ids' => array_values($in['slot_ids'])];
+    }
+
+    /** @return array<string, mixed>|null rooms x hours for the re-join picker; null when nothing is left to book or the date itself is refused */
+    private function seatMap(Enrollment $e, string $date): ?array
+    {
+        try {
+            return $this->seats->map($e, EnrollmentItem::query()->where('enrollment_id', $e->id)->with(['course', 'slot'])->orderBy('sequence')->get(), $date);
+        } catch (RuleViolation) {
+            return null;
+        }
+    }
+
+    /**
+     * Paused runs (now planned) start again from $from, in the old seat or in $seat: seats and the student's timetable are checked;
+     * unpaid invoices follow.
+     *
+     * @param  array{room_id: string, slot_ids: list<string>}|null  $seat
+     * @return list<string> runs that got another room or other hours
+     */
+    private function rebook(Enrollment $e, string $from, string $reason, ?array $seat = null): array
     {
         if (! EnrollmentItem::query()->where('enrollment_id', $e->id)->where('status', EnrollmentItemStatus::Planned->value)->exists()) {
-            return;
+            return [];
         }
+        $moved = $seat === null ? [] : $this->seats->assign($e, $seat['room_id'], $seat['slot_ids'], $from);
         $this->rebuilder->shiftFrom($e, CarbonImmutable::parse($from), __('Re-joined: :reason', ['reason' => $reason]), manual: true);
 
         // shiftFrom checks seats only for runs whose dates moved; a run that keeps its dates took no seat while paused,
@@ -391,22 +495,28 @@ final class LifecycleService
         }
         foreach ($planned as $item) {
             $ctx = ['course' => $item->course?->name];
-            $this->capacity->assertAvailable($item->room_id, $item->slot_id, $item->starts_on, $item->ends_on, $item->slot_count, $e->id, $ctx);
+            $this->capacity->assertAvailable($item->room_id, $item->slot_id, $item->starts_on, $item->ends_on, $item->slot_count, $e->id, $ctx, $item->slot_ids);
             $this->timetable->assertFree($e->student_id, $e->branch_id, $item->room_id, $item->slot_id, $item->slot_count,
-                $item->starts_on->toDateString(), $item->ends_on->toDateString(), $e->id, $ctx);
+                $item->starts_on->toDateString(), $item->ends_on->toDateString(), $e->id, $ctx, $item->slot_ids);
+            if (in_array($item->id, $moved, true)) {
+                $this->seats->assertTeacherFree($e, $item);
+            }
         }
 
         // a run that starts today is running at once (the nightly job does the rest)
         EnrollmentItem::query()->where('enrollment_id', $e->id)->where('status', EnrollmentItemStatus::Planned->value)
             ->where('starts_on', '<=', CarbonImmutable::today()->toDateString())->update(['status' => EnrollmentItemStatus::Running->value, 'updated_at' => now()]);
+
+        return $moved;
     }
 
     /**
      * Re-join trial inside a rolled-back transaction: the new dates, or the reason it cannot happen (e.g. the room is full).
      *
+     * @param  array{room_id: string, slot_ids: list<string>}|null  $seat
      * @return array{0: list<array<string, mixed>>, 1: ?array{reason: string, message: string, context: array<string, mixed>}}
      */
-    private function trialRejoin(Enrollment $e, string $date, User $user): array
+    private function trialRejoin(Enrollment $e, string $date, ?array $seat): array
     {
         $rebooked = [];
         $blocked = null;
@@ -414,9 +524,10 @@ final class LifecycleService
         try {
             EnrollmentItem::query()->where('enrollment_id', $e->id)->where('status', EnrollmentItemStatus::Paused->value)
                 ->update(['status' => EnrollmentItemStatus::Planned->value]);
-            $this->rebook($e, $date, 'preview');
-            $rebooked = EnrollmentItem::query()->where('enrollment_id', $e->id)->whereIn('status', ['planned', 'running'])->with('course:id,name')->orderBy('sequence')->get()
-                ->map(fn ($i) => ['id' => $i->id, 'course' => $i->course?->name, 'starts_on' => $i->starts_on->toDateString(), 'ends_on' => $i->ends_on->toDateString()])->all();
+            $this->rebook($e, $date, 'preview', $seat);
+            $rebooked = EnrollmentItem::query()->where('enrollment_id', $e->id)->whereIn('status', ['planned', 'running'])->with(['course:id,name', 'room:id,name'])->orderBy('sequence')->get()
+                ->map(fn ($i) => ['id' => $i->id, 'course' => $i->course?->name, 'room' => $i->room?->name, 'time' => $this->itemSlots->label($e->branch_id, $i),
+                    'starts_on' => $i->starts_on->toDateString(), 'ends_on' => $i->ends_on->toDateString()])->all();
         } catch (RuleViolation $v) {
             $blocked = ['reason' => $v->reason, 'message' => $v->getMessage(), 'context' => $v->context];
         } finally {

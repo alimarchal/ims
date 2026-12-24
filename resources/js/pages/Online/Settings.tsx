@@ -57,17 +57,20 @@ export default function Settings({ branches, branch_id, config, defaults, links 
     return (
         <AppLayout
             title={t('online.set.title')}
+            crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}
             subtitle={t('online.set.subtitle')}
             actions={<Button variant="primary" icon={<Save className="size-4" />} loading={form.processing} onClick={() => submit()} disabled={!branch_id}>{t('online.set.save')}</Button>}
         >
             {branches.length > 1 ? (
-                <div className="mb-4 max-w-sm">
+                <Card className="mb-5 grid items-end gap-4 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
                     <Select label={t('online.set.branch')} value={branch_id ?? ''} onChange={(e) => router.get('/online/settings', { branch: e.target.value }, { preserveState: false })}
                         options={branches.map((b) => ({ value: b.id, label: b.name }))} />
-                </div>
+                    <p className="text-[13px] text-ink-3 md:pb-2.5">{t('admin.online.branchHelp')}</p>
+                </Card>
             ) : null}
 
-            <form onSubmit={submit} className="grid gap-4 xl:grid-cols-2" noValidate>
+            <form onSubmit={submit} className="grid items-start gap-5 xl:grid-cols-2" noValidate>
+                <div className="flex min-w-0 flex-col gap-5">
                 <Card>
                     <CardHeader title={t('online.set.pages')} />
                     <div className="divide-y divide-line">
@@ -75,13 +78,6 @@ export default function Settings({ branches, branch_id, config, defaults, links 
                         {pageRow('book', 'online.set.book', 'online.set.bookHint')}
                         {pageRow('courses', 'online.set.courses', 'online.set.coursesHint')}
                         <div className="pt-3"><Switch label={t('online.set.showFees')} checked={d.show_fees} onChange={(v) => form.setData('show_fees', v)} /></div>
-                    </div>
-                </Card>
-
-                <Card>
-                    <CardHeader title={t('online.set.fields')} description={t('online.set.fieldsHint')} />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {FIELDS.map((f) => <Switch key={f} label={t(`online.set.field.${f}` as MessageKey)} checked={!!d.fields[f]} onChange={(v) => form.setData('fields', { ...d.fields, [f]: v })} />)}
                     </div>
                 </Card>
 
@@ -125,7 +121,14 @@ export default function Settings({ branches, branch_id, config, defaults, links 
                     </div>
                 </Card>
 
-                <div className="space-y-4">
+                </div>
+                <div className="flex min-w-0 flex-col gap-5">
+                <Card>
+                    <CardHeader title={t('online.set.fields')} description={t('online.set.fieldsHint')} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {FIELDS.map((f) => <Switch key={f} label={t(`online.set.field.${f}` as MessageKey)} checked={!!d.fields[f]} onChange={(v) => form.setData('fields', { ...d.fields, [f]: v })} />)}
+                    </div>
+                </Card>
                     <Card>
                         <CardHeader title={t('online.set.limits')} />
                         <div className="grid gap-3 sm:grid-cols-2">

@@ -1,5 +1,4 @@
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
 
 /** Base look of every text-like control (inputs, selects, comboboxes). 44 px on phones, 40 px on desktop. */
@@ -87,43 +86,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
                     {...rest}
                 />
                 {trailing ? <span className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center text-ink-3">{trailing}</span> : null}
-            </div>
-        </Field>
-    );
-});
-
-export interface SelectOption {
-    value: string;
-    label: string;
-    disabled?: boolean;
-}
-
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement>, FieldMeta {
-    options: ReadonlyArray<SelectOption>;
-    /** Adds an empty first option ("Choose..."). */
-    placeholder?: string;
-    fieldClassName?: string;
-}
-
-/** Native select (best on phones, works offline, accessible), styled. */
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-    { label, hint, error, options, placeholder, className, fieldClassName, id, required, hideLabel, labelAside, ...rest },
-    ref,
-) {
-    const auto = useId();
-    const fieldId = id ?? auto;
-    return (
-        <Field id={fieldId} label={label} hint={hint} error={error} required={required} hideLabel={hideLabel} labelAside={labelAside} className={fieldClassName}>
-            <div className="relative">
-                <select ref={ref} id={fieldId} required={required} {...describe(fieldId, error, hint)} className={cn(controlClass, 'appearance-none pe-10', className)} {...rest}>
-                    {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
-                    {options.map((o) => (
-                        <option key={o.value} value={o.value} disabled={o.disabled}>
-                            {o.label}
-                        </option>
-                    ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
             </div>
         </Field>
     );

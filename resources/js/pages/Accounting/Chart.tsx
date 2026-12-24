@@ -29,7 +29,7 @@ export default function Chart({ accounts, groups, can, ...scope }: Props) {
             actions={<div className="flex flex-wrap gap-2"><ScopePicker scope={scope} path="/accounting/chart" />{can.periods ? <LinkButton href="/accounting/periods" icon={<CalendarRange className="size-4" aria-hidden />}>{t('accounting.periods')}</LinkButton> : null}{can.chart ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)} data-testid="add-account">{t('accounting.chart.add')}</Button> : null}</div>}>
             <Card flush>
                 <div className="border-b border-line p-4">
-                    <Input label={t('accounting.chart.search')} hideLabel type="search" placeholder={t('accounting.chart.search')} leading={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} />
+                    <Input label={t('accounting.chart.search')} hideLabel type="search" placeholder={t('accounting.chart.search')} leading={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} fieldClassName="lg:max-w-md" />
                 </div>
                 {rows.length === 0 ? <EmptyState title={t('accounting.noRows')} compact /> : (
                     <ul className="divide-y divide-line" data-testid="chart">

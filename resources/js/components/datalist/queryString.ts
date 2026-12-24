@@ -1,3 +1,5 @@
+import { formatDate, isoDate } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { EMPTY_QUERY, type ActiveFilter, type FilterDef, type ListQuery } from '@/components/datalist/types';
 
 /** Parse `?filter[a]=b&sort=-c&page=2&per_page=50&include=x,y` into a ListQuery. */
@@ -44,6 +46,37 @@ export function keysOf(def: FilterDef): string[] {
     }
 }
 
+export interface DatePreset {
+    key: 'today' | 'week' | 'month';
+    label: string;
+    from: string;
+    to: string;
+}
+
+/** Quick date ranges offered by every date filter (weeks start on Monday). */
+export function datePresets(now: Date = new Date()): DatePreset[] {
+    const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const monday = -((now.getDay() + 6) % 7);
+    return [
+        { key: 'today', label: t('filters.today'), from: isoDate(now), to: isoDate(now) },
+        { key: 'week', label: t('filters.thisWeek'), from: isoDate(day(monday)), to: isoDate(day(monday + 6)) },
+        {
+            key: 'month',
+            label: t('filters.thisMonth'),
+            from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+            to: isoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+        },
+    ];
+}
+
+/** "This month", "01-Jan-2026 – 31-Jan-2026", "From …". */
+function describeDates(from: string, to: string): string {
+    const preset = datePresets().find((p) => p.from === from && p.to === to);
+    if (preset) return preset.label;
+    if (from && to) return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`;
+    return from ? `${t('filters.from')} ${formatDate(from)}` : `${t('filters.to')} ${formatDate(to)}`;
+}
+
 export type LabelLookup = (defKey: string, value: string) => string | undefined;
 
 /** Human-readable active filters. Unknown keys are shown raw so nothing is silently hidden. */
@@ -64,6 +97,8 @@ export function describeFilters(query: ListQuery, defs: ReadonlyArray<FilterDef>
                 value = (vals[0] ?? '').split(',').map((v) => def.options.find((o) => o.value === v)?.label ?? v).join(', ');
                 break;
             case 'dateRange':
+                value = describeDates(vals[0] ?? '', vals[1] ?? '');
+                break;
             case 'numberRange':
                 value = `${vals[0] || '…'} – ${vals[1] || '…'}`;
                 break;

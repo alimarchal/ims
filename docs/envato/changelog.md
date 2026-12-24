@@ -20,6 +20,16 @@ Format: `version (date)`. Dates are placeholders until the first marketplace rel
 - Operations: `ims:install`, `ims:doctor`, `ims:backup` (encryption, retention), `ims:demo`.
 - Documentation: installation guide, module guides, Urdu user guide (HTML/PDF).
 
+**Improved before release**
+- Every dropdown can be searched; one filter bar on all lists; pages use the full width and work on phones; student edit uses the same steps as admission.
+- Enrolment: exact number of hours per pace, hours together or apart, room choice, manual discount, optional attachment for bank transfers and cheques.
+- Change status for one or many students with a preview; re-join with another hour or room.
+- Courses, programmes, rooms, pace plans, fee types and discounts are deactivated instead of deleted.
+- Settings page with search, form lists, student document types; new audit log screen.
+- Payroll: pay setup with a live example, share from chosen students, absence over a range of days, own pay period, payslip by hand, approval of one person.
+- Financial statements, invoices, receipts and timetables on one letterhead; fee-day print for many students on A4 or 80 mm.
+- `migrate:fresh --seed --empty`: an empty institute with all master data.
+
 **Fixed before release**
 - Public forms accepted the right anti-spam answer only on the first try (stale token after a validation error).
 - Today-desk reminders left the amount and course empty in the message text.

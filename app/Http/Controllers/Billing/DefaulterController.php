@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,10 +25,14 @@ class DefaulterController extends BillingController
         $minDays = max(0, (int) $request->input('filter.min_days', 0));
         $q = trim((string) $request->input('filter.q', ''));
 
-        $agg = Invoice::query()->overdue($today)
+        $branches = array_values(array_filter(explode(',', (string) $request->input('filter.branch', '')), fn ($id) => Str::isUuid($id)));
+
+        $overdue = Invoice::query()->overdue($today)
+            ->when($branches !== [], fn ($w) => $w->whereIn('branch_id', $branches))
             ->when($minDays > 0, fn ($w) => $w->where('due_date', '<=', CarbonImmutable::today()->subDays($minDays)->toDateString()))
-            ->when($q !== '', fn ($w) => $w->whereIn('student_id', Student::query()->select('id')->search($q)))
-            ->groupBy('student_id')
+            ->when($q !== '', fn ($w) => $w->whereIn('student_id', Student::query()->select('id')->search($q)));
+        $totals = (clone $overdue)->selectRaw('count(DISTINCT student_id) AS students, COALESCE(sum(balance), 0) AS amount')->first();
+        $agg = $overdue->groupBy('student_id')
             ->select('student_id', DB::raw('count(*) AS invoices'), DB::raw('sum(balance) AS overdue'), DB::raw('min(due_date) AS oldest_due'))
             ->orderByDesc(DB::raw('sum(balance)'));
 
@@ -36,7 +41,6 @@ class DefaulterController extends BillingController
         $students = Student::query()->whereIn('id', $ids)->get(['id', 'admission_no', 'first_name', 'last_name'])->keyBy('id');
         $phones = ContactPoint::query()->whereIn('student_id', $ids)->where('kind', 'mobile')->orderByDesc('is_primary')
             ->get(['student_id', 'value'])->unique('student_id')->pluck('value', 'student_id');
-        $totals = Invoice::query()->overdue($today)->selectRaw('count(DISTINCT student_id) AS students, COALESCE(sum(balance), 0) AS amount')->first();
 
         return Inertia::render('Billing/Defaulters', [
             'rows' => $this->page($page, fn ($r) => [
@@ -46,6 +50,7 @@ class DefaulterController extends BillingController
             ]),
             'totals' => ['students' => (int) $totals->students, 'amount' => number_format((float) $totals->amount, 2, '.', '')],
             'filters' => ['q' => $q, 'min_days' => $minDays ?: null],
+            'branches' => $this->branchOptions(),
             'can' => ['remind' => class_exists(Messenger::class) && $request->user()->can('invoices.view'), 'collect' => $request->user()->can('payments.collect')],
         ]);
     }

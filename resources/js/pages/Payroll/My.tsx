@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { FileText } from 'lucide-react';
-import { DateText, Money, SimpleTable, monthName } from '@/components/payroll/parts';
+import { DateText, Money, SimpleTable, periodName } from '@/components/payroll/parts';
 import { PdfPreview } from '@/components/print';
 import { Button, Card, EmptyState } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatMoney } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
-interface Slip { id: string; number: string; period: string; branch: string; earnings: string; deductions: string; retention: string; recovery: string; net: string; paid_on: string | null; paid_method: string | null }
+interface Slip { id: string; number: string; starts_on: string; ends_on: string; branch: string; earnings: string; deductions: string; retention: string; recovery: string; net: string; paid_on: string | null; paid_method: string | null }
 interface Props { payslips: Slip[]; has_profile: boolean; security_held: string }
 
 export default function MyPayslips({ payslips, has_profile, security_held }: Props) {
@@ -23,7 +23,7 @@ export default function MyPayslips({ payslips, has_profile, security_held }: Pro
                             <SimpleTable head={<tr><th>{t('payroll.month')}</th><th className="!text-end max-md:hidden">{t('payroll.earnings')}</th><th className="!text-end max-md:hidden">{t('payroll.cuts')}</th><th className="!text-end">{t('payroll.net')}</th><th className="max-md:hidden">{t('payroll.paid')}</th><th /></tr>}>
                                 {payslips.map((s) => (
                                     <tr key={s.id}>
-                                        <td><span className="font-medium">{monthName(s.period, locale)}</span><span className="block text-[11.5px] text-ink-3">{s.branch}</span></td>
+                                        <td><span className="font-medium">{periodName(s.starts_on, s.ends_on, locale)}</span><span className="block text-[11.5px] text-ink-3">{s.branch}</span></td>
                                         <td className="text-end max-md:hidden"><Money value={s.earnings} /></td>
                                         <td className="text-end max-md:hidden"><Money value={Number(s.deductions) + Number(s.retention) + Number(s.recovery)} /></td>
                                         <td className="text-end"><Money value={s.net} strong /></td>

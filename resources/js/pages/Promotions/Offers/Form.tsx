@@ -48,6 +48,7 @@ export default function OfferForm({ offer, branches, programs, courses, designs 
         {
             key: 'offer', title: t('promotions.form.step.offer'),
             render: () => (
+                <div className="grid gap-4 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
                 <Card className="flex flex-col gap-4">
                     <Input label={t('promotions.form.name')} required data-autofocus value={d.name} error={err('name')} placeholder={t('promotions.form.namePh')} onChange={(e) => form.setData('name', e.target.value)} data-testid="offer-name" />
                     <div className="flex flex-col gap-1.5">
@@ -63,6 +64,8 @@ export default function OfferForm({ offer, branches, programs, courses, designs 
                         </div>
                         <p className="text-[12.5px] text-ink-3">{t('promotions.form.freeHint')}</p>
                     </div>
+                </Card>
+                <Card className="flex flex-col gap-4">
                     <fieldset>
                         <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('promotions.form.appliesTo')}</legend>
                         <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3">
@@ -76,6 +79,7 @@ export default function OfferForm({ offer, branches, programs, courses, designs 
                         <DateInput label={t('promotions.form.to')} required value={d.valid_to} error={err('valid_to')} onChange={(v) => form.setData('valid_to', v)} />
                     </div>
                 </Card>
+                </div>
             ),
         },
         {
@@ -128,7 +132,7 @@ export default function OfferForm({ offer, branches, programs, courses, designs 
     ];
 
     return (
-        <AppLayout title={editing ? t('promotions.form.editTitle') : t('promotions.form.newTitle')} backHref={editing ? `/promotions/offers/${offer.id}` : '/promotions'} narrow>
+        <AppLayout title={editing ? t('promotions.form.editTitle') : t('promotions.form.newTitle')} backHref={editing ? `/promotions/offers/${offer.id}` : '/promotions'}>
             <Wizard steps={steps} step={step} onStepChange={setStep} onFinish={finish} busy={form.processing} finishLabel={t('common.save')} onCancel={() => router.visit(editing ? `/promotions/offers/${offer.id}` : '/promotions')} />
         </AppLayout>
     );

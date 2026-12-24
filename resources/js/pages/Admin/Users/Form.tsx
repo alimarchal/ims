@@ -4,6 +4,8 @@ import { KeyRound, ListChecks, Plus, Trash2 } from 'lucide-react';
 import { EffectivePermissionsSheet } from '@/pages/Admin/Users/EffectivePermissions';
 import { Button, Card, CardHeader, Checkbox, IconButton, Input, Select, Switch, useConfirm } from '@/components/ui';
 import { EmailInput, MobileInput } from '@/components/form';
+import { FormActions, FormSection } from '@/components/form/FormSection';
+import { SideHelp } from '@/components/settings/SettingsGroup';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
 import type { UserOptions, UserRow } from '@/pages/Admin/Users/Index';
@@ -82,16 +84,20 @@ export default function UserForm({ user, options, temporary_password }: Props) {
         <>
             <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('core.users.roles')}</legend>
+                <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 2xl:grid-cols-3">
                 {options.roles.map((r) => (
                     <Checkbox key={r.value} label={pick(r.label)} checked={data.roles.includes(r.value)} onChange={(e) => setField('roles', toggle(data.roles, r.value, e.target.checked))} />
                 ))}
+                </div>
                 {errors.roles ? <p className="text-[12px] text-danger">{errors.roles}</p> : null}
             </fieldset>
             <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('core.users.branches')}</legend>
+                <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 2xl:grid-cols-3">
                 {options.branches.map((b) => (
                     <Checkbox key={b.id} label={`${b.name} (${b.code})`} checked={data.branch_ids.includes(b.id)} onChange={(e) => setField('branch_ids', toggle(data.branch_ids, b.id, e.target.checked))} />
                 ))}
+                </div>
                 {errors.branch_ids ? <p className="text-[12px] text-danger">{errors.branch_ids}</p> : null}
             </fieldset>
             <Select
@@ -104,48 +110,71 @@ export default function UserForm({ user, options, temporary_password }: Props) {
         </>
     );
 
+    const fields = (
+        <>
+            <Input label={t('core.common.name')} required value={profile.data.name} onChange={(e) => profile.setData('name', e.target.value)} error={profile.errors.name} />
+            <EmailInput label={t('core.common.email')} required value={profile.data.email} onChange={(v) => profile.setData('email', v)} error={profile.errors.email} />
+            <MobileInput label={t('core.common.phone')} value={profile.data.phone} onChange={(v) => profile.setData('phone', v)} error={profile.errors.phone} />
+            <Select label={t('core.common.language')} value={profile.data.locale} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} onChange={(e) => profile.setData('locale', e.target.value as 'en' | 'ur')} />
+        </>
+    );
+
     return (
-        <AppLayout title={isNew ? t('core.users.new') : user.name} backHref="/admin/users" crumbs={[{ label: t('core.users.title'), href: '/admin/users' }]} narrow>
+        <AppLayout title={isNew ? t('core.users.new') : user.name} backHref="/admin/users" crumbs={[{ label: t('core.users.title'), href: '/admin/users' }]}>
             {temporary_password ? (
-                <Card className="mb-4 border border-warning">
+                <Card className="mb-5 border border-warning">
                     <p className="text-[14px] text-ink-2">{t('core.users.temporary')}</p>
                     <p className="ltr-iso mt-2 font-mono text-[18px] font-semibold text-ink" dir="ltr">{temporary_password}</p>
                 </Card>
             ) : null}
 
-            <Card className="mb-4">
-                <CardHeader
-                    title={t('core.users.profile')}
-                    actions={
-                        !isNew ? (
-                            <IconButton
-                                label={t('core.users.resetPassword')}
-                                icon={<KeyRound className="size-[18px]" aria-hidden />}
+            {isNew ? (
+                <form onSubmit={submitProfile} className="flex flex-col gap-5" noValidate>
+                    <div className="grid items-start gap-5 xl:grid-cols-2">
+                        <Card>
+                            <FormSection title={t('core.users.profile')} description={t('admin.user.profileHelp')}>
+                                {fields}
+                                <Input label={t('core.login.password')} type="password" dir="ltr" autoComplete="new-password" hint={t('core.users.passwordHint')} value={profile.data.password} onChange={(e) => profile.setData('password', e.target.value)} error={profile.errors.password} />
+                            </FormSection>
+                        </Card>
+                        <Card className="flex flex-col gap-5">
+                            <CardHeader className="!mb-0" title={t('core.users.access')} description={t('admin.user.accessHelp')} />
+                            {rolesAndBranches(profile.data, (k, v) => profile.setData((d) => ({ ...d, [k]: v })), profile.errors)}
+                        </Card>
+                    </div>
+                    <FormActions><Button type="submit" variant="primary" loading={profile.processing}>{t('core.common.create')}</Button></FormActions>
+                </form>
+            ) : null}
+
+            {!isNew ? (
+                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <div className="flex min-w-0 flex-col gap-5">
+                <Card>
+                    <CardHeader
+                        title={t('core.users.profile')}
+                        actions={
+                            <Button
+                                size="sm"
+                                icon={<KeyRound className="size-4" aria-hidden />}
                                 onClick={async () => {
                                     if ((await confirm({ title: t('core.users.resetPassword'), description: t('core.users.resetConfirm') })).confirmed) router.post(`/admin/users/${user.uuid}/reset-password`, {}, { preserveScroll: true });
                                 }}
-                            />
-                        ) : null
-                    }
-                />
-                <form onSubmit={submitProfile} className="flex flex-col gap-4" noValidate>
-                    <Input label={t('core.common.name')} required value={profile.data.name} onChange={(e) => profile.setData('name', e.target.value)} error={profile.errors.name} />
-                    <EmailInput label={t('core.common.email')} required value={profile.data.email} onChange={(v) => profile.setData('email', v)} error={profile.errors.email} />
-                    <MobileInput label={t('core.common.phone')} value={profile.data.phone} onChange={(v) => profile.setData('phone', v)} error={profile.errors.phone} />
-                    <Select label={t('core.common.language')} value={profile.data.locale} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} onChange={(e) => profile.setData('locale', e.target.value as 'en' | 'ur')} />
-                    {isNew ? (
-                        <>
-                            <Input label={t('core.login.password')} type="password" dir="ltr" autoComplete="new-password" hint={t('core.users.passwordHint')} value={profile.data.password} onChange={(e) => profile.setData('password', e.target.value)} error={profile.errors.password} />
-                            {rolesAndBranches(profile.data, (k, v) => profile.setData((d) => ({ ...d, [k]: v })), profile.errors)}
-                        </>
-                    ) : (
-                        <Switch label={t('core.common.active')} checked={profile.data.is_active} onChange={(v) => profile.setData('is_active', v)} />
-                    )}
-                    <Button type="submit" variant="primary" loading={profile.processing}>{isNew ? t('core.common.create') : t('core.common.save')}</Button>
-                </form>
-            </Card>
-
-            {!isNew ? (
+                            >
+                                {t('core.users.resetPassword')}
+                            </Button>
+                        }
+                    />
+                    <form onSubmit={submitProfile} className="flex flex-col gap-4" noValidate>
+                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">{fields}</div>
+                        <Switch label={t('core.common.active')} description={t('admin.user.activeHelp')} checked={profile.data.is_active} onChange={(v) => profile.setData('is_active', v)} />
+                        <div className="flex justify-end"><Button type="submit" variant="primary" loading={profile.processing}>{t('core.common.save')}</Button></div>
+                    </form>
+                </Card>
+                <SideHelp title={t('admin.goodToKnow')}>
+                    <p>{t('admin.user.help1')}</p>
+                    <p>{t('admin.user.help2')}</p>
+                </SideHelp>
+                </div>
                 <Card>
                     <CardHeader title={t('core.users.access')} />
                     <form
@@ -173,7 +202,7 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                                 {t('core.users.addOverride')}
                             </Button>
                         </div>
-                        <Button type="submit" variant="primary" loading={access.processing}>{t('core.users.saveAccess')}</Button>
+                        <div className="flex justify-end"><Button type="submit" variant="primary" loading={access.processing}>{t('core.users.saveAccess')}</Button></div>
                     </form>
                     <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
                         <span className="text-[13px] text-ink-2">{t('core.users.effective')}: <span className="ltr-iso font-semibold text-ink">{user.effective_permissions.length}</span></span>
@@ -181,6 +210,7 @@ export default function UserForm({ user, options, temporary_password }: Props) {
                     </div>
                     <EffectivePermissionsSheet open={explain} onClose={() => setExplain(false)} rows={user.explain} options={options} />
                 </Card>
+                </div>
             ) : null}
         </AppLayout>
     );

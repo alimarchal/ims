@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Reporting\SavedReport;
 use App\Services\Audit\AuditLogger;
 use App\Services\Dashboard\DashboardScope;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\Builder\ReportBuilder;
 use App\Services\Reporting\Builder\Sources;
@@ -35,9 +34,18 @@ class BuilderController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $f = $request->validate(['filter' => ['nullable', 'array'], 'filter.q' => ['nullable', 'string', 'max:100'], 'filter.source' => ['nullable', 'string', 'max:200'], 'filter.owner' => ['nullable', 'string', 'max:10']])['filter'] ?? [];
+        $sources = array_intersect(explode(',', (string) ($f['source'] ?? '')), Sources::KEYS);
 
         return Inertia::render('Reporting/Builder/Index', [
-            'reports' => SavedReport::query()->visibleTo($user, $this->branches())->with('author:id,name')->orderBy('name')->get()
+            'applied' => (object) array_filter($f, fn ($v) => $v !== null && $v !== ''),
+            'sources' => array_map(fn ($s) => ['value' => $s, 'label' => Sources::label($s)], Sources::KEYS),
+            'reports' => SavedReport::query()->visibleTo($user, $this->branches())
+                ->when(trim((string) ($f['q'] ?? '')) !== '', fn ($w) => $w->where('name', 'ilike', '%'.addcslashes(trim((string) $f['q']), '%_\\').'%'))
+                ->when($sources !== [], fn ($w) => $w->whereIn('source', $sources))
+                ->when(($f['owner'] ?? '') === 'mine', fn ($w) => $w->where('created_by', $user->id))
+                ->when(($f['owner'] ?? '') === 'shared', fn ($w) => $w->where('shared', true))
+                ->with('author:id,name')->orderBy('name')->get()
                 ->map(fn (SavedReport $r) => ['id' => $r->id, 'name' => $r->name, 'source' => $r->source, 'source_label' => Sources::label($r->source),
                     'shared' => $r->shared, 'author' => $r->author?->name, 'mine' => (int) $r->created_by === (int) $user->id,
                     'editable' => $user->can('reports.builder_manage') && $r->editableBy($user), 'updated_at' => $r->updated_at?->toIso8601String()]),
@@ -123,10 +131,10 @@ class BuilderController extends Controller
 
         $bytes = $pdf->fromView('reporting.table-pdf', [
             'title' => $saved->name, 'columns' => array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols),
-            'rows' => $rows, 'totals' => $b->totals(), 'company' => Company::query()->find(app(CurrentTenant::class)->companyId()), 'printedBy' => $request->user()->name,
+            'rows' => $rows, 'totals' => $b->totals(),
             'period' => null, 'truncated' => count($rows) >= self::PDF_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($b->def),
-            'branch' => ($bid = app(CurrentTenant::class)->branchId()) ? Branch::query()->find($bid) : null, 'subtitle' => Sources::label($saved->source)[$loc],
-        ], $layout['format'], true, $saved->name);
+            'subtitle' => Sources::label($saved->source)[$loc],
+        ] + Letterhead::data(app(CurrentTenant::class)->branchId()), $layout['format'], true, $saved->name);
         app(AuditLogger::class)->log('report.printed', $saved, ['report' => 'builder', 'name' => $saved->name]);
 
         return PdfFactory::inline($bytes, Str::slug($saved->name).'.pdf');

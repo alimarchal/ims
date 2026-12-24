@@ -279,6 +279,20 @@ const en = {
     "reporting.builder.page": "Page {page} of {pages}",
     "reporting.builder.prev": "Previous",
     "reporting.builder.next": "Next",
+    'reporting.feeday.a4': 'A4 pages',
+    'reporting.feeday.slips': '80 mm thermal slips, one per document',
+    'reporting.feeday.both': 'Invoices and receipts',
+    'reporting.feeday.invoicesOnly': 'Invoices only',
+    'reporting.feeday.receiptsOnly': 'Receipts only',
+    'reporting.feeday.preparing': 'Preparing the print',
+    'reporting.feeday.search': 'Search student, ID or document number',
+    'reporting.feeday.selected': '{n} selected',
+    'reporting.feeday.clearSel': 'Clear selection',
+    'reporting.builder.owner': 'Whose report',
+    'reporting.builder.mine': 'Mine',
+    'reporting.builder.search': 'Search report name',
+    'reporting.rem.search': 'Search student name or ID',
+    'reporting.rem.setting': 'Setting',
 };
 
 export default en;

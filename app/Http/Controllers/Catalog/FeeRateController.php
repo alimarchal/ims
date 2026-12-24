@@ -32,6 +32,15 @@ class FeeRateController extends CatalogController
             ->leftJoin('courses as c', 'c.id', '=', 'r.course_id')
             ->leftJoin('programs as p', 'p.id', '=', 'r.program_id')
             ->join('fee_types as t', 't.id', '=', 'r.fee_type_id')
+            ->leftJoin('pace_plans as pp', 'pp.id', '=', 'r.pace_plan_id')
+            // deactivated fee types, courses, programmes and paces keep their old rates, shown only on request
+            ->when(($filters['status'] ?? 'active') !== 'all', fn ($q) => $q->whereRaw(
+                '(t.is_active and coalesce(c.is_active, true) and coalesce(p.is_active, true) and coalesce(pp.is_active, true)) = ?', [($filters['status'] ?? 'active') !== 'inactive']))
+            ->when($filters['pace'] ?? null, fn ($q, $v) => $v === 'any' ? $q->whereNull('r.pace_plan_id') : $q->where('r.pace_plan_id', $v))
+            ->when($filters['branch'] ?? null, fn ($q, $v) => $v === 'all' ? $q->whereNull('r.branch_id') : $q->where('r.branch_id', $v))
+            ->when($filters['scheduled'] ?? null, fn ($q) => $q->whereExists(fn ($w) => $w->selectRaw('1')->from('fee_rates as n')->whereColumn('n.company_id', 'r.company_id')
+                ->whereColumn('n.fee_type_id', 'r.fee_type_id')->whereRaw('n.course_id is not distinct from r.course_id and n.program_id is not distinct from r.program_id
+                    and n.pace_plan_id is not distinct from r.pace_plan_id and n.branch_id is not distinct from r.branch_id')->where('n.effective_from', '>', $today)))
             ->when($filters['fee_type'] ?? null, fn ($q, $v) => $q->where('r.fee_type_id', $v))
             ->when($filters['target'] ?? null, fn ($q, $v) => match ($v) {
                 'course' => $q->whereNotNull('r.course_id'),
@@ -55,6 +64,9 @@ class FeeRateController extends CatalogController
         $paces = PacePlan::query()->pluck('name', 'id');
         $branches = Branch::query()->pluck('name', 'id');
 
+        $off = Course::query()->where('is_active', false)->pluck('id')->merge(Program::query()->where('is_active', false)->pluck('id'))
+            ->merge(PacePlan::query()->where('is_active', false)->pluck('id'))->flip();
+
         $wanted = $pageKeys->map(fn ($k) => RateKey::of($k))->flip();
         $rates = $pageKeys->isEmpty() ? collect() : FeeRate::query()
             ->whereIn('fee_type_id', $pageKeys->pluck('fee_type_id')->unique()->all())
@@ -63,12 +75,13 @@ class FeeRateController extends CatalogController
 
         $used = $rates->flatten()->isEmpty() ? collect() : DB::table('invoice_lines')->forCompany()->whereIn('fee_rate_id', $rates->flatten()->pluck('id')->all())->distinct()->pluck('fee_rate_id')->flip();
 
-        $groups = $pageKeys->map(function ($k) use ($rates, $types, $courses, $programs, $paces, $branches, $today, $used) {
+        $groups = $pageKeys->map(function ($k) use ($rates, $types, $courses, $programs, $paces, $branches, $today, $used, $off) {
             $key = RateKey::of($k);
             $type = $types[$k->fee_type_id];
 
             return [
                 'key' => $key,
+                'is_active' => $type->is_active && ! isset($off[$k->course_id]) && ! isset($off[$k->program_id]) && ! isset($off[$k->pace_plan_id]),
                 'fee_type' => ['id' => $type->id, 'name' => $type->name, 'name_ur' => $type->name_ur, 'kind' => $type->kind->value],
                 'target' => $k->course_id ? ['type' => 'course', 'id' => $k->course_id, 'name' => $courses[$k->course_id] ?? '?']
                     : ($k->program_id ? ['type' => 'program', 'id' => $k->program_id, 'name' => $programs[$k->program_id] ?? '?'] : ['type' => 'global', 'id' => null, 'name' => null]),

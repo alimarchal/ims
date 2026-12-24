@@ -4,6 +4,7 @@ import { CheckCircle2, ScrollText, Wallet } from 'lucide-react';
 import { MoneyInput } from '@/components/form';
 import { PdfPreview } from '@/components/print';
 import { Badge, Button, Card, Checkbox, EmptyState, Input, Modal, SegmentedControl, Select, Skeleton, Switch, useDialog } from '@/components/ui';
+import { AttachmentField, uploadAttachment } from '@/components/billing/Attachment';
 import { DateText, InvoiceStatus, Money, StudentPicker, Totals, type Option, type StudentRef } from '@/components/billing/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
@@ -29,6 +30,7 @@ export default function Collect({ initial, branch_ready, methods, today }: Props
     const [alloc, setAlloc] = useState<Record<string, string>>({});
     const [method, setMethod] = useState('cash');
     const [reference, setReference] = useState('');
+    const [file, setFile] = useState<File | null>(null);
     const [busy, setBusy] = useState(false);
     const [done, setDone] = useState<{ id: string; number: string } | null>(null);
     const [pdf, setPdf] = useState<string | null>(null);
@@ -76,6 +78,11 @@ export default function Collect({ initial, branch_ready, methods, today }: Props
                 invoice_ids: mode === 'auto' ? selected.map((i) => i.id) : [], include_scheduled: upcoming,
                 allocations: mode === 'manual' ? selected.filter((i) => n(alloc[i.id]) > 0).map((i) => ({ invoice_id: i.id, amount: alloc[i.id] })) : [],
             });
+            // the receipt is posted: a file that cannot be stored is reported and can be added on the receipt later
+            if (file) {
+                try { await uploadAttachment(r.payment_id, file); }
+                catch (e) { await dialog.alert({ title: t('billing.attach.failedTitle'), message: `${t('billing.attach.failed')} ${e instanceof Error ? e.message : ''}`, tone: 'warning' }); }
+            }
             setDone({ id: r.payment_id, number: r.number });
         } catch (e) {
             await dialog.error(e, t('billing.pay.failed'));
@@ -87,15 +94,15 @@ export default function Collect({ initial, branch_ready, methods, today }: Props
         if (!dues) return;
         router.post(`/payments/apply-credit/${dues.student.id}`, {}, { preserveScroll: true, preserveState: true, onSuccess: () => load(dues.student) });
     };
-    const again = () => { setDone(null); setReference(''); load(null); };
+    const again = () => { setDone(null); setReference(''); setFile(null); load(null); };
 
     if (!branch_ready) {
         return <AppLayout title={t('billing.collect')}><EmptyState title={t('billing.branchRequired')} description={t('billing.branchRequiredHint')} /></AppLayout>;
     }
 
     return (
-        <AppLayout title={t('billing.collect')} subtitle={t('billing.collect.subtitle')} wide>
-            <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <AppLayout title={t('billing.collect')} subtitle={t('billing.collect.subtitle')}>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <div className="flex min-w-0 flex-col gap-4">
                     <Card><StudentPicker value={student} onChange={load} autoFocus /></Card>
                     {loading ? <Skeleton className="h-48 w-full" /> : dues ? (
@@ -159,6 +166,7 @@ export default function Collect({ initial, branch_ready, methods, today }: Props
                     ) : <p className="text-[13px] text-ink-2">{t('billing.pay.manualHint')}</p>}
                     <Select label={t('billing.method')} value={method} onChange={(e) => setMethod(e.target.value)} options={methods} />
                     {method !== 'cash' ? <Input label={t('billing.reference')} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /> : null}
+                    <AttachmentField file={file} onChange={setFile} />
                     <div className="flex flex-col gap-1.5 rounded-[14px] bg-surface-2 px-3.5 py-3 text-[14px]">
                         <div className="flex justify-between"><span className="text-ink-2">{t('billing.pay.paying')}</span><Money value={paying} strong /></div>
                         {credit > 0 ? <div className="flex justify-between"><span className="text-ink-2">{t('billing.pay.toCredit')}</span><Badge tone="success">{credit.toLocaleString()}</Badge></div> : null}

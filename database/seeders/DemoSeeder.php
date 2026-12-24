@@ -321,6 +321,7 @@ class DemoSeeder extends Seeder
                 };
                 $rows['enrollment_items'][] = $base(['id' => $it['id'], 'enrollment_id' => $enrollmentId, 'course_id' => $it['course']->id,
                     'sequence' => $it['sequence'], 'room_id' => $room->id, 'slot_id' => $branchSlots[$slotIndex]->id, 'slot_count' => $slotCount,
+                    'slot_ids' => json_encode($branchSlots->slice($slotIndex, $slotCount)->pluck('id')->values()->all()),
                     'teacher_id' => $teacher, 'starts_on' => $it['starts']->toDateString(), 'ends_on' => $it['ends']->toDateString(), 'status' => $itemStatus]);
                 if ($itemStatus === 'done') {
                     foreach (['theory' => 40, 'practical' => 40, 'viva' => 10] as $code => $max) {

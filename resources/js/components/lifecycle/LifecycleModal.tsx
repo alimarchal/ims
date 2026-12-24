@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Lock, PauseCircle, PlayCircle, Undo2, XCircle } from 'lucide-react';
 import { Badge, Button, Checkbox, Modal, Select, StatusPill, Textarea, useDialog, useToast } from '@/components/ui';
 import { DateInput, MoneyInput } from '@/components/form';
+import { RejoinSeatPicker, useRejoinSeat, type RejoinSeats } from '@/components/lifecycle/RejoinSeat';
 import { api, HttpError } from '@/lib/http';
 import { formatDate, formatMoney, isoDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -36,7 +37,9 @@ interface Preview {
     credit_after_default: string;
     can: { void: boolean; refund: boolean };
     blocked: { reason: string; message: string } | null;
-    rebooked: { id: string; course: string | null; starts_on: string; ends_on: string }[];
+    rebooked: { id: string; course: string | null; room: string | null; time: string | null; starts_on: string; ends_on: string }[];
+    /** re-join: rooms x hours to choose another seat */
+    seats?: RejoinSeats | null;
 }
 
 export const ACTION_ICONS: Record<LifecycleAction, typeof PauseCircle> = { freeze: PauseCircle, inactive: Undo2, rejoin: PlayCircle, drop: XCircle, complete: CheckCircle2 };
@@ -70,6 +73,9 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
     const [method, setMethod] = useState('cash');
     const [error, setError] = useState<string | null>(null);
 
+    const seat = useRejoinSeat(open && action === 'rejoin' ? (enrollment?.id ?? '') : '', preview?.seats ?? null, preview?.blocked ?? null);
+    const seatKey = JSON.stringify(seat.sent ?? null);
+
     useEffect(() => {
         if (!open) return;
         setDate(today);
@@ -85,15 +91,17 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
         const ctl = new AbortController();
         setLoading(true);
         setError(null);
-        api.post<Preview>(`/lifecycle/enrollments/${enrollment.id}/preview`, { action, effective_on: date }, ctl.signal)
+        api.post<Preview>(`/lifecycle/enrollments/${enrollment.id}/preview`, { action, effective_on: date, ...seat.sent }, ctl.signal)
             .then((p) => {
                 setPreview(p);
                 setVoids(new Set(p.invoices.filter((i) => !i.forced && i.default === 'void').map((i) => i.id)));
             })
             .catch((e: unknown) => { if (!(e instanceof DOMException)) setError(e instanceof HttpError ? e.message : t('common.error')); })
-            .finally(() => setLoading(false));
+            .finally(() => { if (!ctl.signal.aborted) setLoading(false); });
         return () => ctl.abort();
-    }, [open, action, enrollment, date, t]);
+        // seatKey stands for seat.sent
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, action, enrollment, date, seatKey, t]);
 
     const projectedCredit = useMemo(() => {
         if (!preview) return 0;
@@ -107,7 +115,7 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
     const untouched = preview ? preview.invoices.length - relevant.length : 0;
     const Icon = ACTION_ICONS[action];
     const danger = action === 'drop';
-    const canSave = reason.trim().length >= 3 && preview !== null && !preview.blocked && !loading;
+    const canSave = reason.trim().length >= 3 && preview !== null && !preview.blocked && !loading && seat.ready;
 
     const submit = async () => {
         if (!preview) return;
@@ -125,6 +133,7 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
                 void_invoice_ids: [...voids],
                 refund_amount: preview.can.refund && Number(refund) > 0 ? refund : null,
                 refund_method: method,
+                ...seat.sent,
             });
             toast.success(res.message);
             onDone();
@@ -171,12 +180,13 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
 
                 {preview ? (
                     <>
-                        {preview.blocked ? (
+                        {preview.blocked && seat.ready ? (
                             <div className="flex gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger" role="alert">
                                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                                 <span>{preview.blocked.message}</span>
                             </div>
                         ) : null}
+                        {action === 'rejoin' ? <RejoinSeatPicker choice={seat} /> : null}
 
                         <section aria-label={t('life.runs')}>
                             <h3 className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-ink-2">
@@ -188,7 +198,7 @@ export function LifecycleModal({ open, onClose, onDone, action, enrollment }: Pr
                                     const moved = preview.rebooked.find((r) => r.id === i.id);
                                     return (
                                         <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[13px]">
-                                            <span className="min-w-0 flex-1 font-medium text-ink">{i.course ?? '—'}<span className="block text-[12px] font-normal text-ink-3">{[i.slot, i.room, i.teacher].filter(Boolean).join(' · ')}</span></span>
+                                            <span className="min-w-0 flex-1 font-medium text-ink">{i.course ?? '—'}<span className="block text-[12px] font-normal text-ink-3">{[moved?.time ?? i.slot, moved?.room ?? i.room, i.teacher].filter(Boolean).join(' · ')}</span></span>
                                             <span className="text-ink-3">{moved ? <>{formatDate(i.starts_on)} <ArrowRight className="inline size-3 rtl:rotate-180" aria-hidden /> <b className="text-ink">{formatDate(moved.starts_on)} – {formatDate(moved.ends_on)}</b></> : `${formatDate(i.starts_on)} – ${formatDate(i.ends_on)}`}</span>
                                             <StatusPill status={i.status} label={t(`life.item.${i.status}` as MessageKey)} />
                                             {i.new_status ? <><ArrowRight className="size-3.5 text-ink-3 rtl:rotate-180" aria-hidden /><StatusPill status={i.new_status} label={t(`life.item.${i.new_status}` as MessageKey)} /></> : null}

@@ -68,7 +68,8 @@ export function ContactEditor({ value, onChange, networks, prefix, errors, max =
     };
 
     return (
-        <div className="flex flex-col gap-3">
+        <div className="@container">
+        <div className={cn('grid items-start gap-3', !compact && value.length > 1 && '@4xl:grid-cols-2')}>
             {value.map((c, i) => {
                 const err = errors[`${prefix}.${i}.value`] ?? errors[`${prefix}.${i}.kind`];
                 return (
@@ -145,7 +146,7 @@ export function ContactEditor({ value, onChange, networks, prefix, errors, max =
                 );
             })}
             {value.length < max ? (
-                <div className="flex flex-wrap gap-2">
+                <div className="col-span-full flex flex-wrap gap-2">
                     <Button variant="tinted" size="sm" icon={<Smartphone className="size-4" aria-hidden />} onClick={() => add('mobile')}>
                         {t('students.contact.addMobile')}
                     </Button>
@@ -159,6 +160,7 @@ export function ContactEditor({ value, onChange, networks, prefix, errors, max =
                     </Button>
                 </div>
             ) : null}
+        </div>
         </div>
     );
 }

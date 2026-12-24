@@ -7,7 +7,9 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { iconFor } from '@/lib/icons';
+import { allItems } from '@/lib/nav';
 import { useTheme } from '@/lib/theme';
+import { settingsEntries } from '@/lib/settingsIndex';
 import type { NavGroup } from '@/types/core';
 
 export interface Command {
@@ -16,6 +18,8 @@ export interface Command {
     group: string;
     icon?: ReactNode;
     keywords?: string;
+    /** Only listed once the user types (keeps the opening list short). */
+    searchOnly?: boolean;
     run: () => void;
 }
 
@@ -60,12 +64,23 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
     }, [dq, open]);
 
     const commands = useMemo<Command[]>(() => {
-        const navCmds = nav.flatMap((g) =>
+        const settings = settingsEntries(nav);
+        const words = new Map(settings.map((e) => [e.id, e.text]));
+        const navCmds: Command[] = nav.flatMap((g) =>
             g.items.map((i) => {
                 const Icon = iconFor(i.icon);
-                return { id: `nav:${i.key}`, label: pick(i.label), group: pick(g.label), keywords: `${i.label.en} ${i.label.ur} ${i.href}`, icon: <Icon className="size-4" aria-hidden />, run: () => router.visit(i.href) };
+                return { id: `nav:${i.key}`, label: pick(i.label), group: pick(g.label), keywords: `${i.label.en} ${i.label.ur} ${i.href} ${words.get(i.key) ?? ''}`, icon: <Icon className="size-4" aria-hidden />, run: () => router.visit(i.href) };
             }),
         );
+        // parts of settings pages (one form list, one section) and the personal settings
+        const shown = new Set(allItems(nav).map((i) => i.key));
+        const settingCmds = settings.filter((e) => !shown.has(e.id)).map<Command>((e) => {
+            const Icon = iconFor(e.icon);
+            return {
+                id: `set:${e.id}`, label: e.parent ? `${pick(e.parent)} · ${pick(e.label)}` : pick(e.label), group: t(e.section === 'personal' ? 'admin.hub.personal' : 'admin.hub.title'),
+                keywords: e.text, searchOnly: true, icon: <Icon className="size-4" aria-hidden />, run: () => router.visit(e.href),
+            };
+        });
         const actions: Command[] = [
             {
                 id: 'theme',
@@ -77,12 +92,12 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
             },
             { id: 'lang', label: locale === 'ur' ? 'English' : 'اردو', group: t('palette.actions'), keywords: 'language urdu english زبان', icon: <Languages className="size-4" aria-hidden />, run: () => setLocale(locale === 'ur' ? 'en' : 'ur') },
         ];
-        return [...navCmds, ...[...registry.values()].flat(), ...actions];
+        return [...navCmds, ...settingCmds, ...[...registry.values()].flat(), ...actions];
     }, [nav, pick, t, theme, locale, setLocale]);
 
     const results = useMemo(() => {
         const n = norm(q.trim());
-        if (!n) return commands;
+        if (!n) return commands.filter((c) => !c.searchOnly);
         const local = commands.filter((c) => norm(`${c.label} ${c.group} ${c.keywords ?? ''}`).includes(n));
         const remote = found.flatMap((g) =>
             g.items.map<Command>((item) => ({

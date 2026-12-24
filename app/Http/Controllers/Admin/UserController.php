@@ -7,10 +7,12 @@ use App\Models\Branch;
 use App\Models\User;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Audit\AuditLogger;
+use App\Services\Audit\AuditTrail;
 use App\Support\Rbac\PermissionCatalog;
 use App\Support\Rbac\RoleManager;
 use App\Support\Validation\Fields;
 use App\Support\Validation\Normalize;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,10 +39,13 @@ class UserController extends AdminController
     {
         $users = QueryBuilder::for($this->visibleUsers($request))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('users.name', 'ilike', '%'.$v.'%')->orWhere('users.email', 'ilike', '%'.$v.'%')->orWhere('users.phone', 'ilike', '%'.$v.'%'))),
+                // a comma in the text arrives as an array (Spatie splits filter values)
+                AllowedFilter::callback('q', fn ($q, $v) => ($v = implode(',', (array) $v)) === '' ? $q : $q->where(fn ($w) => $w->where('users.name', 'ilike', '%'.$v.'%')->orWhere('users.email', 'ilike', '%'.$v.'%')->orWhere('users.phone', 'ilike', '%'.$v.'%'))),
                 AllowedFilter::callback('role', fn ($q, $v) => $q->whereHas('roles', fn ($r) => $r->whereIn('name', (array) $v))),
                 AllowedFilter::callback('branch', fn ($q, $v) => $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', array_filter((array) $v, fn ($id) => Str::isUuid($id))))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->where('users.is_active', $v === 'active')),
+                AllowedFilter::callback('login_from', fn ($q, $v) => $this->loginDay($q, '>=', $v)),
+                AllowedFilter::callback('login_to', fn ($q, $v) => $this->loginDay($q, '<=', $v)),
             ])
             ->allowedSorts(['name', 'email', 'last_login_at', 'created_at'])
             ->defaultSort('name')
@@ -54,8 +59,6 @@ class UserController extends AdminController
                 'meta' => ['current_page' => $users->currentPage(), 'last_page' => $users->lastPage(), 'per_page' => $users->perPage(),
                     'total' => $users->total(), 'from' => $users->firstItem(), 'to' => $users->lastItem()],
             ],
-            'filters' => (object) $request->query('filter', []),
-            'sort' => $request->query('sort', 'name'),
             'options' => $this->options($request),
             'can' => [
                 'create' => $request->user()->can('users.create'),
@@ -63,6 +66,15 @@ class UserController extends AdminController
                 'manage_access' => $request->user()->can('users.manage_access'),
             ],
         ]);
+    }
+
+    /** Last sign-in compared as a calendar day of the institute. */
+    private function loginDay($query, string $operator, mixed $day): void
+    {
+        if (is_string($day) && preg_match('/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', $day)) {
+            $start = CarbonImmutable::parse($day, app(AuditTrail::class)->timezone())->startOfDay();
+            $operator === '>=' ? $query->where('users.last_login_at', '>=', $start->setTimezone(config('app.timezone'))) : $query->where('users.last_login_at', '<', $start->addDay()->setTimezone(config('app.timezone')));
+        }
     }
 
     public function create(Request $request): Response

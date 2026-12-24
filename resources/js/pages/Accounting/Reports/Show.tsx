@@ -1,5 +1,7 @@
-import { Download, FileText } from 'lucide-react';
-import { Card, buttonClass } from '@/components/ui';
+import { useState } from 'react';
+import { Download, Printer } from 'lucide-react';
+import { PdfPreview } from '@/components/print';
+import { Button, Card, buttonClass } from '@/components/ui';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { Amount, scopeName, scopeOptions, type ScopeProps } from '@/components/accounting/parts';
 import AppLayout from '@/layouts/AppLayout';
@@ -14,6 +16,7 @@ const TEXT = new Set(['code', 'account', 'student', 'section', 'date', 'voucher'
 
 export default function ReportShow({ report, result, accounts, ...scope }: Props) {
     const { t } = useT();
+    const [pdf, setPdf] = useState(false);
     const list = useInertiaList({ only: ['result', 'filters', 'selection'] });
     const title = t(`accounting.report.${report}` as MessageKey);
     const branchOptions = scopeOptions(t, scope);
@@ -44,11 +47,11 @@ export default function ReportShow({ report, result, accounts, ...scope }: Props
     const subtitle = [scopeName(t, scope), period, result.account ? `${result.account.code} ${result.account.name}` : null].filter(Boolean).join(' · ');
 
     return (
-        <AppLayout title={title} subtitle={subtitle} backHref="/accounting/reports" wide
+        <AppLayout title={title} subtitle={subtitle} backHref="/accounting/reports"
             actions={
                 <div className="flex gap-2">
                     <a href={`/accounting/reports/${report}/export.csv${qs ? `?${qs}` : ''}`} className={buttonClass('secondary')} data-testid="export-csv"><Download className="size-4" aria-hidden />{t('accounting.exportCsv')}</a>
-                    <a href={`/accounting/reports/${report}/export.pdf${qs ? `?${qs}` : ''}`} target="_blank" rel="noreferrer" className={buttonClass('secondary')} data-testid="export-pdf"><FileText className="size-4" aria-hidden />{t('accounting.exportPdf')}</a>
+                    <Button variant="primary" icon={<Printer className="size-4" aria-hidden />} onClick={() => setPdf(true)} disabled={result.needs_account} data-testid="export-pdf">{t('accounting.reports.print')}</Button>
                 </div>
             }>
             <DataList<Row>
@@ -68,6 +71,7 @@ export default function ReportShow({ report, result, accounts, ...scope }: Props
                     </dl>
                 </Card>
             ) : null}
+            <PdfPreview open={pdf} onClose={() => setPdf(false)} title={title} src={pdf ? `/accounting/reports/${report}/export.pdf${qs ? `?${qs}` : ''}` : null} />
         </AppLayout>
     );
 }

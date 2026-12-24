@@ -97,3 +97,20 @@ trait CrmCampaignTestHelpers
         return ['name' => 'Summer', 'audience' => $aud, 'channels' => $channels, 'locale' => 'en', 'body' => 'New batch starts Monday {name}', 'when' => 'now'];
     }
 }
+
+test('campaign list filters by name, status and channel and ignores malformed input', function () {
+    ['company' => $c, 'branch' => $b] = $this->setupInstitute();
+    $this->noDefaultRules($c);
+    $mgr = $this->staff($c->id, $b->id, 'branch_manager');
+    $this->contactRow($c, $b, 'Yes', '+923001000031', ['whatsapp_consent' => true]);
+    $id = $this->actingAs($mgr)->postJson('/crm/campaigns', $this->body(['contacts' => ['enabled' => true]]))->assertSuccessful()->json('id');
+    $row = DB::table('campaigns')->where('id', $id)->first(['name', 'status']);
+
+    $count = fn (string $query) => count($this->actingAs($mgr)->get('/crm/campaigns'.$query)->assertOk()->viewData('page')['props']['campaigns']['data']);
+
+    expect($count(''))->toBe(1)
+        ->and($count('?filter[q]='.urlencode(mb_substr($row->name, 0, 3)).'&filter[status]='.$row->status.'&filter[channel]=whatsapp'))->toBe(1)
+        ->and($count('?filter[q]=no-such-name'))->toBe(0)
+        ->and($count('?filter[channel]=email'))->toBe(0)
+        ->and($count('?filter[from]=not-a-date&filter[q][]=x'))->toBe(1);
+});

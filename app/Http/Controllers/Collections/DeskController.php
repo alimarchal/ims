@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Collections;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Services\Collections\DeskQuery;
 use App\Services\Messaging\Messenger;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -14,6 +13,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -35,15 +35,18 @@ class DeskController extends Controller
         $scope = $request->query('scope') === 'promised' ? 'promised' : 'open';
         $q = trim((string) $request->query('q', ''));
         $sort = in_array($request->query('sort'), ['amount', 'name'], true) ? (string) $request->query('sort') : 'oldest';
+        $only = $this->only($request);
         $user = $request->user();
         $tenant = app(CurrentTenant::class);
 
-        $base = fn (string $promises) => $this->viewFilter($desk->base(null, $desk->today, promises: $promises, q: $q !== '' ? $q : null), $view, $desk->today);
+        $base = fn (string $promises) => $this->viewFilter($desk->base(null, $desk->today, promises: $promises, q: $q !== '' ? $q : null, only: $only), $view, $desk->today);
 
         return Inertia::render('Collections/Desk', [
             'today' => $desk->today,
             'all_branches' => $tenant->branchId() === null,
-            'filters' => ['group' => $group, 'key' => $key, 'view' => $view, 'scope' => $scope, 'q' => $q, 'sort' => $sort],
+            'filters' => ['group' => $group, 'key' => $key, 'view' => $view, 'scope' => $scope, 'q' => $q, 'sort' => $sort, 'only' => (object) array_map(fn ($ids) => implode(',', $ids), $only)],
+            'choices' => fn () => $desk->choices(),
+            'shown' => fn () => $desk->sum($base($scope === 'promised' ? 'hidden' : 'visible')),
             'totals' => fn () => $desk->totals($q !== '' ? $q : null) + ['collected' => $desk->collectedToday($user->id)],
             'groups' => fn () => $desk->groups($base($scope === 'promised' ? 'hidden' : 'visible'), $group),
             'rows' => fn () => $this->rows($request, $desk, $desk->wrapped($base($scope === 'promised' ? 'hidden' : 'visible'), $group, $key), $sort),
@@ -107,10 +110,11 @@ class DeskController extends Controller
         $desk = DeskQuery::make($date);
         $future = $date > CarbonImmutable::today()->toDateString();
         $overdue = $request->boolean('overdue', true);
+        $only = $this->only($request);
 
         $rows = $by !== null && $key !== null
-            ? $this->sheetFiltered($desk, $by, $key, $date, $overdue, $future)
-            : $desk->sheetRows($desk->base($overdue ? null : $date, $date, $future ? ['scheduled', 'issued', 'partial'] : ['issued', 'partial'], 'visible'), $by);
+            ? $this->sheetFiltered($desk, $by, $key, $date, $overdue, $future, $only)
+            : $desk->sheetRows($desk->base($overdue ? null : $date, $date, $future ? ['scheduled', 'issued', 'partial'] : ['issued', 'partial'], 'visible', only: $only), $by);
 
         $people = $desk->people(array_values(array_unique(array_map(fn ($r) => (string) $r->student_id, $rows))));
         $sections = [];
@@ -120,21 +124,17 @@ class DeskController extends Controller
                 'amount' => (float) $r->amount, 'oldest_due' => (string) $r->oldest_due, 'numbers' => (string) ($r->numbers ?? '')];
         }
 
-        $tenant = app(CurrentTenant::class);
-        $branch = $tenant->branchId() ? Branch::withoutGlobalScopes()->find($tenant->branchId()) : null;
-        $company = Company::query()->find($tenant->companyId());
         $bytes = app(PdfFactory::class)->fromView('collections.sheet', [
-            'sections' => array_values($sections), 'date' => $date, 'by' => $by, 'company' => $company, 'branch' => $branch, 'logo' => null, 'qr' => null,
-            'printed_at' => now()->format('d-M-Y H:i'), 'overdue' => $overdue,
-        ], PdfFactory::A4, $request->boolean('bw'), 'Collection sheet '.$date);
+            'sections' => array_values($sections), 'date' => $date, 'by' => $by, 'overdue' => $overdue,
+        ] + Letterhead::data(app(CurrentTenant::class)->branchId()), PdfFactory::A4, $request->boolean('bw'), 'Collection sheet '.$date);
 
         return PdfFactory::inline($bytes, 'collection-sheet-'.$date.'.pdf');
     }
 
     /** @return list<object> */
-    private function sheetFiltered(DeskQuery $desk, ?string $by, string $key, string $date, bool $overdue, bool $future): array
+    private function sheetFiltered(DeskQuery $desk, ?string $by, string $key, string $date, bool $overdue, bool $future, array $only): array
     {
-        $base = $desk->base($overdue ? null : $date, $date, $future ? ['scheduled', 'issued', 'partial'] : ['issued', 'partial'], 'visible');
+        $base = $desk->base($overdue ? null : $date, $date, $future ? ['scheduled', 'issued', 'partial'] : ['issued', 'partial'], 'visible', only: $only);
         // wrap, filter on the chosen group value, then aggregate like the sheet does
         [$col] = DeskQuery::dimension((string) $by);
         $filtered = DB::query()->fromSub($base, 'f')
@@ -150,6 +150,21 @@ class DeskController extends Controller
             'overdue' => $base->where('i.due_date', '<', $today),
             default => $base,
         };
+    }
+
+    /** `filter[teacher|room|slot|program|branch]`: comma lists of ids. @return array<string, list<string>> */
+    private function only(Request $request): array
+    {
+        $out = [];
+        foreach (DeskQuery::GROUPS as $dimension) {
+            $v = $request->input('filter.'.$dimension);
+            $ids = array_values(array_filter(explode(',', is_string($v) ? $v : ''), fn ($id) => Str::isUuid($id)));
+            if ($ids !== []) {
+                $out[$dimension] = $ids;
+            }
+        }
+
+        return $out;
     }
 
     private function group(Request $request): string

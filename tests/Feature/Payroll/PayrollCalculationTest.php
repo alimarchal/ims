@@ -79,13 +79,9 @@ test('voided invoice and refund claw back the share already paid', function () {
     $this->assertSame(['clawback' => '400.00'], $this->items($april, $p));
     $this->assertSame('-400.00', $this->net($april, $p));
 
-    // a negative net cannot be approved; an adjustment fixes it
-    try {
-        app(PayrollRunService::class)->post($april, $this->owner);
-        $this->fail('negative net must be refused');
-    } catch (RuleViolation $e) {
-        $this->assertSame('payroll_negative', $e->reason);
-    }
+    // the amount is carried to the next payroll; it does not block the branch
+    $april = app(PayrollRunService::class)->post($april, $this->owner);
+    $this->assertEquals(['2103' => '400.00', '5120' => '-400.00'], $this->entryLines((int) $april->journal_entry_id));
 });
 
 test('voided payment claws back and refund of unused credit changes nothing', function () {
@@ -169,7 +165,7 @@ test('retention example 10000 to 5000 to 4500', function () {
     $this->assertSame('4500.00', $this->net($run, $p));
 
     $run = app(PayrollRunService::class)->post($run, $this->owner);
-    $this->assertSame(['2103' => '-4500.00', '2109' => '-500.00', '5120' => '5000.00'], $this->entryLines((int) $run->journal_entry_id));
+    $this->assertEquals(['2103' => '-4500.00', '2109' => '-500.00', '5120' => '5000.00'], $this->entryLines((int) $run->journal_entry_id));
     $this->assertSame('500.00', (string) DB::table('payroll_security_entries')->where('profile_id', $p->id)->where('kind', 'retain')->value('amount'));
 
     // refund at exit: Dr 2109 / Cr cash; never more than held

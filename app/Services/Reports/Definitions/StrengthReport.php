@@ -2,11 +2,12 @@
 
 namespace App\Services\Reports\Definitions;
 
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
 use Illuminate\Database\Query\Builder;
 
-/** Students attending per program and time slot on a given day. */
+/** Students attending per program and time slot on a given day. A run counts in every hour it takes, once in the total. */
 class StrengthReport extends Report
 {
     public function key(): string
@@ -58,11 +59,20 @@ class StrengthReport extends Report
         ];
     }
 
-    public function query(ReportContext $c): Builder
+    public function ownTotals(ReportContext $c): array
+    {
+        $r = $this->runs($c)->selectRaw('count(distinct ei.id) as runs, count(distinct e.student_id) as students')->first();
+
+        return ['runs' => (int) $r->runs, 'students' => (int) $r->students];
+    }
+
+    /** One row per course run and hour of the day. */
+    private function runs(ReportContext $c): Builder
     {
         $d = $c->date('as_of')->toDateString();
         $q = $c->q('enrollments as e')->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')->join('programs as p', 'p.id', '=', 'e.program_id')
-            ->join('branches as b', 'b.id', '=', 'e.branch_id')->leftJoin('time_slots as ts', 'ts.id', '=', 'ei.slot_id')
+            ->join('branches as b', 'b.id', '=', 'e.branch_id')
+            ->leftJoin('time_slots as ts', fn ($j) => $j->on('ts.branch_id', '=', 'e.branch_id')->whereRaw(ItemSlots::covers()))
             ->where('ei.company_id', $c->scope()->companyId)->whereIn('ei.status', ['planned', 'running'])->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
 
         if ($p = $c->filter('program')) {
@@ -72,7 +82,12 @@ class StrengthReport extends Report
             $q->where('ts.label', $s);
         }
 
-        return $q->selectRaw("p.id::text || '|' || coalesce(ts.label, '') || '|' || b.id::text as row_key, p.name as program, coalesce(ts.label, '-') as slot, b.name as branch, count(*) as runs, count(distinct e.student_id) as students")
+        return $q;
+    }
+
+    public function query(ReportContext $c): Builder
+    {
+        return $this->runs($c)->selectRaw("p.id::text || '|' || coalesce(ts.label, '') || '|' || b.id::text as row_key, p.name as program, coalesce(ts.label, '-') as slot, b.name as branch, count(*) as runs, count(distinct e.student_id) as students")
             ->groupBy('p.id', 'p.name', 'ts.label', 'b.id', 'b.name');
     }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, ShieldCheck, Upload } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, Checkbox, Input, LinkButton, Select, StatusPill, Wizard, useDialog, type WizardStep } from '@/components/ui';
 import { ChannelPicker, Phone, type Channel } from '@/components/crm/parts';
@@ -142,7 +142,7 @@ export default function ContactsImport({ import: initial, history, options, fiel
             render: () => (
                 <Card>
                     <CardHeader title={t('crm.import.mapTitle')} description={t('crm.import.mapHint')} />
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                         {fields.map((f) => (
                             <Select key={f} label={label(f)} value={mapping[f] == null ? '' : String(mapping[f])} required={f === 'phone'} placeholder={t('crm.import.skip')}
                                 onChange={(e) => setMapping((m) => ({ ...m, [f]: e.target.value === '' ? null : Number(e.target.value) }))}
@@ -203,7 +203,7 @@ export default function ContactsImport({ import: initial, history, options, fiel
         {
             key: 'consent', title: t('crm.import.step.consent'),
             render: () => (
-                <div className="flex flex-col gap-4">
+                <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
                     <Card>
                         <CardHeader icon={<ShieldCheck className="size-4" />} title={t('crm.import.consentTitle')} description={t('crm.import.consentHint')} />
                         <ChannelPicker label={t('crm.import.consentChannels')} value={channels} onChange={(v) => { setChannels(v); if (v.length === 0) setConfirm(false); }} />
@@ -232,7 +232,7 @@ export default function ContactsImport({ import: initial, history, options, fiel
     return (
         <AppLayout title={t('crm.import.title')} subtitle={t('crm.import.subtitle')} backHref="/crm/contacts" crumbs={[{ label: t('crm.contacts.title'), href: '/crm/contacts' }, { label: t('crm.import.title') }]}>
             <div className="flex flex-col gap-6">
-                <Wizard steps={steps} step={step} onStepChange={setStep} onFinish={start} busy={busy} finishLabel={t('crm.import.start')} onCancel={() => history.length ? undefined : window.history.back()} />
+                <Wizard steps={steps} step={step} onStepChange={setStep} onFinish={start} busy={busy} finishLabel={t('crm.import.start')} onCancel={() => router.visit('/crm/contacts')} />
                 {history.length ? (
                     <Card>
                         <CardHeader title={t('crm.import.history')} />
@@ -270,7 +270,9 @@ function Progress({ imp }: { imp: Full }) {
     return (
         <AppLayout title={t('crm.import.title')} subtitle={imp.filename} backHref="/crm/contacts" crumbs={[{ label: t('crm.contacts.title'), href: '/crm/contacts' }, { label: t('crm.import.title'), href: '/crm/contacts/import' }, { label: imp.filename }]}
             actions={<LinkButton href="/crm/contacts/import" variant="secondary" icon={<Upload className="size-4" />}>{t('crm.import.another')}</LinkButton>}>
-            <Card className="mx-auto max-w-2xl">
+            <Card>
+                <div className="grid gap-5 xl:grid-cols-2 xl:items-start [&>*]:min-w-0">
+                <div>
                 <div className="flex items-center gap-3">
                     {running ? <Loader2 className="size-6 animate-spin text-accent" aria-hidden /> : imp.status === 'done' ? <CheckCircle2 className="size-6 text-success" aria-hidden /> : <AlertTriangle className="size-6 text-danger" aria-hidden />}
                     <div className="min-w-0">
@@ -281,7 +283,9 @@ function Progress({ imp }: { imp: Full }) {
                 <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-active" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                     <div className={cn('h-full rounded-full transition-[width] duration-500', imp.status === 'failed' ? 'bg-danger-solid' : 'bg-accent-solid')} style={{ width: `${pct}%` }} />
                 </div>
-                <div className="mt-5 grid grid-cols-3 gap-3">
+                </div>
+                <div>
+                <div className="grid grid-cols-3 gap-3">
                     <Stat tone="text-success" label={t('crm.import.new')} value={imp.new} />
                     <Stat tone="text-warning" label={t('crm.import.duplicate')} value={imp.duplicate} />
                     <Stat tone="text-danger" label={t('crm.import.invalid')} value={imp.invalid} />
@@ -294,6 +298,8 @@ function Progress({ imp }: { imp: Full }) {
                         {imp.duplicate + imp.invalid > 0 ? <LinkButton href={`/crm/contacts/import/${imp.id}/errors.csv`} variant="tinted" icon={<Download className="size-4" />}>{t('crm.import.downloadProblems')}</LinkButton> : null}
                     </div>
                 ) : null}
+                </div>
+                </div>
             </Card>
         </AppLayout>
     );

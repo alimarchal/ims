@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
  */
 final class StudentFiles
 {
+    /** One current file each, images only; every other type may have several files (image or PDF). */
+    public const SINGLE = ['photo', 'cnic_front', 'cnic_back'];
+
     public static function diskName(): string
     {
         return config('filesystems.disks.private') !== null ? 'private' : 'local';
@@ -27,19 +30,20 @@ final class StudentFiles
     }
 
     /** Store an upload and create its student_documents row. Replaces the previous photo / CNIC side (one current file each). */
-    public static function store(Student $student, StudentDocumentKind $kind, UploadedFile $file, ?int $userId): StudentDocument
+    public static function store(Student $student, StudentDocumentKind|string $kind, UploadedFile $file, ?int $userId): StudentDocument
     {
+        $kind = $kind instanceof StudentDocumentKind ? $kind->value : $kind;
         $disk = self::diskName();
         $ext = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'bin');
-        $path = 'students/'.$student->company_id.'/'.$student->id.'/'.$kind->value.'-'.Str::uuid7().'.'.$ext;
+        $path = 'students/'.$student->company_id.'/'.$student->id.'/'.$kind.'-'.Str::uuid7().'.'.$ext;
         self::disk($disk)->put($path, (string) file_get_contents($file->getRealPath()));
 
-        if ($kind !== StudentDocumentKind::Other) {
-            $student->documents()->where('kind', $kind->value)->get()->each(fn (StudentDocument $old) => self::delete($old));
+        if (in_array($kind, self::SINGLE, true)) {
+            $student->documents()->where('kind', $kind)->get()->each(fn (StudentDocument $old) => self::delete($old));
         }
 
         $doc = new StudentDocument([
-            'kind' => $kind->value,
+            'kind' => $kind,
             'disk' => $disk,
             'path' => $path,
             'mime' => strtolower((string) ($file->getMimeType() ?: 'application/octet-stream')),

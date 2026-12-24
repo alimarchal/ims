@@ -8,6 +8,8 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\InvoiceLine;
 use App\Models\Fee\FeeType;
 use App\Models\Fee\LateFeeRule;
+use App\Notifications\ImsNotification;
+use App\Services\Notifications\Notifier;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +32,14 @@ class LateFeeService
 
         $count = 0;
         foreach ($pairs as $p) {
-            $count += $this->tenant->runAs($p->company_id, $p->branch_id, fn () => $this->applyForCurrentBranch($asOf));
+            $added = $this->tenant->runAs($p->company_id, $p->branch_id, fn () => $this->applyForCurrentBranch($asOf));
+            $count += $added;
+            if ($added > 0) {
+                Notifier::safely(fn () => app(Notifier::class)->toPermission('invoices.view', $p->company_id, $p->branch_id, new ImsNotification('warning',
+                    ['en' => 'Late fees added', 'ur' => 'لیٹ فیس شامل ہو گئی'],
+                    ['en' => "A late fee was added to {$added} overdue invoice(s).", 'ur' => "{$added} واجب الادا انوائس پر لیٹ فیس لگا دی گئی۔"],
+                    '/billing/defaulters', 'invoices', $p->company_id, $p->branch_id, "late_fees:{$p->branch_id}:{$asOf}")));
+            }
         }
 
         return $count;

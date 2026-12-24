@@ -28,6 +28,8 @@ class ProgramRequest extends CatalogRequest
             'category' => ['sometimes', Rule::in(CourseCategory::values())],
             'billing_mode' => ['sometimes', Rule::in(BillingMode::values())],
             'course_mode' => ['sometimes', Rule::in(CourseMode::values())],
+            'nvqf_level' => ['nullable', 'integer', 'between:1,8'],
+            'note' => ['nullable', 'string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

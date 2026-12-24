@@ -41,7 +41,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
     const net = Number(data.profit.net);
 
     return (
-        <AppLayout wide title={t('reporting.biz.title')} subtitle={t('reporting.biz.sub', { from: formatDate(data.period.from), to: formatDate(data.period.to) })}
+        <AppLayout title={t('reporting.biz.title')} subtitle={t('reporting.biz.sub', { from: formatDate(data.period.from), to: formatDate(data.period.to) })}
             actions={<Button variant="primary" icon={<Printer className="size-4" aria-hidden />} onClick={() => setPdf(`/reporting/business/pdf?${qs}`)} data-testid="biz-print">{t('reporting.print')}</Button>}>
             <div className="mb-4 flex flex-wrap items-end gap-3">
                 <div className="max-w-full overflow-x-auto [scrollbar-width:none]">

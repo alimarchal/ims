@@ -52,6 +52,7 @@ export default function MarksIndex({ items, options, can }: Props) {
                 rowKey={(r) => r.id}
                 onRowClick={(r) => setOpen(r.id)}
                 searchKey="q"
+                quickKey="marks"
                 searchPlaceholder={t('cert.marks.search')}
                 filters={filters}
                 emptyTitle={t('cert.marks.empty')}
@@ -60,8 +61,8 @@ export default function MarksIndex({ items, options, can }: Props) {
                     { key: 'student', header: t('cert.marks.student'), required: true, card: 'title', cell: (r) => (
                         <span className="flex flex-col"><span className="font-medium text-ink">{r.student}</span><span className="ltr-iso text-[12px] text-ink-3">{r.admission_no}</span></span>
                     ), value: (r) => r.student },
-                    { key: 'course', header: t('cert.marks.course'), card: 'subtitle', cell: (r) => r.course },
-                    { key: 'program', header: t('cert.marks.program'), show: 'xl', cell: (r) => r.program, card: 'hidden' },
+                    { key: 'course', wrap: true, header: t('cert.marks.course'), card: 'subtitle', cell: (r) => r.course },
+                    { key: 'program', wrap: true, header: t('cert.marks.program'), show: 'xl', cell: (r) => r.program, card: 'hidden' },
                     { key: 'teacher', header: t('cert.marks.teacher'), show: 'lg', cell: (r) => r.teacher ?? '-' },
                     { key: 'status', header: t('cert.marks.status'), card: 'badge', cell: (r) => <StatusPill status={r.status} />, value: (r) => r.status },
                     { key: 'dates', header: t('cert.marks.period'), show: 'lg', sortKey: 'starts_on', cell: (r) => <span className="ltr-iso">{formatDate(r.starts_on)} - {formatDate(r.ends_on)}</span>, value: (r) => `${r.starts_on} - ${r.ends_on}` },

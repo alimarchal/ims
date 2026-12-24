@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Download } from 'lucide-react';
-import { Money, PayrollNav, SimpleTable } from '@/components/payroll/parts';
-import { PrintButton } from '@/components/print';
+import { Money, PayrollNav, SimpleTable, monthName } from '@/components/payroll/parts';
+import { PrintButton, PrintHeader, PrintSignatures } from '@/components/print';
 import { Card, EmptyState, Input, SegmentedControl } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -14,15 +14,15 @@ interface Props {
 }
 
 export default function PayrollReports({ filters, table }: Props) {
-    const { t } = useT();
+    const { t, locale } = useT();
     const go = (patch: Partial<Props['filters']>) => router.get('/payroll/reports', { ...filters, ...patch }, { preserveState: true, preserveScroll: true });
     const qs = new URLSearchParams(filters).toString();
     const reports: Report[] = ['teachers', 'months', 'share', 'deductions', 'balances'];
     return (
-        <AppLayout title={t('payroll.reports.title')} subtitle={t('payroll.reports.subtitle')} wide
-            actions={<div className="flex gap-2"><a href={`/payroll/reports/export.csv?${qs}`} className="inline-flex h-11 items-center gap-2 rounded-[11px] px-3 text-[15px] font-medium text-ink-2 hover:bg-hover lg:h-9 lg:text-sm"><Download className="size-4" aria-hidden />CSV</a><PrintButton /></div>}>
+        <AppLayout title={t('payroll.reports.title')} subtitle={t('payroll.reports.subtitle')}
+            actions={<div className="flex gap-2"><a href={`/payroll/reports/export.csv?${qs}`} className="inline-flex h-11 items-center gap-2 rounded-[11px] px-3 text-[15px] font-medium text-ink-2 hover:bg-hover lg:h-9 lg:text-sm"><Download className="size-4" aria-hidden />CSV</a><PrintButton scoped title={t(`payroll.report.${filters.report}` as MessageKey)} /></div>}>
             <PayrollNav active="reports" />
-            <div className="mb-4 flex flex-wrap items-end gap-3 print:hidden">
+            <Card flush className="mb-5 flex flex-wrap items-end gap-3 px-4 py-4 sm:px-6 print:hidden">
                 <div className="-mx-1 max-w-full overflow-x-auto px-1">
                     <SegmentedControl label={t('payroll.reports.title')} value={filters.report} onChange={(r) => go({ report: r })} options={reports.map((r) => ({ value: r, label: t(`payroll.report.${r}` as MessageKey) }))} />
                 </div>
@@ -32,9 +32,9 @@ export default function PayrollReports({ filters, table }: Props) {
                         <Input type="month" dir="ltr" label={t('payroll.reports.to')} value={filters.to} onChange={(e) => e.target.value && go({ to: e.target.value })} fieldClassName="w-40" />
                     </div>
                 ) : null}
-            </div>
-            <Card>
-                <h2 className="mb-2 hidden text-[16px] font-semibold print:block">{t(`payroll.report.${filters.report}` as MessageKey)} · {filters.from} → {filters.to}</h2>
+            </Card>
+            <Card className="print-scope print:p-0">
+                <div className="print-only"><PrintHeader currency title={t(`payroll.report.${filters.report}` as MessageKey)} subtitle={filters.report === 'balances' ? undefined : `${monthName(filters.from, locale)} – ${monthName(filters.to, locale)}`} /></div>
                 {table.rows.length === 0 ? <EmptyState compact title={t('payroll.reports.none')} /> : (
                     <SimpleTable head={<tr>{table.columns.map((c) => <th key={c.key} className={c.money || c.key === 'rate' ? '!text-end' : undefined}>{c.label}</th>)}</tr>}
                         foot={<tr>{table.columns.map((c, i) => <td key={c.key} className={c.money ? 'text-end' : undefined}>{i === 0 ? t('payroll.reports.total') : c.money ? <Money value={table.totals[c.key]} /> : ''}</td>)}</tr>}>
@@ -43,6 +43,7 @@ export default function PayrollReports({ filters, table }: Props) {
                         ))}
                     </SimpleTable>
                 )}
+                <div className="print-only"><PrintSignatures /></div>
             </Card>
         </AppLayout>
     );

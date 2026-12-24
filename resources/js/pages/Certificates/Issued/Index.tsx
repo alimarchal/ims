@@ -86,6 +86,7 @@ export default function IssuedIndex({ issues, templates, can }: Props) {
                 rowKey={(r) => r.id}
                 onRowClick={(r) => r.revoked_at === null && setPdf(r)}
                 searchKey="q"
+                quickKey="status"
                 searchPlaceholder={t('cert.issued.search')}
                 filters={filters}
                 emptyTitle={t('cert.issued.empty')}

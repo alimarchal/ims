@@ -22,7 +22,7 @@ export default function AccountingHome({ kpis, trend, comparison, recent, can, .
     const monthLabel = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString(locale === 'ur' ? 'ur-PK' : 'en-GB', { month: 'short' });
 
     return (
-        <AppLayout title={t('accounting.title')} subtitle={scopeName(t, scope) || t('accounting.subtitle')} wide actions={<ScopePicker scope={scope} path="/accounting" />}>
+        <AppLayout title={t('accounting.title')} subtitle={scopeName(t, scope) || t('accounting.subtitle')} actions={<ScopePicker scope={scope} path="/accounting" />}>
             {can.entries || can.journal ? (
                 <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="quick-actions">
                     {can.entries ? <LinkButton href="/accounting/money-in/create" variant="primary" icon={<ArrowDownLeft className="size-4" aria-hidden />}>{t('accounting.moneyIn')}</LinkButton> : null}

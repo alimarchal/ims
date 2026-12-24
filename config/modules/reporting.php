@@ -33,7 +33,7 @@ return [
         ['group' => 'overview', 'key' => 'timetable-matrix', 'label' => ['en' => 'Timetable & capacity', 'ur' => 'ٹائم ٹیبل اور گنجائش'], 'href' => '/reporting/matrix', 'icon' => 'schedule', 'permission' => 'reports.matrix', 'order' => 22],
         ['group' => 'overview', 'key' => 'business-reports', 'label' => ['en' => 'Business reports', 'ur' => 'کاروباری رپورٹس'], 'href' => '/reporting/business', 'icon' => 'books', 'permission' => 'reports.finance', 'order' => 24],
         ['group' => 'overview', 'key' => 'custom-reports', 'label' => ['en' => 'Custom reports', 'ur' => 'اپنی رپورٹس'], 'href' => '/reporting/builder', 'icon' => 'reports', 'permission' => 'reports.builder', 'order' => 26],
-        ['group' => 'fees', 'key' => 'fee-day-print', 'label' => ['en' => 'Daily fee print', 'ur' => 'روزانہ فیس پرنٹ'], 'href' => '/reporting/fee-day', 'icon' => 'print', 'permission' => 'reports.fee_day', 'order' => 15],
+        ['group' => 'fees', 'key' => 'fee-day-print', 'label' => ['en' => 'Daily fee print', 'ur' => 'روزانہ فیس پرنٹ'], 'href' => '/reporting/fee-day', 'icon' => 'print', 'permission' => 'reports.fee_day', 'order' => 5],
         ['group' => 'messages', 'key' => 'reminder-plan', 'label' => ['en' => 'Fee reminders', 'ur' => 'فیس یاد دہانیاں'], 'href' => '/reporting/reminders', 'icon' => 'reminders', 'permission' => 'reminders.plan', 'order' => 25],
     ],
 ];

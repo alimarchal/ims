@@ -181,7 +181,7 @@ export function StudentCard({ row, can, selected, onSelect, onRemind, onPromise,
 }
 
 /** Collection sheet menu: pick what one page stands for (teacher, class, slot ...) and open the A4 PDF in the preview. */
-export function SheetMenu({ date, group, keyValue, variant = 'secondary', label }: { date?: string; group?: GroupKind; keyValue?: string | null; variant?: 'secondary' | 'primary' | 'ghost' | 'tinted'; label?: string }) {
+export function SheetMenu({ date, group, keyValue, only, variant = 'secondary', label }: { date?: string; only?: Record<string, string>; group?: GroupKind; keyValue?: string | null; variant?: 'secondary' | 'primary' | 'ghost' | 'tinted'; label?: string }) {
     const { t } = useT();
     const [src, setSrc] = useState<string | null>(null);
     const [bw, setBw] = useState(true);
@@ -191,6 +191,7 @@ export function SheetMenu({ date, group, keyValue, variant = 'secondary', label 
         if (by !== 'none') p.set('by', by);
         if (by !== 'none' && key) p.set('key', key);
         if (bw) p.set('bw', '1');
+        Object.entries(only ?? {}).forEach(([k, v]) => v && p.set(`filter[${k}]`, v));
         setSrc(`/collections/sheet.pdf?${p.toString()}`);
     };
     const opts: Array<[GroupKind | 'none', string]> = [['teacher', 'collections.group.teacher'], ['room', 'collections.group.room'], ['slot', 'collections.group.slot'], ['program', 'collections.group.program'], ['none', 'collections.sheet.all']];

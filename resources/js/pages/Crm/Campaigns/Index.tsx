@@ -1,6 +1,7 @@
-import { Link, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
-import { Card, EmptyState, LinkButton, Pagination } from '@/components/ui';
+import { Link } from '@inertiajs/react';
+import { Megaphone, Plus, SearchX } from 'lucide-react';
+import { FilterBar, useInertiaList, type FilterDef } from '@/components/datalist';
+import { Button, Card, EmptyState, LinkButton, Pagination } from '@/components/ui';
 import { CampaignStatus, ChannelBadge } from '@/components/crm/campaign-parts';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -14,12 +15,24 @@ interface Row {
 
 export default function CampaignsIndex({ campaigns, whatsapp_mode }: { campaigns: { data: Row[]; meta: PageMeta }; whatsapp_mode: string }) {
     const { t } = useT();
+    const list = useInertiaList({ only: ['campaigns'] });
+    const filtered = Object.keys(list.query.filters).length > 0;
+    const filters: FilterDef[] = [
+        { key: 'status', label: t('crm.campaigns.status'), type: 'multiselect', options: ['draft', 'scheduled', 'running', 'done', 'cancelled', 'failed'].map((s) => ({ value: s, label: t(`crm.campaign.status.${s}` as MessageKey) })) },
+        { key: 'channel', label: t('crm.campaigns.channel'), type: 'select', options: ['whatsapp', 'sms', 'email'].map((c) => ({ value: c, label: t(`crm.channel.${c}` as MessageKey) })) },
+        { key: 'created', label: t('crm.campaigns.created'), type: 'dateRange', fromKey: 'from', toKey: 'to' },
+    ];
     return (
-        <AppLayout title={t('crm.campaigns.title')} subtitle={t('crm.campaigns.subtitle')} wide
+        <AppLayout title={t('crm.campaigns.title')} subtitle={t('crm.campaigns.subtitle')}
             actions={<LinkButton href="/crm/campaigns/create" variant="primary" icon={<Plus className="size-4" />}>{t('crm.campaign.new')}</LinkButton>}>
             {whatsapp_mode === 'link' ? <p className="mb-4 rounded-[14px] bg-info-soft p-3.5 text-[13px] text-ink-2" role="note">{t('crm.campaign.linkMode')}</p> : null}
-            {campaigns.data.length === 0 ? (
-                <EmptyState title={t('crm.campaigns.empty')} description={t('crm.campaigns.emptyHint')} action={<LinkButton href="/crm/campaigns/create" variant="primary" icon={<Plus className="size-4" />}>{t('crm.campaign.new')}</LinkButton>} />
+            <div className="mb-4">
+                <FilterBar id="campaigns" values={list.query.filters} onChange={list.setFilters} filters={filters} quickKey="status" searchKey="q" searchPlaceholder={t('crm.campaigns.search')} />
+            </div>
+            {campaigns.data.length === 0 && filtered ? (
+                <Card><EmptyState icon={SearchX} title={t('list.emptyFiltered')} description={t('list.emptyFilteredHint')} action={<Button onClick={list.clearFilters}>{t('filters.clearAll')}</Button>} /></Card>
+            ) : campaigns.data.length === 0 ? (
+                <EmptyState icon={Megaphone} title={t('crm.campaigns.empty')} description={t('crm.campaigns.emptyHint')} action={<LinkButton href="/crm/campaigns/create" variant="primary" icon={<Plus className="size-4" />}>{t('crm.campaign.new')}</LinkButton>} />
             ) : (
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {campaigns.data.map((c) => (
@@ -46,7 +59,7 @@ export default function CampaignsIndex({ campaigns, whatsapp_mode }: { campaigns
                     ))}
                 </div>
             )}
-            {campaigns.meta.last_page > 1 ? <div className="mt-4"><Pagination meta={campaigns.meta} onPage={(page) => router.get('/crm/campaigns', { page }, { preserveScroll: true })} /></div> : null}
+            {campaigns.meta.last_page > 1 ? <div className="mt-4"><Pagination meta={campaigns.meta} onPage={list.setPage} /></div> : null}
         </AppLayout>
     );
 }

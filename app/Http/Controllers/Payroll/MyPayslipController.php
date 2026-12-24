@@ -22,8 +22,8 @@ class MyPayslipController extends PayrollController
         $profileIds = DB::table('payroll_profiles')->where('company_id', $companyId)->where('user_id', $request->user()->id)->pluck('id');
         $rows = DB::table('payroll_run_lines as l')->join('payroll_runs as r', 'r.id', '=', 'l.run_id')->join('branches as b', 'b.id', '=', 'r.branch_id')
             ->where('l.company_id', $companyId)->whereIn('l.profile_id', $profileIds)->whereIn('r.status', ['posted', 'paid'])
-            ->orderByDesc('r.period')->limit(36)
-            ->get(['l.id', 'r.number', 'r.period', 'b.name as branch', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method']);
+            ->orderByDesc('r.starts_on')->limit(36)
+            ->get(['l.id', 'r.number', 'r.starts_on', 'r.ends_on', 'b.name as branch', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method']);
         $security = DB::table('payroll_security_entries')->where('company_id', $companyId)->whereIn('profile_id', $profileIds)
             ->selectRaw("COALESCE(SUM(CASE WHEN kind = 'retain' THEN amount ELSE -amount END), 0) AS held")->value('held');
 

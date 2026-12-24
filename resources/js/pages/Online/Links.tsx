@@ -23,7 +23,7 @@ export default function Links({ links, branches, all_branches_allowed, png }: Pr
     const toggle = (l: LinkRow) => router.put(`/online/links/${l.id}`, { is_active: !l.is_active }, { preserveScroll: true });
 
     return (
-        <AppLayout title={t('online.links.title')} subtitle={t('online.links.subtitle')} wide
+        <AppLayout title={t('online.links.title')} subtitle={t('online.links.subtitle')}
             actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)} data-testid="new-link">{t('online.links.new')}</Button>}>
             {links.length === 0 ? (
                 <EmptyState title={t('online.links.empty')} description={t('online.links.emptyHint')}

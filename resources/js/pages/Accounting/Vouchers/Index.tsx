@@ -15,6 +15,7 @@ export default function VouchersIndex({ vouchers, can, ...scope }: Props) {
     const branchOptions = scopeOptions(t, scope);
     const filters: FilterDef[] = [
         ...(branchOptions.length > 1 ? [{ key: 'branch', label: t('accounting.scope'), type: 'select' as const, options: branchOptions }] : []),
+        { key: 'q', label: t('billing.search'), type: 'text' },
         { key: 'period', label: t('accounting.filter.period'), type: 'dateRange', fromKey: 'from', toKey: 'to' },
         { key: 'type', label: t('accounting.col.type'), type: 'select', options: (['CRV', 'BRV', 'CPV', 'BPV', 'JV'] as const).map((v) => ({ value: v, label: t(typeKey(v)) })) },
         { key: 'origin', label: t('accounting.col.origin'), type: 'select', options: [{ value: 'manual', label: t('accounting.origin.manual') }, { value: 'fees', label: t('accounting.origin.fees') }] },
@@ -35,7 +36,7 @@ export default function VouchersIndex({ vouchers, can, ...scope }: Props) {
     ];
 
     return (
-        <AppLayout title={t('accounting.vouchers')} subtitle={scopeName(t, scope) || t('accounting.vouchers.subtitle')} wide
+        <AppLayout title={t('accounting.vouchers')} subtitle={scopeName(t, scope) || t('accounting.vouchers.subtitle')}
             actions={can.entries ? (
                 <div className="flex gap-2">
                     <LinkButton href="/accounting/money-in/create" variant="primary" icon={<ArrowDownLeft className="size-4" aria-hidden />}>{t('accounting.moneyIn')}</LinkButton>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ListTodo, Plus } from 'lucide-react';
-import { Button, LinkButton, Select, useToast } from '@/components/ui';
+import { Button, Card, LinkButton, useToast } from '@/components/ui';
+import { FilterBar, type FilterDef } from '@/components/datalist';
 import { AppointmentDialog, type ApptOptions, type ApptRow } from '@/components/crm/AppointmentDialog';
 import { Calendar } from '@/components/crm/Calendar';
 import AppLayout from '@/layouts/AppLayout';
@@ -28,6 +29,13 @@ export default function AppointmentsIndex({ appointments, range, options, filter
     const go = (params: Record<string, string | undefined>) =>
         router.get('/crm/appointments', { view: range.view, date: range.date, staff: filters.staff ?? undefined, ...params }, { preserveState: true, preserveScroll: true, only: ['appointments', 'range', 'filters'], replace: true });
 
+    const [search, setSearch] = useState('');
+    const needle = search.toLowerCase();
+    const shown = needle === '' ? appointments : appointments.filter((a) => `${a.contact_name} ${a.contact_phone ?? ''}`.toLowerCase().includes(needle));
+    const defs: FilterDef[] = [
+        { key: 'staff', label: t('crm.appt.staff'), type: 'select', options: [{ value: 'me', label: t('crm.appt.mine') }, ...options.staff.map((s) => ({ value: String(s.id), label: s.name }))] },
+    ];
+
     const create = (date?: string, time?: string) => {
         setEditing(null);
         setDraft({ date: date ?? range.today, time: time ?? '10:00' });
@@ -36,7 +44,7 @@ export default function AppointmentsIndex({ appointments, range, options, filter
 
     return (
         <AppLayout
-            title={t('crm.appt.title')} subtitle={t('crm.appt.subtitle')} wide
+            title={t('crm.appt.title')} subtitle={t('crm.appt.subtitle')}
             actions={(
                 <div className="flex gap-2">
                     <LinkButton href="/crm/today" variant="secondary" icon={<ListTodo className="size-4" />}>{t('crm.today.title')}</LinkButton>
@@ -44,13 +52,22 @@ export default function AppointmentsIndex({ appointments, range, options, filter
                 </div>
             )}
         >
-            <div className="mb-3 max-w-xs">
-                <Select label={t('crm.appt.staff')} value={filters.staff ?? ''} onChange={(e) => go({ staff: e.target.value || undefined })} placeholder={t('crm.appt.everyone')}
-                    options={[{ value: 'me', label: t('crm.appt.mine') }, ...options.staff.map((s) => ({ value: String(s.id), label: s.name }))]} />
-            </div>
+            <Card className="mb-3">
+                <FilterBar
+                    id="appointments"
+                    values={{ ...(filters.staff ? { staff: filters.staff } : {}), ...(search ? { q: search } : {}) }}
+                    onChange={(next) => {
+                        setSearch(next.q ?? '');
+                        if ((next.staff ?? null) !== filters.staff) go({ staff: next.staff });
+                    }}
+                    filters={defs}
+                    searchKey="q"
+                    searchPlaceholder={t('crm.appt.search')}
+                />
+            </Card>
 
             <Calendar
-                view={range.view} from={range.from} today={range.today} appointments={appointments}
+                view={range.view} from={range.from} today={range.today} appointments={shown}
                 onView={(v) => go({ view: v })} onNavigate={(d) => go({ date: d })}
                 onOpen={(a) => { setEditing(appointments.find((x) => x.id === a.id) ?? null); setDraft(null); setOpen(true); }}
                 onSlot={can.manage ? create : undefined}

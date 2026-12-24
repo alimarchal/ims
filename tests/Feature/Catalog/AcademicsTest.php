@@ -22,10 +22,18 @@ test('course crud and validation', function () {
     $this->actingAs($u)->put("/academics/courses/{$course->id}", ['code' => 'PY', 'name' => 'Python 3', 'credit_hours' => 52, 'is_active' => false])->assertSessionHas('success');
     $this->assertSame([52, false], [$course->refresh()->credit_hours, $course->is_active]);
 
-    // a course used by a program cannot be deleted: friendly modal, not a 500
+    // a course in use is switched off, never deleted: it leaves the normal list and comes back when activated
     $word = Course::query()->where('code', 'WORD')->firstOrFail();
-    $this->actingAs($u)->delete("/academics/courses/{$word->id}")->assertSessionHas('rule.reason', 'course_in_use');
-    $this->actingAs($u)->delete("/academics/courses/{$course->id}")->assertSessionHas('success');
+    $codes = fn (string $qs = '') => array_column($this->actingAs($u)->get('/academics/courses?per_page=100'.$qs)->viewData('page')['props']['courses']['data'], 'code');
+    $this->assertContains('WORD', $codes());
+    $this->actingAs($u)->patch("/academics/courses/{$word->id}/status", ['is_active' => false])->assertSessionHas('success');
+    $this->assertFalse($word->refresh()->is_active);
+    $this->assertNotContains('WORD', $codes());
+    $this->assertContains('WORD', $codes('&filter[status]=inactive'));
+    $this->actingAs($u)->patch("/academics/courses/{$word->id}/status", ['is_active' => true])->assertSessionHas('success');
+    $this->assertContains('WORD', $codes());
+    $this->actingAs($u)->delete("/academics/courses/{$word->id}")->assertStatus(405);
+    $this->actingAs($this->staff(['receptionist']))->patch("/academics/courses/{$word->id}/status", ['is_active' => false])->assertForbidden();
 });
 
 test('program course order can be changed added and removed', function () {

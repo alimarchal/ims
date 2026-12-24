@@ -5,6 +5,11 @@ export interface Opt extends I18nLabel {
     code?: string;
 }
 
+export interface DocumentType extends I18nLabel {
+    value: string;
+    required?: boolean;
+}
+
 export interface StudentOptions {
     statuses: Opt[];
     districts: Opt[];
@@ -15,6 +20,8 @@ export interface StudentOptions {
     admission_types: Opt[];
     computer_knowledge: Opt[];
     certification_required?: Opt[];
+    /** Kinds of files (value = code); `required` only shows a reminder. */
+    document_types?: DocumentType[];
     branches: Opt[];
     programs: Opt[];
 }
@@ -32,6 +39,8 @@ export interface ContactDraft {
     sms_opt_in: boolean;
     whatsapp_opt_in: boolean;
     email_opt_in: boolean;
+    /** Kept from the stored row so that saving does not re-activate a switched-off number. */
+    is_active?: boolean;
 }
 
 export interface ContactRow {
@@ -76,7 +85,9 @@ export interface GuardianRow {
 
 export interface DocumentRow {
     id: string;
-    kind: 'photo' | 'cnic_front' | 'cnic_back' | 'other';
+    /** Code of a document type; `label` is its name now (also for a type that is switched off). */
+    kind: string;
+    label: I18nLabel;
     mime: string;
     size: number;
     created_at: string | null;
@@ -159,7 +170,7 @@ export const blankContact = (kind: ContactKind = 'mobile', primary = false): Con
 
 export const contactFromRow = (c: ContactRow): ContactDraft => ({
     key: c.id, kind: c.kind, value: c.value, phone_network_id: c.phone_network_id ?? '', label: c.label ?? '', is_primary: c.is_primary,
-    sms_opt_in: c.sms_opt_in, whatsapp_opt_in: c.whatsapp_opt_in, email_opt_in: c.email_opt_in,
+    sms_opt_in: c.sms_opt_in, whatsapp_opt_in: c.whatsapp_opt_in, email_opt_in: c.email_opt_in, is_active: c.is_active,
 });
 
 export const blankGuardian = (primary = false): GuardianDraft => ({

@@ -3,42 +3,10 @@
     $sum = fn (array $rows, string $k) => array_sum(array_column($rows, $k));
 @endphp
 <html>
-<head>
-<style>
-    @page { margin: 12mm 10mm 14mm 10mm; footer: html_foot; }
-    body { font-family: {{ $fonts['sans'] }}; font-size: 8.5pt; color: #000; }
-    .head td { vertical-align: bottom; }
-    .inst { font-size: 13pt; font-weight: bold; }
-    .muted { color: #444; font-size: 7.5pt; }
-    .title { font-size: 11pt; font-weight: bold; margin-top: 2pt; }
-    .rule { border-bottom: 0.6pt solid #000; margin: 4pt 0 6pt; }
-    table.grid { width: 100%; border-collapse: collapse; }
-    table.grid th, table.grid td { border: 0.5pt solid #444; padding: 2.5pt 4pt; vertical-align: top; }
-    table.grid th { font-size: 7.5pt; text-align: left; border-bottom: 0.8pt solid #000; }
-    .r { text-align: right; } .c { text-align: center; }
-    tr.total td { font-weight: bold; border-top: 0.9pt solid #000; }
-    h2 { font-size: 9.5pt; margin: 8pt 0 3pt; }
-    .names { font-size: 7.5pt; color: #222; }
-</style>
-</head>
+<head>@include('print.style', ['font' => 8.5])<style> .names { font-size: 7.5pt; } </style></head>
 <body>
-<htmlpagefooter name="foot">
-    <table width="100%" class="muted"><tr>
-        <td>{{ $company?->name }} · {{ $title }} · printed {{ now()->format('d-M-Y H:i') }} by {{ $printedBy }}</td>
-        <td class="r">Page {PAGENO} of {nbpg}</td>
-    </tr></table>
-</htmlpagefooter>
-
-<table class="head" width="100%"><tr>
-    <td>
-        <div class="inst">{{ $company?->name }}</div>
-        <div class="muted">{{ $branch ? $branch->name.($branch->address ? ' · '.$branch->address : '') : 'All branches' }}</div>
-        <div class="title">{{ $title }}</div>
-    </td>
-    <td class="r muted">Period: <b>{{ $from->format('d-M-Y') }}</b> to <b>{{ $to->format('d-M-Y') }}</b>@if ($teacher)<br>Teacher: <b>{{ $teacher }}</b>@endif</td>
-</tr></table>
-<div class="rule"></div>
-
+@include('print.footer')
+@include('print.letterhead', ['period' => $from->format('d-M-Y').' to '.$to->format('d-M-Y'), 'details' => $teacher ? ['Teacher: '.$teacher] : [], 'currency' => false])
 @if ($view === 'slots')
     @forelse ($data['rows'] as $t)
         <h2>{{ $t['teacher'] }} — {{ $t['students'] }} students ({{ $t['running'] }} running, {{ $t['completed'] }} completed)</h2>
@@ -89,5 +57,6 @@
         <tr class="total"><td colspan="3">Total</td><td class="r">{{ $sum($data['rows'], 'students') }}</td><td class="r">{{ $sum($data['rows'], 'capacity') }}</td><td colspan="2"></td></tr>
     </table>
 @endif
+@include('print.signatures', ['signs' => ['Prepared by', 'Checked by']])
 </body>
 </html>

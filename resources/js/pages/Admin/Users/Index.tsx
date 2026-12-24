@@ -1,9 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import { Link, router } from '@inertiajs/react';
-import { Plus, Search, Users } from 'lucide-react';
-import { Badge, Card, EmptyState, Input, LinkButton, Pagination, Select } from '@/components/ui';
+import { Plus } from 'lucide-react';
+import { Avatar, Badge, LinkButton, StatusPill } from '@/components/ui';
+import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatPhone } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import type { I18nLabel, PageMeta } from '@/types/core';
 
@@ -28,64 +27,52 @@ export interface UserOptions {
 
 interface Props {
     users: { data: UserRow[]; meta: PageMeta };
-    filters: { q?: string; role?: string; branch?: string; status?: string };
     options: UserOptions;
     can: { create: boolean; update: boolean; manage_access: boolean };
 }
 
-export default function UsersIndex({ users, filters, options, can }: Props) {
+/** Staff accounts: search, status, role and branch filters; a row opens the account. */
+export default function UsersIndex({ users, options, can }: Props) {
     const { t, pick } = useT();
-    const [q, setQ] = useState(filters.q ?? '');
+    const list = useInertiaList({ only: ['users'], defaults: { sort: 'name' } });
     const roleLabel = (r: string) => pick(options.role_labels?.[r] ?? options.roles.find((o) => o.value === r)?.label) || r;
 
-    const apply = (next: Partial<Props['filters']>, page?: number) => {
-        const f = { ...filters, q, ...next };
-        const filter = Object.fromEntries(Object.entries(f).filter(([, v]) => v));
-        router.get('/admin/users', { filter, page }, { preserveState: true, preserveScroll: true, replace: true });
-    };
+    const filters: FilterDef[] = [
+        { key: 'q', type: 'text', label: t('core.common.search') },
+        { key: 'status', type: 'select', label: t('core.common.status'), options: [{ value: 'active', label: t('core.common.active') }, { value: 'inactive', label: t('core.common.inactive') }] },
+        { key: 'role', type: 'multiselect', label: t('core.users.roles'), options: options.roles.map((r) => ({ value: r.value, label: pick(r.label) })) },
+        { key: 'branch', type: 'multiselect', label: t('core.users.branches'), options: options.branches.map((b) => ({ value: b.id, label: b.name })) },
+        { key: 'last_login', type: 'dateRange', label: t('core.users.lastLogin'), fromKey: 'login_from', toKey: 'login_to' },
+    ];
+    const columns: DataListColumn<UserRow>[] = [
+        {
+            key: 'name', header: t('core.common.name'), sortKey: 'name', required: true, card: 'title', value: (u) => u.name,
+            cell: (u) => (
+                <span className="flex items-center gap-3">
+                    <Avatar name={u.name} size="sm" />
+                    <span className="min-w-0"><span className="block truncate font-medium">{u.name}</span></span>
+                </span>
+            ),
+        },
+        { key: 'email', header: t('core.common.email'), sortKey: 'email', card: 'subtitle', cell: (u) => <span className="ltr-iso text-ink-2">{u.email}</span> },
+        { key: 'phone', header: t('core.common.phone'), show: 'xl', cell: (u) => (u.phone ? <span className="ltr-iso">{formatPhone(u.phone)}</span> : '—') },
+        { key: 'roles', header: t('core.users.roles'), value: (u) => u.roles.map(roleLabel).join(', '), cell: (u) => <span className="flex flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="accent">{roleLabel(r)}</Badge>)}</span> },
+        { key: 'branches', header: t('core.users.branches'), show: 'lg', value: (u) => u.branches.map((b) => b.name).join(', '), cell: (u) => <span className="flex flex-wrap gap-1">{u.branches.map((b) => <Badge key={b.id}>{b.code}</Badge>)}</span> },
+        { key: 'last_login', header: t('core.users.lastLogin'), sortKey: 'last_login_at', show: 'lg', cell: (u) => (u.last_login_at ? <span className="ltr-iso">{formatDate(u.last_login_at, true)}</span> : <span className="text-ink-3">{t('core.common.never')}</span>) },
+        { key: 'status', header: t('core.common.status'), card: 'badge', cell: (u) => <StatusPill status={u.is_active ? 'active' : 'inactive'} label={u.is_active ? t('core.common.active') : t('core.common.inactive')} /> },
+    ];
 
     return (
         <AppLayout
             title={t('core.users.title')}
             subtitle={t('core.users.subtitle')}
+            crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}
             actions={can.create ? <LinkButton href="/admin/users/create" variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('core.users.new')}</LinkButton> : null}
         >
-            <Card flush>
-                <form
-                    className="grid gap-3 border-b border-line p-4 sm:grid-cols-[1fr_auto_auto_auto]"
-                    onSubmit={(e: FormEvent) => {
-                        e.preventDefault();
-                        apply({});
-                    }}
-                >
-                    <Input label={t('core.common.search')} hideLabel placeholder={t('core.common.search')} leading={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} type="search" />
-                    <Select label={t('core.users.roles')} hideLabel value={filters.role ?? ''} placeholder={t('core.users.roles')} options={options.roles.map((r) => ({ value: r.value, label: pick(r.label) }))} onChange={(e) => apply({ role: e.target.value })} />
-                    <Select label={t('core.users.branches')} hideLabel value={filters.branch ?? ''} placeholder={t('core.users.branches')} options={options.branches.map((b) => ({ value: b.id, label: b.name }))} onChange={(e) => apply({ branch: e.target.value })} />
-                    <Select label={t('core.common.status')} hideLabel value={filters.status ?? ''} placeholder={t('core.common.status')} options={[{ value: 'active', label: t('core.common.active') }, { value: 'inactive', label: t('core.common.inactive') }]} onChange={(e) => apply({ status: e.target.value })} />
-                </form>
-
-                {users.data.length === 0 ? (
-                    <EmptyState icon={Users} title={t('core.users.empty')} compact />
-                ) : (
-                    <ul className="divide-y divide-line">
-                        {users.data.map((u) => (
-                            <li key={u.uuid}>
-                                <Link href={`/admin/users/${u.uuid}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition hover:bg-hover sm:px-6">
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate font-medium text-ink">{u.name}</p>
-                                        <p className="ltr-iso truncate text-[13px] text-ink-3">{u.email}</p>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="accent">{roleLabel(r)}</Badge>)}</div>
-                                    <div className="hidden flex-wrap gap-1 md:flex">{u.branches.map((b) => <Badge key={b.id}>{b.code}</Badge>)}</div>
-                                    <p className="w-32 text-[12px] text-ink-3 max-sm:hidden">{u.last_login_at ? <span className="ltr-iso">{formatDate(u.last_login_at, true)}</span> : t('core.common.never')}</p>
-                                    {!u.is_active ? <Badge tone="danger">{t('core.common.inactive')}</Badge> : null}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <Pagination meta={users.meta} onPage={(page) => apply({}, page)} />
-            </Card>
+            <DataList
+                id="users" title={t('core.users.title')} list={list} columns={columns} rows={users.data} meta={users.meta} rowKey={(u) => u.uuid}
+                filters={filters} searchKey="q" searchPlaceholder={t('admin.users.search')} quickKey="status" rowHref={(u) => `/admin/users/${u.uuid}`} emptyTitle={t('core.users.empty')}
+            />
         </AppLayout>
     );
 }

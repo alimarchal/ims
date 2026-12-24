@@ -1,22 +1,24 @@
 import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Input, Select, Switch, Tabs } from '@/components/ui';
+import { Button, Card, EmptyState, Input, Select, Switch, Tabs } from '@/components/ui';
 import { TimeInput } from '@/components/form';
-import { FormModal, kindKey, useDeleter } from '@/components/catalog/parts';
+import { ActiveBadge, FormModal, kindKey, statusFilter, useActivator } from '@/components/catalog/parts';
+import { Toolbar } from '@/components/catalog/Toolbar';
+import type { FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 interface Br { id: string; name: string; code: string }
-interface Room { id: string; name: string; kind: string; capacity: number; equipment_notes: string | null; is_active: boolean; branch: Br | null }
+interface Room { id: string; name: string; kind: string; capacity: number; equipment_notes: string | null; booked: number; is_active: boolean; branch: Br | null }
 interface Slot { id: string; label: string; starts_at: string; ends_at: string; sort: number; is_active: boolean; branch: Br | null }
-interface Props { rooms: Room[]; slots: Slot[]; kinds: string[]; categories: string[]; rules: Record<string, string[]>; branch_ready: boolean; tab: 'rooms' | 'slots'; can: { manage: boolean } }
+interface Props { rooms: Room[]; slots: Slot[]; kinds: string[]; categories: string[]; rules: Record<string, string[]>; branch_ready: boolean; filters: Record<string, string>; tab: 'rooms' | 'slots'; can: { manage: boolean } }
 const BLANK_ROOM = { name: '', kind: 'classroom', capacity: '20', equipment_notes: '', is_active: true };
 const BLANK_SLOT = { label: '', starts_at: '09:00', ends_at: '10:00', sort: '0', is_active: true };
 
-export default function RoomsIndex({ rooms, slots, kinds, categories, rules, branch_ready, tab: initial, can }: Props) {
+export default function RoomsIndex({ rooms, slots, kinds, categories, rules, branch_ready, filters, tab: initial, can }: Props) {
     const { t } = useT();
-    const del = useDeleter();
+    const toggle = useActivator();
     const [tab, setTab] = useState<'rooms' | 'slots'>(initial);
     const [room, setRoom] = useState<Room | 'new' | null>(null);
     const [slot, setSlot] = useState<Slot | 'new' | null>(null);
@@ -40,44 +42,56 @@ export default function RoomsIndex({ rooms, slots, kinds, categories, rules, bra
         const o = { preserveScroll: true, onSuccess: () => setSlot(null) };
         if (slot === 'new') sf.post('/academics/slots', o); else if (slot) sf.put(`/academics/slots/${slot.id}`, o);
     };
-    const switchTab = (k: 'rooms' | 'slots') => { setTab(k); router.get('/academics/rooms', k === 'slots' ? { tab: 'slots' } : {}, { preserveState: true, replace: true, only: [] }); };
+    const switchTab = (k: 'rooms' | 'slots') => { setTab(k); load(k, {}); };
+    const load = (k: 'rooms' | 'slots', f: Record<string, string>) => router.get('/academics/rooms', { ...(k === 'slots' ? { tab: 'slots' } : {}), ...(Object.keys(f).length ? { filter: f } : {}) },
+        { preserveState: true, preserveScroll: true, replace: true, only: ['rooms', 'slots', 'filters', 'tab'] });
+    const kindOpts = kinds.map((k) => ({ value: k, label: t(kindKey('catalog.roomKind', k)) }));
+    const defs: FilterDef[] = tab === 'rooms' ? [
+        { key: 'q', label: t('catalog.search'), type: 'text' },
+        { key: 'kind', label: t('catalog.room.kind'), type: 'multiselect', options: kindOpts },
+        { key: 'seats', label: t('catalog.room.capacity'), type: 'numberRange', minKey: 'seats_min', maxKey: 'seats_max' },
+        statusFilter(),
+    ] : [{ key: 'q', label: t('catalog.search'), type: 'text' }, statusFilter()];
+    const filtered = Object.keys(filters).length > 0;
+    const none = <Card><EmptyState title={t('catalog.rooms.none')} description={t('catalog.rooms.noneHint')} action={<Button onClick={() => load(tab, {})}>{t('filters.clearAll')}</Button>} /></Card>;
 
     return (
         <AppLayout
-            title={t('catalog.rooms')} subtitle={t('catalog.rooms.hint')} wide
+            title={t('catalog.rooms')} subtitle={t('catalog.rooms.hint')}
             actions={can.manage ? <><Button variant="secondary" onClick={() => setRulesOpen(true)} data-testid="room-rules">{t('catalog.rules.open')}</Button><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={addDisabled} onClick={() => (tab === 'rooms' ? openRoom('new') : openSlot('new'))} data-testid="new-room">{tab === 'rooms' ? t('catalog.room.new') : t('catalog.slot.new')}</Button></> : null}
         >
             {can.manage && addDisabled ? <p className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning" role="status">{t('catalog.rooms.pickBranch')}</p> : null}
             <Tabs label={t('catalog.rooms')} value={tab} onChange={switchTab} tabs={[{ key: 'rooms', label: t('catalog.room.tab'), count: rooms.length }, { key: 'slots', label: t('catalog.slot.tab'), count: slots.length }]} className="mb-4" />
+            <Toolbar key={tab} id={`rooms-${tab}`} filters={defs} value={filters} onChange={(f) => load(tab, f)} searchKey="q" searchPlaceholder={tab === 'rooms' ? t('catalog.rooms.searchHint') : t('catalog.slots.searchHint')} />
             {tab === 'rooms' ? (
-                rooms.length === 0 ? <Card><EmptyState title={t('catalog.room.empty')} description={t('catalog.room.emptyHint')} /></Card> : (
-                    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                rooms.length === 0 ? filtered ? none : <Card><EmptyState title={t('catalog.room.empty')} description={t('catalog.room.emptyHint')} /></Card> : (
+                    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                         {rooms.map((r) => (
                             <li key={r.id}>
                                 <Card interactive={can.manage} className="h-full">
                                     <button type="button" disabled={!can.manage} onClick={() => openRoom(r)} className="block w-full text-start disabled:cursor-default">
-                                        <span className="flex items-start justify-between gap-2"><span className="text-[16px] font-semibold text-ink">{r.name}</span><Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('catalog.active') : t('catalog.inactive')}</Badge></span>
+                                        <span className="flex items-start justify-between gap-2"><span className="text-[16px] font-semibold text-ink">{r.name}</span><ActiveBadge active={r.is_active} /></span>
                                         <span className="mt-1 block text-[13px] text-ink-3">{t(kindKey('catalog.roomKind', r.kind))} · {t('catalog.room.seats', { n: r.capacity })}</span>
                                         {r.equipment_notes ? <span className="mt-1 block text-[12px] text-ink-2">{r.equipment_notes}</span> : null}
                                         {r.branch ? <span className="mt-1 block text-[12px] text-ink-3">{r.branch.name}</span> : null}
                                     </button>
-                                    {can.manage ? <div className="mt-3 flex justify-end"><Button size="sm" variant="danger-ghost" onClick={() => void del(`/academics/rooms/${r.id}`, r.name)}>{t('common.delete')}</Button></div> : null}
+                                    {can.manage ? <div className="mt-3 flex justify-end"><Button size="sm" variant={r.is_active ? 'ghost' : 'tinted'} onClick={() => void toggle(`/academics/rooms/${r.id}`, r.name, r.is_active, [r.booked ? t('catalog.deactivate.roomBooked', { n: r.booked }) : '', t('catalog.deactivate.room')].filter(Boolean).join(' '))}>{r.is_active ? t('catalog.deactivate') : t('catalog.activate')}</Button></div> : null}
                                 </Card>
                             </li>
                         ))}
                     </ul>
                 )
-            ) : slots.length === 0 ? <Card><EmptyState title={t('catalog.slot.empty')} description={t('catalog.slot.emptyHint')} /></Card> : (
-                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            ) : slots.length === 0 ? filtered ? none : <Card><EmptyState title={t('catalog.slot.empty')} description={t('catalog.slot.emptyHint')} /></Card> : (
+                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {slots.map((s) => (
                         <li key={s.id}>
                             <Card interactive={can.manage} className="h-full">
                                 <button type="button" disabled={!can.manage} onClick={() => openSlot(s)} className="block w-full text-start disabled:cursor-default">
-                                    <span className="flex items-start justify-between gap-2"><span className="text-[16px] font-semibold text-ink">{s.label}</span><Badge tone={s.is_active ? 'success' : 'neutral'}>{s.is_active ? t('catalog.active') : t('catalog.inactive')}</Badge></span>
+                                    <span className="flex items-start justify-between gap-2"><span className="text-[16px] font-semibold text-ink">{s.label}</span><ActiveBadge active={s.is_active} /></span>
                                     <span className="ltr-iso mt-1 block text-[15px] tabular-nums text-ink-2">{s.starts_at} – {s.ends_at}</span>
                                     {s.branch ? <span className="mt-1 block text-[12px] text-ink-3">{s.branch.name}</span> : null}
                                 </button>
-                                {can.manage ? <div className="mt-3 flex justify-end"><Button size="sm" variant="danger-ghost" onClick={() => void del(`/academics/slots/${s.id}`, s.label)}>{t('common.delete')}</Button></div> : null}
+                                {can.manage ? <div className="mt-3 flex justify-end"><Button size="sm" variant={s.is_active ? 'ghost' : 'tinted'} onClick={() => void toggle(`/academics/slots/${s.id}`, s.label, s.is_active)}>{s.is_active ? t('catalog.deactivate') : t('catalog.activate')}</Button></div> : null}
                             </Card>
                         </li>
                     ))}
@@ -87,7 +101,7 @@ export default function RoomsIndex({ rooms, slots, kinds, categories, rules, bra
             <FormModal open={room !== null} onClose={() => setRoom(null)} title={room === 'new' ? t('catalog.room.new') : t('catalog.room.edit')} onSubmit={saveRoom} busy={rf.processing}>
                 <Input label={t('catalog.room.name')} required data-autofocus value={rf.data.name} error={rf.errors.name} onChange={(e) => rf.setData('name', e.target.value)} />
                 <div className="grid grid-cols-2 gap-3">
-                    <Select label={t('catalog.room.kind')} value={rf.data.kind} options={kinds.map((k) => ({ value: k, label: t(kindKey('catalog.roomKind', k)) }))} onChange={(e) => rf.setData('kind', e.target.value)} />
+                    <Select label={t('catalog.room.kind')} value={rf.data.kind} options={kindOpts} onChange={(e) => rf.setData('kind', e.target.value)} />
                     <Input label={t('catalog.room.capacity')} required type="number" min={1} max={500} value={rf.data.capacity} error={rf.errors.capacity} onChange={(e) => rf.setData('capacity', e.target.value)} />
                 </div>
                 <Input label={t('catalog.room.equipment')} value={rf.data.equipment_notes} hint={t('catalog.room.equipmentHint')} error={rf.errors.equipment_notes} onChange={(e) => rf.setData('equipment_notes', e.target.value)} />

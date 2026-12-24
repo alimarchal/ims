@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\PrintLayout;
 use App\Services\Reporting\SlotMatrix;
@@ -68,13 +67,12 @@ class MatrixController extends Controller
         $layout = PrintLayout::forColumns(count($data['columns']) + 2, (string) $request->query('orient', 'auto'));
         $names = $request->boolean('names') ? $this->names($m, $data) : [];
         $tenant = app(CurrentTenant::class);
-        $branch = count($m->branchIds()) === 1 ? Branch::query()->find($m->branchIds()[0]) : null;
+        $branch = count($m->branchIds()) === 1 ? $m->branchIds()[0] : null;
 
         $bytes = $pdf->fromView('reporting.matrix-pdf', [
             'data' => $data, 'view' => $m->view, 'title' => self::titles()[$m->view], 'date' => $m->date, 'layout' => $layout, 'names' => $names,
-            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branch, 'printedBy' => $request->user()->name,
             'teacher' => $m->ownOnly ? $request->user()->name : null, 'filters' => $this->filterLine($m),
-        ], $layout['format'], true, self::titles()[$m->view]);
+        ] + Letterhead::data($branch, $request->user()->name), $layout['format'], true, self::titles()[$m->view]);
         app(AuditLogger::class)->log('report.printed', null, ['report' => 'matrix.'.$m->view, 'filters' => $m->applied()]);
 
         return PdfFactory::inline($bytes, 'matrix-'.$m->view.'-'.$m->date->toDateString().'.pdf');

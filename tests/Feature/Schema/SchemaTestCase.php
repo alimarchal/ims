@@ -29,7 +29,7 @@ abstract class SchemaTestCase extends TestCase
         'courses', 'programs', 'program_courses', 'pace_plans', 'rooms', 'time_slots', 'holidays', 'assessment_components', 'course_teachers', 'program_elective_groups',
         'enrollments', 'enrollment_items', 'enrollment_marks', 'attendance', 'enrollment_item_teachers',
         'fee_types', 'fee_rates', 'discount_schemes', 'discount_scheme_fee_kinds', 'enrollment_discounts', 'late_fee_rules',
-        'invoices', 'invoice_lines', 'payments', 'payment_allocations', 'refunds', 'cash_closings',
+        'invoices', 'invoice_lines', 'payments', 'payment_attachments', 'payment_allocations', 'refunds', 'cash_closings',
         'fee_revisions', 'fee_revision_rates', 'fee_revision_items',
         'certificate_templates', 'certificate_issues',
         'message_templates', 'message_outbox', 'reminder_rules', 'reminder_rule_channels',

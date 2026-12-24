@@ -6,7 +6,7 @@ import { DateInput } from '@/components/form';
 import { FormModal, kindKey, nm, useDeleter } from '@/components/catalog/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, isoDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 interface Br { id: string; name: string; code: string }
@@ -34,7 +34,7 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
     const loc = locale === 'ur' ? 'ur-PK' : 'en-GB';
     const monthName = (m: number) => new Date(year, m, 1).toLocaleDateString(loc, { month: 'long' });
     const go = (y: number) => router.get('/calendar', { year: y }, { preserveScroll: true, only: ['year', 'holidays', 'weekly_off'] });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = isoDate(new Date());
 
     const openDay = (date: string) => {
         const h = byDate.get(date);
@@ -67,7 +67,7 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
 
     return (
         <AppLayout
-            title={t('catalog.calendar')} subtitle={t('catalog.cal.hint')} wide
+            title={t('catalog.calendar')} subtitle={t('catalog.cal.hint')}
             actions={
                 <>
                     <span className="inline-flex items-center rounded-[11px] bg-surface shadow-[var(--shadow-sm)]">

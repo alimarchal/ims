@@ -121,3 +121,16 @@ test('voucher list query count does not grow with rows', function () {
     $this->assertSame($few, $count());
     $this->actingAs($acct)->get('/accounting/vouchers/'.$this->moneyIn($this->branchA).'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
 });
+
+test('vouchers show and find the invoice and receipt numbers of the institute, not the numbers of the ledger', function () {
+    $acct = $this->accountant($this->branchA);
+    $this->billed($this->branchA);
+    foreach (['accounting_party_documents', 'accounting_party_payments'] as $table) {
+        $doc = DB::table($table)->whereNotNull('journal_entry_id')->whereNotNull('reference')->orderByDesc('id')->first();
+        $number = DB::table('accounting_journal_entries')->where('id', $doc->journal_entry_id)->value('voucher_number');
+        $v = $this->actingAs($acct)->get("/accounting/vouchers/{$number}")->assertOk()->viewData('page')['props']['voucher'];
+        expect($v['reference'])->toBe($doc->reference)->and($v['description'])->toContain($doc->reference)->not->toContain($doc->number);
+        $rows = $this->actingAs($acct)->get('/accounting/vouchers?filter[from]=2020-01-01&filter[to]=2035-01-01&filter[q]='.$doc->reference)->assertOk()->viewData('page')['props']['vouchers']['data'];
+        expect(array_column($rows, 'number'))->toContain($number)->and($rows[0]['reference'])->toBe($doc->reference);
+    }
+});

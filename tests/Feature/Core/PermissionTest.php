@@ -89,7 +89,8 @@ test('shared inertia props contract', function () {
         ->has('branch.accessible', 1)
         ->where('branch.can_view_all', true)
         ->where('nav', fn ($nav) => count($nav) <= 7 && collect($nav)->last()['key'] === 'settings'
-            && collect($nav)->last()['items'][0]['key'] === 'users' && collect($nav)->last()['items'][0]['label']['ur'] === 'صارفین')
+            && collect($nav)->last()['items'][0]['key'] === 'settings-hub'
+            && collect(collect($nav)->last()['items'])->firstWhere('key', 'users')['label']['ur'] === 'صارفین')
         ->where('flash.rule', null)
         ->where('locale', 'en')
         ->has('csp_nonce')
@@ -116,7 +117,7 @@ test('owner can open every core page', function () {
         '/admin/roles' => 'Admin/Roles/Index', '/admin/roles/receptionist' => 'Admin/Roles/Show', '/admin/branches' => 'Admin/Branches/Index',
         '/admin/branches/create' => 'Admin/Branches/Form', '/admin/branches/'.$i['branch']->id.'/edit' => 'Admin/Branches/Form',
         '/admin/company' => 'Admin/Company/Edit', '/admin/settings' => 'Admin/Settings/Edit', '/admin/settings?branch_id='.$i['branch']->id => 'Admin/Settings/Edit',
-        '/admin/audit' => 'Admin/Audit/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => config('modules.dashboard') ? 'Dashboard/Index' : 'Admin/Home',
+        '/admin/audit' => 'Admin/Audit/Index', '/admin/setup' => 'Admin/Settings/Index', '/admin/lists' => 'Admin/Lists/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => config('modules.dashboard') ? 'Dashboard/Index' : 'Admin/Home',
         '/settings/profile' => 'Settings/Profile', '/settings/password' => 'Auth/ChangePassword', '/settings/two-factor' => 'Auth/TwoFactorSetup',
         '/settings/appearance' => 'Settings/Appearance', '/settings/notifications' => 'Settings/Notifications',
     ];

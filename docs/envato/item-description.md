@@ -35,7 +35,7 @@ printable capacity reports. English and Urdu (right-to-left), works offline on t
 ## Highlights
 
 - Laravel 13, PHP 8.3+, PostgreSQL 16–19, Inertia 3, React 19, TypeScript, Tailwind 4
-- 9 default roles, 102 permissions, editable per role
+- 9 default roles, 108 permissions, editable per role
 - English + Urdu (RTL) interface, Urdu certificates and payslips, optional Urdu digits
 - Responsive: desktop, tablet, phone
 - Offline-first: no CDN; fonts and icons bundled

@@ -40,7 +40,7 @@ final class StudentService
      * Admit a student: person + contacts + guardians + photo/CNIC images, admission number, status history.
      *
      * @param  array<string, mixed>  $data  validated AdmitStudentRequest data
-     * @param  array<string, UploadedFile|null>  $files  photo, cnic_front, cnic_back
+     * @param  array<string, mixed>  $files  photo, cnic_front, cnic_back (uploads) and documents: list of {kind, file}
      */
     public function admit(array $data, array $files, User $user): Student
     {
@@ -70,6 +70,9 @@ final class StudentService
                     StudentFiles::store($student, $kind, $files[$key], $user->id);
                 }
             }
+            foreach ($files['documents'] ?? [] as $extra) {
+                StudentFiles::store($student, (string) $extra['kind'], $extra['file'], $user->id);
+            }
 
             $this->audit->log('student.admitted', $student, ['admission_no' => $student->admission_no]);
             event(new StudentAdmitted($student->id, $student->company_id, $student->branch_id));
@@ -78,6 +81,28 @@ final class StudentService
         });
 
         return $student;
+    }
+
+    /**
+     * The edit wizard: person fields plus, only when given, the contact and guardian lists - all or nothing.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array<string, mixed>>|null  $contacts
+     * @param  list<array<string, mixed>>|null  $guardians
+     */
+    public function updateProfile(Student $student, array $data, ?array $contacts, ?array $guardians, User $user): void
+    {
+        DB::transaction(function () use ($student, $data, $contacts, $guardians, $user) {
+            $this->update($student, $data, $user);
+
+            if ($contacts !== null) {
+                $this->syncContacts($student, $contacts, (bool) ($data['confirm_duplicates'] ?? false));
+            }
+
+            if ($guardians !== null) {
+                $this->syncGuardians($student, $guardians);
+            }
+        });
     }
 
     /** Person + legacy fields (not contacts / guardians / status / branch). */
@@ -100,7 +125,8 @@ final class StudentService
             }
 
             if ($dirty !== []) {
-                $this->audit->log('student.updated', $student, ['fields' => $dirty, 'old' => array_intersect_key($before, array_flip($dirty))]);
+                $this->audit->log('student.updated', $student, ['fields' => $dirty, 'old' => array_intersect_key($before, array_flip($dirty)),
+                    'new' => array_intersect_key($student->getAttributes(), array_flip($dirty))]);
             }
         });
     }

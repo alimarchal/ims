@@ -63,6 +63,11 @@ class Payment extends Model
         return $this->hasMany(Refund::class);
     }
 
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(PaymentAttachment::class);
+    }
+
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');

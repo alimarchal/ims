@@ -79,7 +79,7 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
             },
             render: () => (
                 <Card flush>
-                    <ul className="divide-y divide-line">
+                    <ul className="grid divide-y divide-line 2xl:grid-cols-2 2xl:[&>li]:border-b 2xl:[&>li]:border-line">
                         {students.map((s) => (
                             <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
                                 <div className="min-w-0 flex-1">
@@ -90,7 +90,7 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
                                 <Reasons ready={s.ready} reasons={s.reasons} />
                             </li>
                         ))}
-                        {students.length === 0 ? <li className="px-4 py-6 text-center text-ink-3">{t('cert.issue.noStudents')}</li> : null}
+                        {students.length === 0 ? <li className="col-span-full px-4 py-6 text-center text-ink-3">{t('cert.issue.noStudents')}</li> : null}
                     </ul>
                 </Card>
             ),
@@ -109,6 +109,7 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
             key: 'options',
             title: t('cert.issue.step.options'),
             render: () => (
+                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 <Card className="flex flex-col gap-5">
                     <div className="flex flex-col gap-2">
                         <p className="text-[13px] font-medium text-ink-2">{t('cert.issue.language')}</p>
@@ -120,12 +121,13 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
                         />
                     </div>
                     <Switch checked={bw} onChange={setBw} label={t('cert.issue.bw')} description={t('cert.issue.bwHint')} />
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                         <Select label={t('cert.print.photo')} value={photo} options={[{ value: '', label: t('cert.print.inherit') }, { value: '1', label: t('cert.print.on') }, { value: '0', label: t('cert.print.off') }]} onChange={(e) => setPhoto(e.target.value as typeof photo)} />
                         <Select label={t('cert.print.results')} value={resultMode} options={[{ value: '', label: t('cert.print.inherit') }, { value: 'none', label: t('cert.print.resNone') }, { value: 'grade', label: t('cert.print.resGrade') }, { value: 'table', label: t('cert.print.resTable') }]} onChange={(e) => setResultMode(e.target.value as typeof resultMode)} />
                     </div>
                     <Input label={t('cert.issue.remarks')} hint={t('cert.issue.remarksHint')} maxLength={120} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-                    <div className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">
+                </Card>
+                <Card className="text-[13px] text-ink-2">
                         <p className="font-medium text-ink">{t('cert.issue.signers')}</p>
                         {signers.length === 0 ? (
                             <p className="mt-1 text-ink-3">{t('cert.issue.noSigners')}</p>
@@ -134,8 +136,8 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
                         )}
                         {can_settings ? <Link href="/certificates/settings" className="mt-2 inline-block text-accent">{t('cert.issue.editSigners')}</Link> : null}
                         <p className="mt-2 text-ink-3">{t('cert.issue.verifyAt')} <span className="ltr-iso">{verify_base}/c/…</span></p>
-                    </div>
                 </Card>
+                </div>
             ),
         },
         {
@@ -144,14 +146,14 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
             render: () => (
                 <Card className="flex flex-col gap-4">
                     <p className="text-[15px] text-ink">{t('cert.issue.summary', { n: ready.length, design: templates.find((x) => x.key === template)?.name ?? template, lang: t(`cert.lang.${language}` as 'cert.lang.en') })}</p>
-                    <ul className="flex flex-col gap-1.5">
+                    <ul className="grid gap-x-8 gap-y-1.5 lg:grid-cols-2 2xl:grid-cols-3">
                         {ready.slice(0, 8).map((s) => (
                             <li key={s.id} className="flex items-center gap-2 text-[14px]">
                                 <span className="min-w-0 flex-1 truncate">{s.student}</span>
                                 <Button size="sm" variant="tinted" icon={<Eye className="size-4" aria-hidden />} onClick={() => setPreview(s.id)}>{t('cert.issue.preview')}</Button>
                             </li>
                         ))}
-                        {ready.length > 8 ? <li className="text-[12px] text-ink-3">{t('cert.issue.andMore', { n: ready.length - 8 })}</li> : null}
+                        {ready.length > 8 ? <li className="col-span-full text-[12px] text-ink-3">{t('cert.issue.andMore', { n: ready.length - 8 })}</li> : null}
                     </ul>
                     <p className="rounded-xl bg-warning-soft p-3 text-[13px] text-warning">{t('cert.issue.warn')}</p>
                 </Card>
@@ -160,7 +162,7 @@ export default function IssueWizard({ students, templates, defaults, signers, ve
     ];
 
     return (
-        <AppLayout title={t('cert.issue.title')} subtitle={t('cert.issue.subtitle')} backHref="/certificates/eligible" narrow>
+        <AppLayout title={t('cert.issue.title')} subtitle={t('cert.issue.subtitle')} backHref="/certificates/eligible">
             <Wizard steps={steps} onFinish={finish} finishLabel={t('cert.issue.finish', { n: ready.length })} busy={busy} onCancel={() => router.get('/certificates/eligible')} />
             <PdfPreview open={preview !== null} onClose={() => setPreview(null)} title={preview ? nameOf(preview) : ''} src={preview ? previewUrl(preview) : null} />
             <Modal

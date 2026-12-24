@@ -142,7 +142,6 @@ export default function RoleShow({ role, modules, editable, reason }: Props) {
             subtitle={role.description ?? t('access.roles.perms', { n: selected.size, total })}
             crumbs={[{ label: t('access.roles.title'), href: '/admin/roles' }]}
             backHref="/admin/roles"
-            wide
             actions={
                 <>
                     {custom && editable ? (

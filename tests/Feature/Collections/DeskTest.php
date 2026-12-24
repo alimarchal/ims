@@ -89,6 +89,14 @@ test('group totals add up and filter the rows', function () {
     $this->assertSame($focus['students'], $filtered['rows']['meta']['total']);
     $this->assertEqualsWithDelta((float) $focus['amount'], array_sum(array_map(fn ($r) => (float) $r['amount'], $filtered['rows']['data'])), 0.001);
 
+    // the filter panel narrows rows, groups and the "Everyone" figure together; the day's totals stay whole
+    $only = $this->props($recept, '?group=room&filter[teacher]='.$t1->uuid);
+    $this->assertSame(1, $only['rows']['meta']['total']);
+    $this->assertEqualsWithDelta((float) $only['shown']['amount'], array_sum(array_map(fn ($r) => (float) $r['amount'], $only['rows']['data'])), 0.001);
+    $this->assertSame($props['totals']['remaining'], $only['totals']['remaining']);
+    $this->assertEqualsCanonicalizing([$t1->uuid, $t2->uuid], array_column($only['choices']['teacher'], 'value'));
+    $this->actingAs($recept)->get('/collections/sheet.pdf?by=teacher&filter[teacher]='.$t1->uuid)->assertOk();
+
     foreach (['room', 'slot', 'program'] as $g) {
         $p = $this->props($recept, '?group='.$g);
         $this->assertEqualsWithDelta((float) $p['totals']['remaining'], array_sum(array_map(fn ($x) => (float) $x['amount'], $p['groups'])), 0.001, "group $g");
