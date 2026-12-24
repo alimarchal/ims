@@ -9,6 +9,7 @@
 import { SHOTS as BASE, dialogText, B, L, NAVL, T, F, PH, OWNER, RECEPTION, ACCOUNTANT, TEACHER, STU_REJOIN, listOf, rejoin } from './shots.mjs';
 import { pick } from '../../tests/e2e/lib.mjs';
 
+const MANAGER = 'manager.main@example.com';
 const byId = Object.fromEntries(BASE.map((s) => [s.id, s]));
 const see = (t, label, at) => ({ t, label, at, see: true });
 const act = (t, label, at) => ({ t, label, at });
@@ -134,6 +135,24 @@ export const SHOTS = [
     { ...byId['53-invoices'], marks: [act(B('Filters'), 'Filters: status, dates, branch', 'top'), act(PH(/Invoice no/), 'Search an invoice or student', 'top'), see(B(/^Scheduled$/), 'Scheduled: issued on its date automatically', 'bottom')] },
     reuse('54-receipt', ['Print', 'Send by WhatsApp / e-mail', 'Void (reason required)']),
     reuse('55-daybook', ['Close the day (count the cash drawer)']),
+    // corrections: the records come from seed_corrections.php (DEMO_REFUND, DEMO_FINE, DEMO_DAY)
+    {
+        id: '5r-refund-cancel', user: MANAGER, path: '/payments', act: async (p) => {
+            await p.goto(new URL('/payments/' + process.env.DEMO_REFUND, p.url()).href, { waitUntil: 'networkidle' });
+            await (await B('Cancel refund')(p)).first().scrollIntoViewIfNeeded();
+        }, marks: [act(B('Cancel refund'), 'Cancel a refund entered by mistake (reason required)', 'left')],
+    },
+    {
+        id: '5s-invoice-more', user: MANAGER, path: '/invoices', act: async (p) => {
+            await p.goto(new URL('/invoices/' + process.env.DEMO_FINE, p.url()).href, { waitUntil: 'networkidle' });
+            await (await B('More')(p)).first().click();
+        }, marks: [act((p) => p.getByRole('menuitem').nth(0), 'Another due date', 'left'), act((p) => p.getByRole('menuitem').nth(1), 'Waive the late fee, all or a part', 'left')],
+    },
+    {
+        id: '5t-day-reopen', user: MANAGER, path: '/cashbook', act: async (p) => {
+            await p.goto(new URL('/cashbook?date=' + process.env.DEMO_DAY, p.url()).href, { waitUntil: 'networkidle' });
+        }, marks: [act(B('Open the day again'), 'Open the closed day again (reason required)', 'bottom')],
+    },
     reuse('56-defaulters', ['Filters: days late, branch, programme', 'More actions per student', 'Export']),
 
     // ---- 7 reports

@@ -936,7 +936,14 @@ Legend: **1** More · **2** Admission form for the file (A4) · **3** ID card ·
 
 1. **Branch:** choose the new branch.
 2. **Date & reason:** from which day, and why.
-3. **Confirm**. The balance and the whole history go with the student. If there is an open enrolment, IMS tells you, because the class and the seat belong to the old branch.
+3. **Confirm**. The history goes with the student. The remaining courses and the coming fees continue at the new branch, which gives a class and a seat.
+
+**What happens to the money?**
+
+- Invoices that are already issued stay with the old branch, and the student pays them there.
+- Fees paid in advance go with the student. They first settle what the old branch is still owed; the rest pays the fees at the new branch. The student does not pay twice.
+- In the receipts of the new branch this money is called **Moved from another branch**. It is not counted as money of the day, because the cash stayed in the old branch. The accounts show under **Student Advances with Other Branches** what one branch owes the other.
+- Moved by mistake? The new branch opens that receipt and presses **Void**: the advance goes back to the old branch.
 
 **Archive:** for a record that should no longer be in the lists, for example a double entry. **More → Archive** [5]. Fees and history are kept. A student with unpaid fees cannot be archived. **Filters → Archived** shows the record again, with **Restore**.
 
@@ -1103,6 +1110,16 @@ Overpayment is kept as advance and used on the next invoice.
 
 Money that already pays an invoice cannot be refunded directly. First cancel the invoice ([6.7](#invoices)); then it becomes advance.
 
+**A refund was entered by mistake** (accountant, manager): open the receipt, find the refund under **Refunds** and press **Cancel refund** [1].
+
+![Cancel a refund](../screenshots/guide-en/5r-refund-cancel.png)
+
+<!-- legend:5r-refund-cancel -->
+Legend: **1** Cancel a refund entered by mistake (reason required)
+<!-- /legend -->
+
+Write the reason. Do this only when the money was not paid out, or came back: the amount is the student's advance again, and the day book and the accounts are corrected. A refund of a closed day can be cancelled after the day is opened again ([6.10](#day-book)).
+
 <a id="today-desk"></a>
 
 ### 6.3 Today: fees to collect
@@ -1208,6 +1225,17 @@ Open an invoice:
 - **Void** (accountant, manager) cancels a wrong invoice, with a reason. Money already paid on it stays with the student as advance.
 - **Print** and **Send** by WhatsApp or e-mail.
 
+**More time, or no late fee** (accountant, manager): press **More** on an issued invoice that is not fully paid.
+
+![Change the due date or waive the late fee](../screenshots/guide-en/5s-invoice-more.png)
+
+<!-- legend:5s-invoice-more -->
+Legend: **1** Another due date · **2** Waive the late fee, all or a part
+<!-- /legend -->
+
+- **Change due date** [1]: give the new date and the reason. Late fees count from the new date. A late fee that is already on the invoice stays.
+- **Waive late fee** [2]: all of it or a part, with the reason. IMS does not add it again. A late fee that is already paid cannot be waived.
+
 | Status | Meaning |
 |---|---|
 | Scheduled | Planned for later; not due yet |
@@ -1232,7 +1260,7 @@ Legend: **1** Print · **2** Send by WhatsApp / e-mail · **3** Void (reason req
 
 1. **Print** [1]: A4, A4 black & white, or an 80 mm slip for the thermal printer. A receipt can be printed again at any time.
 2. **Send** [2] by WhatsApp, SMS or e-mail. The student gets a link that works for 7 days.
-3. **Void** [3] a wrong receipt, with a reason. It is never deleted: the invoice opens again and the accounts are corrected. A receipt of a day that is already closed cannot be cancelled.
+3. **Void** [3] a wrong receipt, with a reason. It is never deleted: the invoice opens again and the accounts are corrected. A receipt of a closed day can be cancelled only after the day is opened again ([6.10](#day-book)).
 
 The photo of the slip or cheque is under **Attachments**; **Attach a file** adds one later. Receipt numbers run without a gap in every branch.
 
@@ -1265,6 +1293,16 @@ Totals by method and by cashier. **Print** gives the day on paper. At the end of
 1. **Cash expected in drawer** is what IMS has counted. Count the real money and write it under **Cash counted**.
 2. If the two are different, write in **Note** why.
 3. After closing, no receipt of that day can be added or cancelled. Close only when all receipts are written.
+
+**Closed by mistake, or a receipt is missing?** The owner, the head office or the branch manager opens the page of that day and presses **Open the day again** [1], with a reason.
+
+![Open a closed day again](../screenshots/guide-en/5t-day-reopen.png)
+
+<!-- legend:5t-day-reopen -->
+Legend: **1** Open the closed day again (reason required)
+<!-- /legend -->
+
+Make the correction, count the cash and close the day once more. The first closing stays on record, with the name and the reason. If later days are closed too, open the last one first.
 
 <a id="defaulters"></a>
 
@@ -2567,7 +2605,7 @@ Light, dark or automatic [1]; English or Urdu [2]. Urdu digits can be shown; for
 | WhatsApp shows "Not connected (safe mode)" | Normal if you do not use the paid service: press **Open WhatsApp** and send it yourself. |
 | The camera does not start | Allow the camera in the browser, or use **Upload instead**. |
 | A seat looks free but cannot be booked | It is taken later in the course. Choose another hour, or the one IMS proposes. |
-| No receipt can be cancelled for yesterday | The day is closed. Give the money back with a refund, or ask the accountant. |
+| No receipt can be cancelled for yesterday | The day is closed. The manager can open it again. ([6.10](#day-book)) |
 | A voucher cannot be saved in last month | The month is closed. **Chart & months → Reopen**. ([13.6](#close-month)) |
 | The public form asks a sum | Protection against misuse after several forms from one connection. |
 | Who changed this record? | **Settings & Admin → Audit log**; for a student, the **Timeline**. |

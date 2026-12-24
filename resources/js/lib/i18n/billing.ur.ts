@@ -236,6 +236,7 @@ const ur: Dict<typeof en> = {
     'billing.cashbook.reopenTitle': '{date} دوبارہ کھولیں؟',
     'billing.cashbook.reopenHint': 'اس دن کی رسیدیں اور واپسیاں پھر درج اور منسوخ ہو سکیں گی۔ بعد میں نقدی گن کر دن دوبارہ بند کریں۔ پرانا ریکارڈ محفوظ رہے گا۔',
     'billing.cashbook.reopened': '{by} نے دوبارہ کھولا، {at}',
+    'billing.more': 'مزید',
     'billing.due.change': 'آخری تاریخ بدلیں',
     'billing.due.hint': 'طالب علم کو ادائیگی کے لیے نئی آخری تاریخ ملے گی۔ لیٹ فیس نئی تاریخ سے گنی جائے گی۔',
     'billing.due.new': 'نئی آخری تاریخ',

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Ban, CalendarClock, HandCoins, HeartHandshake, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Ban, CalendarClock, HandCoins, HeartHandshake, MoreHorizontal, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
-import { Button, Card, DescriptionList, IconButton, Input, LinkButton, Modal, Select, Textarea, useDialog } from '@/components/ui';
+import { Button, Card, DescriptionList, IconButton, Input, LinkButton, MenuItem, Modal, Popover, Select, Textarea, useDialog } from '@/components/ui';
 import { DateText, InvoiceStatus, Money, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
 import { PrintMenu } from '@/components/print';
 import { discountText } from '@/components/billing/plan';
@@ -45,8 +45,16 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
             {i.number ? <SendMenu type="invoice" id={i.id} /> : null}
             {can.edit ? <Button variant="secondary" icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(true)}>{t('common.edit')}</Button> : null}
             {can.issue ? <Button variant="tinted" icon={<Send className="size-4" aria-hidden />} onClick={() => void issue()}>{t('billing.invoice.issue')}</Button> : null}
-            {can.due_date ? <Button variant="secondary" icon={<CalendarClock className="size-4" aria-hidden />} onClick={() => setFix('due')}>{t('billing.due.change')}</Button> : null}
-            {Number(can.waive) > 0 ? <Button variant="secondary" icon={<HeartHandshake className="size-4" aria-hidden />} onClick={() => setFix('waive')}>{t('billing.waive')}</Button> : null}
+            {can.due_date ? (
+                <Popover label={t('billing.more')} role="menu" align="end" trigger={(p) => <Button {...p} variant="secondary" icon={<MoreHorizontal className="size-4" aria-hidden />}>{t('billing.more')}</Button>}>
+                    {({ close }) => (
+                        <>
+                            <MenuItem icon={<CalendarClock className="size-4" aria-hidden />} onClick={() => { close(); setFix('due'); }}>{t('billing.due.change')}</MenuItem>
+                            {Number(can.waive) > 0 ? <MenuItem icon={<HeartHandshake className="size-4" aria-hidden />} onClick={() => { close(); setFix('waive'); }}>{t('billing.waive')}</MenuItem> : null}
+                        </>
+                    )}
+                </Popover>
+            ) : null}
             {can.void ? <Button variant="danger-ghost" icon={<Ban className="size-4" aria-hidden />} onClick={() => void voidIt()}>{t('billing.void')}</Button> : null}
         </div>
     );

@@ -236,6 +236,7 @@ const en = {
     'billing.cashbook.reopenTitle': 'Open {date} again?',
     'billing.cashbook.reopenHint': 'Receipts and refunds of this day can be entered and voided again. Count the cash and close the day once more afterwards. The old closing stays on record.',
     'billing.cashbook.reopened': 'Opened again by {by}, {at}',
+    'billing.more': 'More',
     'billing.due.change': 'Change due date',
     'billing.due.hint': 'The student gets another last day to pay. Late fees count from the new date.',
     'billing.due.new': 'New due date',
