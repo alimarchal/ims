@@ -95,7 +95,7 @@ test('public card check shows no personal data', function () {
     DB::table('students')->where('id', $s->id)->update(['status_id' => DB::table('student_statuses')->where('company_id', $this->company->id)->where('code', 'dropped')->value('id')]);
     $this->assertStringContainsString('EXPIRED', $this->get('/s/'.$token)->assertOk()->getContent());
 
-    $this->get('/s/'.substr($token, 0, -1).'x')->assertNotFound();
+    $this->get('/s/'.substr($token, 0, -1).(str_ends_with($token, 'x') ? 'y' : 'x'))->assertNotFound();
     $this->get('/s/nonsense')->assertNotFound();
 });
 
