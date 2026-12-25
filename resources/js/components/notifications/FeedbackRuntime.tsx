@@ -18,7 +18,8 @@ const TONE: Record<AppNotification['level'], ToastTone> = { success: 'success', 
  */
 export function FeedbackRuntime() {
     const toast = useToast();
-    const user = usePage<SharedProps>().props.auth.user?.uuid ?? null;
+    const { auth } = usePage<SharedProps>().props;
+    const user = auth.blocked ? null : auth.user?.uuid ?? null; // while the password must be changed the feed is refused
 
     useEffect(() => {
         hookAudioUnlock();

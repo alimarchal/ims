@@ -161,7 +161,7 @@ class InboxController extends Controller
                 }),
             ])
             ->allowedSorts(['created_at', 'name', 'status'])
-            ->defaultSort('-created_at')
+            ->defaultSort('-created_at')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         $mobiles = collect($page->items())->pluck('mobile')->unique()->values()->all();
@@ -221,7 +221,7 @@ class InboxController extends Controller
                         ->when($mobile, fn ($x) => $x->orWhere('online_bookings.mobile', $mobile)));
                 }),
             ])
-            ->allowedSorts(['created_at'])->defaultSort('-created_at')
+            ->allowedSorts(['created_at'])->defaultSort('-created_at')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return ['data' => collect($page->items())->map(fn (OnlineBooking $b) => [

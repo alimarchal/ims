@@ -4,6 +4,7 @@ namespace App\Services\Students;
 
 use App\Models\Student\Student;
 use App\Models\User;
+use App\Support\Database\Sql;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Base;
 use Illuminate\Http\Request;
@@ -50,14 +51,14 @@ final class StudentListQuery
             ->allowedSorts([
                 AllowedSort::field('admitted_on', 'students.admitted_on'),
                 AllowedSort::field('admission_no', 'students.admission_no'),
-                AllowedSort::callback('name', fn (Builder $q, bool $desc) => $q->orderBy('students.first_name', $desc ? 'desc' : 'asc')->orderBy('students.last_name', $desc ? 'desc' : 'asc')),
+                AllowedSort::callback('name', fn (Builder $q, bool $desc) => $q->orderBy('students.first_name', $desc ? 'desc' : 'asc')->orderByRaw(Sql::order('students.last_name', $desc))),
             ])
             ->defaultSort('-admitted_on');
     }
 
     /**
-     * Student::search() (admission no / CNIC / phone prefix, name substring) plus a typo-tolerant pg_trgm word-similarity
-     * match on the name ("studnt" finds "Student"), served by students_name_trgm_idx.
+     * Student::search() (admission no / CNIC / phone prefix, name substring) plus a typo-tolerant match on the name ("studnt"
+     * finds "Student"): pg_trgm word similarity (students_name_trgm_idx) on PostgreSQL, one wrong letter on MariaDB/MySQL.
      */
     public static function search(Builder $q, string $term): void
     {
@@ -71,8 +72,25 @@ final class StudentListQuery
             return;
         }
 
+        $name = "lower(students.first_name || ' ' || coalesce(students.last_name, ''))";
         $q->where(fn (Builder $w) => $w->search($term)
-            ->orWhereRaw("? <% lower(students.first_name || ' ' || coalesce(students.last_name, ''))", [$lower]));
+            ->orWhereRaw(Sql::pick("? <% {$name}", "{$name} REGEXP ?"), [Sql::pick($lower, self::oneTypo($lower))]));
+    }
+
+    /** Pattern for words that start like $term with one letter wrong, missing, extra or swapped with the next one. */
+    private static function oneTypo(string $term): string
+    {
+        $c = array_map(fn (string $x) => preg_match('/[\p{L}\p{N} ]/u', $x) ? $x : '.', mb_str_split(mb_substr($term, 0, 30)));
+        $forms = [];
+        for ($i = 1, $n = count($c); $i < $n; $i++) {
+            [$start, $rest] = [implode('', array_slice($c, 0, $i)), implode('', array_slice($c, $i + 1))];
+            array_push($forms, $start.'.?'.$rest, $start.'.'.$c[$i].$rest);
+            if ($i < $n - 1) {
+                $forms[] = $start.$c[$i + 1].$c[$i].mb_substr($rest, 1);
+            }
+        }
+
+        return '(^| )('.implode('|', $forms).')';
     }
 
     /** Outstanding balance per row (one index probe per student on invoices_student_fk_idx). */

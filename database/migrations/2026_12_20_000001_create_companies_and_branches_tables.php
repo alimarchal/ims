@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- companies = tenant root (one institute). Many rows when the product is resold.
 CREATE TABLE companies (
@@ -78,6 +82,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['branch_user', 'branches', 'companies'] as $table) {
             DB::statement("DROP TABLE IF EXISTS {$table} CASCADE");
         }

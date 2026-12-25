@@ -19,6 +19,8 @@ export interface AuthUser {
 export interface Auth {
     user: AuthUser | null;
     permissions: string[];
+    /** The password must be changed (or two-factor set up) before anything else opens. */
+    blocked?: boolean;
     roles: string[];
 }
 

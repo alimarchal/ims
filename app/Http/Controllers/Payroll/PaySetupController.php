@@ -11,6 +11,7 @@ use App\Services\Payroll\PaySetupService;
 use App\Services\Payroll\SecurityLedger;
 use App\Services\Payroll\ShareCalculator;
 use App\Services\Payroll\ShareTotals;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -52,10 +53,10 @@ class PaySetupController extends PayrollController
 
         $students = DB::table('students as s')->where('s.company_id', $profile->company_id)->whereNull('s.deleted_at')
             ->whereExists(fn ($w) => $w->selectRaw('1')->from('enrollments as e')->whereColumn('e.student_id', 's.id')->whereIn('e.branch_id', $branches))
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->whereRaw("concat_ws(' ', s.first_name, s.last_name) ILIKE ?", [$like])->orWhere('s.admission_no', 'ilike', $like)))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->whereRaw("concat_ws(' ', s.first_name, s.last_name) ".Sql::ilike().' ?', [$like])->orWhere('s.admission_no', Sql::ilike(), $like)))
             // without a search text: the person's own students
             ->when($q === '' && $mine !== null, fn ($w) => $w->whereIn('s.id', $mine))
-            ->orderBy('s.first_name')->orderBy('s.last_name')->limit(30)->get(['s.id', 's.first_name', 's.last_name', 's.admission_no']);
+            ->orderBy('s.first_name')->orderByRaw(Sql::order('s.last_name'))->limit(30)->get(['s.id', 's.first_name', 's.last_name', 's.admission_no']);
         $enrolments = DB::table('enrollments as e')->join('programs as p', 'p.id', '=', 'e.program_id')->whereIn('e.student_id', $students->pluck('id'))
             ->whereIn('e.branch_id', $branches)->whereNotIn('e.status', ['dropped', 'transferred'])->orderBy('e.enrolled_on')->get(['e.id', 'e.student_id', 'p.name'])->groupBy('student_id');
 

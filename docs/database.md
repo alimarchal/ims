@@ -1,6 +1,6 @@
 # IMS database guide
 
-PostgreSQL 16 to 19 only (target 19; verified on 16.15). Extensions: `btree_gist` (exclusion constraints on effective-dated rows)
+PostgreSQL 16 to 19, MariaDB 10.11+ or MySQL 8.0.23+ (see [MariaDB and MySQL](#mariadb-and-mysql)). This page describes PostgreSQL. Extensions: `btree_gist` (exclusion constraints on effective-dated rows)
 and `pg_trgm` (substring search). Nothing else is required. The domain schema lives in nine raw-SQL migrations
 `database/migrations/2026_12_21_*` .. `2026_12_29_*` (tenancy/platform tables are the core migrations `2026_12_20_*`).
 
@@ -306,3 +306,13 @@ small installs (the default of `bin/install.sh`).
   rule, pace plans, assessment components, rooms and 09:00-19:00 slots per branch), `DemoSeeder` (demo institute, 2 branches,
   300 students, enrolments, invoices, receipts across the last 12 months; no accounting calls - post them with the accounting
   backfill).
+
+## MariaDB and MySQL
+
+* The migrations up to `2027_04_09_000001` are PostgreSQL SQL. On MariaDB/MySQL the first of them builds the same finished tables from
+  `database/schema/ims-mysql.sql` and `ims-mysql-triggers.sql` (`App\Support\Database\MySqlSchema`); the others have nothing to do.
+* **A new migration must run on every database**: use the schema builder and `App\Support\Database\Sql`, then `UPDATE_SCHEMA_COLUMNS=1 vendor/bin/pest --filter="same columns"`.
+* Partial and expression unique indexes became invisible generated columns (`*_flag`, `*_key`); exclusion constraints became triggers that lock the
+  rows they compare; trigger errors keep the same SQLSTATE and message prefix, so the program shows the same messages.
+* Raw queries use SQL that all three understand, or a `Sql::` helper. The connections run with `ANSI_QUOTES`, `PIPES_AS_CONCAT` and `READ COMMITTED`.
+* `Sql::lock()` replaces advisory locks by a locked row in `app_locks`.

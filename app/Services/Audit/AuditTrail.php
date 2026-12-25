@@ -5,6 +5,7 @@ namespace App\Services\Audit;
 use App\Models\Branch;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -30,8 +31,11 @@ class AuditTrail
     /** Entries the user may see, unfiltered (alias a; u = who did it; b = branch). */
     public function visible(User $user): Builder
     {
+        // causer_id is text: the side that is converted leaves an index usable on each database
+        $causer = Sql::isMySql() ? ['u.id', '=', DB::raw(Sql::int('a.causer_id'))] : [DB::raw(Sql::text('u.id')), '=', 'a.causer_id'];
+
         return DB::table('activity_log as a')->forCompany()
-            ->leftJoin('users as u', fn ($j) => $j->on(DB::raw('u.id::text'), '=', 'a.causer_id')->where('a.causer_type', $user->getMorphClass()))
+            ->leftJoin('users as u', fn ($j) => $j->on(...$causer)->where('a.causer_type', $user->getMorphClass()))
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
             ->when(! $user->can('branches.view_all'), fn ($q) => $q->where(
                 fn ($w) => $w->whereNull('a.branch_id')->orWhereIn('a.branch_id', $this->tenant->accessibleBranchIds($user))
@@ -50,7 +54,7 @@ class AuditTrail
             ->when($to, fn ($w) => $w->where('a.created_at', '<', $to->copy()->addDay()))
             ->when($f['user'] ?? null, fn ($w, $id) => $id === 'system'
                 ? $w->whereNull('a.causer_id')
-                : $w->whereIn('a.causer_id', DB::table('users')->selectRaw('id::text')->whereRaw('uuid::text = ?', [$id])))
+                : $w->whereIn('a.causer_id', DB::table('users')->selectRaw(Sql::text('id'))->whereRaw(Sql::text('uuid').' = ?', [$id])))
             ->when($f['type'] ?? null, fn ($w, $type) => $w->where('a.subject_type', 'like', '%'.$this->escape('\\'.$type)))
             ->when($f['branch'] ?? null, fn ($w, $id) => Str::isUuid($id) ? $w->where('a.branch_id', $id) : $w->whereRaw('1 = 0'))
             ->when($f['ip'] ?? null, fn ($w, $ip) => $w->where('a.ip_address', 'like', $this->escape($ip).'%'));
@@ -64,12 +68,18 @@ class AuditTrail
         if (($term = trim($f['q'] ?? '')) !== '') {
             $like = '%'.$this->escape($term).'%';
             $code = '%'.$this->escape(str_replace(' ', '_', $term)).'%';
-            $q->where(function ($w) use ($like, $code, $term) {
-                $w->where('a.description', 'ilike', $like)->orWhere('a.event', 'ilike', $code)->orWhere('u.name', 'ilike', $like)
-                    ->orWhere('a.subject_id', $term)->orWhereRaw('a.properties::text ILIKE ?', [$like]);
+            $ilike = Sql::ilike();
+            $properties = Sql::pick('a.properties::text', 'CAST(a.properties AS char) COLLATE utf8mb4_unicode_ci');
+            $q->where(function ($w) use ($like, $code, $term, $ilike, $properties) {
+                $w->where('a.description', $ilike, $like)->orWhere('a.event', $ilike, $code)->orWhere('u.name', $ilike, $like)
+                    ->orWhere('a.subject_id', $term)->orWhereRaw("{$properties} {$ilike} ?", [$like]);
+                if (Sql::isMySql()) {
+                    // MariaDB keeps json as it was written: Urdu letters as \u0627 and / as \/
+                    $w->orWhereRaw("{$properties} like ?", ['%'.$this->escape(substr(json_encode($term, JSON_INVALID_UTF8_SUBSTITUTE), 1, -1)).'%']);
+                }
                 foreach (self::NAMED as $table => $expr) {
                     $w->orWhere(fn ($s) => $s->where('a.subject_type', 'like', '%'.$this->escape('\\'.Str::studly(Str::singular($table))))
-                        ->whereIn('a.subject_id', DB::table($table)->forCompany()->selectRaw('id::text')->whereRaw("{$expr} ILIKE ?", [$like])));
+                        ->whereIn('a.subject_id', DB::table($table)->forCompany()->selectRaw(Sql::text('id'))->whereRaw("{$expr} {$ilike} ?", [$like])));
                 }
             });
         }
@@ -89,7 +99,7 @@ class AuditTrail
     {
         $today = Carbon::now($this->timezone())->startOfDay()->setTimezone(config('app.timezone'));
         $day = $this->visible($user)->where('a.created_at', '>=', $today)
-            ->selectRaw("count(*) AS n, count(DISTINCT a.causer_id) AS users, count(*) FILTER (WHERE a.event = 'auth.login') AS signins")->first();
+            ->selectRaw("count(*) AS n, count(DISTINCT a.causer_id) AS users, count(CASE WHEN a.event = 'auth.login' THEN 1 END) AS signins")->first();
 
         return [
             'today' => (int) $day->n,

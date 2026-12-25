@@ -13,6 +13,7 @@ use App\Services\Crm\LeadService;
 use App\Services\Students\StudentFiles;
 use App\Services\Students\StudentRules;
 use App\Services\Students\StudentService;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ final class RegistrationService
 
         try {
             [$reg, $created] = $this->tenant->runAs($companyId, $branchId, fn () => DB::transaction(function () use ($link, $branchId, $d, $nonce, $utm, $ipHash, $config, $id, $photoPath, $companyId) {
-                DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['online-reg|'.$companyId.'|'.$nonce]);
+                Sql::lock('online-reg|'.$companyId.'|'.$nonce);
 
                 $existing = OnlineRegistration::query()->withoutGlobalScopes()->where('company_id', $companyId)->where('idempotency_key', $nonce)->first();
                 if ($existing !== null) {

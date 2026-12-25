@@ -100,7 +100,7 @@ final class TeacherReports
             ->where('ei.company_id', $c->scope()->companyId)->where('l.company_id', $c->scope()->companyId)
             ->whereIn('ei.status', ['planned', 'running', 'done'])->whereIn('e.status', ['active', 'completed', 'frozen'])
             ->whereNull('s.deleted_at')
-            ->whereRaw("daterange(ei.starts_on, ei.ends_on, '[]') && daterange(?::date, ?::date, '[]')", [$this->from->toDateString(), $this->to->toDateString()]);
+            ->where('ei.starts_on', '<=', $this->to->toDateString())->where('ei.ends_on', '>=', $this->from->toDateString());
         $this->narrow($q);
 
         $rows = $q->orderBy('u.name')->orderBy('ts.starts_at')->orderBy('s.first_name')->limit(self::CAP)->get([
@@ -245,7 +245,7 @@ final class TeacherReports
             ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
             ->where('ei.company_id', $c->scope()->companyId)->whereIn('ei.status', ['planned', 'running'])->whereIn('e.status', ['active', 'frozen'])
             ->whereNull('s.deleted_at')
-            ->whereRaw("daterange(ei.starts_on, ei.ends_on, '[]') && daterange(?::date, ?::date, '[]')", [$this->from->toDateString(), $this->to->toDateString()])
+            ->where('ei.starts_on', '<=', $this->to->toDateString())->where('ei.ends_on', '>=', $this->from->toDateString())
             ->whereNotExists(fn ($w) => $w->selectRaw('1')->from('enrollment_item_teacher_links as l')->whereColumn('l.enrollment_item_id', 'ei.id'));
         if ($r = $c->filter('room')) {
             $q->where('ei.room_id', $r);

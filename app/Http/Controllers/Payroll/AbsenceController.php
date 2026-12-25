@@ -7,6 +7,7 @@ use App\Models\Payroll\PayrollProfile;
 use App\Models\Payroll\TeacherAbsence;
 use App\Services\Payroll\PayPeriod;
 use App\Services\Payroll\PayrollStaffService;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -26,13 +27,13 @@ class AbsenceController extends PayrollController
         $start = CarbonImmutable::parse($month.'-01');
         $rows = QueryBuilder::for(TeacherAbsence::query()->with('profile:id,name,designation')->whereBetween('absent_on', [$start->toDateString(), $start->endOfMonth()->toDateString()]))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->whereHas('profile', fn ($p) => $p->where('name', 'ilike', '%'.addcslashes(trim((string) $v), '%_\\').'%'))),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->whereHas('profile', fn ($p) => $p->where('name', Sql::ilike(), '%'.addcslashes(trim((string) $v), '%_\\').'%'))),
                 AllowedFilter::callback('month', fn ($q) => $q), // applied above
                 AllowedFilter::callback('person', fn ($q, $v) => $q->whereIn('profile_id', array_filter(is_array($v) ? $v : explode(',', (string) $v), fn ($id) => Str::isUuid($id)))),
                 AllowedFilter::callback('kind', fn ($q, $v) => $q->whereIn('kind', array_intersect(is_array($v) ? $v : explode(',', (string) $v), ['leave', 'absent', 'missed_class']))),
                 AllowedFilter::callback('paid', fn ($q, $v) => $q->where('is_paid', $v === 'yes')),
             ])
-            ->allowedSorts(['absent_on'])->defaultSort('-absent_on')
+            ->allowedSorts(['absent_on'])->defaultSort('-absent_on')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Payroll/Absences', [

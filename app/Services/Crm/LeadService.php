@@ -28,7 +28,7 @@ final class LeadService
             $lead->forceFill(['id' => (string) Str::uuid7(), 'status' => 'new', 'created_by' => $by->id, 'branch_id' => $this->branchFor($d), 'assigned_to' => $this->assignee($d['assigned_to'] ?? null, $this->branchFor($d))]);
             $this->applyConsent($lead, (bool) ($d['consent_messages'] ?? false));
             $lead->save();
-            $lead->programs()->sync(array_values(array_unique((array) ($d['program_ids'] ?? []))));
+            $this->syncPrograms($lead, (array) ($d['program_ids'] ?? []));
             $this->log($lead, 'created', null, $by);
 
             if ($lead->assigned_to !== null && $lead->assigned_to !== $by->id) {
@@ -52,11 +52,17 @@ final class LeadService
             $lead->save();
 
             if (array_key_exists('program_ids', $d)) {
-                $lead->programs()->sync(array_values(array_unique((array) $d['program_ids'])));
+                $this->syncPrograms($lead, (array) $d['program_ids']);
             }
 
             return $lead;
         });
+    }
+
+    /** @param  list<string>  $ids */
+    private function syncPrograms(Lead $lead, array $ids): void
+    {
+        $lead->programs()->syncWithPivotValues(array_values(array_unique($ids)), ['company_id' => $lead->company_id]);
     }
 
     public function changeStatus(Lead $lead, string $status, ?string $reason, User $by): Lead
@@ -73,40 +79,47 @@ final class LeadService
             throw RuleViolation::because('lost_reason_required', __('Please write why this inquiry was lost.'));
         }
 
-        $old = $lead->status;
-        $lead->forceFill(['status' => $status, 'lost_reason' => $status === 'lost' ? mb_substr(trim((string) $reason), 0, 200) : null,
-            'admitted_at' => $status === 'admitted' ? now() : null])->save();
-        $this->log($lead, 'status', $old.' -> '.$status.($status === 'lost' ? ': '.$lead->lost_reason : ''), $by);
+        return DB::transaction(function () use ($lead, $status, $reason, $by): Lead {
+            $old = $lead->status;
+            $lead->forceFill(['status' => $status, 'lost_reason' => $status === 'lost' ? mb_substr(trim((string) $reason), 0, 200) : null,
+                'admitted_at' => $status === 'admitted' ? now() : null])->save();
+            $this->log($lead, 'status', $old.' -> '.$status.($status === 'lost' ? ': '.$lead->lost_reason : ''), $by);
 
-        return $lead;
+            return $lead;
+        });
     }
 
     public function assign(Lead $lead, ?int $userId, User $by): Lead
     {
         $assignee = $this->assignee($userId, (string) $lead->branch_id);
-        $lead->forceFill(['assigned_to' => $assignee])->save();
-        $name = $assignee ? (string) DB::table('users')->where('id', $assignee)->value('name') : '-';
-        $this->log($lead, 'assignment', $name, $by);
 
-        if ($assignee !== null && $assignee !== $by->id) {
-            $this->notifyAssignee($lead);
-        }
+        return DB::transaction(function () use ($lead, $assignee, $by): Lead {
+            $lead->forceFill(['assigned_to' => $assignee])->save();
+            $name = $assignee ? (string) DB::table('users')->where('id', $assignee)->value('name') : '-';
+            $this->log($lead, 'assignment', $name, $by);
 
-        return $lead;
+            if ($assignee !== null && $assignee !== $by->id) {
+                $this->notifyAssignee($lead);
+            }
+
+            return $lead;
+        });
     }
 
     public function note(Lead $lead, string $kind, string $body, User $by, ?string $followUp = null): void
     {
-        $this->log($lead, $kind, $body, $by);
+        DB::transaction(function () use ($lead, $kind, $body, $by, $followUp): void {
+            $this->log($lead, $kind, $body, $by);
 
-        if ($followUp !== null) {
-            $lead->forceFill(['next_follow_up_on' => $followUp])->save();
-        }
+            if ($followUp !== null) {
+                $lead->forceFill(['next_follow_up_on' => $followUp])->save();
+            }
 
-        if ($lead->status === 'new' && in_array($kind, ['call', 'whatsapp'], true)) {
-            $lead->forceFill(['status' => 'contacted'])->save();
-            $this->log($lead, 'status', 'new -> contacted', $by);
-        }
+            if ($lead->status === 'new' && in_array($kind, ['call', 'whatsapp'], true)) {
+                $lead->forceFill(['status' => 'contacted'])->save();
+                $this->log($lead, 'status', 'new -> contacted', $by);
+            }
+        });
     }
 
     /**
@@ -128,7 +141,7 @@ final class LeadService
     /** StudentAdmitted: mark the matching open inquiry as admitted (by id remembered at convert time, else by phone / e-mail). */
     public function markAdmitted(string $studentId, ?string $leadId = null): int
     {
-        return $this->tenant->withoutTenancy(function () use ($studentId, $leadId): int {
+        return $this->tenant->withoutTenancy(fn () => DB::transaction(function () use ($studentId, $leadId): int {
             $student = DB::table('students')->where('id', $studentId)->first(['id', 'company_id']);
 
             if ($student === null) {
@@ -139,7 +152,7 @@ final class LeadService
             $q = DB::table('leads')->where('company_id', $student->company_id)->whereNull('deleted_at')->whereIn('status', Lead::OPEN)
                 ->where(fn ($w) => $w->when($leadId, fn ($x) => $x->orWhere('id', $leadId))
                     ->when($values !== [], fn ($x) => $x->orWhereIn('phone', $values)->orWhereIn('phone2', $values)->orWhereIn('email', $values)));
-            $ids = $q->pluck('id')->all();
+            $ids = $q->orderBy('id')->lockForUpdate()->pluck('id')->all();
 
             foreach ($ids as $id) {
                 DB::table('leads')->where('id', $id)->update(['status' => 'admitted', 'student_id' => $studentId, 'admitted_at' => now(), 'next_follow_up_on' => null, 'updated_at' => now()]);
@@ -147,7 +160,7 @@ final class LeadService
             }
 
             return count($ids);
-        });
+        }));
     }
 
     public function log(Lead $lead, string $kind, ?string $body, ?User $by): void

@@ -9,12 +9,14 @@ use App\Services\Messaging\Dispatcher;
 use App\Services\Messaging\Messenger;
 use App\Services\Messaging\ProviderRegistry;
 use App\Services\Messaging\TemplateDefaults;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class OutboxController extends Controller
@@ -45,8 +47,8 @@ class OutboxController extends Controller
                         ->orWhereRaw("lower(s.first_name || ' ' || s.last_name) like ?", [$like])->orWhereRaw('lower(g.name) like ?', [$like]));
                 }),
             ])
-            ->allowedSorts(['created_at', 'scheduled_at', 'sent_at', 'status'])
-            ->defaultSort('-created_at')
+            ->allowedSorts(['created_at', 'scheduled_at', AllowedSort::callback('sent_at', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('sent_at', $desc))), 'status'])
+            ->defaultSort('-created_at')->orderByDesc('message_outbox.id')
             ->paginate($perPage)->withQueryString();
 
         $counts = $this->visibleOutbox($request)->where('message_outbox.created_at', '>=', now()->subDays(30))

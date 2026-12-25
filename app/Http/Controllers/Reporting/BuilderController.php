@@ -12,6 +12,7 @@ use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\Builder\ReportBuilder;
 use App\Services\Reporting\Builder\Sources;
 use App\Services\Reports\ReportRunner;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +40,7 @@ class BuilderController extends Controller
             'applied' => (object) array_filter($f, fn ($v) => $v !== null && $v !== ''),
             'sources' => array_map(fn ($s) => ['value' => $s, 'label' => Sources::label($s)], Sources::KEYS),
             'reports' => SavedReport::query()->visibleTo($user, $this->branches())
-                ->when(trim((string) ($f['q'] ?? '')) !== '', fn ($w) => $w->where('name', 'ilike', '%'.addcslashes(trim((string) $f['q']), '%_\\').'%'))
+                ->when(trim((string) ($f['q'] ?? '')) !== '', fn ($w) => $w->where('name', Sql::ilike(), '%'.addcslashes(trim((string) $f['q']), '%_\\').'%'))
                 ->when($sources !== [], fn ($w) => $w->whereIn('source', $sources))
                 ->when(($f['owner'] ?? '') === 'mine', fn ($w) => $w->where('created_by', $user->id))
                 ->when(($f['owner'] ?? '') === 'shared', fn ($w) => $w->where('shared', true))
@@ -123,7 +124,7 @@ class BuilderController extends Controller
         $saved = $this->visible($request, $saved);
         $b = $this->builder($request, $saved);
         $cols = $b->columns();
-        $rows = $b->query()->limit(ListDocument::MAX_ROWS + 1)->get()->map(fn ($r) => (array) $r)->all();
+        $rows = $b->query()->limit(ListDocument::MAX_ROWS + 1)->get()->map($b->words())->all();
         $loc = app()->getLocale() === 'ur' ? 'ur' : 'en';
         $columns = array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols);
 
@@ -148,8 +149,7 @@ class BuilderController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, array_map(fn ($c) => $c['label']['en'], $cols), ',', '"', '\\');
-            foreach ($b->query()->limit(self::CSV_ROWS)->cursor() as $r) {
-                $r = (array) $r;
+            foreach ($b->query()->limit(self::CSV_ROWS)->cursor()->map($b->words()) as $r) {
                 fputcsv($out, array_map(fn ($c) => ReportRunner::csvCell($r[$c['key']] ?? '', $c['type']), $cols), ',', '"', '\\');
             }
             fclose($out);

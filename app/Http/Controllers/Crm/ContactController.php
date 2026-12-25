@@ -30,12 +30,12 @@ class ContactController extends Controller
 
     public function index(Request $request): Response
     {
-        $page = $this->query()->with('tags:contact_id,tag')->paginate($this->perPage($request))->withQueryString();
+        $page = $this->query()->with('tags:contact_id,tag')->orderByDesc('id')->paginate($this->perPage($request))->withQueryString();
         $user = $request->user();
         $company = (string) app(CurrentTenant::class)->companyId();
 
-        $totals = MarketingContact::query()->selectRaw('count(*) as total, count(*) filter (where opted_out_at is not null) as opted_out,
-            count(*) filter (where opted_out_at is null and (sms_consent or whatsapp_consent or email_consent)) as consenting')->first();
+        $totals = MarketingContact::query()->selectRaw('count(*) as total, count(opted_out_at) as opted_out,
+            count(CASE WHEN opted_out_at IS NULL AND (sms_consent OR whatsapp_consent OR email_consent) THEN 1 END) as consenting')->first();
 
         return Inertia::render('Crm/Contacts/Index', [
             'contacts' => ['data' => collect($page->items())->map(fn (MarketingContact $c) => $this->row($c))->all(), 'meta' => $this->meta($page)],

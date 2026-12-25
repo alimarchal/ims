@@ -11,6 +11,7 @@ use App\Models\Fee\FeeRate;
 use App\Models\Fee\FeeType;
 use App\Services\Catalog\FeeRateService;
 use App\Services\Catalog\RateKey;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,8 +46,7 @@ class FeeRateController extends CatalogController
             ->when($filters['pace'] ?? null, fn ($q, $v) => $v === 'any' ? $q->whereNull('r.pace_plan_id') : $q->where('r.pace_plan_id', $v))
             ->when($filters['branch'] ?? null, fn ($q, $v) => $v === 'all' ? $q->whereNull('r.branch_id') : $q->where('r.branch_id', $v))
             ->when($filters['scheduled'] ?? null, fn ($q) => $q->whereExists(fn ($w) => $w->selectRaw('1')->from('fee_rates as n')->whereColumn('n.company_id', 'r.company_id')
-                ->whereColumn('n.fee_type_id', 'r.fee_type_id')->whereRaw('n.course_id is not distinct from r.course_id and n.program_id is not distinct from r.program_id
-                    and n.pace_plan_id is not distinct from r.pace_plan_id and n.branch_id is not distinct from r.branch_id')->where('n.effective_from', '>', $today)))
+                ->whereColumn('n.fee_type_id', 'r.fee_type_id')->whereRaw(implode(' and ', array_map(fn ($c) => Sql::same("n.{$c}", "r.{$c}"), ['course_id', 'program_id', 'pace_plan_id', 'branch_id'])))->where('n.effective_from', '>', $today)))
             ->when($filters['fee_type'] ?? null, fn ($q, $v) => $q->where('r.fee_type_id', $v))
             ->when($filters['target'] ?? null, fn ($q, $v) => match ($v) {
                 'course' => $q->whereNotNull('r.course_id'),
@@ -54,10 +54,10 @@ class FeeRateController extends CatalogController
                 'global' => $q->whereNull('r.course_id')->whereNull('r.program_id'),
                 default => $q,
             })
-            ->when(trim((string) ($filters['q'] ?? '')) !== '', fn ($q) => $q->where(fn ($w) => $w->where('c.name', 'ilike', '%'.trim($filters['q']).'%')
-                ->orWhere('p.name', 'ilike', '%'.trim($filters['q']).'%')->orWhere('t.name', 'ilike', '%'.trim($filters['q']).'%')))
+            ->when(trim((string) ($filters['q'] ?? '')) !== '', fn ($q) => $q->where(fn ($w) => $w->where('c.name', Sql::ilike(), '%'.trim($filters['q']).'%')
+                ->orWhere('p.name', Sql::ilike(), '%'.trim($filters['q']).'%')->orWhere('t.name', Sql::ilike(), '%'.trim($filters['q']).'%')))
             ->groupBy('r.fee_type_id', 'r.course_id', 'r.program_id', 'r.pace_plan_id', 'r.branch_id', 't.sort', 'c.name', 'p.name')
-            ->orderBy('t.sort')->orderByRaw("coalesce(c.name, p.name, '') asc")->orderBy('r.pace_plan_id')->orderBy('r.branch_id')
+            ->orderBy('t.sort')->orderByRaw("coalesce(c.name, p.name, '') asc")->orderByRaw(Sql::order('r.pace_plan_id').', '.Sql::order('r.branch_id'))
             ->get(['r.fee_type_id', 'r.course_id', 'r.program_id', 'r.pace_plan_id', 'r.branch_id']);
 
         $page = max(1, (int) $request->query('page', 1));

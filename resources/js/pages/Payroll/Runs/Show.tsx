@@ -142,7 +142,7 @@ function Steps({ status, voucher }: { status: Run['status']; voucher: string | n
         <ol className="flex flex-wrap items-center gap-2 text-[13.5px]">
             {steps.map((s, i) => (
                 <li key={s} className="flex items-center gap-2">
-                    <span className={cn('inline-flex h-7 items-center gap-1.5 rounded-full px-3', i <= at ? 'bg-success-soft font-medium text-success' : 'bg-surface-2 text-ink-3')}>
+                    <span className={cn('inline-flex min-h-7 flex-wrap items-center gap-x-1.5 rounded-2xl px-3 py-0.5', i <= at ? 'bg-success-soft font-medium text-success' : 'bg-surface-2 text-ink-3')}>
                         {i <= at ? <CheckCircle2 className="size-4" aria-hidden /> : <span className="ltr-iso tabular-nums">{i + 1}</span>}{s}
                         {i === 1 && voucher && i <= at ? <span className="ltr-iso text-[12px] font-normal">({voucher})</span> : null}
                     </span>

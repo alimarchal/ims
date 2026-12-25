@@ -6,6 +6,7 @@ use App\Exceptions\RuleViolation;
 use App\Models\Fee\FeeRate;
 use App\Models\Fee\FeeType;
 use App\Services\Fees\FeeRateResolver;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
 
 uses(FeeRateResolverTestHelpers::class);
@@ -106,9 +107,17 @@ test('exclusion is deferrable so a change can insert before closing', function (
         $exam = $this->idOf('fee_types', $c, 'exam');
 
         DB::transaction(function () use ($exam) {
+            $steps = [
+                fn () => $this->rate(['fee_type_id' => $exam, 'amount' => 600, 'effective_from' => '2027-01-01']),
+                fn () => FeeRate::query()->where('fee_type_id', $exam)->where('amount', 500)->firstOrFail()->forceFill(['effective_to' => '2026-12-31'])->save(),
+            ];
+            if (Sql::isMySql()) { // no deferred checks there: close the old rate first
+                array_map(fn ($step) => $step(), array_reverse($steps));
+
+                return;
+            }
             DB::statement('SET CONSTRAINTS fee_rates_no_overlap DEFERRED');
-            $this->rate(['fee_type_id' => $exam, 'amount' => 600, 'effective_from' => '2027-01-01']);
-            FeeRate::query()->where('fee_type_id', $exam)->where('amount', 500)->firstOrFail()->forceFill(['effective_to' => '2026-12-31'])->save();
+            array_map(fn ($step) => $step(), $steps);
             DB::statement('SET CONSTRAINTS fee_rates_no_overlap IMMEDIATE'); // checks now: must pass
         });
 

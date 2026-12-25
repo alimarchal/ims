@@ -31,7 +31,7 @@ class RuleController extends Controller
 
         $rules = ReminderRule::query()->with(['channels', 'branch:id,name,code'])
             ->where(fn ($q) => $q->whereNull('branch_id')->orWhereIn('branch_id', $branches))
-            ->orderByRaw("array_position(ARRAY['fee_due','fee_overdue','payment_received','class_start','birthday'], event)")->orderBy('offset_days')->get();
+            ->orderByRaw("CASE event WHEN 'fee_due' THEN 1 WHEN 'fee_overdue' THEN 2 WHEN 'payment_received' THEN 3 WHEN 'class_start' THEN 4 ELSE 5 END")->orderBy('offset_days')->get();
 
         return Inertia::render('Messaging/Rules/Index', [
             'rules' => $rules->map(fn (ReminderRule $r) => [

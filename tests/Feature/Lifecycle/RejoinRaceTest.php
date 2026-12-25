@@ -6,6 +6,7 @@ use App\Exceptions\RuleViolation;
 use App\Models\Academic\Enrollment;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Lifecycle\LifecycleService;
+use App\Support\Database\Sql;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -13,15 +14,16 @@ use Illuminate\Support\Facades\DB;
 
 uses(RejoinRaceHelpers::class);
 
-/** Two real PostgreSQL sessions (committed fixtures, see Billing/ConcurrencyTest): two people give the last seat to two students at once. */
+/** Two real database sessions (committed fixtures, see Billing/ConcurrencyTest): two people give the last seat to two students at once. */
 beforeEach(function () {
-    config(['database.connections.pgsql_b' => config('database.connections.pgsql')]);
-    DB::connection('pgsql_b')->statement("SET lock_timeout = '400ms'");
+    $this->first = DB::getDefaultConnection();
+    config(['database.connections.second' => config("database.connections.{$this->first}")]);
+    DB::connection('second')->statement(Sql::pick("SET lock_timeout = '400ms'", 'SET innodb_lock_wait_timeout = 1'));
 });
 
 afterEach(function () {
-    DB::setDefaultConnection('pgsql');
-    DB::connection('pgsql_b')->disconnect();
+    DB::setDefaultConnection($this->first);
+    DB::connection('second')->disconnect();
     RefreshDatabaseState::$migrated = false;
 });
 
@@ -45,25 +47,26 @@ test('the second person waits for the first and then finds the seat taken', func
         DB::beginTransaction();
         $rejoin($ali);                                  // first person: done, not yet committed
 
-        DB::setDefaultConnection('pgsql_b');            // second person, in another session
+        DB::setDefaultConnection('second');            // second person, in another session
         try {
             $rejoin($sara);
             $this->fail('the second session should have waited on the room lock');
         } catch (QueryException $e) {
-            expect((string) $e->getCode())->toBe('55P03')->and($e->getSql())->toContain('"rooms"');
+            // lock wait timeout
+            expect((string) $e->errorInfo[Sql::isMySql() ? 1 : 0])->toBe(Sql::pick('55P03', '1205'))->and($e->getSql())->toContain(Sql::pick('"rooms"', '`rooms`'));
         } finally {
-            DB::setDefaultConnection('pgsql');
+            DB::setDefaultConnection($this->first);
         }
         DB::commit();
 
-        DB::setDefaultConnection('pgsql_b');
+        DB::setDefaultConnection('second');
         try {
             $rejoin($sara);
             $this->fail('the seat is taken');
         } catch (RuleViolation $v) {
             expect($v->reason)->toBe('seat_unavailable');
         } finally {
-            DB::setDefaultConnection('pgsql');
+            DB::setDefaultConnection($this->first);
         }
     });
     expect(DB::table('enrollments')->whereIn('id', [$ali->id, $sara->id])->pluck('status', 'id')->all())->toEqual([$ali->id => 'active', $sara->id => 'frozen'])
@@ -72,9 +75,11 @@ test('the second person waits for the first and then finds the seat taken', func
 
 trait RejoinRaceHelpers
 {
+    private string $first;
+
     protected function refreshTestDatabase()
     {
-        if (config('database.connections.pgsql.database') === 'ims') {
+        if (DB::getDatabaseName() === 'ims') {
             $this->markTestSkipped('Needs a test database: the fixtures are committed.');
         }
         if (! RefreshDatabaseState::$migrated) {

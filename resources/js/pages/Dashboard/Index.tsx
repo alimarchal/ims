@@ -121,8 +121,8 @@ function Reception({ d }: { d: DashboardData }) {
         <>
             <div className={GRID}>
                 <Stat label={t('dashboard.kpi.admissionsToday')} value={formatNumber(num(k.admissions_today))} hint={t('dashboard.kpi.thisMonth', { n: formatNumber(num(k.admissions_month)) })} tone="success" icon={<UserPlus className="size-5" aria-hidden />} href={rq('admissions', { from: d.today, to: d.today })} />
-                <Stat label={t('dashboard.kpi.collectedToday')} value={compactMoney(k.collected_today)} hint={t('dashboard.kpi.mine', { amount: compactMoney(k.collected_mine_today) })} icon={<Banknote className="size-5" aria-hidden />} />
-                <Stat label={t('dashboard.kpi.overdue')} value={compactMoney(k.overdue_amount)} hint={t('dashboard.kpi.invoices', { n: formatNumber(num(k.overdue_count)) })} tone="danger" icon={<CircleAlert className="size-5" aria-hidden />} />
+                {k.collected_today !== undefined ? <Stat label={t('dashboard.kpi.collectedToday')} value={compactMoney(k.collected_today)} hint={t('dashboard.kpi.mine', { amount: compactMoney(k.collected_mine_today) })} icon={<Banknote className="size-5" aria-hidden />} /> : null}
+                {k.overdue_amount !== undefined ? <Stat label={t('dashboard.kpi.overdue')} value={compactMoney(k.overdue_amount)} hint={t('dashboard.kpi.invoices', { n: formatNumber(num(k.overdue_count)) })} tone="danger" icon={<CircleAlert className="size-5" aria-hidden />} /> : null}
                 <Stat label={t('dashboard.kpi.startingToday')} value={formatNumber((d.starting_today ?? []).reduce((a, c) => a + c.students, 0))} tone="info" icon={<CalendarPlus className="size-5" aria-hidden />} />
             </div>
             <div className={CARDS}>

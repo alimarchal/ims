@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +13,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE notifications
     ADD COLUMN level      varchar(7)   NOT NULL DEFAULT 'info',
@@ -44,6 +48,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS user_notification_preferences;
 DROP INDEX IF EXISTS notifications_dedupe_uq, notifications_user_recent_idx, notifications_user_unread_idx, notifications_branch_fk_idx, notifications_prune_idx;

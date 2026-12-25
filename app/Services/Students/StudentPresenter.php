@@ -135,11 +135,11 @@ final class StudentPresenter
             ->orderByDesc('enrolled_on')->limit(50)->get();
 
         $totals = Invoice::allBranches()->where('student_id', $s->id)->where('status', '<>', 'void')
-            ->selectRaw("coalesce(sum(total) filter (where status <> 'scheduled'), 0) as billed")
+            ->selectRaw("coalesce(sum(case when status <> 'scheduled' then total end), 0) as billed")
             ->selectRaw('coalesce(sum(paid_amount), 0) as paid')
-            ->selectRaw("coalesce(sum(balance) filter (where status in ('issued','partial')), 0) as due")
-            ->selectRaw("coalesce(sum(balance) filter (where status in ('issued','partial') and due_date < current_date), 0) as overdue")
-            ->selectRaw("coalesce(sum(total) filter (where status = 'scheduled'), 0) as scheduled")
+            ->selectRaw("coalesce(sum(case when status in ('issued','partial') then balance end), 0) as due")
+            ->selectRaw("coalesce(sum(case when status in ('issued','partial') and due_date < current_date then balance end), 0) as overdue")
+            ->selectRaw("coalesce(sum(case when status = 'scheduled' then total end), 0) as scheduled")
             ->toBase()->first();
 
         $show = Route::has('enrollments.show');

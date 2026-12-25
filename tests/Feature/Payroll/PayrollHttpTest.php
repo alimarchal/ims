@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Payroll;
 
+use App\Models\Academic\Program;
 use App\Models\Payroll\PayrollRunLine;
+use App\Services\Payroll\PayrollReports;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Support\Facades\DB;
 
@@ -101,7 +103,10 @@ test('post is idempotent undo works while unpaid and pdfs csv render', function 
     $this->actingAs($this->owner)->get('/payroll/runs/'.$run->id.'/summary.pdf')->assertOk();
     $csv = $this->actingAs($this->owner)->get('/payroll/runs/'.$run->id.'/export.csv')->assertOk()->streamedContent();
     $this->assertStringContainsString('9900.00', $csv);
-    $this->actingAs($this->owner)->get('/payroll/reports?report=deductions&from=2027-01&to=2027-03')->assertOk();
+    foreach (PayrollReports::REPORTS as $report) {
+        $rows = $this->actingAs($this->owner)->get("/payroll/reports?report={$report}&from=2027-01&to=2027-03")->assertOk()->viewData('page')['props']['table']['rows'];
+        $this->assertCount($report === 'share' ? 0 : 1, $rows, $report);
+    }
     $this->actingAs($this->owner)->get('/payroll/reports/export.csv?report=teachers&from=2027-01&to=2027-03')->assertOk();
 
     $this->actingAs($this->owner)->postJson('/payroll/runs/'.$run->id.'/unpost', ['reason' => 'wrong bonus'])->assertRedirect();
@@ -153,3 +158,22 @@ trait PayrollHttpTestHelpers
         return [$t, $p, $run, $line];
     }
 }
+
+test('every search and filter of the payroll and academics lists answers', function (string $url) {
+    [, $p] = $this->draft();
+    $this->actingAs($this->owner)->get(str_replace('{profile}', $p->id, $url))->assertOk();
+})->with([
+    '/payroll?filter[q]=PAY&filter[year]=2027&filter[month]=2027-02&sort=number', '/payroll/advances?filter[q]=a&filter[status]=active&sort=amount', '/payroll/absences?filter[q]=a&filter[paid]=yes',
+    '/payroll/staff?filter[q]=a&filter[pay]=base_salary&sort=-joined_on', '/payroll/staff/{profile}/students?q=a', '/payroll/staff/{profile}/statement.pdf', '/payroll/my',
+    '/academics/courses?filter[q]=a&filter[status]=all', '/academics/programs?filter[q]=a&sort=-duration_months', '/academics/pace-plans?filter[q]=a', '/academics/rooms?filter[q]=a',
+    '/academics/rooms?tab=slots&filter[q]=a', '/academics/export', '/calendar', '/fees/types?filter[q]=a', '/fees/discounts?filter[q]=a&filter[coupon]=1', '/fees/revisions?filter[q]=a&sort=title',
+    '/fees/rates?filter[q]=a&filter[scheduled]=1&filter[status]=active', '/fees/rates?filter[status]=inactive', '/fees/price-list', '/fees/revisions/students?q=a', '/teaching', '/teaching/permissions',
+]);
+
+test('programmes without a length come last going up and first going down', function () {
+    foreach (['A1' => 3, 'B1' => null, 'C1' => 6] as $code => $months) {
+        $this->as($this->branchA, fn () => Program::query()->create(['code' => $code, 'name' => 'Sorted '.$code, 'kind' => 'certificate', 'duration_months' => $months, 'is_active' => true]));
+    }
+    $codes = fn (string $sort) => array_column($this->actingAs($this->owner)->get("/academics/programs?filter[q]=Sorted&sort={$sort}")->assertOk()->viewData('page')['props']['programs']['data'], 'code');
+    $this->assertSame([['A1', 'C1', 'B1'], ['B1', 'C1', 'A1']], [$codes('duration_months'), $codes('-duration_months')]);
+});

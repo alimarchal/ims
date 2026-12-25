@@ -9,6 +9,7 @@ use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Messaging\MessagingSettings;
 use App\Services\Notifications\Notifier;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,7 @@ final class AppointmentService
         return Appointment::query()->with(['staff:id,name', 'room:id,name'])
             ->when($branchId, fn ($q) => $q->where('appointments.branch_id', $branchId))
             ->where('status', 'scheduled')->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
-            ->where('starts_at', '<', $end)->whereRaw("starts_at + (duration_minutes * interval '1 minute') > ?", [$start])
+            ->where('starts_at', '<', $end)->whereRaw(Sql::addMinutes('starts_at', 'duration_minutes').' > ?', [$start])
             ->where(fn ($q) => $q->when($staffId, fn ($x) => $x->orWhere('staff_id', $staffId))->when($roomId, fn ($x) => $x->orWhere('room_id', $roomId)))
             ->orderBy('starts_at')->limit(5)->get()->all();
     }

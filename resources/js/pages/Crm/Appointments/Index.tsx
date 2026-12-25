@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ListTodo, Plus } from 'lucide-react';
-import { Button, Card, LinkButton, useToast } from '@/components/ui';
+import { Button, Card, LinkButton } from '@/components/ui';
 import { FilterBar, type FilterDef } from '@/components/datalist';
 import { AppointmentDialog, type ApptOptions, type ApptRow } from '@/components/crm/AppointmentDialog';
 import { Calendar } from '@/components/crm/Calendar';
@@ -21,7 +21,6 @@ interface Props {
 
 export default function AppointmentsIndex({ appointments, range, options, filters, can, prefill }: Props) {
     const { t } = useT();
-    const toast = useToast();
     const [editing, setEditing] = useState<ApptRow | null>(null);
     const [draft, setDraft] = useState<{ date: string; time: string; person?: { type: 'lead' | 'student'; id: string; name: string; phone: string | null } | null } | null>(
         prefill ? { date: range.today, time: '10:00', person: prefill } : null,
@@ -85,7 +84,7 @@ export default function AppointmentsIndex({ appointments, range, options, filter
             <AppointmentDialog
                 open={open} onClose={() => { setOpen(false); setEditing(null); setDraft(null); if (prefill) router.get('/crm/appointments', {}, { replace: true, preserveState: true }); }}
                 options={options} branchRequired={options.branches.length > 0} canLeads={can.leads} canStudents={can.students} editing={editing} draft={draft} canManage={can.manage}
-                onSaved={() => { setOpen(false); setEditing(null); setDraft(null); toast.success(t('crm.appt.saved')); router.get('/crm/appointments', { view: range.view, date: range.date, staff: filters.staff ?? undefined }, { preserveScroll: true, replace: true }); }}
+                onSaved={() => { setOpen(false); setEditing(null); setDraft(null); router.get('/crm/appointments', { view: range.view, date: range.date, staff: filters.staff ?? undefined }, { preserveScroll: true, replace: true }); }}
             />
         </AppLayout>
     );

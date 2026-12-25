@@ -9,6 +9,7 @@ use App\Models\Billing\Payment;
 use App\Models\Billing\Refund;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\NumberSequenceService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 class CashBook
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly NumberSequenceService $numbers) {}
 
     /** @return array<string, mixed> */
     public function day(string $branchId, string $date): array
@@ -98,8 +99,11 @@ class CashBook
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($branchId, $day, $counted, $note, $actor) {
-            // serialize with cashiers posting on this branch: lock the latest receipt rows of the day
-            Payment::allBranches()->where('branch_id', $branchId)->where('received_on', $day->toDateString())->lockForUpdate()->get(['id']);
+            // wait for whoever is voiding or posting money of this day: the rows, then the counters every new receipt and refund goes through
+            Payment::allBranches()->where('branch_id', $branchId)->where('received_on', $day->toDateString())->orderBy('id')->lockForUpdate()->get(['id']);
+            Refund::allBranches()->where('branch_id', $branchId)->where('refunded_on', $day->toDateString())->orderBy('id')->lockForUpdate()->get(['id']);
+            $this->numbers->hold('refund', $branchId, $day);
+            $this->numbers->hold('receipt', $branchId, $day);
             $snapshot = $this->day($branchId, $day->toDateString());
             if ($snapshot['closing'] !== null) {
                 throw new RuleViolation('day_closed', DbRules::message('day_closed'));
@@ -114,7 +118,7 @@ class CashBook
             $this->audit->log('cashbook.closed', $c, ['date' => $day->toDateString(), 'expected' => $c->expected_cash, 'counted' => $c->counted_cash]);
 
             return $c->refresh();
-        }));
+        }, 3));
     }
 
     /**
@@ -141,6 +145,6 @@ class CashBook
             $this->audit->log('cashbook.reopened', $closed, ['date' => $date, 'counted' => $closed->counted_cash, 'reason' => $reason]);
 
             return $closed;
-        }));
+        }, 3));
     }
 }

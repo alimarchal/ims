@@ -16,6 +16,7 @@ use App\Services\Messaging\MessagingSettings;
 use App\Services\Messaging\ProviderRegistry;
 use App\Services\Messaging\RuleDefaults;
 use App\Services\Messaging\TemplateDefaults;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -60,7 +61,7 @@ class CampaignController extends Controller
         $isDate = fn (string $v): bool => Carbon::hasFormat($v, 'Y-m-d');
 
         return Campaign::query()
-            ->when($value('q') !== '', fn (Builder $q) => $q->where('name', 'ilike', '%'.addcslashes($value('q'), '%_\\').'%'))
+            ->when($value('q') !== '', fn (Builder $q) => $q->where('name', Sql::ilike(), '%'.addcslashes($value('q'), '%_\\').'%'))
             ->when($value('status') !== '', fn (Builder $q) => $q->whereIn('status', explode(',', $value('status'))))
             ->when($value('channel') !== '', fn (Builder $q) => $q->whereJsonContains('channels', $value('channel')))
             ->when($isDate($value('from')), fn (Builder $q) => $q->whereDate('created_at', '>=', $value('from')))

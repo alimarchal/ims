@@ -99,7 +99,7 @@ class LateFeeService
                 $this->invoices->addLine($invoice, $type, __('Late payment fine (due :date)', ['date' => $invoice->due_date->format('d-M-Y')]), $fine);
 
                 return true;
-            });
+            }, 3);
             $count += $added ? 1 : 0;
         }
 

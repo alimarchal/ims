@@ -66,7 +66,7 @@ class StreamController extends Controller
                 }
 
                 $deadline = microtime(true) + $hold;
-                $sent = $this->notifier->inbox($user)->whereBetween('created_at', [$this->lookback($cursor), $cursor])->pluck('id')->all();
+                $sent = $this->notifier->inbox($user)->whereBetween('created_at', [$this->saved($cursor, 10), $this->saved($cursor)])->pluck('id')->all();
 
                 while (microtime(true) < $deadline && ! connection_aborted()) {
                     $cursor = $this->emit($user, $cursor, $sent);
@@ -101,10 +101,13 @@ class StreamController extends Controller
         return null;
     }
 
-    /** A row gets its time when it is written but shows up when its transaction commits, maybe a little later: look back some seconds. */
-    private function lookback(string $cursor): string
+    /**
+     * The cursor as created_at is saved (application time zone, no offset). A row gets its time when it is written but shows up when
+     * its transaction commits, maybe a little later: $lookback seconds earlier finds it.
+     */
+    private function saved(string $cursor, int $lookback = 0): string
     {
-        return CarbonImmutable::parse($cursor)->subSeconds(10)->format('Y-m-d\TH:i:s.uP');
+        return CarbonImmutable::parse($cursor)->setTimezone(config('app.timezone'))->subSeconds($lookback)->format('Y-m-d H:i:s.u');
     }
 
     /**
@@ -114,7 +117,7 @@ class StreamController extends Controller
      */
     private function emit(User $user, string $cursor, ?array &$sent = null): string
     {
-        $rows = $this->notifier->inbox($user)->where('created_at', '>', $sent === null ? $cursor : $this->lookback($cursor))
+        $rows = $this->notifier->inbox($user)->where('created_at', '>', $this->saved($cursor, $sent === null ? 0 : 10))
             ->when($sent, fn ($q, $ids) => $q->whereNotIn('id', $ids))->orderBy('created_at')->orderBy('id')->limit(50)->get();
 
         foreach ($rows as $row) {

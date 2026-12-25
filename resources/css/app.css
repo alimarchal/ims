@@ -161,6 +161,8 @@ body {
         outline: none;
         box-shadow: var(--ring);
     }
+    /* a grid without columns (phones: `grid lg:grid-cols-2`) is as wide as the screen, not as its longest line */
+    .grid { grid-template-columns: minmax(0, 1fr); }
 }
 ::selection { background: var(--accent-soft); }
 input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }

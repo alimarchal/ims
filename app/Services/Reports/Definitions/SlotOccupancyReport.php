@@ -6,6 +6,7 @@ use App\Services\Enrollment\ItemSlots;
 use App\Services\Reporting\SlotMatrix;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 /** Teacher / room / slot occupancy against room capacity. A student counts in every hour attended, once in the total. */
@@ -85,8 +86,10 @@ class SlotOccupancyReport extends Report
 
     public function query(ReportContext $c): Builder
     {
+        $id = Sql::text(...);
+
         return $this->runs($c)->selectRaw(
-            "coalesce(u.id::text, '-') || '|' || coalesce(r.id::text, '-') || '|' || coalesce(ts.id::text, '-') as row_key, coalesce(u.name, '-') as teacher, coalesce(r.name, '-') as room, coalesce(ts.label, '-') as slot,
+            "coalesce({$id('u.id')}, '-') || '|' || coalesce({$id('r.id')}, '-') || '|' || coalesce({$id('ts.id')}, '-') as row_key, coalesce(u.name, '-') as teacher, coalesce(r.name, '-') as room, coalesce(ts.label, '-') as slot,
              b.name as branch, count(distinct e.student_id) as students, coalesce(max(r.capacity), 0) as capacity,
              case when coalesce(max(r.capacity), 0) = 0 then 0 else round(100.0 * count(distinct e.student_id) / max(r.capacity)) end as occupancy",
         )->groupBy('u.id', 'u.name', 'r.id', 'r.name', 'ts.id', 'ts.label', 'b.id', 'b.name');

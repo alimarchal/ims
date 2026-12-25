@@ -11,6 +11,7 @@ use App\Models\Fee\FeeType;
 use App\Models\Fee\LateFeeRule;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\FeeRateService;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,7 +29,7 @@ class FeeTypeController extends CatalogController
 
         $types = QueryBuilder::for(FeeType::query()->withCount(['rates as rates_count' => fn ($q) => $q->effectiveOn($today)]))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', Sql::ilike(), '%'.$v.'%')->orWhere('code', Sql::ilike(), '%'.$v.'%')->orWhere('name_ur', Sql::ilike(), '%'.$v.'%'))),
                 AllowedFilter::callback('kind', fn ($q, $v) => $q->whereIn('kind', array_intersect((array) $v, FeeKind::values()))),
                 $this->statusFilter(),
             ])

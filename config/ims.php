@@ -14,6 +14,8 @@ return [
     // ims:backup (scheduled daily in routes/console/ops.php). Key for --encrypt: IMS_BACKUP_KEY, else APP_KEY.
     'backup' => [
         'pg_dump' => env('IMS_PG_DUMP', 'pg_dump'),
+        'mysql_dump' => env('IMS_MYSQL_DUMP'), // null = find mariadb-dump / mysqldump
+        'mysql_ssl_ca' => env('MYSQL_ATTR_SSL_CA'),
         'keep' => (int) env('IMS_BACKUP_KEEP', 14),
         'encrypt' => (bool) env('IMS_BACKUP_ENCRYPT', false),
         'key' => env('IMS_BACKUP_KEY'),

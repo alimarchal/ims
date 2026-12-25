@@ -13,6 +13,7 @@ use App\Services\Pdf\Figure;
 use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
+use App\Support\Database\Sql;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -32,7 +33,7 @@ class PayrollDocuments
         $items = PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->where('amount', '>', 0)->orderBy('sort')->get()->groupBy('line_id');
         $profiles = PayrollProfile::withoutGlobalScopes()->whereIn('id', $lines->pluck('profile_id'))->get()->keyBy('id');
         $fees = DB::table('payroll_share_basis as b')->leftJoin('students as s', 's.id', '=', 'b.student_id')->leftJoin('courses as c', 'c.id', '=', 'b.course_id')
-            ->whereIn('b.line_id', $lines->pluck('id'))->where('b.left_out', false)->orderBy('s.first_name')->orderBy('s.last_name')->orderBy('b.basis_on')
+            ->whereIn('b.line_id', $lines->pluck('id'))->where('b.left_out', false)->orderBy('s.first_name')->orderByRaw(Sql::order('s.last_name'))->orderBy('b.basis_on')
             ->get(['b.line_id', 'b.basis_on', 'b.fee_amount', 'b.weight_share', 'b.percent', 'b.share_amount', 's.first_name', 's.last_name', 's.admission_no', 'c.name as course'])->groupBy('line_id');
         $typeNames = $urdu ? DB::table('payroll_item_types')->where('company_id', $run->company_id)->whereNotNull('name_ur')->pluck('name_ur', 'name')->all() : [];
         $slips = $lines->map(function ($line) use ($items, $profiles, $run, $fees, $urdu, $typeNames) {
@@ -87,10 +88,10 @@ class PayrollDocuments
     {
         $lines = DB::table('payroll_run_lines as l')->where('l.run_id', $run->id)
             ->leftJoin(DB::raw("(SELECT line_id,
-                    SUM(amount) FILTER (WHERE kind = 'base') AS base,
-                    SUM(amount) FILTER (WHERE kind = 'share') AS share,
-                    SUM(amount) FILTER (WHERE kind IN ('per_class', 'per_hour', 'per_student')) AS classes,
-                    SUM(amount) FILTER (WHERE kind IN ('allowance', 'bonus', 'release')) AS other
+                    SUM(CASE WHEN kind = 'base' THEN amount END) AS base,
+                    SUM(CASE WHEN kind = 'share' THEN amount END) AS share,
+                    SUM(CASE WHEN kind IN ('per_class', 'per_hour', 'per_student') THEN amount END) AS classes,
+                    SUM(CASE WHEN kind IN ('allowance', 'bonus', 'release') THEN amount END) AS other
                 FROM payroll_run_items GROUP BY line_id) AS k"), 'k.line_id', '=', 'l.id')
             ->orderBy('l.name')
             ->get(['l.name', 'l.designation', 'k.base', 'k.share', 'k.classes', 'k.other', 'l.earnings', 'l.deductions', 'l.retention', 'l.recovery', 'l.net', 'l.paid_on', 'l.paid_method']);

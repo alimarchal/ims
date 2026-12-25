@@ -164,7 +164,8 @@ test('accumulated depreciation lowers the assets in the balance sheet and the ch
     $assets = collect($sheet['rows'])->where('section', 'assets');
     expect($assets->firstWhere('code', '1206')['amount'])->toBe('-200.00')
         ->and(number_format($assets->sum(fn ($r) => (float) $r['amount']), 2, '.', ''))->toBe($sheet['totals']['assets'])
-        ->and($sheet['totals']['assets'])->toBe('1300.00')->and($sheet['totals']['difference'])->toBe('0.00');
+        ->and($sheet['totals']['assets'])->toBe('1300.00')->and($sheet['totals']['difference'])->toBe('0.00')
+        ->and(collect($sheet['rows'])->pluck('section')->unique()->values()->all())->toBe(['assets', 'equity']); // the year's result has no code: still last
     $chart = collect($this->get('/accounting/chart')->viewData('page')['props']['accounts']);
     expect($chart->firstWhere('code', '1000')['balance'])->toBe('1300.00');
 });

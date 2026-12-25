@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE payroll_runs ADD COLUMN starts_on date, ADD COLUMN ends_on date, ADD COLUMN only_profile_id uuid;
 UPDATE payroll_runs SET starts_on = period, ends_on = (period + interval '1 month - 1 day')::date;
@@ -66,6 +70,9 @@ SQL);
     /** Fails (and changes nothing) when payrolls exist that the old rule "one payroll per branch and month" does not allow. */
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS payroll_leaves;
 ALTER TABLE payroll_run_items DROP COLUMN auto_amount;

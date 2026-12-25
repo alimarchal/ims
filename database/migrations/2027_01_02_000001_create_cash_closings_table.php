@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -11,6 +12,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 CREATE TABLE cash_closings (
     id             uuid PRIMARY KEY,
@@ -42,6 +46,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::statement('DROP TABLE IF EXISTS cash_closings CASCADE');
         DB::statement('DROP FUNCTION IF EXISTS ims_cash_closings_guard() CASCADE');
     }

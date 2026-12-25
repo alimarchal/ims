@@ -14,6 +14,7 @@ use App\Models\Lookup\Lookup;
 use App\Models\Lookup\Qualification;
 use App\Models\Lookup\StudentStatus;
 use App\Models\User;
+use App\Support\Database\Sql;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A person admitted to the institute. Company-level record with a HOME branch (branch-scoped).
@@ -211,6 +213,15 @@ class Student extends Model
 
         return $query->where(fn (Builder $q) => $q->whereRaw("lower(first_name || ' ' || coalesce(last_name, '')) LIKE ?", ['%'.$like.'%'])
             ->orWhereRaw('lower(admission_no) LIKE ?', [$like.'%']));
+    }
+
+    /**
+     * One at a time for the money and enrolments of a student, until the transaction ends. Always the first lock taken; after it come
+     * rooms, enrolment, course runs, invoices (by id), receipts, number sequences: a fixed order cannot deadlock.
+     */
+    public static function hold(string $id): void
+    {
+        DB::select('SELECT 1 FROM students WHERE id = ? '.Sql::pick('FOR NO KEY UPDATE', 'FOR UPDATE'), [$id]);
     }
 
     public function scopeWithStatusCode(Builder $query, string ...$codes): Builder

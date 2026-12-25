@@ -10,6 +10,7 @@ use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\InvoiceService;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Students\StudentAccess;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class InvoiceController extends BillingController
             ->allowedFilters([
                 AllowedFilter::callback('q', function ($q, $v) {
                     $v = trim((string) $v);
-                    $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
+                    $q->where(fn ($w) => $w->where('number', Sql::ilike(), addcslashes($v, '%_\\').'%')
                         ->orWhereIn('student_id', StudentAccess::ofDocuments()->select('id')->search($v)));
                 }),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), InvoiceStatus::values()))),
@@ -49,9 +50,10 @@ class InvoiceController extends BillingController
                 self::amountFilter('balance_max', DB::raw(Invoice::OWED), '<='),
                 AllowedFilter::callback('student', fn ($q, $v) => Str::isUuid((string) $v) ? $q->where('student_id', $v) : $q),
             ])
-            ->allowedSorts(['due_date', 'issue_date', 'total', 'number',
+            ->allowedSorts(['due_date', 'issue_date', 'total',
+                AllowedSort::callback('number', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('number', $desc))),
                 AllowedSort::callback('balance', fn ($q, bool $desc) => $q->orderByRaw(Invoice::OWED.($desc ? ' DESC' : ' ASC')))])
-            ->defaultSort('-due_date')
+            ->defaultSort('-due_date')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Billing/Invoices/Index', [

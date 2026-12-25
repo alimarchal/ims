@@ -13,6 +13,7 @@ use App\Models\Fee\FeeType;
 use App\Models\Student\Student;
 use App\Services\Catalog\Dec;
 use App\Services\Catalog\FeeRevisionService;
+use App\Support\Database\Sql;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,10 +38,10 @@ class FeeRevisionController extends CatalogController
                 ->whereColumn('ri.fee_revision_id', 'fee_revisions.id')
                 ->selectRaw('coalesce(sum((l.qty * ri.new_unit_amount - ri.new_discount_amount) - (l.qty * ri.old_unit_amount - ri.old_discount_amount)), 0)')]))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where('title', 'ilike', '%'.$v.'%')),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where('title', Sql::ilike(), '%'.$v.'%')),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) $v, ['draft', 'previewed', 'applied', 'reversed']))),
             ])
-            ->allowedSorts(['effective_from', 'created_at', 'title'])->defaultSort('-created_at')
+            ->allowedSorts(['effective_from', 'created_at', 'title'])->defaultSort('-created_at')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Catalog/Fees/Revisions/Index', [
@@ -126,7 +127,7 @@ class FeeRevisionController extends CatalogController
 
         $total = DB::table('fee_revision_items as ri')->join('invoice_lines as l', 'l.id', '=', 'ri.invoice_line_id')
             ->where('ri.company_id', $cid)->where('ri.fee_revision_id', $revision->id)
-            ->selectRaw('count(*) as lines, coalesce(sum(l.qty * ri.old_unit_amount - ri.old_discount_amount),0) as old_total, coalesce(sum(l.qty * ri.new_unit_amount - ri.new_discount_amount),0) as new_total')->first();
+            ->selectRaw('count(*) as "lines", coalesce(sum(l.qty * ri.old_unit_amount - ri.old_discount_amount),0) as old_total, coalesce(sum(l.qty * ri.new_unit_amount - ri.new_discount_amount),0) as new_total')->first();
 
         return Inertia::render('Catalog/Fees/Revisions/Show', [
             'revision' => $this->row($revision) + [

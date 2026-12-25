@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -11,6 +12,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE payroll_runs DROP CONSTRAINT payroll_runs_posted_chk;
 ALTER TABLE payroll_runs ADD CONSTRAINT payroll_runs_posted_chk CHECK (status <> 'draft' OR journal_entry_id IS NULL);
@@ -19,6 +23,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         // NOT VALID: payrolls approved without a voucher in the meantime stay readable
         DB::unprepared(<<<'SQL'
 ALTER TABLE payroll_runs DROP CONSTRAINT payroll_runs_posted_chk;

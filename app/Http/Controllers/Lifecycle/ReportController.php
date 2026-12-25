@@ -56,7 +56,7 @@ class ReportController extends Controller
 
         $followUp = DB::table('enrollments as e')->join('students as s', 's.id', '=', 'e.student_id')->join('programs as p', 'p.id', '=', 'e.program_id')
             ->where('e.company_id', $company)->whereIn('e.branch_id', $branches)->whereIn('e.status', ['inactive', 'frozen'])->whereNull('s.deleted_at')
-            ->orderByRaw('coalesce(e.expected_return_on, e.status_changed_at::date, e.updated_at::date)')->limit(100)
+            ->orderByRaw('coalesce(e.expected_return_on, CAST(e.status_changed_at AS date), CAST(e.updated_at AS date))')->limit(100)
             ->get(['e.id', 'e.status', 'e.expected_return_on', 'e.status_changed_at', 'e.updated_at', 's.id as student_id', 's.first_name', 's.last_name', 's.admission_no', 'p.name as program'])
             ->map(fn ($r) => ['enrollment_id' => $r->id, 'status' => $r->status, 'since' => substr((string) ($r->status_changed_at ?? $r->updated_at), 0, 10),
                 'return_on' => $r->expected_return_on, 'student_id' => $r->student_id, 'student' => trim($r->first_name.' '.($r->last_name ?? '')),

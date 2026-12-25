@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -88,7 +89,7 @@ class CourseProfitabilityReport extends Report
 
         $grouped = $s->c('courses as co')->leftJoinSub($fees, 'f', 'f.course_id', '=', 'co.id')->leftJoinSub($pay, 'y', 'y.course_id', '=', 'co.id')
             ->where(fn ($w) => $w->whereNotNull('f.course_id')->orWhereNotNull('y.course_id'))
-            ->selectRaw('co.id::text as row_key, co.name as course, coalesce(f.students, 0) as students, coalesce(f.gross, 0) as gross, coalesce(f.discount, 0) as discount,
+            ->selectRaw(Sql::text('co.id').' as row_key, co.name as course, coalesce(f.students, 0) as students, coalesce(f.gross, 0) as gross, coalesce(f.discount, 0) as discount,
                 coalesce(f.collected, 0) as collected, coalesce(y.teacher_pay, 0) as teacher_pay');
 
         return DB::query()->fromSub($grouped, 'g')->selectRaw('g.row_key, g.course, g.students, round(g.gross, 2) as gross, round(g.discount, 2) as discount,

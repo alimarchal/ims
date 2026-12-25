@@ -30,8 +30,11 @@ export function RowActions({ actions, label }: { actions: ReadonlyArray<RowActio
 
     useEffect(() => {
         if (!open) return;
-        menu.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+        menu.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true });
+        const place = () => { const r = btn.current?.getBoundingClientRect(); return `${r?.top},${r?.left}`; };
+        const start = place();
         const close = (e: Event) => {
+            if (e.type === 'scroll' && place() === start) return; // the end of a scroll from before the click
             if (e.type === 'pointerdown' && (menu.current?.contains(e.target as Node) || btn.current?.contains(e.target as Node))) return;
             setOpen(false);
         };

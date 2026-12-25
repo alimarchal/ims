@@ -9,6 +9,7 @@ use App\Models\Online\OnlineLink;
 use App\Services\Audit\AuditLogger;
 use App\Services\Calendar\WorkingCalendar;
 use App\Services\Messaging\MessagingSettings;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ final class BookingService
         }
 
         [$booking, $created] = $this->tenant->runAs($companyId, $branchId, fn () => DB::transaction(function () use ($link, $branchId, $d, $nonce, $utm, $ipHash, $config, $companyId) {
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['online-book|'.$companyId.'|'.$nonce]);
+            Sql::lock('online-book|'.$companyId.'|'.$nonce);
 
             $existing = OnlineBooking::query()->withoutGlobalScopes()->where('company_id', $companyId)->where('idempotency_key', $nonce)->first();
             if ($existing !== null) {

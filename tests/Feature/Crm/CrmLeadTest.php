@@ -5,6 +5,7 @@ namespace Tests\Feature\Crm;
 use App\Events\Students\StudentAdmitted;
 use App\Services\Crm\Phone;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 test('phone normalisation', function () {
     $this->assertSame('+923001234567', Phone::normalize('0300-1234567'));
@@ -23,6 +24,15 @@ test('a wrong date typed in the address of a list is ignored', function () {
     foreach (['/crm/leads', '/messages', '/online'] as $url) {
         $this->actingAs($owner)->get($url.'?filter[created_from]=abc&filter[created_to]=xyz')->assertOk();
     }
+});
+
+test('an unknown filter in the address of a list gets our own error page, in the language of the user', function () {
+    ['company' => $c, 'branch' => $b] = $this->setupInstitute();
+    $owner = $this->staff($c->id, $b->id, 'owner');
+
+    $this->actingAs($owner)->get('/crm/leads?filter[nothing]=x')->assertStatus(400)->assertSee('This address is not valid')->assertDontSee('Oops');
+    $owner->forceFill(['locale' => 'ur'])->save();
+    $this->actingAs($owner)->get('/crm/leads?filter[nothing]=x')->assertStatus(400)->assertSee('یہ پتہ درست نہیں');
 });
 
 test('quick add detects duplicates against students leads and contacts', function () {
@@ -55,6 +65,24 @@ test('create lead through http and pipeline', function () {
     $this->actingAs($u)->postJson("/crm/leads/{$id}/status", ['status' => 'lost', 'reason' => 'Too far'])->assertRedirect();
     $this->assertSame('lost', DB::table('leads')->where('id', $id)->value('status'));
     $this->assertGreaterThanOrEqual(2, DB::table('lead_activities')->where('lead_id', $id)->count());
+});
+
+test('an inquiry keeps the programs the person asked about', function () {
+    ['company' => $c, 'branch' => $b] = $this->setupInstitute();
+    $u = $this->staff($c->id, $b->id, 'receptionist');
+    [$one, $two] = array_map(function (string $code) use ($c) {
+        DB::table('programs')->insert(['id' => $id = (string) Str::uuid7(), 'company_id' => $c->id, 'code' => $code, 'name' => $code, 'kind' => 'certificate',
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }, ['OFFICE', 'DESIGN']);
+    $asked = fn (string $id) => DB::table('lead_programs')->where('lead_id', $id)->where('company_id', $c->id)->pluck('program_id')->all();
+
+    $id = $this->actingAs($u)->postJson('/crm/leads', ['name' => 'Hina', 'phone' => '0300 5550002', 'source' => 'phone', 'program_ids' => [$one]])->assertSuccessful()->json('id');
+    $this->assertSame([$one], $asked($id));
+
+    $this->actingAs($u)->putJson("/crm/leads/{$id}", ['name' => 'Hina', 'phone' => '0300 5550002', 'source' => 'phone', 'program_ids' => [$two]])->assertSessionHasNoErrors();
+    $this->assertSame([$two], $asked($id));
 });
 
 test('convert redirects to admission with prefill', function () {

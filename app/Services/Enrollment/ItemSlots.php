@@ -4,6 +4,7 @@ namespace App\Services\Enrollment;
 
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\TimeSlot;
+use App\Support\Database\Sql;
 use Illuminate\Support\Collection;
 
 /**
@@ -88,7 +89,8 @@ class ItemSlots
      */
     public static function covers(string $item = 'ei', string $slotId = 'ts.id'): string
     {
-        return "coalesce({$item}.slot_ids, jsonb_build_array({$item}.slot_id)) @> to_jsonb({$slotId}::text)";
+        return Sql::pick("coalesce({$item}.slot_ids, jsonb_build_array({$item}.slot_id)) @> to_jsonb({$slotId}::text)",
+            "JSON_CONTAINS(coalesce({$item}.slot_ids, JSON_ARRAY({$item}.slot_id)), JSON_QUOTE({$slotId}))");
     }
 
     /** @param iterable<TimeSlot> $slots in teaching order @return list<array{0: string, 1: string}> */

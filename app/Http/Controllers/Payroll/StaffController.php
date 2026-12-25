@@ -18,6 +18,7 @@ use App\Services\Payroll\PayrollStaffService;
 use App\Services\Payroll\PaySetupService;
 use App\Services\Payroll\SecurityLedger;
 use App\Services\Pdf\PdfFactory;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use App\Support\Validation\Fields;
 use App\Support\Validation\Normalize;
@@ -43,7 +44,7 @@ class StaffController extends PayrollController
         $today = CarbonImmutable::today()->toDateString();
         $rows = QueryBuilder::for(PayrollProfile::query()->with('branch:id,name'))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where('name', 'ilike', '%'.addcslashes(trim((string) $v), '%_\\').'%')),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where('name', Sql::ilike(), '%'.addcslashes(trim((string) $v), '%_\\').'%')),
                 AllowedFilter::callback('active', fn ($q, $v) => match ($v) {
                     'no' => $q->where('is_active', false), 'all' => $q, default => $q->where('is_active', true),
                 })->default('yes'),
@@ -53,7 +54,7 @@ class StaffController extends PayrollController
                     ->where('r.effective_from', '<=', $today)->where(fn ($w) => $w->whereNull('r.effective_to')->orWhere('r.effective_to', '>=', $today)))),
                 AllowedFilter::callback('advance', fn ($q, $v) => $q->whereExists(fn ($s) => $s->from('payroll_advances as a')->whereColumn('a.profile_id', 'payroll_profiles.id')->where('a.status', 'active'), 'and', $v === 'no')),
             ])
-            ->allowedSorts(['name', 'joined_on'])->defaultSort('name')
+            ->allowedSorts(['name', 'joined_on'])->defaultSort('name')->orderBy('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         $ids = collect($rows->items())->pluck('id');

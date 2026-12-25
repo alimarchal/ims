@@ -165,7 +165,8 @@ final class AwkwardDemo
     private function payroll(Branch $b): array
     {
         $staff = app(PayrollStaffService::class);
-        $teacher = DB::table('enrollment_items as i')->join('enrollments as e', 'e.id', '=', 'i.enrollment_id')->where('e.branch_id', $b->id)->whereNotNull('i.teacher_id')->value('i.teacher_id');
+        $teacher = DB::table('enrollment_items as i')->join('enrollments as e', 'e.id', '=', 'i.enrollment_id')->where('e.branch_id', $b->id)->whereNotNull('i.teacher_id')
+            ->whereNotIn('i.teacher_id', DB::table('payroll_profiles')->whereNotNull('user_id')->select('user_id'))->orderBy('i.teacher_id')->value('i.teacher_id'); // one profile per person
         $profile = $this->as($b, fn () => $staff->saveProfile(null, ['user_id' => $teacher, 'name' => 'Paid '.$b->code, 'joined_on' => now()->subYear()->toDateString(), 'is_active' => true], $b->id, $this->owner));
         $this->as($b, fn () => $staff->addRule($profile, ['kind' => 'base_salary', 'amount' => '20000', 'effective_from' => now()->subYear()->toDateString()], $this->owner));
         $run = $this->as($b, fn () => app(PayrollRunService::class)->create($b, now()->format('Y-m'), $this->owner));
@@ -191,7 +192,7 @@ final class AwkwardDemo
         $first = fn (string $table, string $col = 'id') => DB::table($table)->where('company_id', $this->company)->orderBy('id')->value($col);
 
         return ['program' => $first('programs'), 'course' => $first('courses'), 'branch' => $b->id, 'role' => 'viewer',
-            'user' => (string) DB::table('users')->where('default_branch_id', $b->id)->where('email', '!=', $this->owner->email)->value('uuid'),
+            'user' => (string) DB::table('users')->where('default_branch_id', $b->id)->whereNull('deleted_at')->where('email', '!=', $this->owner->email)->orderBy('id')->value('uuid'),
             'voucher' => DB::table('accounting_journal_entries')->where('branch_id', DB::table('branches')->where('id', $b->id)->value('accounting_branch_id'))->whereNotNull('voucher_number')->value('voucher_number')];
     }
 }

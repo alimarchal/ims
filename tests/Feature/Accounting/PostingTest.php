@@ -78,6 +78,9 @@ test('receivables ageing uses the due date billing shows, also after a closed da
     $this->as($this->branchA, fn () => app(HolidayService::class)->create(['date' => '2027-03-06', 'name' => 'Rain', 'kind' => 'custom']));
     $this->assertSame('2027-03-08', DB::table('invoices')->where('student_id', $s->id)->min('due_date'));
     $this->assertSame(['400.00', '0.00'], [$bucket()['not_due'], $bucket()['days_1_30']]);
+
+    DB::table('students')->where('id', $s->id)->update(['first_name' => 'Corrected', 'last_name' => 'Name']);
+    $this->assertSame('Corrected Name', $bucket()['student'], 'a corrected name shows at once');
     $this->assertSame([], $this->bridge()->verify($this->company->id)['problems']);
 });
 

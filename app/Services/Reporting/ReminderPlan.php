@@ -177,7 +177,8 @@ final class ReminderPlan
             ->orderByDesc('m.created_at')->limit(300)
             ->get(['m.id', 'm.channel', 'm.to_address', 'm.status', 'm.error', 'm.template_key', 'm.scheduled_at', 'm.sent_at', 'm.created_at',
                 's.id as student_id', 's.admission_no', DB::raw("trim(coalesce(s.first_name, '') || ' ' || coalesce(s.last_name, '')) as student")])
-            ->map(fn ($r) => (array) $r)->all();
+            ->map(fn ($r) => array_merge((array) $r, array_map(fn ($at) => $at === null ? null : CarbonImmutable::parse($at)->toIso8601String(),
+                ['scheduled_at' => $r->scheduled_at, 'sent_at' => $r->sent_at, 'created_at' => $r->created_at])))->all();
     }
 
     /** @return list<array<string, mixed>> students with their own reminder settings */
@@ -189,7 +190,7 @@ final class ReminderPlan
             ->when($this->chosen('setting') === ['limited'], fn ($q) => $q->whereNotNull('r.channels'))
             ->join('students as s', 's.id', '=', 'r.student_id')->orderBy('s.first_name')->limit(300)
             ->get(['s.id as student_id', 's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'r.muted', 'r.muted_until', 'r.channels', 'r.note'])
-            ->map(fn ($r) => array_merge((array) $r, ['channels' => $r->channels ? explode(',', $r->channels) : null]))->all();
+            ->map(fn ($r) => array_merge((array) $r, ['muted' => (bool) $r->muted, 'channels' => $r->channels ? explode(',', $r->channels) : null]))->all();
     }
 
     /** @return list<string> */

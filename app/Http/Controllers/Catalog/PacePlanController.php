@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Catalog;
 use App\Http\Requests\Catalog\PacePlanRequest;
 use App\Models\Academic\PacePlan;
 use App\Services\Audit\AuditLogger;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +20,7 @@ class PacePlanController extends CatalogController
         return Inertia::render('Catalog/PacePlans/Index', [
             'plans' => QueryBuilder::for(PacePlan::query()->withCount('enrollments'))
                 ->allowedFilters([
-                    AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
+                    AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', Sql::ilike(), '%'.$v.'%')->orWhere('code', Sql::ilike(), '%'.$v.'%')->orWhere('name_ur', Sql::ilike(), '%'.$v.'%'))),
                     $this->statusFilter(),
                 ])
                 ->orderBy('sort')->orderBy('hours_per_day')

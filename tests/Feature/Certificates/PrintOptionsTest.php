@@ -99,13 +99,18 @@ test('signed fingerprint is stored printed and detects tampering', function () {
 
     $this->get('/c/'.$issue->verify_code)->assertOk()->assertSee($short)->assertDontSee('does not match its security signature');
 
-    // edit the stored record behind the application's back (the immutability trigger is bypassed on purpose)
-    DB::statement('ALTER TABLE certificate_issues DISABLE TRIGGER certificate_issues_guard_trg');
-    DB::table('certificate_issues')->where('id', $issue->id)->update(['snapshot' => json_encode(['holder_name' => 'Somebody Else'] + $snap)]);
-    DB::statement('ALTER TABLE certificate_issues ENABLE TRIGGER certificate_issues_guard_trg');
+    // records written behind the application's back (a stored one cannot be edited: certificate_issues_guard_trg)
+    $write = function (string $code, array $changes) use ($issue, $snap): string {
+        DB::table('certificate_issues')->insert(['id' => (string) Str::uuid7(), 'serial' => $code, 'verify_code' => $code, 'kind' => 'character', 'enrollment_id' => null,
+            'snapshot' => json_encode($changes + $snap)] + (array) DB::table('certificate_issues')->where('id', $issue->id)->first());
 
-    $this->get('/c/'.$issue->verify_code)->assertOk()->assertSee('does not match its security signature');
-    $this->getJson('/api/v1/certificates/verify/'.$issue->verify_code)->assertOk()->assertJson(['integrity' => 'mismatch']);
+        return $code;
+    };
+    $this->get('/c/'.$write('CAPYCAPY', []))->assertOk()->assertDontSee('does not match its security signature');
+    $forged = $write('FAKEFAKE', ['holder_name' => 'Somebody Else']);
+
+    $this->get('/c/'.$forged)->assertOk()->assertSee('does not match its security signature');
+    $this->getJson('/api/v1/certificates/verify/'.$forged)->assertOk()->assertJson(['integrity' => 'mismatch']);
 });
 
 test('hash changes when any printed value changes', function () {

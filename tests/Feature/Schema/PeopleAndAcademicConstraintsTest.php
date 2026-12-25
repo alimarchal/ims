@@ -7,7 +7,9 @@ use App\Models\Academic\EnrollmentItem;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Models\Student\StudentStatusHistory;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(PeopleAndAcademicConstraintsTestHelpers::class);
 
@@ -31,6 +33,22 @@ test('cnic unique per company while present and not deleted', function () {
         $this->student($two['company']->id, 'B-1', '8210112345671'); // another company: allowed
         $this->assertSame(1, Student::query()->count(), 'tenant scope hides company one');
     });
+});
+
+test('capital letters, trailing spaces and rows of another company are refused by the database itself', function () {
+    $one = $this->institute('One');
+    $two = $this->institute('Two');
+    $student = $this->as($two['company'], $two['branch'], fn () => $this->student($two['company']->id, 'B-1'));
+
+    $lead = fn (array $a) => DB::table('leads')->insert($a + ['id' => (string) Str::uuid7(), 'company_id' => $one['company']->id, 'branch_id' => $one['branch']->id,
+        'name' => 'Ali', 'phone' => '+923001234567', 'source' => 'phone', 'status' => 'new']);
+
+    $lead([]);
+    foreach (['Phone', 'PHONE', 'phone '] as $source) {
+        $this->assertDbRejects('leads_source_check', fn () => $lead(['source' => $source]));
+    }
+    $this->assertDbRejects('leads_student_fk', fn () => $lead(['student_id' => $student->id]));
+    $this->assertDbRejects('leads_student_fk', fn () => DB::table('leads')->update(['student_id' => $student->id]));
 });
 
 test('contact points are canonical single owner and opt ins match the kind', function () {
@@ -105,7 +123,9 @@ test('enrolment rules and capacity index query', function () {
         $this->assertDbRejects('enrollment_items_seat_chk', fn () => $item(3, '2026-11-10', '2026-11-20', ['slot_id' => null]));
         $this->assertDbRejects('enrollment_items_sequence_uq', function () use ($item) {
             $item(1, '2026-11-10', '2026-11-20');
-            DB::statement('SET CONSTRAINTS enrollment_items_sequence_uq IMMEDIATE');
+            if (! Sql::isMySql()) {
+                DB::statement('SET CONSTRAINTS enrollment_items_sequence_uq IMMEDIATE');
+            }
         });
 
         $taken = EnrollmentItem::query()->occupying()->where('room_id', $room->id)->where('slot_id', $slot->id)

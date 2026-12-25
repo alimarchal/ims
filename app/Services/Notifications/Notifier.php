@@ -4,6 +4,7 @@ namespace App\Services\Notifications;
 
 use App\Models\User;
 use App\Notifications\ImsNotification;
+use App\Support\Database\Concurrency;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -61,8 +62,12 @@ class Notifier
     public static function safely(callable $callback): void
     {
         try {
-            $callback();
+            // inside a business transaction a savepoint keeps a refused statement from spoiling the rest of it
+            DB::transactionLevel() > 0 ? DB::transaction(fn () => $callback()) : $callback();
         } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0 && Concurrency::caused($e)) {
+                throw $e;   // the database gave up the whole transaction
+            }
             report($e);
         }
     }

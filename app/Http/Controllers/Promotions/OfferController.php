@@ -10,6 +10,7 @@ use App\Services\Promotions\CardRenderer;
 use App\Services\Promotions\OfferService;
 use App\Services\Promotions\OfferStats;
 use App\Services\Promotions\OfferText;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class OfferController extends PromotionsController
         $q = is_string($v = $request->input('filter.q')) ? trim($v) : '';
         $status = (string) $request->input('filter.status', '');
         $rows = Offer::query()->visible()->join('discount_schemes as s', 's.id', '=', 'offers.discount_scheme_id')
-            ->when($q !== '', fn ($w) => $w->where('offers.name', 'ilike', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%'))
+            ->when($q !== '', fn ($w) => $w->where('offers.name', Sql::ilike(), '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%'))
             ->orderByDesc('offers.created_at')
             ->get(['offers.*', 's.type as s_type', 's.value as s_value', 's.valid_from as s_from', 's.valid_to as s_to', 's.max_redemptions as s_cap', 's.is_active as s_active', 's.requires_approval as s_appr']);
         $stats = OfferStats::for($rows->pluck('id')->all());

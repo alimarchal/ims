@@ -36,9 +36,9 @@ export function pct(part: number, whole: number): number {
     return whole > 0 ? Math.round((part / whole) * 100) : 0;
 }
 
-/** A "nice" axis maximum (1, 2, 2.5, 5 x 10^k) so ticks land on round numbers. */
+/** A "nice" axis maximum (1, 2, 2.5, 5 x 10^k) so ticks land on round numbers. Small counts end on a multiple of 4, so the four steps are whole numbers. */
 export function niceMax(max: number): number {
-    if (max <= 0) return 1;
+    if (max <= 40) return Math.max(4, Math.ceil(max / 4) * 4);
     const exp = Math.pow(10, Math.floor(Math.log10(max)));
     const f = max / exp;
     const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;

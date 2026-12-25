@@ -7,6 +7,7 @@ use App\Models\Academic\Room;
 use App\Models\Student\Student;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Lifecycle\LifecycleService;
+use App\Support\Database\Sql;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -126,8 +127,8 @@ test('the last seat goes to the first of two, and rooms are locked before seats 
         $sql[] = $q->sql;
     });
     $this->change($ali, $seat)->assertOk()->assertJson(['done' => 1]);
-    $lock = array_key_first(array_filter($sql, fn ($q) => str_contains($q, 'from "rooms"') && str_contains($q, 'for update')));
-    $count = array_key_first(array_filter($sql, fn ($q) => str_contains($q, 'daterange')));
+    $lock = array_key_first(array_filter($sql, fn ($q) => str_contains($q, Sql::pick('from "rooms"', 'from `rooms`')) && str_contains($q, 'for update')));
+    $count = array_key_first(array_filter($sql, fn ($q) => str_contains($q, Sql::pick('daterange', 'ends_on >= ? AND starts_on <= ?'))));
     expect($lock)->not->toBeNull()->and($lock)->toBeLessThan($count);
 
     $this->change($sara, $seat)->assertOk()->assertJson(['done' => 0, 'skipped' => 1])->assertJsonPath('rows.0.reason', 'seat_unavailable');

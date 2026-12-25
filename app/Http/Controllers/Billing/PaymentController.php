@@ -13,6 +13,7 @@ use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\PaymentService;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Students\StudentAccess;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,7 @@ class PaymentController extends BillingController
             ->allowedFilters([
                 AllowedFilter::callback('q', function ($q, $v) {
                     $v = trim((string) $v);
-                    $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
+                    $q->where(fn ($w) => $w->where('number', Sql::ilike(), addcslashes($v, '%_\\').'%')
                         ->orWhereIn('student_id', StudentAccess::ofDocuments()->select('id')->search($v)));
                 }),
                 AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect(self::many($v), array_column(PaymentMethod::cases(), 'value')))),
@@ -51,7 +52,7 @@ class PaymentController extends BillingController
                 AllowedFilter::callback('student', fn ($q, $v) => Str::isUuid((string) $v) ? $q->where('student_id', $v) : $q),
             ])
             ->allowedSorts(['received_on', 'amount', 'number'])
-            ->defaultSort('-received_on')
+            ->defaultSort('-received_on')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Billing/Payments/Index', [

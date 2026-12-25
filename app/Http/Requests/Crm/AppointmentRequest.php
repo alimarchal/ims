@@ -37,6 +37,12 @@ class AppointmentRequest extends FormRequest
     }
 
     /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['contact_name.required_without_all' => __('Write the name of the person, or choose a student or an inquiry.')];
+    }
+
+    /** @return array<string, string> */
     protected function normalize(): array
     {
         return ['contact_phone' => 'phone_intl', 'contact_name' => 'text'];

@@ -18,6 +18,7 @@ use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -52,15 +53,17 @@ class SettingsController extends Controller
         $d = $request->validated();
         $quiet = (array) ($d['quiet_hours'] ?? []);
 
-        Setting::put('messaging.default_channels', array_values(array_unique($d['default_channels'])), 'messaging');
-        Setting::put('messaging.default_locale', $d['default_locale'], 'messaging');
-        Setting::put('messaging.quiet_hours', ['start' => $quiet['start'] ?? '', 'end' => $quiet['end'] ?? ''], 'messaging');
-        Setting::put('messaging.daily_cap', (int) $d['daily_cap'], 'messaging');
-        Setting::put('messaging.weekly_summary', ['enabled' => (bool) $d['weekly_summary']['enabled'], 'recipients' => array_values(array_unique($d['weekly_summary']['recipients'] ?? [])),
-            'weekday' => (int) $d['weekly_summary']['weekday'], 'hour' => (int) $d['weekly_summary']['hour']], 'messaging');
-        Setting::put('messaging.ai_enabled', (bool) $d['ai_enabled'], 'messaging');
-        Setting::put('messaging.ai_daily_calls', (int) ($d['ai_daily_calls'] ?? config('messaging.ai.daily_calls')), 'messaging');
-        Setting::put('messaging.wa_templates', array_filter((array) ($d['wa_templates'] ?? []), fn ($v) => $v !== null && $v !== ''), 'messaging');
+        DB::transaction(function () use ($d, $quiet) {
+            Setting::put('messaging.default_channels', array_values(array_unique($d['default_channels'])), 'messaging');
+            Setting::put('messaging.default_locale', $d['default_locale'], 'messaging');
+            Setting::put('messaging.quiet_hours', ['start' => $quiet['start'] ?? '', 'end' => $quiet['end'] ?? ''], 'messaging');
+            Setting::put('messaging.daily_cap', (int) $d['daily_cap'], 'messaging');
+            Setting::put('messaging.weekly_summary', ['enabled' => (bool) $d['weekly_summary']['enabled'], 'recipients' => array_values(array_unique($d['weekly_summary']['recipients'] ?? [])),
+                'weekday' => (int) $d['weekly_summary']['weekday'], 'hour' => (int) $d['weekly_summary']['hour']], 'messaging');
+            Setting::put('messaging.ai_enabled', (bool) $d['ai_enabled'], 'messaging');
+            Setting::put('messaging.ai_daily_calls', (int) ($d['ai_daily_calls'] ?? config('messaging.ai.daily_calls')), 'messaging');
+            Setting::put('messaging.wa_templates', array_filter((array) ($d['wa_templates'] ?? []), fn ($v) => $v !== null && $v !== ''), 'messaging');
+        });
 
         app(AuditLogger::class)->log('messaging.settings_updated', null, ['ai_enabled' => (bool) $d['ai_enabled'], 'weekly_summary' => (bool) $d['weekly_summary']['enabled']]);
 

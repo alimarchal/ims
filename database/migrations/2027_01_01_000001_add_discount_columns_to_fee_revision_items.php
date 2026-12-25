@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE fee_revision_items
     ADD COLUMN old_discount_amount numeric(14,2) NOT NULL DEFAULT 0 CHECK (old_discount_amount >= 0),
@@ -18,6 +22,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared('ALTER TABLE fee_revision_items DROP COLUMN IF EXISTS old_discount_amount, DROP COLUMN IF EXISTS new_discount_amount;');
     }
 };

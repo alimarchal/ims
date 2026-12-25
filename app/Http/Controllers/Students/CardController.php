@@ -38,12 +38,16 @@ class CardController extends Controller
         if ($ids !== []) {
             $query->whereIn('students.id', $ids);
         }
-        $students = Student::query()->whereIn('id', (clone $query)->toBase()->reorder()->limit(StudentCards::SHEET_MAX)->select('students.id'))
+        // MariaDB/MySQL allow no limit inside "in (subquery)"
+        $students = Student::query()->whereIn('id', $query->toBase()->reorder()->limit(StudentCards::SHEET_MAX)->pluck('students.id'))
             ->orderBy('admission_no')->get();
         abort_if($students->isEmpty(), 404, __('No students to print.'));
 
         $tenant = app(CurrentTenant::class);
         $set = CardSettings::for($tenant->companyId(), $tenant->branchId())->with($request->query());
+        if (! app()->runningUnitTests()) {
+            set_time_limit(300); // up to 200 cards, each with a photo and a QR code
+        }
         app(AuditLogger::class)->log('students.cards_printed', null, ['count' => $students->count(), 'design' => $set->design]);
 
         return PdfFactory::inline($cards->sheet($students, $set), 'student-cards-'.now()->format('Ymd-His').'.pdf');

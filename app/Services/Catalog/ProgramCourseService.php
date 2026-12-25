@@ -7,7 +7,7 @@ use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Ordered course list of a program. The (program, sequence) key is DEFERRABLE, so a whole reorder is one transaction. */
+/** Ordered course list of a program. A whole reorder is one transaction. */
 class ProgramCourseService
 {
     public function __construct(private readonly AuditLogger $audit) {}
@@ -26,6 +26,8 @@ class ProgramCourseService
                 DB::table('program_courses')->where('program_id', $program->getKey())->whereIn('course_id', $removed->all())->delete();
             }
 
+            // out of the way first: MariaDB/MySQL check the (program, sequence) key row by row, not at commit
+            DB::table('program_courses')->where('program_id', $program->getKey())->increment('sequence', 1000);
             $now = now();
             foreach ($courseIds as $i => $courseId) {
                 $sequence = $i + 1;

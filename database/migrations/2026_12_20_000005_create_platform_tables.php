@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -8,6 +9,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- branch_id NULL = company-wide value; a branch row overrides it. value is jsonb (scalar, array or object).
 CREATE TABLE settings (
@@ -77,6 +81,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['personal_access_tokens', 'notifications', 'number_sequences', 'settings'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");
         }

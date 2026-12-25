@@ -5,12 +5,15 @@ namespace App\Console\Commands\Ops;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
- * `php artisan ims:backup`: a plain pg_dump (custom format, compressed) of the IMS database into storage/app/backups, optional
+ * `php artisan ims:backup`: a full dump of the IMS database into storage/app/backups (PostgreSQL: pg_dump custom format `.dump`;
+ * MariaDB/MySQL: mariadb-dump or mysqldump as `.sql.gz`, with triggers and without DEFINER, so any account can restore it), optional
  * encryption (AES-256-GCM, streamed in 1 MiB chunks, key from IMS_BACKUP_KEY or APP_KEY), retention of the newest N files.
- * Restore: `php artisan ims:backup --decrypt=<file.dump.enc>` then `pg_restore --clean --no-owner -d <db> <file.dump>`.
+ * Restore: `php artisan ims:backup --decrypt=<file.enc>` when encrypted, then into an EMPTY database
+ * `pg_restore --clean --if-exists --no-owner -d <db> <file.dump>` or `gunzip -c <file.sql.gz> | mariadb <db>` (or `mysql <db>`).
  * Scheduled daily (routes/console/ops.php); `ims:doctor` warns when the last backup is older than 26 hours.
  */
 class BackupCommand extends Command
@@ -21,7 +24,7 @@ class BackupCommand extends Command
         {--encrypt : Encrypt the dump (key: IMS_BACKUP_KEY, else APP_KEY)}
         {--decrypt= : Decrypt an .enc backup next to it and exit}';
 
-    protected $description = 'Back up the database with pg_dump (optional encryption, retention)';
+    protected $description = 'Back up the database (optional encryption, retention)';
 
     private const MAGIC = "IMSBK1\n";
 
@@ -38,30 +41,22 @@ class BackupCommand extends Command
         }
 
         $cfg = config('database.connections.'.config('database.default'));
-        if (($cfg['driver'] ?? null) !== 'pgsql') {
-            $this->error('ims:backup supports PostgreSQL only.');
+        $driver = $cfg['driver'] ?? null;
+        if (! in_array($driver, ['pgsql', 'mariadb', 'mysql'], true)) {
+            $this->error('ims:backup supports PostgreSQL, MariaDB and MySQL.');
 
             return self::FAILURE;
         }
 
         $dir = rtrim((string) ($this->option('path') ?: storage_path('app/backups')), '/');
         File::ensureDirectoryExists($dir, 0700);
-        $base = $dir.'/'.preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $cfg['database']).'-'.now()->format('Ymd-His');
-        $dump = $base.'.dump';
+        $name = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $cfg['database']);
+        $dump = $dir.'/'.$name.'-'.now()->format('Ymd-His').($driver === 'pgsql' ? '.dump' : '.sql.gz');
 
-        $process = new Process(
-            [config('ims.backup.pg_dump', 'pg_dump'), '--format=custom', '--compress=6', '--no-owner', '--no-privileges',
-                '--host='.$cfg['host'], '--port='.$cfg['port'], '--username='.$cfg['username'], '--file='.$dump, (string) $cfg['database']],
-            null,
-            ['PGPASSWORD' => (string) ($cfg['password'] ?? ''), 'PGCONNECT_TIMEOUT' => '15'],
-            null,
-            3600,
-        );
-        $process->run();
-
-        if (! $process->isSuccessful() || ! is_file($dump) || filesize($dump) === 0) {
+        $error = $driver === 'pgsql' ? $this->dumpPostgres($cfg, $dump) : $this->dumpMySql($cfg, $dump);
+        if ($error !== null || ! is_file($dump) || filesize($dump) === 0) {
             @unlink($dump);
-            $this->error('pg_dump failed: '.trim($process->getErrorOutput() ?: $process->getOutput()));
+            $this->error('Backup failed: '.($error ?: 'the dump is empty'));
 
             return self::FAILURE;
         }
@@ -74,7 +69,7 @@ class BackupCommand extends Command
         }
         @chmod($final, 0600);
 
-        $removed = $this->prune($dir, (int) $this->option('keep'));
+        $removed = $this->prune($dir.'/'.($driver === 'pgsql' ? '*.dump*' : $name.'-[0-9]*.sql.gz*'), (int) $this->option('keep'));
         File::put(storage_path('app/backups-last.json'), json_encode([
             'file' => $final, 'bytes' => filesize($final), 'at' => now()->toIso8601String(), 'encrypted' => (bool) $this->option('encrypt'),
         ], JSON_PRETTY_PRINT));
@@ -84,13 +79,105 @@ class BackupCommand extends Command
         return self::SUCCESS;
     }
 
-    private function prune(string $dir, int $keep): int
+    /** @return ?string what went wrong */
+    private function dumpPostgres(array $cfg, string $dump): ?string
+    {
+        $process = new Process(
+            [config('ims.backup.pg_dump', 'pg_dump'), '--format=custom', '--compress=6', '--no-owner', '--no-privileges',
+                '--host='.$cfg['host'], '--port='.$cfg['port'], '--username='.$cfg['username'], '--file='.$dump, (string) $cfg['database']],
+            null,
+            ['PGPASSWORD' => (string) ($cfg['password'] ?? ''), 'PGCONNECT_TIMEOUT' => '15'],
+            null,
+            3600,
+        );
+        $process->run();
+
+        return $process->isSuccessful() ? null : 'pg_dump: '.trim($process->getErrorOutput() ?: $process->getOutput());
+    }
+
+    /** @return ?string what went wrong */
+    private function dumpMySql(array $cfg, string $dump): ?string
+    {
+        $bin = self::mySqlDump($cfg['driver']);
+        if ($bin === null) {
+            return 'mariadb-dump / mysqldump was not found: set IMS_MYSQL_DUMP in .env to its full path';
+        }
+
+        $version = new Process([$bin, '--no-defaults', '--version']);
+        $version->run();
+        // Oracle's mysqldump asks for things MariaDB does not have, and writes GTID settings that only an administrator may restore
+        $oracle = str_contains(strtolower($version->getOutput()), 'mariadb') ? [] : ['--column-statistics=0', '--set-gtid-purged=OFF'];
+
+        $process = new Process(
+            [$bin, '--no-defaults', '--single-transaction', '--quick', '--skip-lock-tables', '--triggers', '--hex-blob', '--no-tablespaces', '--default-character-set=utf8mb4', ...$oracle,
+                ...(empty($cfg['unix_socket']) ? ['--host='.$cfg['host'], '--port='.$cfg['port'], '--protocol=TCP'] : ['--socket='.$cfg['unix_socket']]),
+                ...(config('ims.backup.mysql_ssl_ca') ? ['--ssl-ca='.config('ims.backup.mysql_ssl_ca')] : []),
+                '--user='.$cfg['username'], (string) $cfg['database']],
+            null,
+            ['MYSQL_PWD' => (string) ($cfg['password'] ?? '')],
+            null,
+            3600,
+        );
+        $process->disableOutput();
+
+        touch($dump);
+        chmod($dump, 0600);
+        $gz = gzopen($dump, 'wb6');
+        $line = '';
+        $errors = '';
+        $process->run(function (string $type, string $data) use ($gz, &$line, &$errors): void {
+            if ($type === Process::ERR) {
+                $errors = substr($errors.$data, -4000);
+
+                return;
+            }
+            $end = strrpos($data, "\n");
+            if ($end === false) {
+                $line .= $data;
+
+                return;
+            }
+            gzwrite($gz, self::portable($line.substr($data, 0, $end + 1)));
+            $line = substr($data, $end + 1);
+        });
+        gzwrite($gz, self::portable($line));
+        gzclose($gz);
+
+        return $process->isSuccessful() ? null : basename($bin).': '.trim($errors);
+    }
+
+    /**
+     * Whole lines of a dump without DEFINER (another server may not have that account, and naming one needs administrator rights) and
+     * without MariaDB's "sandbox mode" line, which other clients refuse. Rows never start with a comment, so data is left alone.
+     */
+    private static function portable(string $lines): string
+    {
+        return (string) preg_replace(['/^(\/\*!50\d+ (?:CREATE\*\/ \/\*!50\d+ )?)DEFINER=(?:`[^`]*`|\S+?)@(?:`[^`]*`|[^\s*]+) ?/m', '/^\/\*M?!999999.*\n/m'], ['$1', ''], $lines);
+    }
+
+    /** The dump program: IMS_MYSQL_DUMP, else the first one found on the PATH or in XAMPP's folders. */
+    public static function mySqlDump(string $driver): ?string
+    {
+        if ($path = config('ims.backup.mysql_dump')) {
+            return $path;
+        }
+        $finder = new ExecutableFinder;
+        foreach ($driver === 'mariadb' ? ['mariadb-dump', 'mysqldump'] : ['mysqldump', 'mariadb-dump'] as $name) {
+            if ($found = $finder->find($name, null, ['/Applications/XAMPP/xamppfiles/bin', '/opt/lampp/bin', 'C:\\xampp\\mysql\\bin'])) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    private function prune(string $pattern, int $keep): int
     {
         if ($keep <= 0) {
             return 0;
         }
 
-        $files = glob($dir.'/*.dump*') ?: [];
+        $files = glob($pattern) ?: [];
         usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a) ?: strcmp($b, $a));
         $old = array_slice($files, $keep);
         array_map('unlink', $old);

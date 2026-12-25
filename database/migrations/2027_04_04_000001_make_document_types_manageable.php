@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE lookups DROP CONSTRAINT IF EXISTS lookups_type_check;
 ALTER TABLE lookups ADD CONSTRAINT lookups_type_check
@@ -31,6 +35,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 UPDATE student_documents SET kind = 'other' WHERE kind NOT IN ('photo', 'cnic_front', 'cnic_back', 'other');
 ALTER TABLE student_documents DROP CONSTRAINT IF EXISTS student_documents_kind_check;

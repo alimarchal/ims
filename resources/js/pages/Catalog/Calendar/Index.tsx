@@ -86,6 +86,12 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
         else form.setData({ date, name: '', name_ur: '', kind: 'custom', is_closed: true, branch_id: branch_id ?? '' });
         setEditing(h ?? { date });
     };
+    /** "Add holiday": today in the shown year, or the next day that is not a holiday yet (else the button would edit that holiday). */
+    const openNew = () => {
+        const d = new Date(year, new Date().getMonth(), new Date().getDate());
+        while (byDate.has(isoDate(d))) d.setDate(d.getDate() + 1);
+        openDay(isoDate(d));
+    };
     const save = () => {
         const o = { preserveScroll: true, onSuccess: () => setEditing(null) };
         form.transform((d) => ({ ...d, branch_id: d.branch_id || null }));
@@ -130,7 +136,7 @@ export default function CalendarIndex({ year, holidays, weekly_off, kinds, branc
                             ) : null}
                             <Button icon={<Settings2 className="size-4" aria-hidden />} onClick={() => { setOff(weekly_off); setOffOpen(true); }} data-testid="weekly-off">{t('catalog.cal.weeklyOff')}</Button>
                             <Button icon={<Download className="size-4" aria-hidden />} loading={busy} onClick={() => void loadPk()} data-testid="load-pk">{t('catalog.cal.load', { year })}</Button>
-                            <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openDay(`${year}-${pad(new Date().getMonth() + 1)}-${pad(new Date().getDate())}`)} data-testid="new-holiday">{t('catalog.cal.add')}</Button>
+                            <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={openNew} data-testid="new-holiday">{t('catalog.cal.add')}</Button>
                         </>
                     ) : null}
                 </>

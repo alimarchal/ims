@@ -9,7 +9,9 @@ use App\Http\Middleware\PreventDuplicateSubmissions;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Support\Database\Concurrency;
 use App\Support\Tenancy\OtherBranch;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -67,14 +69,19 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontReport([RuleViolation::class]);
 
         // Business rule refused: JSON 422 {message, reason}; Inertia/browser: back with flash `rule` (blurred modal in the UI).
-        $exceptions->render(function (RuleViolation $e, Request $request) {
+        $refuse = function (RuleViolation $e, Request $request) {
             if ($request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
                 return response()->json(['message' => $e->getMessage(), 'reason' => $e->reason] + ($e->context ? ['context' => $e->context] : []), $e->status);
             }
 
             return back(303)->withInput($request->except(['password', 'password_confirmation', 'current_password']))
                 ->with('rule', ['reason' => $e->reason, 'message' => $e->getMessage()]);
-        });
+        };
+        $exceptions->render($refuse);
+
+        // Two people saved the same thing at the same moment and the services' own locks and retries did not settle it.
+        $exceptions->render(fn (PDOException $e, Request $request) => $e instanceof UniqueConstraintViolationException || Concurrency::caused($e)
+            ? $refuse(new RuleViolation('try_again', __('Someone saved at the same moment. Please try again.')), $request) : null);
 
         $exceptions->render(function (TenantViolationException $e, Request $request) {
             abort(403, $e->getMessage());

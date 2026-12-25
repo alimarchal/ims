@@ -12,6 +12,7 @@ use App\Services\Payroll\PayrollCalculator;
 use App\Services\Payroll\PayrollRunService;
 use App\Services\Payroll\PayrollSettings;
 use App\Services\Students\StudentService;
+use App\Support\Database\Sql;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Support\Facades\DB;
 
@@ -309,7 +310,7 @@ test('after a change from billed, receipts add only what goes beyond the billed 
     }
     $this->today('2027-06-30');
     $this->assertSame($june, $this->shares($this->approve('2027-06'), $p, $inv->id));
-    $total = DB::table('payroll_share_basis')->where('invoice_id', $inv->id)->where('counted', true)->selectRaw('SUM(fee_amount)::text AS fee, SUM(share_amount)::text AS share')->first();
+    $total = DB::table('payroll_share_basis')->where('invoice_id', $inv->id)->where('counted', true)->selectRaw(Sql::text('SUM(fee_amount)').' AS fee, '.Sql::text('SUM(share_amount)').' AS share')->first();
     $this->assertSame([$fee, $share], [$total->fee, $total->share]);
 })->with([
     'the rest is paid' => ['1300', [['500.00', '250.00']], '2000.00', '1000.00'],

@@ -15,6 +15,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\RoomRules;
 use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ItemSlots;
+use App\Support\Database\Sql;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,13 +39,13 @@ class RoomController extends CatalogController
         };
 
         $rooms = Room::query()->with('branch:id,name,code')->tap($status)
-            ->when($tab === 'rooms', fn ($q) => $q->when(isset($filters['q']), fn ($w) => $w->where(fn ($x) => $x->where('name', 'ilike', $like)->orWhere('equipment_notes', 'ilike', $like)))
+            ->when($tab === 'rooms', fn ($q) => $q->when(isset($filters['q']), fn ($w) => $w->where(fn ($x) => $x->where('name', Sql::ilike(), $like)->orWhere('equipment_notes', Sql::ilike(), $like)))
                 ->when($kinds, fn ($w) => $w->whereIn('kind', $kinds))
                 ->when(is_numeric($filters['seats_min'] ?? null), fn ($w) => $w->where('capacity', '>=', (int) $filters['seats_min']))
                 ->when(is_numeric($filters['seats_max'] ?? null), fn ($w) => $w->where('capacity', '<=', (int) $filters['seats_max'])))
             ->orderBy('branch_id')->orderBy('name')->get();
         $slots = TimeSlot::query()->with('branch:id,name,code')->tap($status)
-            ->when($tab === 'slots' && isset($filters['q']), fn ($q) => $q->where('label', 'ilike', $like))
+            ->when($tab === 'slots' && isset($filters['q']), fn ($q) => $q->where('label', Sql::ilike(), $like))
             ->orderBy('branch_id')->orderBy('starts_at')->get();
 
         // students who still have classes in a room, for the warning before it is switched off

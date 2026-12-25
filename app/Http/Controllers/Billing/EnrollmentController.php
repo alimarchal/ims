@@ -80,7 +80,7 @@ class EnrollmentController extends BillingController
                 self::dateFilter('joining_to', 'joining_date', '<='),
             ])
             ->allowedSorts(['enrolled_on', 'joining_date'])
-            ->defaultSort('-enrolled_on')
+            ->defaultSort('-enrolled_on')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Billing/Enrollments/Index', [
@@ -225,7 +225,7 @@ class EnrollmentController extends BillingController
             }
 
             return [$enrollment, $payment];
-        });
+        }, 3);
 
         return response()->json([
             'enrollment_id' => $enrollment->id,

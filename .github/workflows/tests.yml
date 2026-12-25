@@ -15,6 +15,7 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -72,6 +73,79 @@ jobs:
 
       - name: Generate app key
         run: php artisan key:generate
+
+      - name: Execute tests
+        run: ./vendor/bin/pest --shard=${{ matrix.shard }}/4
+
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    strategy:
+      fail-fast: false
+      matrix:
+        database:
+          - { name: MariaDB 10.11, image: 'mariadb:10.11', connection: mariadb, client: mariadb }
+          - { name: MySQL 8.4, image: 'mysql:8.4', connection: mysql, client: mysql }
+        shard: [1, 2, 3, 4]
+
+    name: ${{ matrix.database.name }} (${{ matrix.shard }}/4)
+
+    services:
+      database:
+        image: ${{ matrix.database.image }}
+        env:
+          MYSQL_DATABASE: ims_test
+          MYSQL_USER: ims
+          MYSQL_PASSWORD: ims
+          MYSQL_ROOT_PASSWORD: ims
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uims -pims"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DB_CONNECTION: ${{ matrix.database.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: ims_test
+      DB_USERNAME: ims
+      DB_PASSWORD: ims
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: 8.4
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, pdo_mysql, gd, intl
+          coverage: none
+
+      - name: Install PDF tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Copy environment file
+        run: cp .env.example .env
+
+      - name: Generate app key
+        run: php artisan key:generate
+
+      # MySQL 8.4 keeps a binary log: without this only an administrator may create triggers
+      - name: Allow triggers
+        run: docker exec ${{ job.services.database.id }} ${{ matrix.database.client }} -uroot -pims -e 'SET GLOBAL log_bin_trust_function_creators = 1'
+
+      - name: Build the tables
+        run: php artisan migrate --force
 
       - name: Execute tests
         run: ./vendor/bin/pest --shard=${{ matrix.shard }}/4

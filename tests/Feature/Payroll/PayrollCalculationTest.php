@@ -10,6 +10,7 @@ use App\Models\Payroll\PayrollRunLine;
 use App\Services\Billing\InvoiceService;
 use App\Services\Billing\PaymentService;
 use App\Services\Payroll\Paisa;
+use App\Services\Payroll\PayrollReports;
 use App\Services\Payroll\PayrollRunService;
 use App\Services\Payroll\PayrollStaffService;
 use App\Services\Payroll\ShareCalculator;
@@ -82,6 +83,10 @@ test('voided invoice and refund claw back the share already paid', function () {
     // the amount is carried to the next payroll; it does not block the branch
     $april = app(PayrollRunService::class)->post($april, $this->owner);
     $this->assertEquals(['2103' => '400.00', '5120' => '-400.00'], $this->entryLines((int) $april->journal_entry_id));
+
+    // the report of April shows the share taken back, although nobody earned a share
+    $report = fn (string $from) => app(PayrollReports::class)->build('teachers', $this->company->id, [$this->branchA->id], $from, '2027-04-01')['totals']['share'];
+    $this->assertSame(['-400.00', '0.00'], [$report('2027-04-01'), $report('2027-03-01')]);
 });
 
 test('voided payment claws back and refund of unused credit changes nothing', function () {

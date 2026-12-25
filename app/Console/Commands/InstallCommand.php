@@ -21,13 +21,14 @@ use function Laravel\Prompts\text;
  * One-shot, re-runnable installer:
  *   1. requirements check   2. .env (APP_KEY, DB_* from flags)   3. migrate   4. roles & permissions
  *   5. first institute + owner (skipped when an institute already exists)   6. storage link + installed marker
- * Non-interactive: php artisan ims:install -n --db-database=ims --db-username=ims --db-password=secret \
+ * Non-interactive: php artisan ims:install -n --db-connection=mariadb --db-database=ims --db-username=ims --db-password=secret \
  *   --company="Moon Creations School of IT" --short-name=MCSIT --owner-name="Owner" --owner-email=owner@example.com --owner-password=...
  */
 class InstallCommand extends Command
 {
     protected $signature = 'ims:install
         {--check : Only check requirements}
+        {--db-connection= : pgsql, mariadb or mysql (default: the one in .env)}
         {--db-host=} {--db-port=} {--db-database=} {--db-username=} {--db-password=}
         {--company= : First institute name}
         {--short-name=}
@@ -40,9 +41,19 @@ class InstallCommand extends Command
 
     protected $description = 'Install or repair IMS: requirements, .env, migrations, roles, first institute';
 
+    /** supported databases and their usual port */
+    private const PORTS = ['pgsql' => '5432', 'mariadb' => '3306', 'mysql' => '3306'];
+
     public function handle(CreateCompanyWithDefaults $create): int
     {
         $this->components->info('IMS installer '.config('ims.version'));
+
+        $env = $this->databaseSettings();
+        if ($env === null) {
+            $this->error('--db-connection must be '.implode(', ', array_keys(self::PORTS)).'.');
+
+            return self::INVALID;
+        }
 
         $checks = Requirements::check();
         $this->table(['Requirement', 'Status', 'Detail'], array_map(fn ($c) => [$c['name'], strtoupper($c['status']), $c['detail']], $checks));
@@ -57,7 +68,7 @@ class InstallCommand extends Command
             return self::SUCCESS;
         }
 
-        $this->writeEnv();
+        $this->writeEnv($env);
 
         try {
             DB::connection()->getPdo();
@@ -148,27 +159,52 @@ class InstallCommand extends Command
         return self::SUCCESS;
     }
 
-    /** Create .env from .env.example, set APP_KEY and DB_* (only keys given as flags), then reload the DB config. */
-    private function writeEnv(): void
+    /**
+     * Use the --db-* flags from now on. A new database kind gets its usual port unless --db-port is given.
+     *
+     * @return array<string, string>|null the DB_* lines for .env, null = unknown --db-connection
+     */
+    private function databaseSettings(): ?array
+    {
+        $current = (string) config('database.default');
+        $connection = $this->option('db-connection') ?? (isset(self::PORTS[$current]) ? $current : 'pgsql');
+        if (! isset(self::PORTS[$connection])) {
+            return null;
+        }
+
+        $values = array_filter([
+            'host' => $this->option('db-host'),
+            'port' => $this->option('db-port') ?? ($connection !== $current ? self::PORTS[$connection] : null),
+            'database' => $this->option('db-database'),
+            'username' => $this->option('db-username'),
+            'password' => $this->option('db-password'),
+        ], fn ($v) => $v !== null);
+        if ($values === [] && $connection === $current) {
+            return [];
+        }
+
+        $set = ['DB_CONNECTION' => $connection];
+        foreach ($values as $key => $value) {
+            $set['DB_'.strtoupper($key)] = (string) $value;
+            config(["database.connections.{$connection}.{$key}" => $value]);
+        }
+        config(['database.default' => $connection]);
+        DB::purge();
+
+        return $set;
+    }
+
+    /**
+     * Create .env from .env.example, set APP_KEY and the given DB_* lines.
+     *
+     * @param  array<string, string>  $set
+     */
+    private function writeEnv(array $set): void
     {
         $path = base_path('.env');
 
         if (! file_exists($path) && file_exists(base_path('.env.example'))) {
             copy(base_path('.env.example'), $path);
-        }
-
-        $set = [];
-        foreach (['host' => 'DB_HOST', 'port' => 'DB_PORT', 'database' => 'DB_DATABASE', 'username' => 'DB_USERNAME', 'password' => 'DB_PASSWORD'] as $opt => $key) {
-            if (($v = $this->option('db-'.$opt)) !== null) {
-                $set[$key] = $v;
-                config(["database.connections.pgsql.{$opt}" => $v]);
-            }
-        }
-
-        if ($set !== []) {
-            $set['DB_CONNECTION'] = 'pgsql';
-            config(['database.default' => 'pgsql']);
-            DB::purge();
         }
 
         if (empty(config('app.key'))) {

@@ -29,7 +29,7 @@ test('every list opens and values can be added renamed and switched off', functi
 
     $row = $this->value($i, 'lookups', ['id' => $row->id]);
     $this->assertSame('Radio', $row->label_en);
-    $this->assertFalse($row->is_active);
+    $this->assertFalse((bool) $row->is_active);
     $this->assertSame(3, DB::table('activity_log')->where('company_id', $i['company']->id)->where('event', 'like', 'form\_list.%')->count());
 });
 

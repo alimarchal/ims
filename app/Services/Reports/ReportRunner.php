@@ -96,7 +96,8 @@ final class ReportRunner
             $col = $keys[0];
         }
 
-        return DB::query()->fromSub($this->report->query($c), 't')->orderBy("t.$col", $dir)->orderBy('t.row_key');
+        // empty values last, or first when descending, on every database
+        return DB::query()->fromSub($this->report->query($c), 't')->orderByRaw("(t.\"$col\" is null) $dir, t.\"$col\" $dir")->orderBy('t.row_key');
     }
 
     /** @return array{rows: list<array<string, mixed>>, meta: array<string, int|null>, totals: array<string, string|int>} */
@@ -105,7 +106,7 @@ final class ReportRunner
         $base = $this->ordered($c, $sort);
         $total = (clone $base)->reorder()->count();
         $page = max(1, min($page, max(1, (int) ceil($total / $perPage))));
-        $rows = (clone $base)->forPage($page, $perPage)->get()->map(fn ($r) => (array) $r)->all();
+        $rows = (clone $base)->forPage($page, $perPage)->get()->map($this->named($c))->all();
         $from = $total === 0 ? null : ($page - 1) * $perPage + 1;
 
         return [
@@ -113,6 +114,21 @@ final class ReportRunner
             'meta' => ['current_page' => $page, 'last_page' => max(1, (int) ceil($total / $perPage)), 'per_page' => $perPage, 'total' => $total, 'from' => $from, 'to' => $from === null ? null : $from + count($rows) - 1],
             'totals' => $this->totals($c),
         ];
+    }
+
+    /** Turns a database row into an array with readable names in the columns that hold codes (`names` of the column). @return \Closure(object): array<string, mixed> */
+    public function named(ReportContext $c): \Closure
+    {
+        $names = array_filter(array_column($this->report->columns($c), 'names', 'key'));
+
+        return function (object $row) use ($names): array {
+            $row = (array) $row;
+            foreach ($names as $key => $labels) {
+                $row[$key] = $labels[$row[$key]] ?? $row[$key];
+            }
+
+            return $row;
+        };
     }
 
     /** @return array<string, string|int> sums of the `total` columns over the WHOLE filtered result */

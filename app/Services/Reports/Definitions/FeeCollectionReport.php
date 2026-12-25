@@ -5,6 +5,7 @@ namespace App\Services\Reports\Definitions;
 use App\Enums\PaymentMethod;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 /** Receipts by day / branch / method / collector, or the receipt-by-receipt detail. */
@@ -51,18 +52,24 @@ class FeeCollectionReport extends Report
 
         return match ($group) {
             'day' => [['key' => 'date', 'label' => ['en' => 'Date', 'ur' => 'تاریخ'], 'type' => 'date'], ['key' => 'receipts', 'label' => ['en' => 'Receipts', 'ur' => 'رسیدیں'], 'type' => 'number', 'align' => 'end', 'total' => true], $amount],
-            'branch', 'method', 'collector' => [['key' => 'label', 'label' => ['en' => ['branch' => 'Branch', 'method' => 'Method', 'collector' => 'Collector'][$group], 'ur' => ['branch' => 'برانچ', 'method' => 'طریقہ', 'collector' => 'وصول کنندہ'][$group]], 'type' => 'text'],
+            'branch', 'method', 'collector' => [['key' => 'label', 'label' => ['en' => ['branch' => 'Branch', 'method' => 'Method', 'collector' => 'Collector'][$group], 'ur' => ['branch' => 'برانچ', 'method' => 'طریقہ', 'collector' => 'وصول کنندہ'][$group]], 'type' => 'text'] + ($group === 'method' ? ['names' => $this->methodNames()] : []),
                 ['key' => 'receipts', 'label' => ['en' => 'Receipts', 'ur' => 'رسیدیں'], 'type' => 'number', 'align' => 'end', 'total' => true], $amount],
             default => [
                 ['key' => 'date', 'label' => ['en' => 'Date', 'ur' => 'تاریخ'], 'type' => 'date'],
                 ['key' => 'number', 'label' => ['en' => 'Receipt', 'ur' => 'رسید'], 'type' => 'text'],
                 ['key' => 'student', 'label' => ['en' => 'Student', 'ur' => 'طالب علم'], 'type' => 'text'],
-                ['key' => 'method', 'label' => ['en' => 'Method', 'ur' => 'طریقہ'], 'type' => 'text'],
+                ['key' => 'method', 'label' => ['en' => 'Method', 'ur' => 'طریقہ'], 'type' => 'text', 'names' => $this->methodNames()],
                 ['key' => 'branch', 'label' => ['en' => 'Branch', 'ur' => 'برانچ'], 'type' => 'text'],
                 ['key' => 'collector', 'label' => ['en' => 'Collected by', 'ur' => 'وصول کنندہ'], 'type' => 'text'],
                 $amount,
             ],
         };
+    }
+
+    /** @return array<string, string> */
+    private function methodNames(): array
+    {
+        return array_column($this->methodOptions(), 'label', 'value');
     }
 
     public function filters(ReportContext $c): array
@@ -108,11 +115,11 @@ class FeeCollectionReport extends Report
         }
 
         return match ($this->group($c)) {
-            'day' => $q->selectRaw('p.received_on::text as row_key, p.received_on as date, count(*) as receipts, sum(p.amount) as amount')->groupBy('p.received_on'),
-            'branch' => $q->selectRaw('b.id::text as row_key, b.name as label, count(*) as receipts, sum(p.amount) as amount')->groupBy('b.id', 'b.name'),
-            'method' => $q->selectRaw('p.method as row_key, initcap(p.method) as label, count(*) as receipts, sum(p.amount) as amount')->groupBy('p.method'),
-            'collector' => $q->selectRaw("coalesce(u.id::text, '-') as row_key, coalesce(u.name, '-') as label, count(*) as receipts, sum(p.amount) as amount")->groupBy('u.id', 'u.name'),
-            default => $q->selectRaw("p.id::text as row_key, p.received_on as date, p.number, st.first_name || ' ' || coalesce(st.last_name, '') || ' (' || st.admission_no || ')' as student, p.method, b.name as branch, coalesce(u.name, '') as collector, p.amount"),
+            'day' => $q->selectRaw(Sql::text('p.received_on').' as row_key, p.received_on as date, count(*) as receipts, sum(p.amount) as amount')->groupBy('p.received_on'),
+            'branch' => $q->selectRaw(Sql::text('b.id').' as row_key, b.name as label, count(*) as receipts, sum(p.amount) as amount')->groupBy('b.id', 'b.name'),
+            'method' => $q->selectRaw('p.method as row_key, p.method as label, count(*) as receipts, sum(p.amount) as amount')->groupBy('p.method'),
+            'collector' => $q->selectRaw('coalesce('.Sql::text('u.id').", '-') as row_key, coalesce(u.name, '-') as label, count(*) as receipts, sum(p.amount) as amount")->groupBy('u.id', 'u.name'),
+            default => $q->selectRaw(Sql::text('p.id')." as row_key, p.received_on as date, p.number, st.first_name || ' ' || coalesce(st.last_name, '') || ' (' || st.admission_no || ')' as student, p.method, b.name as branch, coalesce(u.name, '') as collector, p.amount"),
         };
     }
 }

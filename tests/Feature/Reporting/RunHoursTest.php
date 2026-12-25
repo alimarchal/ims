@@ -99,8 +99,8 @@ test('a manual shift locks all rooms of the branch in id order before it checks 
     $e = $this->as($this->branchA, fn () => Enrollment::query()->firstOrFail());
     $locks = [];
     DB::listen(function ($q) use (&$locks) {
-        if (str_contains($q->sql, 'from "rooms"') && str_contains($q->sql, 'for update')) {
-            $locks[] = $q->sql;
+        if (str_contains($sql = str_replace('`', '"', $q->sql), 'from "rooms"') && str_contains($sql, 'for update')) {
+            $locks[] = $sql;
         }
     });
     $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-08'), 'Travelling'));

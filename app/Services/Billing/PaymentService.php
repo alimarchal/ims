@@ -68,10 +68,15 @@ class PaymentService
             $branchId = $this->tenant->branchId() ?? throw new RuleViolation('branch_required', __('Pick a branch first (top bar): a receipt belongs to one branch.'));
             $this->assertDayOpen($branchId, $receivedOn);
             $this->assertMonthOpen($receivedOn);
-            $this->waitForTransfer($student->id);
+            Student::hold($student->id);
 
             $mode = $d['mode'] ?? 'auto';
             $candidates = $this->lockOpenInvoices($student, (bool) ($d['include_scheduled'] ?? false) || $mode === 'manual', $mode === 'manual' ? null : $d['invoice_ids'] ?? null);
+
+            $chosen = $mode === 'manual' ? [] : (array) ($d['invoice_ids'] ?? []);
+            if ($chosen !== [] && Invoice::query()->whereIn('id', $chosen)->whereIn('status', [InvoiceStatus::Paid->value, InvoiceStatus::Void->value])->exists()) {
+                throw new RuleViolation('invoice_overpaid', __('A chosen invoice is already paid or void. Someone may have just collected it: reload and try again.'));
+            }
 
             if (! empty($d['use_credit'])) {
                 $this->spendCredit($student, $candidates);
@@ -84,6 +89,7 @@ class PaymentService
             ]);
             $payment->branch_id = $branchId;
             $payment->number = $this->numbers->next('receipt', $branchId, $receivedOn);
+            $this->assertDayOpen($branchId, $receivedOn);   // again: the number may have waited for the day being closed
             $payment->received_by = $actor->id;
             $payment->save();
 
@@ -98,18 +104,18 @@ class PaymentService
             event(new PaymentPosted($payment->id, $payment->company_id, $payment->branch_id));
 
             return $payment->refresh();
-        }));
+        }, 3));
     }
 
     /** Spend the student's existing credit on open (issued) invoices of the current branch. Returns the amount applied. */
     public function applyCredit(Student $student, ?array $invoiceIds = null): string
     {
         return DbRules::guard(fn () => DB::transaction(function () use ($student, $invoiceIds) {
-            $this->waitForTransfer($student->id);
+            Student::hold($student->id);
             $candidates = $this->lockOpenInvoices($student, $invoiceIds !== null, $invoiceIds);
 
             return $this->spendCredit($student, $candidates);
-        }));
+        }, 3));
     }
 
     public function void(Payment $payment, string $reason, ?User $actor = null): Payment
@@ -120,7 +126,7 @@ class PaymentService
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($payment, $reason, $actor) {
-            $this->waitForTransfer($payment->student_id);
+            Student::hold($payment->student_id);
             /** @var Payment $p */
             $p = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             if ($p->status === PaymentStatus::Void) {
@@ -148,7 +154,7 @@ class PaymentService
             }
 
             return $p;
-        }));
+        }, 3));
     }
 
     /** Pay back (part of) a receipt's unallocated credit. */
@@ -165,7 +171,7 @@ class PaymentService
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($payment, $amount, $method, $reason, $actor) {
-            $this->waitForTransfer($payment->student_id);
+            Student::hold($payment->student_id);
             /** @var Payment $p */
             $p = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             if ($p->status !== PaymentStatus::Posted) {
@@ -184,6 +190,7 @@ class PaymentService
                 'refunded_on' => $today->toDateString(), 'reason' => mb_substr($reason, 0, 255)]);
             $r->branch_id = $p->branch_id;
             $r->number = $this->numbers->next('refund', $p->branch_id, $today);
+            $this->assertDayOpen($p->branch_id, $today);   // again: the number may have waited for the day being closed
             $r->created_by = $actor->id;
             $r->approved_by = $actor->id;
             $r->save();
@@ -192,7 +199,7 @@ class PaymentService
             event(new RefundIssued($r->id, $r->company_id, $r->branch_id));
 
             return $r;
-        }));
+        }, 3));
     }
 
     /** Cancel a refund that was entered by mistake (the money did not leave, or came back): it is the student's advance again. */
@@ -208,11 +215,13 @@ class PaymentService
                 throw new RuleViolation('credit_moved', __('This advance moved to another branch with the student. That branch must void its receipt ":n" first.',
                     ['n' => (string) Payment::allBranches()->where('from_refund_id', $refund->id)->value('number')]));
             }
+            Student::hold((string) Payment::allBranches()->whereKey($refund->payment_id)->value('student_id'));
+            Refund::query()->whereKey($refund->id)->lockForUpdate()->firstOrFail();
             $this->assertDayOpen($refund->branch_id, $refund->refunded_on);
             $this->assertMonthOpen(CarbonImmutable::today());
 
             return $this->markRefundVoid($refund->id, $reason, $actor);
-        }));
+        }, 3));
     }
 
     /**
@@ -264,7 +273,7 @@ class PaymentService
 
                 return $sum;
             });
-        }));
+        }, 3));
     }
 
     /** Unallocated money left on one posted receipt (amount - allocations - posted refunds). */
@@ -328,12 +337,6 @@ class PaymentService
     private function branchName(string $id): string
     {
         return (string) DB::table('branches')->where('id', $id)->value('name');
-    }
-
-    /** A transfer of the student locks the student first, then invoices and receipts: money work queues behind it instead of crossing it (deadlock). */
-    private function waitForTransfer(string $studentId): void
-    {
-        DB::select('SELECT 1 FROM students WHERE id = ? FOR KEY SHARE', [$studentId]);
     }
 
     /** @return Collection<int, Invoice> locked, oldest due first */
