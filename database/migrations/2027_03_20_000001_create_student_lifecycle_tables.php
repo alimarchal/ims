@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE enrollments DROP CONSTRAINT enrollments_status_check;
 ALTER TABLE enrollments ADD CONSTRAINT enrollments_status_check
@@ -93,6 +97,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS lifecycle_events;
 DROP TRIGGER IF EXISTS enrollments_completed_final_trg ON enrollments;

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +13,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE certificate_issues
     ALTER COLUMN enrollment_id DROP NOT NULL,
@@ -47,6 +51,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS enrollment_attempts;
 DROP INDEX IF EXISTS certificate_issues_kind_idx;

@@ -3,6 +3,7 @@
 namespace App\Models\Platform;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -74,11 +75,14 @@ class Setting extends Model
         $json = json_encode($value, JSON_UNESCAPED_UNICODE);
 
         $conflict = $branchId === null ? '(company_id, key) WHERE branch_id IS NULL' : '(company_id, branch_id, key) WHERE branch_id IS NOT NULL';
+        $upsert = Sql::pick(
+            "ON CONFLICT {$conflict} DO UPDATE SET value = EXCLUDED.value, \"group\" = EXCLUDED.\"group\", updated_at = now()",
+            'ON DUPLICATE KEY UPDATE value = VALUES(value), "group" = VALUES("group"), updated_at = now()',
+        );
 
         DB::statement(
-            "INSERT INTO settings (id, company_id, branch_id, \"group\", key, value, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?::jsonb, now(), now())
-             ON CONFLICT {$conflict} DO UPDATE SET value = EXCLUDED.value, \"group\" = EXCLUDED.\"group\", updated_at = now()",
+            "INSERT INTO settings (id, company_id, branch_id, \"group\", \"key\", value, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, now(), now()) {$upsert}",
             [(string) Str::uuid7(), $companyId, $branchId, $group, $key, $json],
         );
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -10,6 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- btree_gist: exclusion constraints on effective-dated rows (fee_rates, late_fee_rules, time_slots).
 -- pg_trgm: substring search on names and phone numbers.
@@ -118,6 +122,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::statement('DROP FUNCTION IF EXISTS ims_assert_lookup_type(uuid, text)');
         foreach (['lookups', 'student_statuses', 'blood_groups', 'phone_networks', 'qualifications', 'districts'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");

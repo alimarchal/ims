@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -10,6 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE enrollment_items ADD COLUMN slot_ids jsonb;
 ALTER TABLE enrollment_items ADD CONSTRAINT enrollment_items_slot_ids_chk CHECK (
@@ -22,6 +26,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE enrollment_items DROP CONSTRAINT IF EXISTS enrollment_items_slot_ids_chk;
 ALTER TABLE enrollment_items DROP COLUMN IF EXISTS slot_ids;

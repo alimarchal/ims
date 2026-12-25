@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- number is assigned when the invoice is ISSUED (gapless legal numbering in issue order); scheduled invoices have none.
 -- total and balance are generated: they can never drift from their parts.
@@ -358,6 +362,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['refunds', 'payment_allocations', 'payments', 'invoice_lines', 'invoices'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");
         }

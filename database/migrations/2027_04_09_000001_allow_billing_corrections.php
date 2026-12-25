@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Rbac\DefaultRoles;
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +16,9 @@ return new class extends Migration
 
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         $methods = self::METHODS.", 'transfer'";
         DB::unprepared(<<<SQL
 ALTER TABLE refunds ADD COLUMN void_reason varchar(255);
@@ -53,6 +57,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         $methods = self::METHODS;
         DB::unprepared(<<<SQL
 DROP INDEX cash_closings_day_uq;

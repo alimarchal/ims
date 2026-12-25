@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -8,6 +9,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- `key` matches App\Services\Certificates\CertificateTemplates (layout_view = Blade view that draws it).
 CREATE TABLE certificate_templates (
@@ -89,6 +93,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::statement('DROP TABLE IF EXISTS certificate_issues CASCADE');
         DB::statement('DROP TABLE IF EXISTS certificate_templates CASCADE');
         DB::statement('DROP FUNCTION IF EXISTS ims_certificate_issues_guard() CASCADE');

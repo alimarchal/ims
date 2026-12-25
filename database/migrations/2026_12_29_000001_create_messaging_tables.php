@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -8,6 +9,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- body has {placeholders}; one row per key x channel x locale.
 CREATE TABLE message_templates (
@@ -102,6 +106,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['reminder_rule_channels', 'reminder_rules', 'message_outbox', 'message_templates'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");
         }

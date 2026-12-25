@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- credit_hours = contact hours of one run of the course; run length in WORKING days = ceil(credit_hours / pace hours_per_day).
 CREATE TABLE courses (
@@ -156,6 +160,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['assessment_components', 'holidays', 'time_slots', 'rooms', 'pace_plans', 'program_courses', 'programs', 'courses'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");
         }

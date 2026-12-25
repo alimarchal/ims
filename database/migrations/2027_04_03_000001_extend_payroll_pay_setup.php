@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE payroll_runs DROP CONSTRAINT payroll_runs_basis_check;
 ALTER TABLE payroll_runs ADD CONSTRAINT payroll_runs_basis_check CHECK (basis IN ('collected', 'invoiced', 'completed'));
@@ -69,6 +73,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS payroll_extras;
 DROP TABLE IF EXISTS payroll_item_types;

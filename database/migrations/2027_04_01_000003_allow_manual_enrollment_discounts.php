@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE enrollment_discounts ALTER COLUMN discount_scheme_id DROP NOT NULL;
 ALTER TABLE enrollment_discounts ADD COLUMN manual_scope varchar(6)
@@ -22,6 +26,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         // the money on the invoice lines (discount_amount) stays; only the link to the manual row is lost
         DB::unprepared(<<<'SQL'
 ALTER TABLE invoice_lines DISABLE TRIGGER USER;

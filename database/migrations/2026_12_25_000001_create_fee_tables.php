@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -10,6 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- income_account_role: accounting account ROLE (not a code) the accounting bridge credits for this head.
 CREATE TABLE fee_types (
@@ -189,6 +193,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['late_fee_rules', 'enrollment_discounts', 'discount_scheme_fee_kinds', 'discount_schemes', 'fee_rates', 'fee_types'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");
         }

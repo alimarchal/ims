@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE programs ADD COLUMN IF NOT EXISTS course_mode varchar(10) NOT NULL DEFAULT 'sequential'
     CHECK (course_mode IN ('sequential', 'parallel'));
@@ -66,6 +70,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS saved_reports;
 DROP TABLE IF EXISTS student_reminder_settings;

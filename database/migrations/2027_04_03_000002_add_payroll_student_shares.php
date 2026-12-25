@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE payroll_rules ADD COLUMN student_id uuid, ADD COLUMN enrollment_id uuid;
 ALTER TABLE payroll_rules ADD CONSTRAINT payroll_rules_student_fk FOREIGN KEY (company_id, student_id) REFERENCES students (company_id, id);
@@ -64,6 +68,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS payroll_share_holds;
 DROP INDEX IF EXISTS payroll_share_basis_invoice_line_idx;
