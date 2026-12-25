@@ -1,6 +1,7 @@
 <?php
 
+use App\Support\Schedule\OncePerDay;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('ims:notifications:prune')->dailyAt('03:20')->withoutOverlapping()->onOneServer();
+OncePerDay::command('ims:notifications:prune', '03:20');
 Schedule::command('ims:notifications:scan')->hourly()->withoutOverlapping()->onOneServer();

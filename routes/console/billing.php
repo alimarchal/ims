@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Support\Facades\Schedule;
+use App\Support\Schedule\OncePerDay;
 
-// Billing / enrolment daily jobs (owner: billing). All idempotent.
-Schedule::command('ims:enrollments:progress')->dailyAt('00:20')->withoutOverlapping()->onOneServer();
-Schedule::command('ims:invoices:issue-due')->dailyAt('00:30')->withoutOverlapping()->onOneServer();
-Schedule::command('ims:invoices:apply-late-fees')->dailyAt('01:10')->withoutOverlapping()->onOneServer();
+// Billing / enrolment daily jobs, in this order. All idempotent.
+OncePerDay::command('ims:enrollments:progress', '00:20');
+OncePerDay::command('ims:invoices:issue-due', '00:30');
+OncePerDay::command('ims:invoices:apply-late-fees', '01:10');

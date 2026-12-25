@@ -124,6 +124,14 @@ test('programs links and dated fee rows', function () {
     $this->assertSame('error', $row['action']);
 });
 
+test('a day that does not exist is refused, not moved to the next month', function () {
+    $u = $this->staff(['head_office_admin']);
+    $dates = ['2027-02-31', '31-04-2027', '31 Jun 2027', '2027-09-30', '30-11-2027', '1 Dec 2027'];
+    $token = $this->preview($u, $this->upload('d.csv', $this->csv(['fee_type', 'course_code', 'amount', 'effective_from', 'reason'], array_map(fn ($d) => ['tuition', 'PS', 4000, $d, 'import'], $dates))), 'fee_rates');
+    $rows = $this->actingAs($u)->get("/academics/import/{$token}")->viewData('page')['props']['sheets'][0]['rows'];
+    $this->assertSame(['error', 'error', 'error', 'create', 'create', 'create'], array_column($rows, 'action'));
+});
+
 test('permissions and cross user tokens', function () {
     $rec = $this->staff(['receptionist']);
     $acc = $this->staff(['accountant']);

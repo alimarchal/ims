@@ -186,7 +186,7 @@ php artisan ims:accounting:backfill --demo-users   # posts demo vouchers, adds a
 
 ## Backups and upgrades
 
-A backup runs every night at 02:10 (14 kept in `storage/app/backups`). Copy them off the server and keep `storage/app/public` (photos, documents). Restore with `pg_restore --clean --if-exists --no-owner -d ims <file>.dump` (PostgreSQL) or, into an empty database, `gunzip -c <file>.sql.gz | mariadb -u ims -p ims` (MariaDB, MySQL).
+A backup runs once a day at 02:10, or as soon after that as the computer is on (14 kept in `storage/app/backups`). Copy them off the server and keep `storage/app/public` (photos, documents). Restore with `pg_restore --clean --if-exists --no-owner -d ims <file>.dump` (PostgreSQL) or, into an empty database, `gunzip -c <file>.sql.gz | mariadb -u ims -p ims` (MariaDB, MySQL).
 
 Upgrade:
 

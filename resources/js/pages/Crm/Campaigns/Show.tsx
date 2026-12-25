@@ -24,7 +24,7 @@ export default function CampaignShow({ campaign, report, problems, can, whatsapp
 
     useEffect(() => {
         if (!live) return;
-        const id = window.setInterval(() => router.reload({ only: ['campaign', 'report', 'problems'] }), 4000);
+        const id = window.setInterval(() => router.reload({ only: ['campaign', 'report', 'problems'], headers: { 'X-Background': '1' } }), 4000);
         return () => window.clearInterval(id);
     }, [live]);
 
