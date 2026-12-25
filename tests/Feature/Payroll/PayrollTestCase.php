@@ -82,7 +82,7 @@ abstract class PayrollTestCase extends AccountingTestCase
     protected function items(PayrollRun $run, PayrollProfile $p): array
     {
         return DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')
-            ->where('l.run_id', $run->id)->where('l.profile_id', $p->id)->groupBy('it.kind')
+            ->where('l.run_id', $run->id)->where('l.profile_id', $p->id)->groupBy('it.kind')->orderBy('it.kind')
             ->selectRaw('it.kind, '.Sql::text('SUM(it.amount)').' AS total')->pluck('total', 'kind')->all();
     }
 
