@@ -3,6 +3,7 @@
 namespace App\Support\Session;
 
 use App\Http\Middleware\ResolveTenant;
+use Illuminate\Session\ExistenceAwareInterface;
 use Illuminate\Support\Facades\DB;
 use SessionHandlerInterface;
 
@@ -11,12 +12,28 @@ use SessionHandlerInterface;
  * one that ends last would put back the branch or language it had loaded, although another one has changed it: the next entry went into the
  * wrong branch. Here a request in the background only keeps the session alive, and every other one keeps a choice made meanwhile.
  */
-final class ParallelSessionHandler implements SessionHandlerInterface
+final class ParallelSessionHandler implements ExistenceAwareInterface, SessionHandlerInterface
 {
     private const CHOICES = [ResolveTenant::SESSION_BRANCH, 'locale'];
 
+    private readonly SessionHandlerInterface $real;
+
     /** @param array<string, mixed> $loaded the session as this request found it */
-    public function __construct(private readonly SessionHandlerInterface $real, private readonly array $loaded, private readonly bool $background) {}
+    public function __construct(SessionHandlerInterface $handler, private readonly array $loaded, private readonly bool $background)
+    {
+        // one process may serve many requests with the same session store: never wrap the wrapper of the request before
+        $this->real = $handler instanceof self ? $handler->real : $handler;
+    }
+
+    /** Signing in gives the session a new id: the database handler must know that this id has no row yet, or nothing is stored. */
+    public function setExists($value): static
+    {
+        if ($this->real instanceof ExistenceAwareInterface) {
+            $this->real->setExists($value);
+        }
+
+        return $this;
+    }
 
     public function open(string $path, string $name): bool
     {
