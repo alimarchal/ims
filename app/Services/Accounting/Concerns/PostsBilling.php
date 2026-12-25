@@ -23,6 +23,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Refund;
 use App\Services\Accounting\ChartMap;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -504,7 +505,7 @@ trait PostsBilling
     private function underLock(string $companyId, string $key, callable $fn): mixed
     {
         return app(CurrentTenant::class)->runAs($companyId, null, fn () => DB::transaction(function () use ($key, $fn) {
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['acc:'.$key]);
+            Sql::lock('acc:'.$key);
 
             return $fn();
         }));

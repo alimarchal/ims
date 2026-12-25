@@ -13,6 +13,7 @@ use App\Models\Payroll\TeacherAbsence;
 use App\Models\User;
 use App\Services\Accounting\AccountingBridge;
 use App\Services\Audit\AuditLogger;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -121,7 +122,8 @@ final class PayrollStaffService
     /** @param array<string, mixed> $data */
     public function saveAbsence(PayrollProfile $profile, array $data, ?User $actor): TeacherAbsence
     {
-        return $this->tenant->runAs($this->tenant->companyId(), $profile->branch_id, function () use ($profile, $data, $actor) {
+        return $this->tenant->runAs($this->tenant->companyId(), $profile->branch_id, fn () => DB::transaction(function () use ($profile, $data, $actor) {
+            Sql::lock('payroll:'.$profile->branch_id);
             $this->assertOpen($profile->branch_id, $profile->id, (string) $data['absent_on'], (string) $data['absent_on']);
             $away = PayrollLeave::query()->where('profile_id', $profile->id)->where('starts_on', '<=', $data['absent_on'])->where('ends_on', '>=', $data['absent_on'])->first();
             if ($away !== null) {
@@ -133,13 +135,16 @@ final class PayrollStaffService
             $this->audit->log('payroll.absence_saved', $profile, ['date' => $data['absent_on'], 'kind' => $data['kind'], 'paid' => $data['is_paid'] ?? false]);
 
             return $a;
-        });
+        }));
     }
 
     public function deleteAbsence(TeacherAbsence $absence): void
     {
-        $this->assertOpen($absence->branch_id, $absence->profile_id, $absence->absent_on->toDateString(), $absence->absent_on->toDateString());
-        $absence->delete();
+        DB::transaction(function () use ($absence) {
+            Sql::lock('payroll:'.$absence->branch_id);
+            $this->assertOpen($absence->branch_id, $absence->profile_id, $absence->absent_on->toDateString(), $absence->absent_on->toDateString());
+            $absence->delete();
+        });
     }
 
     /** @param array{profile_id: string, kind: string, amount: string, instalment: string, given_on: string, method: string, reason?: ?string} $data */
@@ -164,6 +169,7 @@ final class PayrollStaffService
     public function voidAdvance(PayrollAdvance $advance, string $reason): void
     {
         $this->tenant->runAs($advance->company_id, $advance->branch_id, fn () => DB::transaction(function () use ($advance, $reason) {
+            Sql::lock('payroll:'.$advance->branch_id);
             $a = PayrollAdvance::query()->whereKey($advance->id)->lockForUpdate()->firstOrFail();
             if ($a->status === 'void') {
                 return;
@@ -183,7 +189,7 @@ final class PayrollStaffService
     public function refundSecurity(PayrollProfile $profile, string $branchId, string $amount, string $method, string $date, ?string $note, User $actor): PayrollSecurityEntry
     {
         return $this->tenant->runAs($profile->company_id, $branchId, fn () => DB::transaction(function () use ($profile, $branchId, $amount, $method, $date, $note, $actor) {
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$branchId]);
+            Sql::lock('payroll:'.$branchId);
             $cents = Paisa::of($amount);
             $held = SecurityLedger::balanceCents($profile->company_id, $profile->id, $branchId);
             if ($cents <= 0 || $cents > $held) {
@@ -237,7 +243,7 @@ final class PayrollStaffService
     {
         return $this->tenant->runAs($this->tenant->companyId(), $profile->branch_id, fn () => DB::transaction(function () use ($profile, $data, $actor) {
             // the lock of the payroll: an approval cannot slip between the check and the write
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$profile->branch_id]);
+            Sql::lock('payroll:'.$profile->branch_id);
             $this->assertOpen($profile->branch_id, $profile->id, $data['starts_on'], $data['ends_on']);
             $other = PayrollLeave::query()->where('profile_id', $profile->id)->where('starts_on', '<=', $data['ends_on'])->where('ends_on', '>=', $data['starts_on'])->first();
             if ($other !== null) {
@@ -255,7 +261,7 @@ final class PayrollStaffService
     public function deleteLeave(PayrollLeave $leave): void
     {
         DB::transaction(function () use ($leave) {
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$leave->branch_id]);
+            Sql::lock('payroll:'.$leave->branch_id);
             $this->assertOpen($leave->branch_id, $leave->profile_id, $leave->starts_on->toDateString(), $leave->ends_on->toDateString());
             $this->audit->log('payroll.leave_removed', PayrollProfile::query()->find($leave->profile_id), ['from' => $leave->starts_on->toDateString(), 'to' => $leave->ends_on->toDateString(), 'pay' => $leave->pay]);
             $leave->delete();

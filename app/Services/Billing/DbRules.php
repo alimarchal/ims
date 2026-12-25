@@ -64,7 +64,7 @@ final class DbRules
     {
         $msg = $e->getMessage();
 
-        if (preg_match('/(?:ERROR:\s+|\]: <<[^>]*>>: \d+ )([a-z_]+):/', $msg, $m) && isset(self::messages()[$m[1]])) {
+        if (preg_match('/(?:ERROR:\s+|\]: [^:]+: 1644 )([a-z_]+):/', $msg, $m) && isset(self::messages()[$m[1]])) {
             return new RuleViolation($m[1], self::message($m[1]));
         }
 

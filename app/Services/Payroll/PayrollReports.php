@@ -2,6 +2,7 @@
 
 namespace App\Services\Payroll;
 
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,14 +44,14 @@ final class PayrollReports
     {
         $rows = $q->join('payroll_run_lines as l', 'l.run_id', '=', 'r.id')
             ->leftJoin(DB::raw("(SELECT line_id,
-                    SUM(amount) FILTER (WHERE kind = 'base') AS base,
-                    SUM(amount) FILTER (WHERE kind = 'share') - COALESCE(SUM(amount) FILTER (WHERE kind = 'clawback'), 0) AS share,
-                    SUM(amount) FILTER (WHERE kind IN ('per_class', 'per_hour', 'per_student')) AS classes
+                    SUM(CASE WHEN kind = 'base' THEN amount END) AS base,
+                    COALESCE(SUM(CASE WHEN kind = 'share' THEN amount END), 0) - COALESCE(SUM(CASE WHEN kind = 'clawback' THEN amount END), 0) AS share,
+                    SUM(CASE WHEN kind IN ('per_class', 'per_hour', 'per_student') THEN amount END) AS classes
                 FROM payroll_run_items GROUP BY line_id) AS k"), 'k.line_id', '=', 'l.id')
             ->groupBy('l.profile_id')
             ->selectRaw('MAX(l.name) AS name, COUNT(*) AS months, COALESCE(SUM(k.base), 0) AS base, COALESCE(SUM(k.share), 0) AS share, COALESCE(SUM(k.classes), 0) AS classes,
                 SUM(l.earnings) AS earnings, SUM(l.deductions) AS deductions, SUM(l.retention) AS retention, SUM(l.recovery) AS recovery, SUM(GREATEST(l.net, 0)) AS net,
-                COALESCE(SUM(l.net) FILTER (WHERE l.paid_on IS NOT NULL), 0) AS paid')
+                COALESCE(SUM(CASE WHEN l.paid_on IS NOT NULL THEN l.net END), 0) AS paid')
             ->orderBy('name')->get();
 
         return [[
@@ -66,9 +67,9 @@ final class PayrollReports
     {
         $rows = $q->join('branches as b', 'b.id', '=', 'r.branch_id')->leftJoin('payroll_run_lines as l', 'l.run_id', '=', 'r.id')
             ->groupBy('r.id', 'r.period', 'r.number', 'b.name')
-            ->selectRaw("to_char(r.period, 'YYYY-MM') AS month, r.number, b.name AS branch, COUNT(l.id) AS people, COALESCE(SUM(l.earnings), 0) AS earnings,
+            ->selectRaw(Sql::yearMonth('r.period').' AS month, r.number, b.name AS branch, COUNT(l.id) AS people, COALESCE(SUM(l.earnings), 0) AS earnings,
                 COALESCE(SUM(l.deductions), 0) AS deductions, COALESCE(SUM(l.retention), 0) AS retention, COALESCE(SUM(l.recovery), 0) AS recovery,
-                COALESCE(SUM(GREATEST(l.net, 0)), 0) AS net, COALESCE(SUM(l.net) FILTER (WHERE l.paid_on IS NOT NULL), 0) AS paid")
+                COALESCE(SUM(GREATEST(l.net, 0)), 0) AS net, COALESCE(SUM(CASE WHEN l.paid_on IS NOT NULL THEN l.net END), 0) AS paid')
             ->orderBy('r.period')->orderBy('b.name')->get();
 
         return [[
@@ -87,7 +88,7 @@ final class PayrollReports
             ->selectRaw("MAX(p.name) AS name, COALESCE(MAX(c.name), '-') AS course, COUNT(DISTINCT s.student_id) AS students,
                 SUM(s.fee_amount) AS fees, SUM(s.share_amount) AS share,
                 CASE WHEN SUM(s.fee_amount) <> 0 THEN ROUND(SUM(s.share_amount) * 100 / SUM(s.fee_amount), 2) ELSE 0 END AS rate,
-                COALESCE(SUM(s.share_amount) FILTER (WHERE s.share_amount < 0), 0) AS clawed")
+                COALESCE(SUM(CASE WHEN s.share_amount < 0 THEN s.share_amount END), 0) AS clawed")
             ->orderBy('name')->orderBy('course')->get();
 
         return [[
@@ -103,10 +104,10 @@ final class PayrollReports
             ->whereIn('i.kind', ['absence', 'fine', 'deduction', 'clawback', 'advance', 'retention'])
             ->groupBy('l.profile_id')
             ->selectRaw("MAX(l.name) AS name,
-                COALESCE(SUM(i.amount) FILTER (WHERE i.kind = 'absence'), 0) AS absence, COUNT(*) FILTER (WHERE i.kind = 'absence') AS days,
-                COALESCE(SUM(i.amount) FILTER (WHERE i.kind = 'fine'), 0) AS fine, COALESCE(SUM(i.amount) FILTER (WHERE i.kind = 'deduction'), 0) AS deduction,
-                COALESCE(SUM(i.amount) FILTER (WHERE i.kind = 'clawback'), 0) AS clawback, COALESCE(SUM(i.amount) FILTER (WHERE i.kind = 'advance'), 0) AS advance,
-                COALESCE(SUM(i.amount) FILTER (WHERE i.kind = 'retention'), 0) AS retention, SUM(i.amount) AS total")
+                COALESCE(SUM(CASE WHEN i.kind = 'absence' THEN i.amount END), 0) AS absence, COUNT(CASE WHEN i.kind = 'absence' THEN 1 END) AS days,
+                COALESCE(SUM(CASE WHEN i.kind = 'fine' THEN i.amount END), 0) AS fine, COALESCE(SUM(CASE WHEN i.kind = 'deduction' THEN i.amount END), 0) AS deduction,
+                COALESCE(SUM(CASE WHEN i.kind = 'clawback' THEN i.amount END), 0) AS clawback, COALESCE(SUM(CASE WHEN i.kind = 'advance' THEN i.amount END), 0) AS advance,
+                COALESCE(SUM(CASE WHEN i.kind = 'retention' THEN i.amount END), 0) AS retention, SUM(i.amount) AS total")
             ->orderBy('name')->get();
 
         return [[
@@ -125,7 +126,7 @@ final class PayrollReports
                 JOIN payroll_runs r ON r.id = l.run_id WHERE it.advance_id IS NOT NULL AND r.status <> 'draft' GROUP BY it.advance_id) AS x"), 'x.advance_id', '=', 'a.id')
             ->groupBy('a.profile_id')->selectRaw('a.profile_id, SUM(a.amount) AS given, COALESCE(SUM(x.rec), 0) AS recovered')->get()->keyBy('profile_id');
         $sec = DB::table('payroll_security_entries')->where('company_id', $companyId)->whereIn('branch_id', $branchIds)->groupBy('profile_id')
-            ->selectRaw("profile_id, SUM(amount) FILTER (WHERE kind = 'retain') AS retained, COALESCE(SUM(amount) FILTER (WHERE kind <> 'retain'), 0) AS returned")
+            ->selectRaw("profile_id, SUM(CASE WHEN kind = 'retain' THEN amount END) AS retained, COALESCE(SUM(CASE WHEN kind <> 'retain' THEN amount END), 0) AS returned")
             ->get()->keyBy('profile_id');
         $ids = $adv->keys()->merge($sec->keys())->unique();
         $names = DB::table('payroll_profiles')->where('company_id', $companyId)->whereIn('id', $ids)->pluck('name', 'id');

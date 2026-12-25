@@ -16,6 +16,7 @@ use App\Services\Accounting\AccountingBridge;
 use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\Notifier;
 use App\Services\NumberSequenceService;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -402,9 +403,9 @@ final class PayrollRunService
         $by = DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')->where('l.run_id', $r->id)
             ->groupBy('it.kind')->selectRaw('it.kind, SUM(it.amount) AS total')->pluck('total', 'kind')->map(fn ($v) => Paisa::of($v));
         $k = fn (string ...$kinds) => array_sum(array_map(fn ($x) => $by[$x] ?? 0, $kinds));
-        $carried = Paisa::of(PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->whereRaw("meta->>'carried' = 'true'")->sum('amount'));
+        $carried = Paisa::of(PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->whereRaw(Sql::json('meta', 'carried')." = 'true'")->sum('amount'));
         // cut for absent days, taken from the fee share instead of the salary
-        $shareCut = Paisa::of(PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->where('kind', 'absence')->whereRaw("meta->>'cut' = 'share'")->sum('amount'));
+        $shareCut = Paisa::of(PayrollRunItem::query()->whereIn('line_id', $lines->pluck('id'))->where('kind', 'absence')->whereRaw(Sql::json('meta', 'cut')." = 'share'")->sum('amount'));
         $net = array_sum($lines->map(fn ($l) => Paisa::of($l->net))->all());
         $month = $r->title();
         $book = [
@@ -579,8 +580,8 @@ final class PayrollRunService
     private function settleFees(PayrollRun $r): void
     {
         $paid = DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')->where('l.run_id', $r->id)->groupBy('l.id', 'l.by_hand')
-            ->selectRaw("l.id, l.by_hand, COALESCE(SUM(it.amount) FILTER (WHERE it.kind = 'share'), 0) AS share,
-                COALESCE(SUM(it.amount) FILTER (WHERE it.kind = 'absence' AND it.meta->>'cut' = 'share'), 0) AS cut")->get()->keyBy('id');
+            ->selectRaw("l.id, l.by_hand, COALESCE(SUM(CASE WHEN it.kind = 'share' THEN it.amount END), 0) AS share,
+                COALESCE(SUM(CASE WHEN it.kind = 'absence' AND ".Sql::json('it.meta', 'cut')." = 'share' THEN it.amount END), 0) AS cut")->get()->keyBy('id');
         foreach (DB::table('payroll_run_lines')->where('run_id', $r->id)->get(['id', 'by_hand']) as $l) {
             $p = $paid->get($l->id);
             if (! $l->by_hand && Paisa::of($p->cut ?? 0) === 0) {
@@ -642,7 +643,7 @@ final class PayrollRunService
     private function locked(string $branchId, callable $fn): mixed
     {
         return DB::transaction(function () use ($branchId, $fn) {
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$branchId]);
+            Sql::lock('payroll:'.$branchId);
 
             return $fn();
         });

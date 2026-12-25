@@ -17,6 +17,7 @@ use App\Services\Payroll\PayrollRunService;
 use App\Services\Payroll\PayrollSettings;
 use App\Services\Payroll\SecurityLedger;
 use App\Services\Pdf\PdfFactory;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -41,7 +42,7 @@ class RunController extends PayrollController
             ->withCount('lines')->withSum(['lines as net_total' => fn ($q) => $q->where('net', '>', 0)], 'net')
             ->withCount(['lines as paid_count' => fn ($q) => $q->whereNotNull('paid_on')]))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where('number', 'ilike', '%'.addcslashes(trim((string) $v), '%_\\').'%')),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where('number', Sql::ilike(), '%'.addcslashes(trim((string) $v), '%_\\').'%')),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(is_array($v) ? $v : explode(',', (string) $v), ['draft', 'posted', 'paid']))),
                 AllowedFilter::callback('branch', fn ($q, $v) => $q->whereIn('branch_id', array_filter(explode(',', is_array($v) ? implode(',', $v) : (string) $v), fn ($id) => Str::isUuid($id)))),
                 AllowedFilter::callback('month', fn ($q, $v) => preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $v) === 1 ? $q->whereDate('period', $v.'-01') : $q),
@@ -151,7 +152,7 @@ class RunController extends PayrollController
             ->leftJoin('invoice_lines as il', 'il.id', '=', 'b.invoice_line_id')
             ->where('b.company_id', $run->company_id)->where('b.run_id', $run->id)->where('b.line_id', $line->id)
             ->leftJoin('payroll_share_holds as h', fn ($j) => $j->on('h.run_id', '=', 'b.run_id')->on('h.profile_id', '=', 'b.profile_id')->on('h.student_id', '=', 'b.student_id'))
-            ->orderBy('s.first_name')->orderBy('s.last_name')->orderBy('b.basis_on')->limit(500)
+            ->orderBy('s.first_name')->orderByRaw(Sql::order('s.last_name'))->orderBy('b.basis_on')->limit(500)
             ->get(['b.basis_on', 'b.fee_amount', 'b.weight_share', 'b.percent', 'b.share_amount', 's.admission_no', 's.first_name', 's.last_name', 'i.number as invoice',
                 'p.number as receipt', 'c.name as course', 'il.enrollment_item_id',
                 'b.student_id', 'b.left_out', 'h.reason as left_out_reason']);

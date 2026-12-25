@@ -2,6 +2,10 @@
 
 namespace App\Services\Enrollment;
 
+use App\Support\Database\Sql;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -10,61 +14,137 @@ use Illuminate\Support\Facades\DB;
  */
 final class ScheduleIntent
 {
+    private const OPEN = ['active', 'frozen', 'inactive'];
+
+    /** @var array<string, array<string, list<string|null>>> company => closed date => branches (null = every branch) */
+    private array $holidays = [];
+
+    /** @var array<string, array<string, list<string>>> company => branch ('' = every branch) => weekly off days, 0 = Sunday */
+    private array $offDays = [];
+
+    private function __construct(private readonly ?string $companyId) {}
+
     public static function fill(?string $companyId = null): void
     {
-        DB::unprepared(<<<'SQL'
-CREATE OR REPLACE FUNCTION pg_temp.ims_open_day(d date, c uuid, b uuid) RETURNS boolean LANGUAGE sql STABLE AS $f$
-    SELECT NOT EXISTS (SELECT 1 FROM holidays h WHERE h.company_id = c AND h.date = d AND h.is_closed AND (h.branch_id IS NULL OR h.branch_id = b))
-       AND NOT (SELECT o.v @> to_jsonb(extract(dow FROM d)::int) OR o.v @> to_jsonb(extract(dow FROM d)::int::text) FROM (SELECT coalesce(
-            (SELECT s.value FROM settings s WHERE s.company_id = c AND s.key = 'calendar.weekly_off_days' AND (s.branch_id IS NULL OR s.branch_id = b)
-             ORDER BY s.branch_id IS NULL LIMIT 1), '[0]'::jsonb) AS v) o)
-$f$;
-CREATE OR REPLACE FUNCTION pg_temp.ims_open_days(a date, z date, c uuid, b uuid) RETURNS int LANGUAGE sql STABLE AS $f$
-    SELECT count(*)::int FROM generate_series(a, z, interval '1 day') g WHERE pg_temp.ims_open_day(g::date, c, b)
-$f$;
-SQL);
-        $only = $companyId === null ? '' : 'AND e.company_id = '.DB::getPdo()->quote($companyId);
+        DB::transaction(function () use ($companyId) {
+            $self = new self($companyId);
+            $self->readCalendar();
+            $self->fillRuns();
+            $self->fillInvoices();
+        });
+    }
 
-        // a run in weeks / months keeps that length when its end agrees with it; every other run has its number of working days
-        DB::unprepared(<<<SQL
-WITH runs AS (
-    SELECT i.id, i.starts_on, i.ends_on, i.status, e.company_id AS c, e.branch_id AS b, e.joining_date, p.course_mode = 'parallel' AS parallel,
-        max(i.ends_on) OVER (PARTITION BY i.enrollment_id ORDER BY i.sequence ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev,
-        coalesce(pc.duration_value, k.duration_value) AS v, CASE WHEN pc.duration_value IS NULL THEN k.duration_unit ELSE pc.duration_unit END AS u
-    FROM enrollment_items i
-    JOIN enrollments e ON e.id = i.enrollment_id
-    JOIN programs p ON p.id = e.program_id
-    JOIN courses k ON k.id = i.course_id
-    LEFT JOIN program_courses pc ON pc.program_id = e.program_id AND pc.course_id = i.course_id
-    WHERE e.status IN ('active', 'frozen', 'inactive') {$only}
-), spans AS (
-    SELECT r.*, CASE WHEN r.u IN ('weeks', 'months') AND r.v > 0 THEN (r.starts_on + (r.v || ' ' || r.u)::interval)::date - 1 END AS span_end FROM runs r
-    WHERE r.status IN ('planned', 'running', 'paused')
-), lengths AS (
-    SELECT s.*, s.span_end IS NOT NULL AND s.ends_on <= s.span_end AND pg_temp.ims_open_days(s.ends_on + 1, s.span_end, s.c, s.b) = 0 AS by_span FROM spans s
-)
-UPDATE enrollment_items t SET
-    length_value = CASE WHEN l.by_span THEN l.v ELSE greatest(1, pg_temp.ims_open_days(l.starts_on, l.ends_on, l.c, l.b)) END,
-    length_unit = CASE WHEN l.by_span THEN l.u ELSE 'days' END,
-    planned_from = CASE
-        WHEN l.prev < l.starts_on AND NOT l.parallel AND pg_temp.ims_open_days(l.prev + 1, l.starts_on - 1, l.c, l.b) = 0 THEN NULL
-        WHEN (l.prev IS NULL OR l.parallel) AND l.joining_date < l.starts_on AND pg_temp.ims_open_days(l.joining_date, l.starts_on - 1, l.c, l.b) = 0 THEN l.joining_date
-        ELSE l.starts_on END
-FROM lengths l WHERE t.id = l.id AND t.length_value IS NULL;
+    private function readCalendar(): void
+    {
+        foreach ($this->ofCompany('holidays')->where('is_closed', true)->get(['company_id', 'branch_id', 'date']) as $h) {
+            $this->holidays[$h->company_id][$h->date][] = $h->branch_id;
+        }
+        foreach ($this->ofCompany('settings')->whereNotNull('company_id')->where('key', 'calendar.weekly_off_days')->get(['company_id', 'branch_id', 'value']) as $s) {
+            $this->offDays[$s->company_id][$s->branch_id ?? ''] = array_map(strval(...), (array) json_decode($s->value, true));
+        }
+    }
 
-WITH bills AS (
-    SELECT v.id, v.due_date, e.company_id AS c, e.branch_id AS b, coalesce(
-        (SELECT i.starts_on FROM invoice_lines l JOIN enrollment_items i ON i.id = l.enrollment_item_id WHERE l.invoice_id = v.id ORDER BY i.sequence LIMIT 1),
-        (SELECT i.ends_on FROM enrollment_items i WHERE i.enrollment_id = e.id AND EXISTS (SELECT 1 FROM invoice_lines l JOIN fee_types f ON f.id = l.fee_type_id
-            WHERE l.invoice_id = v.id AND f.kind IN ('diploma', 'exam', 'other')) ORDER BY i.sequence DESC LIMIT 1)) AS ref
-    FROM invoices v JOIN enrollments e ON e.id = v.enrollment_id
-    WHERE v.status IN ('scheduled', 'issued', 'partial') AND e.status IN ('active', 'frozen', 'inactive') AND v.due_anchor IS NULL {$only}
-)
-UPDATE invoices t SET
-    due_anchor = CASE WHEN b.due_date - b.ref BETWEEN 0 AND 31 THEN NULL ELSE b.due_date END,
-    due_offset = CASE WHEN EXISTS (SELECT 1 FROM holidays h WHERE h.company_id = b.c AND h.date = b.due_date AND h.is_closed AND (h.branch_id IS NULL OR h.branch_id = b.b)) THEN NULL
-        WHEN b.due_date - b.ref BETWEEN 0 AND 31 THEN b.due_date - b.ref ELSE 0 END
-FROM bills b WHERE t.id = b.id;
-SQL);
+    /** A run in weeks / months keeps that length when its end agrees with it; every other run has its number of working days. */
+    private function fillRuns(): void
+    {
+        $runs = $this->ofCompany('enrollment_items as i', 'e.company_id')->join('enrollments as e', 'e.id', '=', 'i.enrollment_id')->join('programs as p', 'p.id', '=', 'e.program_id')
+            ->join('courses as k', 'k.id', '=', 'i.course_id')
+            ->leftJoin('program_courses as pc', fn ($j) => $j->on('pc.program_id', '=', 'e.program_id')->on('pc.course_id', '=', 'i.course_id'))
+            ->whereIn('e.status', self::OPEN)->orderBy('i.enrollment_id')->orderBy('i.sequence')
+            ->get(['i.id', 'i.enrollment_id', 'i.starts_on', 'i.ends_on', 'i.status', 'i.length_value', 'e.company_id', 'e.branch_id', 'e.joining_date', 'p.course_mode',
+                'k.duration_value', 'k.duration_unit', 'pc.duration_value as own_value', 'pc.duration_unit as own_unit']);
+
+        $rows = [];
+        $enrollment = $before = null; // $before = the last day of the courses before this one
+        foreach ($runs as $r) {
+            if ($r->enrollment_id !== $enrollment) {
+                [$enrollment, $before] = [$r->enrollment_id, null];
+            }
+            if ($r->length_value === null && in_array($r->status, ['planned', 'running', 'paused'], true)) {
+                $rows[] = ['id' => $r->id] + $this->length($r) + ['planned_from' => $this->plannedFrom($r, $before)];
+            }
+            $before = max($before ?? '', $r->ends_on);
+        }
+        Sql::updateRows('enrollment_items', ['length_value' => 'smallint', 'length_unit' => 'varchar', 'planned_from' => 'date'], $rows);
+    }
+
+    /** @return array{length_value: int, length_unit: string} */
+    private function length(object $r): array
+    {
+        [$value, $unit] = $r->own_value === null ? [(int) $r->duration_value, $r->duration_unit] : [(int) $r->own_value, $r->own_unit];
+        if ($value > 0 && in_array($unit, ['weeks', 'months'], true)) {
+            $start = CarbonImmutable::parse($r->starts_on);
+            $end = self::shift(($unit === 'weeks' ? $start->addWeeks($value) : $start->addMonthsNoOverflow($value))->toDateString(), -1);
+            if ($r->ends_on <= $end && $this->openDays($r, self::shift($r->ends_on, 1), $end) === 0) {
+                return ['length_value' => $value, 'length_unit' => $unit];
+            }
+        }
+
+        return ['length_value' => max(1, $this->openDays($r, $r->starts_on, $r->ends_on)), 'length_unit' => 'days'];
+    }
+
+    /** Null = right after the course before it. */
+    private function plannedFrom(object $r, ?string $before): ?string
+    {
+        $parallel = $r->course_mode === 'parallel';
+        $dayBefore = self::shift($r->starts_on, -1);
+        if ($before !== null && $before < $r->starts_on && ! $parallel && $this->openDays($r, self::shift($before, 1), $dayBefore) === 0) {
+            return null;
+        }
+        $first = $before === null || $parallel;
+
+        return $first && $r->joining_date < $r->starts_on && $this->openDays($r, $r->joining_date, $dayBefore) === 0 ? $r->joining_date : $r->starts_on;
+    }
+
+    /** An unpaid invoice that is due up to a month after its course starts (or, for closing fees, after the last one ends) follows it. */
+    private function fillInvoices(): void
+    {
+        $open = fn (): Builder => $this->ofCompany('invoices as v', 'e.company_id')->join('enrollments as e', 'e.id', '=', 'v.enrollment_id')
+            ->whereIn('v.status', ['scheduled', 'issued', 'partial'])->whereIn('e.status', self::OPEN)->whereNull('v.due_anchor');
+
+        // the last row of a key wins: the first course of an invoice, the last one of an enrolment
+        $starts = $open()->join('invoice_lines as l', 'l.invoice_id', '=', 'v.id')->join('enrollment_items as i', 'i.id', '=', 'l.enrollment_item_id')
+            ->orderByDesc('i.sequence')->pluck('i.starts_on', 'v.id');
+        $closing = $open()->join('invoice_lines as l', 'l.invoice_id', '=', 'v.id')->join('fee_types as f', 'f.id', '=', 'l.fee_type_id')
+            ->whereIn('f.kind', ['diploma', 'exam', 'other'])->pluck('v.enrollment_id', 'v.id');
+        $ends = $closing->unique()->chunk(1000)->reduce(fn (Collection $all, Collection $ids) => $all->union(DB::table('enrollment_items')
+            ->whereIn('enrollment_id', $ids)->orderBy('sequence')->pluck('ends_on', 'enrollment_id')), collect());
+
+        $rows = [];
+        foreach ($open()->get(['v.id', 'v.due_date', 'e.company_id', 'e.branch_id']) as $v) {
+            $follows = $starts[$v->id] ?? (isset($closing[$v->id]) ? $ends[$closing[$v->id]] ?? null : null);
+            $days = $follows === null ? null : (int) CarbonImmutable::parse($follows)->diffInDays(CarbonImmutable::parse($v->due_date));
+            $near = $days !== null && $days >= 0 && $days <= 31;
+            $rows[] = ['id' => $v->id, 'due_anchor' => $near ? null : $v->due_date, 'due_offset' => $this->isHoliday($v, $v->due_date) ? null : ($near ? $days : 0)];
+        }
+        Sql::updateRows('invoices', ['due_anchor' => 'date', 'due_offset' => 'smallint'], $rows);
+    }
+
+    private function ofCompany(string $table, string $column = 'company_id'): Builder
+    {
+        return DB::table($table)->when($this->companyId !== null, fn ($q) => $q->where($column, $this->companyId));
+    }
+
+    private function openDays(object $of, string $from, string $to): int
+    {
+        $off = $this->offDays[$of->company_id][$of->branch_id] ?? $this->offDays[$of->company_id][''] ?? ['0'];
+        $open = 0;
+        for ($day = $from; $day <= $to; $day = self::shift($day, 1)) {
+            $open += in_array(gmdate('w', strtotime($day.' UTC')), $off, true) || $this->isHoliday($of, $day) ? 0 : 1;
+        }
+
+        return $open;
+    }
+
+    private function isHoliday(object $of, string $day): bool
+    {
+        $branches = $this->holidays[$of->company_id][$day] ?? [];
+
+        return in_array(null, $branches, true) || in_array($of->branch_id, $branches, true);
+    }
+
+    private static function shift(string $day, int $days): string
+    {
+        return gmdate('Y-m-d', strtotime($day.' UTC') + $days * 86400);
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
-use App\Support\Rbac\DefaultRoles;
 use App\Support\Database\MySqlSchema;
+use App\Support\Rbac\DefaultRoles;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 

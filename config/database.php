@@ -67,6 +67,7 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
                 Mysql::ATTR_FOUND_ROWS => true, // an update counts the rows it matched, not only those it changed
+                Mysql::ATTR_INIT_COMMAND => 'SET SESSION group_concat_max_len = 1048576, innodb_lock_wait_timeout = 10', // lists are not cut at 1024 characters; nobody waits 50 s for a lock
             ]) : [],
         ],
 
@@ -93,6 +94,7 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
                 Mysql::ATTR_FOUND_ROWS => true, // an update counts the rows it matched, not only those it changed
+                Mysql::ATTR_INIT_COMMAND => 'SET SESSION group_concat_max_len = 1048576, innodb_lock_wait_timeout = 10', // lists are not cut at 1024 characters; nobody waits 50 s for a lock
             ]) : [],
         ],
 

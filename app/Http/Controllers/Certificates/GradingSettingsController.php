@@ -9,6 +9,7 @@ use App\Models\Platform\Setting;
 use App\Services\Certificates\CertificateSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -36,11 +37,13 @@ class GradingSettingsController extends CertificatesController
         ]);
 
         $uuidKeys = fn (array $m) => array_filter($m, fn ($v, $k) => Str::isUuid((string) $k) && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH);
-        Setting::put('assessment.grading_mode', $data['mode'], 'assessment');
-        Setting::put('assessment.program_grading', $uuidKeys($data['programs']), 'assessment');
-        Setting::put('assessment.course_pass', array_map('floatval', $uuidKeys($data['courses'])), 'assessment');
-        Setting::put('assessment.component_pass', array_map('floatval', $uuidKeys($data['components'])), 'assessment');
-        Setting::put('assessment.gpa_points', array_map('floatval', array_filter($data['gpa'], fn ($v) => $v !== null && $v !== '')), 'assessment');
+        DB::transaction(function () use ($data, $uuidKeys) {
+            Setting::put('assessment.grading_mode', $data['mode'], 'assessment');
+            Setting::put('assessment.program_grading', $uuidKeys($data['programs']), 'assessment');
+            Setting::put('assessment.course_pass', array_map('floatval', $uuidKeys($data['courses'])), 'assessment');
+            Setting::put('assessment.component_pass', array_map('floatval', $uuidKeys($data['components'])), 'assessment');
+            Setting::put('assessment.gpa_points', array_map('floatval', array_filter($data['gpa'], fn ($v) => $v !== null && $v !== '')), 'assessment');
+        });
 
         return response()->json($this->payload(new CertificateSettings));
     }

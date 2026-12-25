@@ -7,6 +7,7 @@ use App\Models\Academic\EnrollmentItem;
 use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Models\Student\StudentStatusHistory;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
 
 uses(PeopleAndAcademicConstraintsTestHelpers::class);
@@ -105,7 +106,9 @@ test('enrolment rules and capacity index query', function () {
         $this->assertDbRejects('enrollment_items_seat_chk', fn () => $item(3, '2026-11-10', '2026-11-20', ['slot_id' => null]));
         $this->assertDbRejects('enrollment_items_sequence_uq', function () use ($item) {
             $item(1, '2026-11-10', '2026-11-20');
-            DB::statement('SET CONSTRAINTS enrollment_items_sequence_uq IMMEDIATE');
+            if (! Sql::isMySql()) {
+                DB::statement('SET CONSTRAINTS enrollment_items_sequence_uq IMMEDIATE');
+            }
         });
 
         $taken = EnrollmentItem::query()->occupying()->where('room_id', $room->id)->where('slot_id', $slot->id)

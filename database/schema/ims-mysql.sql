@@ -451,7 +451,7 @@ CREATE TABLE `contact_points` (
     CONSTRAINT `contact_points_kind_check` CHECK ((`kind` IN ('mobile', 'landline', 'email'))),
     CONSTRAINT `contact_points_one_owner_chk` CHECK ((((`student_id` IS NOT NULL) + (`guardian_id` IS NOT NULL) + (`user_id` IS NOT NULL)) = 1)),
     CONSTRAINT `contact_points_phone_channels_chk` CHECK (((`kind` = 'mobile') OR ((`phone_network_id` IS NULL) AND (NOT `sms_opt_in`) AND (NOT `whatsapp_opt_in`)))),
-    CONSTRAINT `contact_points_value_chk` CHECK ((((`kind` = 'email') AND (`value` = lower(`value`)) COLLATE utf8mb4_bin AND (`value` REGEXP '(?-i)^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$')) OR ((`kind` <> 'email') AND (`value` REGEXP '(?-i)^[+][1-9][0-9]{7,14}$')))),
+    CONSTRAINT `contact_points_value_chk` CHECK ((((`kind` = 'email') AND (`value` = lower(`value`) COLLATE utf8mb4_bin) AND (`value` REGEXP '(?-i)^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$')) OR ((`kind` <> 'email') AND (`value` REGEXP '(?-i)^[+][1-9][0-9]{7,14}$')))),
     KEY `contact_points_guardian_fk_idx` (`company_id`, `guardian_id`),
     UNIQUE KEY `contact_points_guardian_primary_uq` (`guardian_id`, `kind`, `guardian_primary_flag`),
     UNIQUE KEY `contact_points_guardian_value_uq` (`guardian_id`, `value`),
@@ -893,7 +893,7 @@ CREATE TABLE `discount_schemes` (
     UNIQUE KEY `discount_schemes_company_id_id_uq` (`company_id`, `id`),
     PRIMARY KEY (`id`),
     CONSTRAINT `discount_schemes_code_check` CHECK ((`code` REGEXP '(?-i)^[a-z][a-z0-9_]*$')),
-    CONSTRAINT `discount_schemes_coupon_code_check` CHECK (((`coupon_code` = upper(`coupon_code`)) COLLATE utf8mb4_bin AND (`coupon_code` REGEXP '(?-i)^[A-Z0-9-]{3,30}$'))),
+    CONSTRAINT `discount_schemes_coupon_code_check` CHECK (((`coupon_code` = upper(`coupon_code`) COLLATE utf8mb4_bin) AND (`coupon_code` REGEXP '(?-i)^[A-Z0-9-]{3,30}$'))),
     CONSTRAINT `discount_schemes_max_redemptions_check` CHECK ((`max_redemptions` > 0)),
     CONSTRAINT `discount_schemes_name_check` CHECK ((TRIM(`name`) <> '')),
     CONSTRAINT `discount_schemes_percent_chk` CHECK (((`type` <> 'percent') OR (`value` <= 100))),
@@ -1057,6 +1057,8 @@ CREATE TABLE `invoice_lines` (
     KEY `invoice_lines_discount_fk_idx` (`company_id`, `enrollment_discount_id`),
     KEY `invoice_lines_fee_type_fk_idx` (`company_id`, `fee_type_id`),
     KEY `invoice_lines_invoice_fk_idx` (`company_id`, `invoice_id`),
+    KEY `invoice_lines_invoice_idx` (`invoice_id`),
+    KEY `invoice_lines_item_idx` (`enrollment_item_id`),
     KEY `invoice_lines_item_fk_idx` (`company_id`, `enrollment_item_id`),
     KEY `invoice_lines_rate_fk_idx` (`company_id`, `fee_rate_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1110,6 +1112,7 @@ CREATE TABLE `payment_allocations` (
     PRIMARY KEY (`id`),
     CONSTRAINT `payment_allocations_amount_check` CHECK ((`amount` > 0)),
     KEY `payment_allocations_invoice_fk_idx` (`company_id`, `invoice_id`),
+    KEY `payment_allocations_invoice_idx` (`invoice_id`),
     KEY `payment_allocations_payment_fk_idx` (`company_id`, `payment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1143,6 +1146,7 @@ CREATE TABLE `refunds` (
     KEY `refunds_list_idx` (`company_id`, `branch_id`, `refunded_on` DESC),
     UNIQUE KEY `refunds_number_uq` (`branch_id`, `number`),
     KEY `refunds_payment_fk_idx` (`company_id`, `payment_id`),
+    KEY `refunds_payment_idx` (`payment_id`),
     KEY `refunds_voided_by_fk_idx` (`voided_by`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1457,6 +1461,7 @@ CREATE TABLE `acc_postings` (
     KEY `acc_postings_document_fk_idx` (`accounting_document_id`),
     KEY `acc_postings_entry_fk_idx` (`journal_entry_id`),
     KEY `acc_postings_payment_fk_idx` (`accounting_payment_id`),
+    KEY `acc_postings_source_id_idx` (`source_id`),
     KEY `acc_postings_source_idx` (`company_id`, `source_type`, `source_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1617,7 +1622,7 @@ CREATE TABLE `payroll_rules` (
     `percent` decimal(5,2) NULL,
     `unit` varchar(9) NULL,
     `cap` decimal(14,2) NULL,
-    `label` varchar(80) NULL,
+    `label` varchar(80) COLLATE utf8mb4_bin NULL,
     `branch_id` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     `course_id` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     `program_id` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
@@ -2075,7 +2080,7 @@ CREATE TABLE `marketing_contact_tags` (
     `contact_id` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     `tag` varchar(40) NOT NULL,
     PRIMARY KEY (`contact_id`, `tag`),
-    CONSTRAINT `marketing_contact_tags_tag_check` CHECK (((`tag` = lower(`tag`)) COLLATE utf8mb4_bin AND (CHAR_LENGTH(`tag`) > 0))),
+    CONSTRAINT `marketing_contact_tags_tag_check` CHECK (((`tag` = lower(`tag`) COLLATE utf8mb4_bin) AND (CHAR_LENGTH(`tag`) > 0))),
     KEY `marketing_contact_tags_tag_idx` (`company_id`, `tag`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -2238,7 +2243,7 @@ CREATE TABLE `coupons` (
     `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     UNIQUE KEY `coupons_company_id_id_uq` (`company_id`, `id`),
     PRIMARY KEY (`id`),
-    CONSTRAINT `coupons_code_check` CHECK (((`code` = upper(`code`)) COLLATE utf8mb4_bin AND (`code` REGEXP '(?-i)^[A-Z0-9-]{4,24}$'))),
+    CONSTRAINT `coupons_code_check` CHECK (((`code` = upper(`code`) COLLATE utf8mb4_bin) AND (`code` REGEXP '(?-i)^[A-Z0-9-]{4,24}$'))),
     CONSTRAINT `coupons_kind_check` CHECK ((`kind` IN ('shared', 'personal', 'batch'))),
     CONSTRAINT `coupons_max_uses_check` CHECK ((`max_uses` > 0)),
     CONSTRAINT `coupons_recipient_chk` CHECK ((((`kind` IN ('shared', 'batch')) AND (`recipient_id` IS NULL)) OR ((`kind` = 'personal') AND (`recipient_id` IS NOT NULL) AND (`recipient_type` IS NOT NULL)))),

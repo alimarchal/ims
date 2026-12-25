@@ -33,10 +33,8 @@ final class ShareCalculator
 {
     /** SQL: the day a course run is over (ei = enrollment_items, e = enrollments); NULL while it is paused. */
     private const FINISH = "CASE WHEN ei.status = 'paused' THEN NULL
-        WHEN ei.status = 'skipped' OR e.status IN ('dropped', 'transferred') THEN LEAST(ei.ends_on, COALESCE(e.status_changed_at::date, ei.ends_on))
+        WHEN ei.status = 'skipped' OR e.status IN ('dropped', 'transferred') THEN LEAST(COALESCE(ei.ends_on, CAST(e.status_changed_at AS date)), COALESCE(CAST(e.status_changed_at AS date), ei.ends_on))
         ELSE ei.ends_on END";
-
-    private ?bool $hasLinksView = null;
 
     /** @var array<string, list<array{profile: string, enrollment: ?string}>> student id => people with a share of that student */
     private array $picks = [];
@@ -247,9 +245,9 @@ final class ShareCalculator
         $rows = $this->billedLines($to, $feeKinds)
             ->where(fn ($q) => $q->where('i.issue_date', '>=', min($this->open, $switched ?? $this->open))->orWhere('il.updated_at', '>=', $this->since ?? $this->open.' 00:00:00')
                 ->when($gone !== [], fn ($w) => $w->orWhereIn('il.id', array_values(array_unique($gone))))
-                ->when($this->since !== null, fn ($w) => $w->orWhereExists(fn ($x) => $this->missedRun($x, 'i.issue_date', 'GREATEST(il.updated_at, i.issue_date::timestamptz)', ['invoiced']))))
+                ->when($this->since !== null, fn ($w) => $w->orWhereExists(fn ($x) => $this->missedRun($x, 'i.issue_date', 'GREATEST(il.updated_at, i.issue_date)', ['invoiced']))))
             ->when($switched !== null, fn ($q) => $q->where('i.issue_date', '>=', $this->first()))
-            ->get(self::LINE_COLUMNS);
+            ->orderBy('i.issue_date')->orderBy('il.id')->get(self::LINE_COLUMNS);
         $old = $switched === null ? [] : $this->pieces(
             $this->allocations($to, $feeKinds)->where(fn ($q) => $this->onOldBills($q, $this->first()))->get(self::ALLOCATION_COLUMNS), $feeKinds, fn (object $a) => $a->received_on);
 
@@ -295,7 +293,7 @@ final class ShareCalculator
                 ->whereColumn('c.company_id', 'b.company_id')->whereColumn('c.branch_id', 'b.branch_id')->whereColumn('c.source_key', 'b.source_key')
                 ->where('c.counted', true)->where(fn ($w) => $w->whereColumn('cr.starts_on', '>', 'r.starts_on')
                 ->orWhere(fn ($o) => $o->whereNotNull('r.only_profile_id')->whereNull('cr.only_profile_id')->whereColumn('cr.ends_on', '>=', 'r.starts_on'))))
-            ->orderBy('r.starts_on')
+            ->orderBy('r.starts_on')->orderBy('b.id')
             ->get(['b.source', 'b.source_key', 'b.profile_id', 'b.allocation_id', 'b.invoice_line_id', 'b.basis_on', 'b.fee_amount', 'b.weight_share', 'pr.student_id as picked']);
         if ($rows->isEmpty()) {
             return [];
@@ -833,7 +831,7 @@ final class ShareCalculator
     /** Fill the cache of teachersOf() for many course runs at once. @param list<string> $itemIds */
     public function loadTeachers(string $companyId, array $itemIds): void
     {
-        $byItem = $this->linkQuery($companyId)->whereIn('l.enrollment_item_id', $itemIds)->get(['l.enrollment_item_id', 'l.teacher_id'])->groupBy('enrollment_item_id');
+        $byItem = $this->linkQuery($companyId)->whereIn('l.enrollment_item_id', $itemIds)->orderByDesc('l.is_lead')->orderBy('l.teacher_id')->get(['l.enrollment_item_id', 'l.teacher_id'])->groupBy('enrollment_item_id');
         $weights = DB::table('payroll_item_weights')->where('company_id', $companyId)->whereIn('enrollment_item_id', $itemIds)
             ->get(['enrollment_item_id', 'teacher_id', 'weight'])->keyBy(fn ($w) => $w->enrollment_item_id.'|'.$w->teacher_id);
         $missing = $byItem->flatten(1)->map(fn ($l) => (int) $l->teacher_id)->unique()->reject(fn ($id) => array_key_exists($id, $this->profileByUser))->values()->all();
@@ -853,17 +851,9 @@ final class ShareCalculator
         }
     }
 
-    /** Every (course run, teacher) pair: the academics view when present (lead + co-teachers), else the lead only. */
+    /** Every (course run, teacher) pair: lead and co-teachers. */
     public function linkQuery(string $companyId): Builder
     {
-        $this->hasLinksView ??= DB::selectOne("SELECT to_regclass('enrollment_item_teacher_links') IS NOT NULL AS ok")->ok;
-
-        if ($this->hasLinksView) {
-            return DB::table('enrollment_item_teacher_links as l')->where('l.company_id', $companyId);
-        }
-
-        return DB::query()->fromSub(DB::table('enrollment_items as ei')->join('enrollments as e', 'e.id', '=', 'ei.enrollment_id')->where('ei.company_id', $companyId)
-            ->whereRaw('coalesce(ei.teacher_id, e.teacher_id) IS NOT NULL')
-            ->selectRaw('ei.company_id, ei.id AS enrollment_item_id, coalesce(ei.teacher_id, e.teacher_id) AS teacher_id'), 'l')->where('l.company_id', $companyId);
+        return DB::table('enrollment_item_teacher_links as l')->where('l.company_id', $companyId);
     }
 }

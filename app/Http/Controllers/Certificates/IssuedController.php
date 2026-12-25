@@ -8,6 +8,7 @@ use App\Models\Certificate\CertificateIssue;
 use App\Services\Certificates\CertificateIssuer;
 use App\Services\Certificates\CertificateTemplates;
 use App\Services\Certificates\Special\SpecialTypes;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -29,16 +30,16 @@ class IssuedController extends CertificatesController
             ->allowedFilters([
                 AllowedFilter::callback('q', function ($q, $v) {
                     $term = trim((string) $v);
-                    $q->where(fn ($w) => $w->where('certificate_issues.serial', 'ilike', '%'.addcslashes($term, '%_\\').'%')
+                    $q->where(fn ($w) => $w->where('certificate_issues.serial', Sql::ilike(), '%'.addcslashes($term, '%_\\').'%')
                         ->orWhere('certificate_issues.verify_code', strtoupper(preg_replace('/\s+/', '', $term)))
-                        ->orWhereRaw("lower(certificate_issues.snapshot->>'holder_name') like ?", ['%'.mb_strtolower(addcslashes($term, '%_\\')).'%']));
+                        ->orWhereRaw('lower('.Sql::json('certificate_issues.snapshot', 'holder_name').') like ?', ['%'.mb_strtolower(addcslashes($term, '%_\\')).'%']));
                 }),
                 AllowedFilter::callback('status', fn ($q, $v) => match ($v) {
                     'valid' => $q->whereNull('certificate_issues.revoked_at'),
                     'revoked' => $q->whereNotNull('certificate_issues.revoked_at'),
                     default => $q,
                 }),
-                AllowedFilter::callback('template', fn ($q, $v) => $q->whereRaw("certificate_issues.snapshot->>'template_key' = ?", [(string) $v])),
+                AllowedFilter::callback('template', fn ($q, $v) => $q->whereRaw(Sql::json('certificate_issues.snapshot', 'template_key').' = ?', [(string) $v])),
                 self::dateFilter('from', 'certificate_issues.issued_on', '>='),
                 self::dateFilter('to', 'certificate_issues.issued_on', '<='),
             ])

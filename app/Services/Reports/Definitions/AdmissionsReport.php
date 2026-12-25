@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 class AdmissionsReport extends Report
@@ -92,7 +93,7 @@ class AdmissionsReport extends Report
         }
 
         return $q->selectRaw(
-            "s.id::text as row_key, s.admitted_on, s.admission_no, s.first_name || ' ' || coalesce(s.last_name, '') as name, s.gender, coalesce(d.name, '') as district,
+            Sql::text('s.id')." as row_key, s.admitted_on, s.admission_no, s.first_name || ' ' || coalesce(s.last_name, '') as name, s.gender, coalesce(d.name, '') as district,
              (select p.name from enrollments e join programs p on p.id = e.program_id where e.company_id = s.company_id and e.student_id = s.id order by e.enrolled_on desc, e.id desc limit 1) as program,
              b.name as branch, ss.label_en as status, 1 as n",
         );

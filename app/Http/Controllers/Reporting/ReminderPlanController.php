@@ -70,9 +70,8 @@ class ReminderPlanController extends Controller
         } else {
             $row = ['branch_id' => $student->branch_id, 'muted' => $data['muted'], 'muted_until' => $data['muted'] ? ($data['muted_until'] ?? null) : null,
                 'channels' => $channels === '' ? null : $channels, 'note' => $data['note'] ?? null, 'updated_by' => $request->user()->id, 'updated_at' => now()];
-            $exists = DB::table('student_reminder_settings')->where($where)->exists();
-            $exists ? DB::table('student_reminder_settings')->where($where)->update($row)
-                : DB::table('student_reminder_settings')->insert($where + $row + ['id' => (string) Str::uuid7(), 'created_at' => now()]);
+            // one row per student: two people saving at once must not both insert
+            DB::table('student_reminder_settings')->upsert([$where + $row + ['id' => (string) Str::uuid7(), 'created_at' => now()]], ['company_id', 'student_id'], array_keys($row));
         }
         app(AuditLogger::class)->log('reminders.student', $student, ['muted' => $data['muted'], 'muted_until' => $data['muted_until'] ?? null, 'channels' => $channels]);
 

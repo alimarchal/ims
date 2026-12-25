@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Ops;
 
+use App\Console\Commands\Ops\BackupCommand;
+use App\Support\Database\Sql;
+use App\Support\Install\Requirements;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
 uses(OperationsCommandsTestHelpers::class);
@@ -17,37 +21,42 @@ afterEach(function () {
 });
 
 test('backup writes a restorable dump and keeps only the newest', function () {
-    if (! trim((string) shell_exec('command -v pg_dump'))) {
-        $this->markTestSkipped('pg_dump is not installed');
-    }
+    $this->needsDumpProgram();
 
     File::ensureDirectoryExists($this->dir);
     foreach ([1, 2, 3] as $i) {
-        touch($this->dir."/old-{$i}.dump", time() - 86400 * (10 - $i));
+        touch($this->dir.'/'.$this->oldName($i), time() - 86400 * (10 - $i));
     }
 
     $this->artisan('ims:backup', ['--path' => $this->dir, '--keep' => 2])->assertSuccessful();
 
-    $files = glob($this->dir.'/*.dump');
+    $files = glob($this->dir.'/*'.$this->extension());
     $this->assertCount(2, $files, 'retention keeps the newest 2');
-    $newest = collect($files)->first(fn ($f) => ! str_contains($f, 'old-'));
+    $newest = collect($files)->first(fn ($f) => ! in_array(basename($f), array_map($this->oldName(...), [1, 2, 3]), true));
     $this->assertNotNull($newest);
-    $this->assertStringStartsWith('PGDMP', (string) file_get_contents($newest, false, null, 0, 5), 'pg_dump custom format');
+    $this->assertSame(0600, fileperms($newest) & 0777);
+    $this->assertStringStartsWith($this->magic(), (string) file_get_contents($newest, false, null, 0, 5));
+
+    if (Sql::isMySql()) {
+        $sql = implode('', gzfile($newest));
+        $this->assertStringContainsString('CREATE TABLE "students"', str_replace('`', '"', $sql));
+        $this->assertSame(DB::table('information_schema.triggers')->whereRaw('trigger_schema = database()')->count(), preg_match_all('/ TRIGGER /', $sql));
+        $this->assertStringNotContainsString('DEFINER=', $sql, 'restorable by any account');
+        $this->assertStringNotContainsString('999999', $sql, 'readable by every client');
+    }
 });
 
 test('encrypted backup round trips and detects tampering', function () {
-    if (! trim((string) shell_exec('command -v pg_dump'))) {
-        $this->markTestSkipped('pg_dump is not installed');
-    }
+    $this->needsDumpProgram();
 
     $this->artisan('ims:backup', ['--path' => $this->dir, '--encrypt' => true, '--keep' => 0])->assertSuccessful();
-    $enc = glob($this->dir.'/*.dump.enc')[0] ?? null;
+    $enc = glob($this->dir.'/*'.$this->extension().'.enc')[0] ?? null;
     $this->assertNotNull($enc);
-    $this->assertStringNotContainsString('PGDMP', (string) file_get_contents($enc));
+    $this->assertStringStartsNotWith($this->magic(), (string) file_get_contents($enc));
 
     $this->artisan('ims:backup', ['--decrypt' => $enc])->assertSuccessful();
     $plain = substr($enc, 0, -4);
-    $this->assertStringStartsWith('PGDMP', (string) file_get_contents($plain, false, null, 0, 5));
+    $this->assertStringStartsWith($this->magic(), (string) file_get_contents($plain, false, null, 0, 5));
 
     // flip one byte of ciphertext: GCM refuses it
     $bytes = file_get_contents($enc);
@@ -63,6 +72,18 @@ test('doctor reports checks and fails only on hard problems', function () {
 
     config(['app.key' => '']);
     $this->artisan('ims:doctor')->assertExitCode(1);
+});
+
+test('database versions the app accepts', function (string $driver, string $version, string $status) {
+    $this->assertSame($status, Requirements::version($driver, $version)[1]);
+})->with([
+    ['pgsql', '16.4 (Debian 16.4-1)', 'pass'], ['pgsql', '19beta1', 'pass'], ['pgsql', '15.8', 'warn'], ['pgsql', '12.1', 'fail'],
+    ['mariadb', '10.11.19-MariaDB', 'pass'], ['mysql', '11.4.2-MariaDB-log', 'pass'], ['mariadb', '10.6.18-MariaDB', 'warn'], ['mariadb', '10.4.28-MariaDB', 'fail'],
+    ['mysql', '8.0.23', 'pass'], ['mysql', '8.4.3-0ubuntu1', 'pass'], ['mysql', '8.0.22', 'fail'], ['mysql', '5.7.44', 'fail'],
+]);
+
+test('the installer takes the database kind', function () {
+    $this->artisan('ims:install', ['--db-connection' => 'sqlite', '--check' => true])->expectsOutputToContain('pgsql, mariadb, mysql')->assertExitCode(2);
 });
 
 test('every scheduled task is documented in operations guide', function () {
@@ -81,4 +102,27 @@ test('every scheduled task is documented in operations guide', function () {
 trait OperationsCommandsTestHelpers
 {
     private string $dir;
+
+    private function needsDumpProgram(): void
+    {
+        if (Sql::isMySql() ? BackupCommand::mySqlDump(DB::getDriverName()) === null : ! trim((string) shell_exec('command -v pg_dump'))) {
+            $this->markTestSkipped('the dump program is not installed');
+        }
+    }
+
+    private function extension(): string
+    {
+        return Sql::isMySql() ? '.sql.gz' : '.dump';
+    }
+
+    /** First bytes: pg_dump custom format or gzip. */
+    private function magic(): string
+    {
+        return Sql::isMySql() ? "\x1f\x8b" : 'PGDMP';
+    }
+
+    private function oldName(int $i): string
+    {
+        return DB::getDatabaseName()."-2020010{$i}-000000".$this->extension();
+    }
 }

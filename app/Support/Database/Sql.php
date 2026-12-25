@@ -87,9 +87,10 @@ final class Sql
     {
         $d = $distinct ? 'DISTINCT ' : '';
         $by = $order === null ? '' : " ORDER BY {$order}";
+        $myBy = $distinct && $order === null ? " ORDER BY {$x}" : $by; // PostgreSQL sorts distinct values by itself
         $sep = str_replace("'", "''", $separator);
 
-        return self::pick("string_agg({$d}({$x})::text, '{$sep}'{$by})", "GROUP_CONCAT({$d}{$x}{$by} SEPARATOR '{$sep}')");
+        return self::pick("string_agg({$d}({$x})::text, '{$sep}'{$by})", "GROUP_CONCAT({$d}{$x}{$myBy} SEPARATOR '{$sep}')");
     }
 
     /** Equal, where NULL equals NULL. */
@@ -123,5 +124,34 @@ final class Sql
             return;
         }
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
+    }
+
+    /** ORDER BY of a column that may be NULL, with PostgreSQL's order everywhere: NULLs last going up, first going down. */
+    public static function order(string $x, bool $descending = false): string
+    {
+        return $descending ? self::pick("{$x} DESC", "{$x} IS NULL DESC, {$x} DESC") : self::pick($x, "{$x} IS NULL, {$x}");
+    }
+
+    /**
+     * Give many rows their own values with few statements.
+     *
+     * @param  array<string, string>  $columns  name => PostgreSQL type
+     * @param  list<array<string, mixed>>  $rows  each with id and every column
+     */
+    public static function updateRows(string $table, array $columns, array $rows): void
+    {
+        $names = ['id', ...array_keys($columns)];
+        $set = implode(', ', array_map(fn ($c) => self::pick($c, "t.{$c}")." = v.{$c}", array_keys($columns)));
+        foreach (array_chunk($rows, 500) as $chunk) {
+            if (self::isMySql()) {
+                $first = 'SELECT '.implode(', ', array_map(fn ($c) => "? AS {$c}", $names));
+                $next = ' UNION ALL SELECT '.implode(', ', array_fill(0, count($names), '?'));
+                $sql = "UPDATE {$table} t JOIN ({$first}".str_repeat($next, count($chunk) - 1).") v ON v.id = t.id SET {$set}";
+            } else {
+                $row = '(?::uuid, '.implode(', ', array_map(fn ($type) => "?::{$type}", $columns)).')';
+                $sql = "UPDATE {$table} t SET {$set} FROM (VALUES ".implode(', ', array_fill(0, count($chunk), $row)).') v ('.implode(', ', $names).') WHERE t.id = v.id';
+            }
+            DB::update($sql, array_merge(...array_map(fn ($r) => array_map(fn ($c) => $r[$c], $names), $chunk)));
+        }
     }
 }

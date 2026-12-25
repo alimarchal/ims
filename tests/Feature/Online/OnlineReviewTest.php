@@ -39,7 +39,7 @@ test('staff approve: the student is admitted, the inquiry admitted and enrolment
     $after = DB::table('online_registrations')->where('id', $reg->id)->sole();
     expect($after->status)->toBe('approved')->and($after->student_id)->toBe($student->id)->and((int) $after->reviewed_by)->toBe($manager->id)
         ->and(DB::table('leads')->where('id', $reg->lead_id)->value('status'))->toBe('admitted')
-        ->and(DB::table('contact_points')->where('student_id', $student->id)->where('value', '+923001234567')->value('whatsapp_opt_in'))->toBeTrue()
+        ->and((bool) DB::table('contact_points')->where('student_id', $student->id)->where('value', '+923001234567')->value('whatsapp_opt_in'))->toBeTrue()
         ->and(DB::table('guardians as g')->join('student_guardians as sg', 'sg.guardian_id', '=', 'g.id')->where('sg.student_id', $student->id)->value('g.name'))->toBe('Imran Khan');
 
     // a second approve (double click) is refused and creates nothing

@@ -335,3 +335,9 @@ test('a student left out of a month is paid by a later payroll, once', function 
     $this->assertSame([], $this->items($this->newRun($this->branchA, '2027-06'), $p), 'paid once');
     $this->assertSame(4, DB::table('activity_log')->where('event', 'payroll.share_left_out')->count());
 });
+
+test('two allowances whose names differ only in capitals are two pay items', function () {
+    $p = $this->profile($this->branchA);
+    $this->saveSetup($p, [$this->c('allowance', ['amount' => '500', 'label' => 'House']), $this->c('allowance', ['amount' => '300', 'label' => 'HOUSE'])], '2027-01-01');
+    $this->assertSame(['800.00'], array_values($this->items($this->newRun($this->branchA, '2027-01'), $p)));
+});

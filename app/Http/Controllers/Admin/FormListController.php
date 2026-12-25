@@ -30,7 +30,7 @@ class FormListController extends AdminController
 
         return Inertia::render('Admin/Lists/Index', [
             'lists' => collect($lists)->map(function (array $def, string $key) {
-                $counts = FormLists::query($key)->reorder()->toBase()->selectRaw('count(*) AS total, count(*) FILTER (WHERE is_active) AS active')->first();
+                $counts = FormLists::query($key)->reorder()->toBase()->selectRaw('count(*) AS total, count(CASE WHEN is_active THEN 1 END) AS active')->first();
 
                 return ['key' => $key, 'total' => (int) $counts->total, 'active' => (int) $counts->active, 'urdu' => $def['ur'] !== null]
                     + array_intersect_key($def, array_flip(['add', 'edit', 'toggle', 'extra', 'max']));

@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\Branch;
 use App\Models\Company;
-use App\Support\Rbac\PermissionCatalog;
 use App\Support\Database\Sql;
+use App\Support\Rbac\PermissionCatalog;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +30,28 @@ class NumberSequenceService
             throw new LogicException('NumberSequenceService::next() must run inside a DB transaction (gapless numbers).');
         }
 
+        [$row, $config, $branchCode, $companyId, $at] = $this->counter($type, $branch, $at, $companyId);
+        DB::table('number_sequences')->where('id', $row->id)->forCompany($companyId)->update(['next_value' => $row->next_value + 1, 'updated_at' => now()]);
+
+        $prefix = strtr((string) $config['prefix'], [
+            '{yyyy}' => $at->format('Y'),
+            '{yy}' => $at->format('y'),
+            '{branch}' => $branchCode,
+            '{company}' => str_contains((string) $config['prefix'], '{company}') ? $this->companyCode($companyId) : '',
+        ]);
+
+        return $prefix.str_pad((string) $row->next_value, (int) $config['padding'], '0', STR_PAD_LEFT);
+    }
+
+    /** Wait for every open transaction that took a number of this kind, and keep new ones out until the caller's transaction ends. */
+    public function hold(string $type, Branch|string $branch, CarbonInterface $at): void
+    {
+        $this->counter($type, $branch, $at, null);
+    }
+
+    /** @return array{0: object, 1: array<string, mixed>, 2: string, 3: string, 4: CarbonInterface} the locked counter row (made when missing) and what formats its number */
+    private function counter(string $type, Branch|string|null $branch, ?CarbonInterface $at, ?string $companyId): array
+    {
         $config = PermissionCatalog::numberingTypes()[$type] ?? throw new InvalidArgumentException("Unknown number sequence type [{$type}].");
         $config += ['prefix' => '', 'padding' => 5, 'scope' => 'branch', 'yearly' => true];
         $tenant = app(CurrentTenant::class);
@@ -61,16 +83,7 @@ class NumberSequenceService
             $row = $this->lockRow($companyId, $branchId, $type, $year);
         }
 
-        DB::table('number_sequences')->where('id', $row->id)->forCompany($companyId)->update(['next_value' => $row->next_value + 1, 'updated_at' => now()]);
-
-        $prefix = strtr((string) $config['prefix'], [
-            '{yyyy}' => $at->format('Y'),
-            '{yy}' => $at->format('y'),
-            '{branch}' => $branchCode,
-            '{company}' => str_contains((string) $config['prefix'], '{company}') ? $this->companyCode($companyId) : '',
-        ]);
-
-        return $prefix.str_pad((string) $row->next_value, (int) $config['padding'], '0', STR_PAD_LEFT);
+        return [$row, $config, $branchCode, $companyId, $at];
     }
 
     /** Next value without consuming it (display only, never use it as the real number). */

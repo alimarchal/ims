@@ -96,7 +96,8 @@ final class ReportRunner
             $col = $keys[0];
         }
 
-        return DB::query()->fromSub($this->report->query($c), 't')->orderBy("t.$col", $dir)->orderBy('t.row_key');
+        // empty values last, or first when descending, on every database
+        return DB::query()->fromSub($this->report->query($c), 't')->orderByRaw("(t.\"$col\" is null) $dir, t.\"$col\" $dir")->orderBy('t.row_key');
     }
 
     /** @return array{rows: list<array<string, mixed>>, meta: array<string, int|null>, totals: array<string, string|int>} */

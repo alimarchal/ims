@@ -298,7 +298,8 @@ final class SlotMatrix
             $q->where('r.kind', $kind);
         }
 
-        $rows = $q->limit(20000)->get([
+        // the lead teacher's row first: a student listed once is shown with the lead
+        $rows = $q->orderByDesc('l.is_lead')->orderBy('ei.id')->limit(20000)->get([
             'l.teacher_id', 'u.name as teacher', 'l.is_lead', 'l.role', 'ei.id as item_id', 'ei.slot_id', 'ei.slot_count', 'ei.slot_ids', 'ei.starts_on', 'ei.ends_on',
             'e.id as enrollment_id', 'e.branch_id', 's.id as student_id', 's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"),
             'c.id as course_id', 'c.name as course', 'r.id as room_id', 'r.name as room',
@@ -327,7 +328,7 @@ final class SlotMatrix
     {
         return $q->whereIn('ei.status', $date->lt(CarbonImmutable::today()) ? ['planned', 'running', 'done'] : ['planned', 'running'])
             ->whereIn('e.status', ['active', 'completed'])
-            ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$date->toDateString()]);
+            ->whereRaw('CAST(? AS date) between ei.starts_on and ei.ends_on', [$date->toDateString()]);
     }
 
     /** @return list<array<string, mixed>> */

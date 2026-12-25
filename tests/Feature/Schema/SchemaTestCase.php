@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Real PostgreSQL. Institutes are built with the production onboarding action, then lookups/catalogue/holidays are seeded. */
+/** A real database. Institutes are built with the production onboarding action, then lookups/catalogue/holidays are seeded. */
 abstract class SchemaTestCase extends TestCase
 {
     use RefreshDatabase;

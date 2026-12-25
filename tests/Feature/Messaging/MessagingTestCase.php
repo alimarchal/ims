@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Schema\SchemaTestCase;
 
-/** Real PostgreSQL. Builds an institute with the catalogue, students with contact points and invoices through plain inserts. */
+/** A real database. Builds an institute with the catalogue, students with contact points and invoices through plain inserts. */
 abstract class MessagingTestCase extends SchemaTestCase
 {
     /** @return array{company: Company, branch: Branch, owner: User} */

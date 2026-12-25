@@ -5,6 +5,7 @@ import { DateInput, MoneyInput, PercentInput } from '@/components/form';
 import { MultiPick } from '@/components/promotions/MultiPick';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
+import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 interface Opt { value: string; label: string }
@@ -164,7 +165,7 @@ function CardMock({ accent, design, type, value, headline, kinds, to }: { accent
                     {!solid ? <p className="text-[26px] leading-tight font-extrabold" style={{ color: accent }}>{big}</p> : null}
                     <p className="truncate text-[13px] font-medium text-ink">{headline || what}</p>
                     <p className="mt-1 inline-block rounded border-2 border-dashed px-2 py-0.5 font-mono text-[14px] font-bold tracking-widest" style={{ borderColor: accent, color: accent }}>XXXX-XXXX</p>
-                    <p className="mt-1 text-[11px] text-ink-3">{to ? t('promotions.coupon.until', { date: to }) : ''}</p>
+                    <p className="mt-1 text-[11px] text-ink-3">{to ? t('promotions.coupon.until', { date: formatDate(to) }) : ''}</p>
                 </div>
                 <div className="grid size-16 shrink-0 place-items-center self-center rounded bg-ink/90 text-[9px] text-white">QR</div>
             </div>

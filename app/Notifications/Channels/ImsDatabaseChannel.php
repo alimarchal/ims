@@ -8,14 +8,14 @@ use Illuminate\Support\Str;
 
 /**
  * Writes the Laravel `notifications` row including the IMS columns (company, branch, level, dedupe key).
- * ON CONFLICT DO NOTHING on (user, dedupe_key): the same alert is never stored twice for one user.
+ * Unique on (user, dedupe_key), duplicates are ignored: the same alert is never stored twice for one user.
  */
 class ImsDatabaseChannel
 {
     public function send(object $notifiable, ImsNotification $notification): void
     {
         // keep microseconds: the SSE cursor (Last-Event-ID) compares created_at, whole seconds would drop same-second rows
-        $now = now()->format('Y-m-d H:i:s.uP');
+        $now = now()->format('Y-m-d H:i:s.u');
 
         DB::table('notifications')->insertOrIgnore([
             'id' => $notification->id ?? (string) Str::uuid(),

@@ -12,6 +12,7 @@ use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\Builder\ReportBuilder;
 use App\Services\Reporting\Builder\Sources;
 use App\Services\Reports\ReportRunner;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +40,7 @@ class BuilderController extends Controller
             'applied' => (object) array_filter($f, fn ($v) => $v !== null && $v !== ''),
             'sources' => array_map(fn ($s) => ['value' => $s, 'label' => Sources::label($s)], Sources::KEYS),
             'reports' => SavedReport::query()->visibleTo($user, $this->branches())
-                ->when(trim((string) ($f['q'] ?? '')) !== '', fn ($w) => $w->where('name', 'ilike', '%'.addcslashes(trim((string) $f['q']), '%_\\').'%'))
+                ->when(trim((string) ($f['q'] ?? '')) !== '', fn ($w) => $w->where('name', Sql::ilike(), '%'.addcslashes(trim((string) $f['q']), '%_\\').'%'))
                 ->when($sources !== [], fn ($w) => $w->whereIn('source', $sources))
                 ->when(($f['owner'] ?? '') === 'mine', fn ($w) => $w->where('created_by', $user->id))
                 ->when(($f['owner'] ?? '') === 'shared', fn ($w) => $w->where('shared', true))

@@ -65,6 +65,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'permissions' => app(EffectivePermissions::class)->names($user),
             'roles' => $user->getRoleNames()->values()->all(),
+            // first sign-in or expired password, two-factor not set up: every other request is refused until it is done
+            'blocked' => EnsurePasswordIsCurrent::mustChange($user) || EnsurePasswordIsCurrent::needsTwoFactor($user),
         ];
     }
 

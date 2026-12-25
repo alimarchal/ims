@@ -11,6 +11,7 @@ use App\Services\Crm\DuplicateFinder;
 use App\Services\Crm\LeadService;
 use App\Services\Crm\Phone;
 use App\Services\Messaging\MessagingSettings;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class LeadController extends Controller
@@ -52,7 +54,7 @@ class LeadController extends Controller
                         ->orWhereRaw('coalesce(leads.phone, \'\') like ?', ['%'.preg_replace('/\D+/', '', $text).'%']));
                 }),
             ])
-            ->allowedSorts(['created_at', 'name', 'next_follow_up_on', 'status'])
+            ->allowedSorts(['created_at', 'name', AllowedSort::callback('next_follow_up_on', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('next_follow_up_on', $desc))), 'status'])
             ->defaultSort('-created_at')
             ->paginate($this->perPage($request))->withQueryString();
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\RuleViolation;
 use App\Models\Branch;
 use App\Services\Audit\AuditLogger;
+use App\Support\Database\Sql;
 use App\Support\Validation\Fields;
 use App\Support\Validation\Normalize;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class BranchController extends AdminController
         $status = $request->query('filter')['status'] ?? null;
 
         $branches = $this->visible($request)
-            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('name', 'ilike', "%{$q}%")->orWhere('code', 'ilike', "%{$q}%")->orWhere('city', 'ilike', "%{$q}%")))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('name', Sql::ilike(), "%{$q}%")->orWhere('code', Sql::ilike(), "%{$q}%")->orWhere('city', Sql::ilike(), "%{$q}%")))
             ->when(in_array($status, ['active', 'inactive'], true), fn ($b) => $b->where('is_active', $status === 'active'))
             ->withCount('users')
             ->orderByDesc('is_main')->orderBy('name')

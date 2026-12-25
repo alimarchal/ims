@@ -12,6 +12,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\InvoiceLine;
 use App\Models\Billing\PaymentAllocation;
 use App\Models\Fee\FeeType;
+use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Calendar\WorkingCalendar;
@@ -67,7 +68,7 @@ class InvoiceService
             event(new InvoiceIssued($locked->id, $locked->company_id, $locked->branch_id));
 
             return $locked->refresh();
-        }));
+        }, 3));
     }
 
     /**
@@ -111,6 +112,7 @@ class InvoiceService
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($invoice, $reason, $actor) {
+            Student::hold($invoice->student_id);
             /** @var Invoice $locked */
             $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
@@ -136,7 +138,7 @@ class InvoiceService
             }
 
             return $locked;
-        }));
+        }, 3));
     }
 
     /**
@@ -197,7 +199,7 @@ class InvoiceService
             }
 
             return $locked;
-        }));
+        }, 3));
     }
 
     /**
@@ -222,7 +224,7 @@ class InvoiceService
             }
 
             return $line;
-        }));
+        }, 3));
     }
 
     /**
@@ -274,7 +276,7 @@ class InvoiceService
             event(new InvoiceRepriced($locked->id, $old, (string) $locked->total, $locked->company_id, $locked->branch_id));
 
             return $waive;
-        }));
+        }, 3));
     }
 
     /** The part of the late fine that can still be waived: never more than the student still owes on the invoice. */
@@ -314,7 +316,7 @@ class InvoiceService
             $this->audit->log('invoice.due_date_changed', $locked, ['number' => $locked->number, 'old' => $old, 'new' => $due->toDateString(), 'reason' => $reason]);
 
             return $locked;
-        }));
+        }, 3));
     }
 
     /** A due date set by hand is this invoice's own: courses that move do not change it. @return array<string, mixed> */

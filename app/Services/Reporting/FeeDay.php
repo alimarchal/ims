@@ -17,6 +17,7 @@ use App\Services\Pdf\PdfFactory;
 use App\Services\Reports\ReportContext;
 use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -87,32 +88,20 @@ final class FeeDay
         $c = $this->ctx;
         $kind = $c->filter('kind');
 
-        $runOfDay = "SELECT ei.room_id, ei.slot_id, ei.slot_ids, ei.teacher_id, e2.teacher_id AS e_teacher FROM enrollment_items ei JOIN enrollments e2 ON e2.id = ei.enrollment_id
-            WHERE ei.company_id = %1\$s.company_id AND %2\$s AND ei.status IN ('planned', 'running', 'done')
-            ORDER BY %3\$s (?::date BETWEEN ei.starts_on AND ei.ends_on) DESC, CASE ei.status WHEN 'running' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, ei.starts_on LIMIT 1";
-
         $invoices = collect();
         if ($kind !== 'paid') {
-            $invoices = $c->q('invoices as i')
-                ->join('students as s', 's.id', '=', 'i.student_id')
-                ->leftJoinLateral(sprintf($runOfDay, 'i', 'ei.enrollment_id = i.enrollment_id',
-                    '(EXISTS (SELECT 1 FROM invoice_lines il WHERE il.invoice_id = i.id AND il.enrollment_item_id = ei.id)) DESC,'), 'it')
-                ->addBinding($d, 'join')
+            $named = 'EXISTS (SELECT 1 FROM invoice_lines il WHERE il.company_id = i.company_id AND il.invoice_id = i.id AND il.enrollment_item_id = ei.id)';
+            $invoices = $this->withRun($c->q('invoices as i')->join('students as s', 's.id', '=', 'i.student_id')->leftJoin('enrollments as e2', 'e2.id', '=', 'i.enrollment_id')
                 ->whereIn('i.status', ['issued', 'partial', 'paid'])->whereNull('i.voided_at')->where('i.due_date', $d)
-                ->get(['i.id', 'i.number', 'i.total as amount', 'i.balance', 'i.status', 'i.student_id', 'i.branch_id', 's.admission_no',
-                    DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', 'it.slot_ids', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
+                ->select(['i.id', 'i.number', 'i.total as amount', 'i.balance', 'i.status', 'i.student_id', 'i.branch_id']), 'i', $named)
                 ->map(fn ($r) => (array) $r + ['type' => 'invoice']);
         }
 
         $receipts = collect();
         if ($kind !== 'due') {
-            $receipts = $c->q('payments as p')
-                ->join('students as s', 's.id', '=', 'p.student_id')
-                ->leftJoinLateral(sprintf($runOfDay, 'p', 'e2.student_id = p.student_id', ''), 'it')
-                ->addBinding($d, 'join')
+            $receipts = $this->withRun($c->q('payments as p')->join('students as s', 's.id', '=', 'p.student_id')->leftJoin('enrollments as e2', fn ($j) => $j->on('e2.student_id', '=', 'p.student_id')->on('e2.company_id', '=', 'p.company_id'))
                 ->where('p.status', 'posted')->where('p.received_on', $d)->where('p.method', '<>', PaymentMethod::Transfer->value)
-                ->get(['p.id', 'p.number', 'p.amount', DB::raw('0 as balance'), 'p.status', 'p.student_id', 'p.branch_id', 'p.method', 's.admission_no',
-                    DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', 'it.slot_ids', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
+                ->select(['p.id', 'p.number', 'p.amount', DB::raw('0 as balance'), 'p.status', 'p.student_id', 'p.branch_id', 'p.method']), 'p', '0 = 1')
                 ->map(fn ($r) => (array) $r + ['type' => 'receipt']);
         }
 
@@ -155,6 +144,27 @@ final class FeeDay
         }
 
         return $this->rows = $rows->sortBy(fn ($r) => ($r['hour'] ?? '99:99').'|'.$r['student'].'|'.$r['type'])->values();
+    }
+
+    /**
+     * The documents (alias $doc, joined to students `s` and to the enrolments `e2` that may hold their class), each with ONE course run:
+     * first a run that satisfies $named, then the run of the day, then running before planned before done, then the earliest.
+     *
+     * @return Collection<int, object>
+     */
+    private function withRun(Builder $q, string $doc, string $named): Collection
+    {
+        $runs = $q->leftJoin('enrollment_items as ei', fn ($j) => $j->on('ei.enrollment_id', '=', 'e2.id')->on('ei.company_id', '=', $doc.'.company_id')
+            ->whereIn('ei.status', ['planned', 'running', 'done']))
+            ->addSelect(['s.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'ei.room_id', 'ei.slot_id', 'ei.slot_ids',
+                DB::raw('CASE WHEN ei.id IS NOT NULL THEN coalesce(ei.teacher_id, e2.teacher_id) END as teacher_id'), 'ei.id as run_id', 'ei.starts_on as run_starts',
+                DB::raw("CASE ei.status WHEN 'running' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END as run_state")])
+            ->selectRaw("CASE WHEN {$named} THEN 0 ELSE 1 END as run_other, CASE WHEN ? BETWEEN ei.starts_on AND ei.ends_on THEN 0 ELSE 1 END as run_off", [$this->date->toDateString()]);
+        // no run at all sorts last by itself: such a document has a single row
+        $ranked = DB::query()->fromSub($runs, 'd')
+            ->selectRaw('d.*, row_number() OVER (PARTITION BY d.id ORDER BY d.run_id IS NULL, d.run_other, d.run_off, d.run_state, d.run_starts, d.run_id) as nth');
+
+        return DB::query()->fromSub($ranked, 'x')->where('nth', 1)->orderBy('number')->get();
     }
 
     /** Per hour: documents, due amount, received amount. @return list<array<string, mixed>> */

@@ -107,9 +107,10 @@ class ScheduleGenerator
         $input['student_id'] = $student->id;
 
         return DbRules::guard(fn () => DB::transaction(function () use ($student, $input, $actor) {
-            // lock first: concurrent bookings of the branch queue here, then the plan sees committed seats (a plan may use several rooms)
+            Student::hold($student->id);
+            // concurrent bookings and calendar changes of the branch queue here, then the plan sees committed seats and holidays
             $branchId = $input['branch_id'] ?? $this->tenant->branchId();
-            if (! empty($input['room_id']) && $branchId !== null) {
+            if ($branchId !== null) {
                 $this->capacity->lockRooms($branchId);
             }
 
@@ -215,7 +216,7 @@ class ScheduleGenerator
             }
 
             return $enrollment;
-        }));
+        }, 3));
     }
 
     /** @param array<string, mixed> $in */

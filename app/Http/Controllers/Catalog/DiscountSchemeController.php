@@ -8,12 +8,14 @@ use App\Http\Requests\Catalog\DiscountSchemeRequest;
 use App\Models\Fee\DiscountScheme;
 use App\Models\Fee\DiscountSchemeFeeKind;
 use App\Services\Audit\AuditLogger;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class DiscountSchemeController extends CatalogController
@@ -22,7 +24,7 @@ class DiscountSchemeController extends CatalogController
     {
         $schemes = QueryBuilder::for(DiscountScheme::query()->with('feeKinds:id,discount_scheme_id,fee_kind')->withCount('redemptions'))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('coupon_code', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', Sql::ilike(), '%'.$v.'%')->orWhere('code', Sql::ilike(), '%'.$v.'%')->orWhere('coupon_code', Sql::ilike(), '%'.$v.'%'))),
                 AllowedFilter::callback('kind', fn ($q, $v) => $q->whereHas('feeKinds', fn ($w) => $w->whereIn('fee_kind', array_intersect((array) $v, FeeKind::values())))),
                 AllowedFilter::callback('coupon', fn ($q) => $q->whereNotNull('coupon_code')),
                 AllowedFilter::callback('approval', fn ($q) => $q->where('requires_approval', true)),
@@ -35,7 +37,7 @@ class DiscountSchemeController extends CatalogController
                 $this->statusFilter(),
                 AllowedFilter::callback('type', fn ($q, $v) => $q->whereIn('type', array_intersect((array) $v, DiscountType::values()))),
             ])
-            ->allowedSorts(['name', 'value', 'valid_to'])->defaultSort('name')
+            ->allowedSorts(['name', 'value', AllowedSort::callback('valid_to', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('valid_to', $desc)))])->defaultSort('name')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Catalog/Fees/Discounts', [

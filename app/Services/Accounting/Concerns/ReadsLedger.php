@@ -23,6 +23,7 @@ use Alimarchal\LaravelChartOfAccounts\Support\Money;
 use App\Exceptions\RuleViolation;
 use App\Services\Accounting\AccountingScope;
 use App\Services\Accounting\ChartMap;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -136,10 +137,10 @@ trait ReadsLedger
             ->when($filters['type'] ?? null, fn ($query, $t) => $query->where(fn ($w) => $w->where('vt.code', $t)->orWhere('vt.code', 'like', $t.'-%')))
             ->when(($filters['origin'] ?? null) === 'manual', fn ($query) => $query->whereRaw($manual))
             ->when(($filters['origin'] ?? null) === 'fees', fn ($query) => $query->whereRaw("NOT {$manual}"))
-            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('je.voucher_number', 'ilike', '%'.addcslashes($q, '%_\\').'%')
-                ->orWhere('je.reference', 'ilike', '%'.addcslashes($q, '%_\\').'%')->orWhere('je.description', 'ilike', '%'.addcslashes($q, '%_\\').'%')
-                ->orWhereIn('je.id', fn ($s) => $s->select('journal_entry_id')->from('accounting_party_documents')->whereNotNull('journal_entry_id')->where('reference', 'ilike', '%'.addcslashes($q, '%_\\').'%'))
-                ->orWhereIn('je.id', fn ($s) => $s->select('journal_entry_id')->from('accounting_party_payments')->whereNotNull('journal_entry_id')->where('reference', 'ilike', '%'.addcslashes($q, '%_\\').'%'))))
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('je.voucher_number', Sql::ilike(), '%'.addcslashes($q, '%_\\').'%')
+                ->orWhere('je.reference', Sql::ilike(), '%'.addcslashes($q, '%_\\').'%')->orWhere('je.description', Sql::ilike(), '%'.addcslashes($q, '%_\\').'%')
+                ->orWhereIn('je.id', fn ($s) => $s->select('journal_entry_id')->from('accounting_party_documents')->whereNotNull('journal_entry_id')->where('reference', Sql::ilike(), '%'.addcslashes($q, '%_\\').'%'))
+                ->orWhereIn('je.id', fn ($s) => $s->select('journal_entry_id')->from('accounting_party_payments')->whereNotNull('journal_entry_id')->where('reference', Sql::ilike(), '%'.addcslashes($q, '%_\\').'%'))))
             ->orderByDesc('je.entry_date')->orderByDesc('je.id')
             ->select(['je.id', 'je.voucher_number', 'je.entry_date', 'je.reference', 'je.description', 'je.source_document_type', 'je.reverses_entry_id', 'je.reversed_by_entry_id',
                 'vt.code as type_code', 'b.name as branch_name', 'b.code as branch_code'])
@@ -572,7 +573,7 @@ trait ReadsLedger
             $rows[] = ['code' => $names[$partyId]->code ?? '', 'student' => $names[$partyId]->name ?? '', ...array_map(fn (int $c) => Money::fromCents($c), $row)];
         }
 
-        usort($rows, fn ($a, $b) => Money::toCents($b['total']) <=> Money::toCents($a['total']));
+        usort($rows, fn ($a, $b) => [Money::toCents($b['total']), $a['code']] <=> [Money::toCents($a['total']), $b['code']]);
 
         return ['columns' => ['code', 'student', ...$buckets, 'total'], 'rows' => $rows, 'totals' => array_map(fn (int $c) => Money::fromCents($c), $totals), 'as_of' => true];
     }

@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 /** What an applied fee revision changed on invoice lines (old vs new price), so management can see the effect. */
@@ -74,7 +75,7 @@ class FeeRevisionImpactReport extends Report
                 ->orWhereRaw('lower(i.number) like ?', [ReportContext::like($term, true)]));
         }
 
-        return $q->selectRaw("fri.id::text as row_key, fr.title as revision, fr.effective_from, st.first_name || ' ' || coalesce(st.last_name, '') as student, i.number,
+        return $q->selectRaw(Sql::text('fri.id')." as row_key, fr.title as revision, fr.effective_from, st.first_name || ' ' || coalesce(st.last_name, '') as student, i.number,
             il.qty * fri.old_unit_amount as old_total, il.qty * fri.new_unit_amount as new_total, il.qty * (fri.new_unit_amount - fri.old_unit_amount) as delta");
     }
 }

@@ -1,11 +1,11 @@
 # IMS operations guide (server, queue, scheduler, backups, health)
 
-Everything runs on one Linux server: PHP 8.3+ (FPM or Apache), PostgreSQL 16..19, a queue worker and cron. No Redis, no Node at
+Everything runs on one Linux server: PHP 8.3+ (FPM or Apache), PostgreSQL 16..19 (or MariaDB 10.11+ / MySQL 8.0.23+), a queue worker and cron. No Redis, no Node at
 runtime (assets are built once with `npm ci && npm run build`), no internet needed (offline first).
 
 ## 1. PHP extensions
 
-Required (the installer and `ims:doctor` check them): `pdo_pgsql`, `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`,
+Required (the installer and `ims:doctor` check them): `pdo_pgsql` or `pdo_mysql`, `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`,
 `dom`, `curl`, `zip`, `tokenizer`, `gd`. **Not needed:** `bcmath` (money is integer paisa), `redis`, `imagick`, `sodium`.
 Recommended `php.ini`: `expose_php = Off`, `memory_limit = 256M`, `upload_max_filesize = 12M`, `post_max_size = 16M`, opcache on.
 
@@ -35,7 +35,7 @@ Scheduled tasks (`php artisan schedule:list` shows the live list; files `routes/
 | `ims:enrollments:progress` | daily 00:20 | starts / completes course runs by date |
 | `ims:invoices:issue-due` | daily 00:30 | scheduled instalments become issued invoices |
 | `ims:invoices:apply-late-fees` | daily 01:10 | late fines per the late-fee rules |
-| `ims:backup` | daily 02:10 (`IMS_BACKUP_AT`) | pg_dump, keep 14 (`IMS_BACKUP_KEEP`), encrypted if `IMS_BACKUP_ENCRYPT=true` |
+| `ims:backup` | daily 02:10 (`IMS_BACKUP_AT`) | database dump, keep 14 (`IMS_BACKUP_KEEP`), encrypted if `IMS_BACKUP_ENCRYPT=true` |
 | `ims:notifications:prune` | daily 03:20 | removes old read notifications |
 | `ims:accounting:verify` | daily 03:30 | proves the books balance and branches never mix |
 | `ims:messages:prune` | daily 03:30 | trims old outbox rows |
@@ -92,14 +92,16 @@ Live notifications use Server-Sent Events (`/notifications/stream`): with PHP-FP
 ## 4. Backups
 
 ```
-php artisan ims:backup                    # storage/app/backups/<db>-YYYYmmdd-HHMMSS.dump (pg_dump custom format)
+php artisan ims:backup                    # storage/app/backups/<db>-YYYYmmdd-HHMMSS.dump (pg_dump custom format; MariaDB / MySQL: .sql.gz)
 php artisan ims:backup --encrypt          # .dump.enc, AES-256-GCM, key IMS_BACKUP_KEY (else APP_KEY)
 php artisan ims:backup --keep=30 --path=/mnt/usb/ims
 php artisan ims:backup --decrypt=storage/app/backups/ims-20270101-021000.dump.enc
-pg_restore --clean --if-exists --no-owner -d ims storage/app/backups/ims-20270101-021000.dump
+pg_restore --clean --if-exists --no-owner -d ims storage/app/backups/ims-20270101-021000.dump   # PostgreSQL
+gunzip -c storage/app/backups/ims-20270101-021000.sql.gz | mariadb -u ims -p ims   # MariaDB / MySQL: into an empty database
 ```
 
-`pg_dump` must be the same major version as the server or newer (`IMS_PG_DUMP=/usr/lib/postgresql/19/bin/pg_dump`).
+`pg_dump` must be the same major version as the server or newer (`IMS_PG_DUMP=/usr/lib/postgresql/19/bin/pg_dump`). For MariaDB / MySQL set `IMS_MYSQL_DUMP` when
+the dump program is not found; after loading a large backup run `mariadb-check --analyze ims` once, so that the lists stay quick.
 If you encrypt with APP_KEY, keep a copy of APP_KEY somewhere safe: without it an encrypted backup cannot be opened.
 Copy the backup folder off the machine (USB disk, another server); a backup on the same disk does not survive a disk failure.
 Also back up `storage/app/private` (student photos and documents) and `.env`.
@@ -111,8 +113,8 @@ php artisan ims:doctor          # table; exit code 1 if anything FAILS (use it i
 php artisan ims:doctor --json
 ```
 
-Checks: PHP version and extensions, APP_KEY / APP_DEBUG, installed marker, queue driver, PostgreSQL version, `btree_gist` and
-`pg_trgm`, pending migrations, failed jobs (24 h), queue backlog, writable storage, free disk, scheduler and queue heartbeats, age
+Checks: PHP version and extensions, APP_KEY / APP_DEBUG, installed marker, queue driver, database version, `btree_gist` and
+`pg_trgm` (PostgreSQL) or the triggers (MariaDB, MySQL), pending migrations, failed jobs (24 h), queue backlog, writable storage, free disk, scheduler and queue heartbeats, age
 of the last backup.
 
 ## 6. Web server and security settings

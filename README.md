@@ -6,7 +6,7 @@
 ![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Inertia 3](https://img.shields.io/badge/Inertia-3-9553E9)
-![PostgreSQL 16–19](https://img.shields.io/badge/PostgreSQL-16%E2%80%9319-4169E1?logo=postgresql&logoColor=white)
+![PostgreSQL 16–19](https://img.shields.io/badge/PostgreSQL-16%E2%80%9319-4169E1?logo=postgresql&logoColor=white) ![MariaDB 10.11+](https://img.shields.io/badge/MariaDB-10.11%2B-003545?logo=mariadb&logoColor=white) ![MySQL 8](https://img.shields.io/badge/MySQL-8.0.23%2B-4479A1?logo=mysql&logoColor=white)
 ![Tests: Pest](https://img.shields.io/badge/tests-Pest%204-F28D1A)
 
 Multi-institute and multi-branch, with separate books per branch and a consolidated head-office view. Works fully offline on the office network (no CDN); the internet is only needed for WhatsApp/SMS/e-mail, public online forms and remote access.
@@ -76,7 +76,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 
 | Layer | |
 |---|---|
-| Back end | Laravel 13, PHP 8.3+, PostgreSQL 16–19 (UUID v7 keys, exclusion constraints, `btree_gist`, `pg_trgm`) |
+| Back end | Laravel 13, PHP 8.3+, PostgreSQL 16–19, MariaDB 10.11+ or MySQL 8.0.23+ (UUID v7 keys; the money and overlap rules are also enforced inside the database) |
 | Front end | Inertia 3, React 19, TypeScript, Tailwind CSS 4, Vite 8; fonts and icons bundled (offline) |
 | PDFs | mPDF (Urdu Nastaliq), dompdf |
 | Auth and access | Laravel session auth, optional two-step verification, spatie/laravel-permission |
@@ -85,8 +85,8 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 
 ## Requirements
 
-- PHP 8.3+ with `pdo_pgsql`, `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`, `dom`, `curl`, `zip`, `tokenizer`, `gd`
-- PostgreSQL 16 to 19 (tested on 16), `pg_dump` of the same major version for backups
+- PHP 8.3+ with `pdo_pgsql` (PostgreSQL) or `pdo_mysql` (MariaDB, MySQL), `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`, `dom`, `curl`, `zip`, `tokenizer`, `gd`
+- One database: PostgreSQL 16 to 19, MariaDB 10.11+ (XAMPP works) or MySQL 8.0.23+; its dump program (`pg_dump`, `mariadb-dump` or `mysqldump`) for backups
 - Composer 2, Node.js 20+ (build only)
 - nginx or Apache with PHP-FPM; cron and a queue worker
 
@@ -95,9 +95,12 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 Short version below; full steps, web-server and systemd examples and troubleshooting are in [docs/installation.md](docs/installation.md).
 
 ```bash
-# 1. database
+# 1. database: PostgreSQL ...
 sudo -u postgres psql -c "CREATE ROLE ims LOGIN PASSWORD 'change-me';"
 sudo -u postgres createdb -O ims -E UTF8 -T template0 ims
+#    ... or MariaDB / MySQL
+sudo mariadb -e "CREATE DATABASE ims CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  CREATE USER 'ims'@'localhost' IDENTIFIED BY 'change-me'; GRANT ALL ON ims.* TO 'ims'@'localhost';"
 
 # 2. code and dependencies
 git clone https://github.com/alimarchal/ims.git && cd ims
@@ -176,14 +179,14 @@ php artisan ims:accounting:backfill --demo-users   # posts demo vouchers, adds a
 | `php artisan ims:install [--check] [--skip-company]` | First install, or idempotent re-run after an update |
 | `php artisan ims:doctor` | Health check: extensions, database, migrations, storage, scheduler/queue heartbeats, last backup |
 | `php artisan ims:company:create --name=… --short-name=… --owner-email=…` | Add another institute (separate data and books) |
-| `php artisan ims:backup [--encrypt] [--keep=14] [--path=…]` | `pg_dump` backup with retention; `--decrypt=file.enc` to open an encrypted one |
+| `php artisan ims:backup [--encrypt] [--keep=14] [--path=…]` | database backup (`pg_dump`, `mariadb-dump` or `mysqldump`) with retention; `--decrypt=file.enc` to open an encrypted one |
 | `php artisan ims:demo [--students=300] [--force]` | Wipe and load the demo institute |
 | `php artisan ims:invoices:issue-due` / `ims:invoices:apply-late-fees` | Run the daily billing jobs by hand |
 | `php artisan schedule:list` | All scheduled jobs |
 
 ## Backups and upgrades
 
-A backup runs every night at 02:10 (14 kept in `storage/app/backups`). Copy them off the server and keep `storage/app/public` (photos, documents). Restore with `pg_restore --clean --if-exists --no-owner -d ims <file>.dump`.
+A backup runs every night at 02:10 (14 kept in `storage/app/backups`). Copy them off the server and keep `storage/app/public` (photos, documents). Restore with `pg_restore --clean --if-exists --no-owner -d ims <file>.dump` (PostgreSQL) or, into an empty database, `gunzip -c <file>.sql.gz | mariadb -u ims -p ims` (MariaDB, MySQL).
 
 Upgrade:
 

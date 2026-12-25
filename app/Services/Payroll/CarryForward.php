@@ -3,6 +3,7 @@
 namespace App\Services\Payroll;
 
 use App\Models\Payroll\PayrollRun;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +28,7 @@ final class CarryForward
             return [];
         }
         $taken = $lines()->join('payroll_run_items as it', 'it.line_id', '=', 'l.id')->whereIn('l.profile_id', $below->keys())
-            ->whereRaw("it.meta->>'carried' = 'true'")->groupBy('l.profile_id')->selectRaw('l.profile_id, SUM(it.amount) AS total')->pluck('total', 'profile_id');
+            ->whereRaw(Sql::json('it.meta', 'carried')." = 'true'")->groupBy('l.profile_id')->selectRaw('l.profile_id, SUM(it.amount) AS total')->pluck('total', 'profile_id');
 
         return array_filter($below->map(fn ($v, $id) => Paisa::of($v) - Paisa::of($taken[$id] ?? 0))->all(), fn (int $c) => $c > 0);
     }

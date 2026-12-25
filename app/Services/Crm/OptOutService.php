@@ -16,21 +16,21 @@ final class OptOutService
     /** Mark every lead / contact with this phone as opted out. @return int rows changed */
     public function optOutPhone(string $e164): int
     {
-        return $this->tenant->withoutTenancy(function () use ($e164): int {
+        return $this->tenant->withoutTenancy(fn () => DB::transaction(function () use ($e164): int {
             $n = DB::table('marketing_contacts')->where('phone', $e164)->whereNull('opted_out_at')->update(['opted_out_at' => now(), 'updated_at' => now()]);
 
             return $n + DB::table('leads')->where('phone', $e164)->whereNull('opted_out_at')->update(['opted_out_at' => now(), 'updated_at' => now()]);
-        });
+        }));
     }
 
     /** START: lift the opt-out for this phone (the person asked to hear from us again). */
     public function optInPhone(string $e164): int
     {
-        return $this->tenant->withoutTenancy(function () use ($e164): int {
+        return $this->tenant->withoutTenancy(fn () => DB::transaction(function () use ($e164): int {
             $n = DB::table('marketing_contacts')->where('phone', $e164)->whereNotNull('opted_out_at')->update(['opted_out_at' => null, 'whatsapp_consent' => true, 'sms_consent' => true, 'consent_at' => now(), 'consent_source' => 'reply START', 'updated_at' => now()]);
 
             return $n + DB::table('leads')->where('phone', $e164)->whereNotNull('opted_out_at')->update(['opted_out_at' => null, 'consent_whatsapp' => true, 'consent_sms' => true, 'consent_at' => now(), 'updated_at' => now()]);
-        });
+        }));
     }
 
     /** Inbound text from a phone: STOP-like words opt out, START-like words opt in. @return 'out'|'in'|null */

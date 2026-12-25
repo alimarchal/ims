@@ -74,8 +74,7 @@ test('gapless and unique under concurrency', function () {
             [PHP_BINARY, base_path('tests/Support/number_sequence_worker.php'), $this->company->id, $this->branchId, (string) $each],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes[$w],
-            base_path(),
-            getenv(),
+            base_path(), // the environment is inherited: a list of variables would lose the empty ones (DB_PASSWORD)
         );
     }
 

@@ -4,6 +4,7 @@ namespace App\Listeners\Crm;
 
 use App\Events\Students\StudentAdmitted;
 use App\Services\Crm\LeadService;
+use App\Services\Notifications\Notifier;
 
 /** StudentAdmitted -> the matching open inquiry (remembered convert click, else same phone / e-mail) becomes "admitted". */
 class MarkLeadAdmitted
@@ -20,10 +21,6 @@ class MarkLeadAdmitted
             // no session (queue / console): the phone / e-mail match below still works
         }
 
-        try {
-            $this->leads->markAdmitted($event->studentId, is_string($leadId) ? $leadId : null);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        Notifier::safely(fn () => $this->leads->markAdmitted($event->studentId, is_string($leadId) ? $leadId : null));
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands\Ops;
 
+use App\Support\Database\MySqlSchema;
+use App\Support\Database\Sql;
 use App\Support\Install\InstallState;
 use App\Support\Install\Requirements;
 use Carbon\CarbonImmutable;
@@ -26,11 +28,8 @@ class DoctorCommand extends Command
 
     public function handle(): int
     {
-        foreach (Requirements::check() as $r) {
-            if (! str_starts_with($r['name'], 'PostgreSQL')) {
-                $this->rows[] = $r;
-            }
-        }
+        // database() below reports a server that cannot be reached
+        $this->rows = array_values(array_filter(Requirements::check(), fn ($r) => $r['name'] !== 'database connection'));
 
         $this->app();
         $this->database();
@@ -71,19 +70,21 @@ class DoctorCommand extends Command
     private function database(): void
     {
         try {
-            $version = (string) DB::selectOne('SHOW server_version')->server_version;
+            DB::connection()->getPdo();
         } catch (Throwable $e) {
             $this->add('database connection', 'fail', $e->getMessage());
 
             return;
         }
 
-        $major = (int) $version;
-        $this->add('PostgreSQL >= 16', $major >= 16 ? 'pass' : 'fail', $version);
-
-        $ext = DB::table('pg_extension')->pluck('extname')->all();
-        foreach (['btree_gist', 'pg_trgm'] as $name) {
-            $this->add("extension {$name}", in_array($name, $ext, true) ? 'pass' : 'fail', in_array($name, $ext, true) ? 'installed' : 'missing (run migrations as the database owner)');
+        if (Sql::isMySql()) {
+            $missing = MySqlSchema::missingTriggers();
+            $this->add('database triggers', $missing === [] ? 'pass' : 'fail', $missing === [] ? 'installed' : 'missing: '.implode(', ', $missing).' (run the migrations, or restore the backup with its triggers)');
+        } else {
+            $ext = DB::table('pg_extension')->pluck('extname')->all();
+            foreach (['btree_gist', 'pg_trgm'] as $name) {
+                $this->add("extension {$name}", in_array($name, $ext, true) ? 'pass' : 'fail', in_array($name, $ext, true) ? 'installed' : 'missing (run migrations as the database owner)');
+            }
         }
 
         try {

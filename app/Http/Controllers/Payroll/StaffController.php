@@ -18,6 +18,7 @@ use App\Services\Payroll\PayrollStaffService;
 use App\Services\Payroll\PaySetupService;
 use App\Services\Payroll\SecurityLedger;
 use App\Services\Pdf\PdfFactory;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use App\Support\Validation\Fields;
 use App\Support\Validation\Normalize;
@@ -43,7 +44,7 @@ class StaffController extends PayrollController
         $today = CarbonImmutable::today()->toDateString();
         $rows = QueryBuilder::for(PayrollProfile::query()->with('branch:id,name'))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where('name', 'ilike', '%'.addcslashes(trim((string) $v), '%_\\').'%')),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where('name', Sql::ilike(), '%'.addcslashes(trim((string) $v), '%_\\').'%')),
                 AllowedFilter::callback('active', fn ($q, $v) => match ($v) {
                     'no' => $q->where('is_active', false), 'all' => $q, default => $q->where('is_active', true),
                 })->default('yes'),

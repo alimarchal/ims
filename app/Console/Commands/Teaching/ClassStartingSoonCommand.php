@@ -7,6 +7,7 @@ use App\Notifications\ImsNotification;
 use App\Services\Calendar\WorkingCalendar;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Teaching\TeacherNotifier;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -43,7 +44,7 @@ class ClassStartingSoonCommand extends Command
                     ->where('ts.starts_at', '>', $now->format('H:i:s'))->where('ts.starts_at', '<=', $until->format('H:i:s'))
                     ->whereRaw('not exists (select 1 from time_slots p where p.branch_id = ts.branch_id and p.ends_at = ts.starts_at and '.ItemSlots::covers('i', 'p.id').')')
                     ->groupBy('l.teacher_id', 'ts.id', 'ts.starts_at', 'c.name', 'r.name')
-                    ->get(['l.teacher_id', 'ts.id as slot_id', DB::raw("to_char(ts.starts_at, 'HH24:MI') as at"), 'c.name as course', 'r.name as room', DB::raw('count(distinct e.student_id) as students')]));
+                    ->get(['l.teacher_id', 'ts.id as slot_id', DB::raw(Sql::hourMinute('ts.starts_at').' as at'), 'c.name as course', 'r.name as room', DB::raw('count(distinct e.student_id) as students')]));
 
                 foreach ($rows as $r) {
                     $sent += $tenant->runAs($b->company_id, $b->id, fn () => $notifier->send([(int) $r->teacher_id], $b->company_id, $b->id, new ImsNotification('info',

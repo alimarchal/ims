@@ -11,6 +11,7 @@ use App\Models\Academic\Program;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CourseDesigner;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,7 @@ class CourseController extends CatalogController
     {
         $courses = QueryBuilder::for(Course::query()->withCount('programs')->with('defaultTeachers.teacher:id,uuid,name'))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', Sql::ilike(), '%'.$v.'%')->orWhere('code', Sql::ilike(), '%'.$v.'%')->orWhere('name_ur', Sql::ilike(), '%'.$v.'%'))),
                 $this->statusFilter(),
                 AllowedFilter::callback('category', fn ($q, $v) => $q->whereIn('category', array_intersect((array) $v, CourseCategory::values()))),
                 AllowedFilter::callback('room_kind', fn ($q, $v) => $q->whereIn('room_kind', array_intersect((array) $v, RoomKind::values()))),

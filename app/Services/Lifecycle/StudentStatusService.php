@@ -191,7 +191,7 @@ final class StudentStatusService
                 continue;
             }
             try {
-                DB::transaction(fn () => $this->applyOne($id, $in, $picked, $user));
+                DB::transaction(fn () => $this->applyOne($id, $in, $picked, $user), 3);
                 $done++;
             } catch (RuleViolation $v) {
                 $rows[] = ['result' => 'skipped'] + self::row($id, $student, $v->reason, $v->getMessage());
@@ -218,6 +218,8 @@ final class StudentStatusService
     {
         $status = StudentStatus::query()->whereKey($statusId)->where('is_active', true)->firstOrFail();
         DB::transaction(function () use ($student, $status, $reason, $user) {
+            Student::hold($student->id);
+            $student->refresh();
             $open = Enrollment::allBranches()->where('student_id', $student->id)->whereIn('status', self::OPEN)->get();
             if (! $this->maySet($status->code, $open)) {
                 throw new RuleViolation('status_follows_enrolment', __('This student has an open enrolment. Use Freeze, Mark inactive, Re-join, Drop or Completed, so that seats and fees stay right.'));
@@ -236,7 +238,7 @@ final class StudentStatusService
                 $student->refresh();
             }
             $this->students->changeStatus($student, $status->id, $reason, $user);
-        });
+        }, 3);
     }
 
     /** @param array<string, mixed> $in @param list<string>|null $picked */

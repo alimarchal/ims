@@ -24,15 +24,15 @@ final class OfferStats
         }
 
         $sends = DB::table('coupon_sends as cs')->forCompany()->forBranch()->leftJoin('message_outbox as mo', 'mo.id', '=', 'cs.outbox_id')->whereIn('cs.offer_id', $offerIds)->groupBy('cs.offer_id')
-            ->selectRaw("cs.offer_id, count(distinct cs.recipient_id) filter (where cs.status = 'queued') as people, count(*) filter (where cs.status = 'queued') as messages,
-                count(*) filter (where mo.status = 'sent') as delivered, count(*) filter (where cs.status = 'skipped') as skipped")->get();
+            ->selectRaw("cs.offer_id, count(DISTINCT CASE WHEN cs.status = 'queued' THEN cs.recipient_id END) as people, count(CASE WHEN cs.status = 'queued' THEN 1 END) as messages,
+                count(CASE WHEN mo.status = 'sent' THEN 1 END) as delivered, count(CASE WHEN cs.status = 'skipped' THEN 1 END) as skipped")->get();
         foreach ($sends as $r) {
             $out[$r->offer_id] = array_merge($out[$r->offer_id], ['people' => (int) $r->people, 'messages' => (int) $r->messages, 'delivered' => (int) $r->delivered, 'skipped' => (int) $r->skipped]);
         }
 
         $red = DB::table('coupon_redemptions as cr')->forCompany()->forBranch()->leftJoin('invoice_lines as il', 'il.enrollment_discount_id', '=', 'cr.enrollment_discount_id')
             ->leftJoin('invoices as i', fn ($j) => $j->on('i.id', '=', 'il.invoice_id')->where('i.status', '<>', 'void'))->whereIn('cr.offer_id', $offerIds)->groupBy('cr.offer_id')
-            ->selectRaw('cr.offer_id, count(distinct cr.id) as n, coalesce(sum(il.discount_amount) filter (where i.id is not null), 0) as discount')->get();
+            ->selectRaw('cr.offer_id, count(distinct cr.id) as n, coalesce(sum(CASE WHEN i.id IS NOT NULL THEN il.discount_amount END), 0) as discount')->get();
         foreach ($red as $r) {
             $out[$r->offer_id]['redeemed'] = (int) $r->n;
             $out[$r->offer_id]['discount'] = number_format((float) $r->discount, 2, '.', '');

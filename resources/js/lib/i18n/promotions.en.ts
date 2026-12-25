@@ -76,7 +76,7 @@ const en = {
     'promotions.make.batch': 'Batch codes',
     'promotions.make.sharedHint': 'One code anyone can use, e.g. for a poster.',
     'promotions.make.batchHint': 'Each code works once; good for printed cards.',
-    'promotions.make.code': 'Code (optional)',
+    'promotions.make.code': 'Code',
     'promotions.make.codeHint': 'Leave empty to generate one.',
     'promotions.make.maxUses': 'Uses allowed',
     'promotions.make.expires': 'Coupon expires on',

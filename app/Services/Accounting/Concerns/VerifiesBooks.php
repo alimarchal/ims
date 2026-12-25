@@ -4,6 +4,7 @@ namespace App\Services\Accounting\Concerns;
 
 use Alimarchal\LaravelChartOfAccounts\Models\Company as LedgerCompany;
 use Alimarchal\LaravelChartOfAccounts\Support\Money;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -45,7 +46,9 @@ trait VerifiesBooks
             }
 
             // 2b. ledger branch = IMS document branch, for every booked object and its journal entry
-            $mismatch = DB::select(<<<'SQL'
+            $sameBranch = Sql::same('b.accounting_branch_id', 'COALESCE(d.branch_id, pp.branch_id, je.branch_id)');
+            $sameEntry = Sql::same('b.accounting_branch_id', 'COALESCE(dje.branch_id, pje.branch_id, je.branch_id)');
+            $mismatch = DB::select(<<<SQL
 SELECT p.source_type, p.source_id, p.role, b.accounting_branch_id AS expected,
        COALESCE(d.branch_id, pp.branch_id, je.branch_id) AS booked, COALESCE(dje.branch_id, pje.branch_id, je.branch_id) AS entry_branch
 FROM acc_postings p
@@ -56,8 +59,7 @@ LEFT JOIN accounting_party_payments pp ON pp.id = p.accounting_payment_id
 LEFT JOIN accounting_journal_entries pje ON pje.id = pp.journal_entry_id
 LEFT JOIN accounting_journal_entries je ON je.id = p.journal_entry_id
 WHERE p.company_id = ?
-  AND (b.accounting_branch_id IS DISTINCT FROM COALESCE(d.branch_id, pp.branch_id, je.branch_id)
-       OR b.accounting_branch_id IS DISTINCT FROM COALESCE(dje.branch_id, pje.branch_id, je.branch_id))
+  AND NOT ({$sameBranch} AND {$sameEntry})
 LIMIT 100
 SQL, [$imsCompanyId]);
             foreach ($mismatch as $row) {

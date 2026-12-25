@@ -10,6 +10,7 @@ use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
 use App\Services\Enrollment\CalendarMove;
 use App\Services\Enrollment\CalendarReschedule;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -59,9 +60,8 @@ class HolidayService
     /** @param array{date:string,name:string,name_ur?:?string,kind:string,is_closed?:bool,branch_id?:?string} $data */
     public function create(array $data): Holiday
     {
-        $this->assertFreeDay($data['date'], $data['branch_id'] ?? null);
-
-        return DB::transaction(function () use ($data) {
+        return $this->write(function () use ($data) {
+            $this->assertFreeDay($data['date'], $data['branch_id'] ?? null);
             $holiday = new Holiday;
             $holiday->fill($data + ['is_closed' => true])->save();
             $this->audit->log('holiday.created', $holiday, $holiday->only(['date', 'name', 'kind', 'branch_id', 'is_closed']));
@@ -75,12 +75,11 @@ class HolidayService
 
     public function update(Holiday $holiday, array $data): Holiday
     {
-        $oldDate = $holiday->date->toDateString();
-        if ($data['date'] !== $oldDate) {
-            $this->assertFreeDay($data['date'], $holiday->branch_id, $holiday->getKey());
-        }
-
-        return DB::transaction(function () use ($holiday, $data, $oldDate) {
+        return $this->write(function () use ($holiday, $data) {
+            $oldDate = $holiday->refresh()->date->toDateString();
+            if ($data['date'] !== $oldDate) {
+                $this->assertFreeDay($data['date'], $holiday->branch_id, $holiday->getKey());
+            }
             $before = $holiday->only(['date', 'name', 'kind', 'is_closed']);
             // the scope (all branches / one branch) is part of the identity: it is not editable, delete and add instead
             $holiday->fill(collect($data)->except('branch_id')->all())->save();
@@ -96,7 +95,11 @@ class HolidayService
 
     public function delete(Holiday $holiday): void
     {
-        DB::transaction(function () use ($holiday) {
+        $this->write(function () use ($holiday) {
+            $holiday = Holiday::query()->find($holiday->getKey());
+            if ($holiday === null) {
+                return; // somebody else has just removed it
+            }
             $holiday->delete();
             $this->audit->log('holiday.deleted', $holiday, $holiday->only(['date', 'name', 'kind', 'branch_id']));
             if ($holiday->is_closed) {
@@ -125,7 +128,8 @@ class HolidayService
      */
     public function changeWeeklyOff(?string $branchId, Closure $save): void
     {
-        DB::transaction(function () use ($branchId, $save) {
+        $this->write(function () use ($branchId, $save) {
+            Setting::flush();
             $companyId = (string) $this->tenant->companyId();
             $today = today()->toDateString();
             $rule = fn (?string $id) => array_map('intval', (array) (Setting::allFor($companyId, $id)['calendar.weekly_off_days'] ?? [0]));
@@ -183,7 +187,7 @@ class HolidayService
                 'is_closed' => true, 'created_at' => $now, 'updated_at' => $now];
         }
 
-        return DB::transaction(function () use ($rows, $year, $branchId) {
+        return $this->write(function () use ($rows, $year, $branchId) {
             $added = $rows === [] ? 0 : DB::table('holidays')->insertOrIgnore($rows);
             $this->audit->log('holiday.pakistan_loaded', null, ['year' => $year, 'branch_id' => $branchId, 'added' => $added]);
             if ($added > 0) {
@@ -209,6 +213,19 @@ class HolidayService
     public static function isEstimate(Holiday $holiday): bool
     {
         return $holiday->kind->value === 'religious' && (bool) preg_match('/estimate|متوقع/iu', $holiday->name.' '.($holiday->name_ur ?? ''));
+    }
+
+    /**
+     * One calendar change of the institute at a time: the second one sees the first. $change may run again after a deadlock, so it reads
+     * what it changes afresh.
+     */
+    private function write(Closure $change): mixed
+    {
+        return DB::transaction(function () use ($change) {
+            Sql::lock('calendar:'.$this->tenant->companyId());
+
+            return $change();
+        }, 3);
     }
 
     private function assertFreeDay(string $date, ?string $branchId, ?string $ignoreId = null): void

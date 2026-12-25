@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 class DiscountsReport extends Report
@@ -81,7 +82,7 @@ class DiscountsReport extends Report
                 ->orWhereRaw('lower(i.number) like ?', [ReportContext::like($term, true)]));
         }
 
-        return $q->selectRaw("il.id::text as row_key, i.issue_date as date, i.number, st.first_name || ' ' || coalesce(st.last_name, '') as student, coalesce(ds.name, 'Manual discount') as scheme, il.description,
+        return $q->selectRaw(Sql::text('il.id')." as row_key, i.issue_date as date, i.number, st.first_name || ' ' || coalesce(st.last_name, '') as student, coalesce(ds.name, 'Manual discount') as scheme, il.description,
             il.qty * il.unit_amount as gross, il.discount_amount as discount");
     }
 }

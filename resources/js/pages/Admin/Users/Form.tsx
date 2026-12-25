@@ -49,7 +49,12 @@ function toggle(list: string[], value: string, on: boolean): string[] {
     return on ? Array.from(new Set([...list, value])) : list.filter((v) => v !== value);
 }
 
-export default function UserForm({ user, default_locale, options, can = { update: true, access: true }, temporary_password }: Props) {
+/** The key starts the forms afresh for the saved person: after "Create" the same page component shows the new user, and the empty access form must not stay. */
+export default function UserForm(props: Props) {
+    return <UserFormBody key={props.user?.uuid ?? 'new'} {...props} />;
+}
+
+function UserFormBody({ user, default_locale, options, can = { update: true, access: true }, temporary_password }: Props) {
     const { t, pick } = useT();
     const confirm = useConfirm();
     const isNew = user === null;

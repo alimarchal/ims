@@ -1,0 +1,2366 @@
+acc_postings.accounting_document_id int null
+acc_postings.accounting_payment_id int null
+acc_postings.branch_id uuid
+acc_postings.company_id uuid
+acc_postings.created_at timestamp
+acc_postings.id uuid
+acc_postings.idempotency_key text
+acc_postings.journal_entry_id int null
+acc_postings.role text
+acc_postings.source_id uuid
+acc_postings.source_type text
+acc_postings.status text
+acc_postings.updated_at timestamp
+acc_student_parties.accounting_party_id int
+acc_student_parties.company_id uuid
+acc_student_parties.created_at timestamp
+acc_student_parties.student_id uuid
+accounting_account_balance_snapshots.accounting_period_id int
+accounting_account_balance_snapshots.chart_of_account_id int
+accounting_account_balance_snapshots.closing_balance decimal(18,2)
+accounting_account_balance_snapshots.company_id int
+accounting_account_balance_snapshots.created_at timestamp null
+accounting_account_balance_snapshots.created_by int null
+accounting_account_balance_snapshots.id int
+accounting_account_balance_snapshots.opening_balance decimal(18,2)
+accounting_account_balance_snapshots.period_credits decimal(18,2)
+accounting_account_balance_snapshots.period_debits decimal(18,2)
+accounting_account_balance_snapshots.snapshot_date date
+accounting_account_balance_snapshots.updated_at timestamp null
+accounting_account_roles.chart_of_account_id int
+accounting_account_roles.company_id int
+accounting_account_roles.created_at timestamp null
+accounting_account_roles.id int
+accounting_account_roles.position int
+accounting_account_roles.role text
+accounting_account_roles.updated_at timestamp null
+accounting_account_types.code text
+accounting_account_types.created_at timestamp null
+accounting_account_types.created_by int null
+accounting_account_types.description text null
+accounting_account_types.id int
+accounting_account_types.is_active bool
+accounting_account_types.name text
+accounting_account_types.normal_balance text
+accounting_account_types.report_group text
+accounting_account_types.updated_at timestamp null
+accounting_account_types.updated_by int null
+accounting_asset_depreciations.amount decimal(18,2)
+accounting_asset_depreciations.company_id int
+accounting_asset_depreciations.created_at timestamp null
+accounting_asset_depreciations.fixed_asset_id int
+accounting_asset_depreciations.id int
+accounting_asset_depreciations.journal_entry_id int
+accounting_asset_depreciations.period_month date
+accounting_asset_depreciations.updated_at timestamp null
+accounting_attachments.attachable_id int
+accounting_attachments.attachable_type text
+accounting_attachments.company_id int
+accounting_attachments.created_at timestamp null
+accounting_attachments.description text null
+accounting_attachments.disk text
+accounting_attachments.id int
+accounting_attachments.mime_type text null
+accounting_attachments.original_name text
+accounting_attachments.path text
+accounting_attachments.sha256 text
+accounting_attachments.size int
+accounting_attachments.updated_at timestamp null
+accounting_attachments.uploaded_by int null
+accounting_attendance.absent_days decimal(6,2)
+accounting_attendance.company_id int
+accounting_attendance.created_at timestamp null
+accounting_attendance.created_by int null
+accounting_attendance.employee_id int
+accounting_attendance.holiday_overtime_hours decimal(8,2)
+accounting_attendance.id int
+accounting_attendance.month date
+accounting_attendance.notes text null
+accounting_attendance.overtime_hours decimal(8,2)
+accounting_attendance.updated_at timestamp null
+accounting_attendance.updated_by int null
+accounting_audit_logs.action text
+accounting_audit_logs.changed_fields json null
+accounting_audit_logs.company_id int null
+accounting_audit_logs.created_at timestamp
+accounting_audit_logs.id int
+accounting_audit_logs.ip_address text null
+accounting_audit_logs.metadata json null
+accounting_audit_logs.new_values json null
+accounting_audit_logs.old_values json null
+accounting_audit_logs.record_id int
+accounting_audit_logs.table_name text
+accounting_audit_logs.user_agent text null
+accounting_audit_logs.user_id int null
+accounting_bank_accounts.account_name text
+accounting_bank_accounts.account_number text
+accounting_bank_accounts.bank_name text null
+accounting_bank_accounts.branch text null
+accounting_bank_accounts.branch_id int null
+accounting_bank_accounts.chart_of_account_id int null
+accounting_bank_accounts.company_id int
+accounting_bank_accounts.created_at timestamp null
+accounting_bank_accounts.created_by int null
+accounting_bank_accounts.deleted_at timestamp null
+accounting_bank_accounts.description text null
+accounting_bank_accounts.iban text null
+accounting_bank_accounts.id int
+accounting_bank_accounts.is_active bool
+accounting_bank_accounts.swift_code text null
+accounting_bank_accounts.updated_at timestamp null
+accounting_bank_accounts.updated_by int null
+accounting_bank_statement_lines.balance decimal(18,2) null
+accounting_bank_statement_lines.bank_account_id int
+accounting_bank_statement_lines.bank_statement_id int
+accounting_bank_statement_lines.company_id int
+accounting_bank_statement_lines.created_at timestamp null
+accounting_bank_statement_lines.created_by int null
+accounting_bank_statement_lines.deposit decimal(18,2)
+accounting_bank_statement_lines.description text null
+accounting_bank_statement_lines.hash text
+accounting_bank_statement_lines.id int
+accounting_bank_statement_lines.journal_entry_id int null
+accounting_bank_statement_lines.journal_entry_line_id int null
+accounting_bank_statement_lines.line_no int
+accounting_bank_statement_lines.reference text null
+accounting_bank_statement_lines.status text
+accounting_bank_statement_lines.txn_date date
+accounting_bank_statement_lines.updated_at timestamp null
+accounting_bank_statement_lines.updated_by int null
+accounting_bank_statement_lines.withdrawal decimal(18,2)
+accounting_bank_statements.bank_account_id int
+accounting_bank_statements.closing_balance decimal(18,2) null
+accounting_bank_statements.company_id int
+accounting_bank_statements.created_at timestamp null
+accounting_bank_statements.created_by int null
+accounting_bank_statements.file_name text
+accounting_bank_statements.from_date date null
+accounting_bank_statements.id int
+accounting_bank_statements.lines_count int
+accounting_bank_statements.reconciliation_id int null
+accounting_bank_statements.to_date date null
+accounting_bank_statements.updated_at timestamp null
+accounting_bank_statements.updated_by int null
+accounting_branch_user.branch_id int
+accounting_branch_user.created_at timestamp null
+accounting_branch_user.id int
+accounting_branch_user.updated_at timestamp null
+accounting_branch_user.user_id int
+accounting_branches.address text null
+accounting_branches.city text null
+accounting_branches.code text
+accounting_branches.company_id int
+accounting_branches.created_at timestamp null
+accounting_branches.created_by int null
+accounting_branches.id int
+accounting_branches.is_active bool
+accounting_branches.is_head_office bool
+accounting_branches.name text
+accounting_branches.phone text null
+accounting_branches.updated_at timestamp null
+accounting_branches.updated_by int null
+accounting_budget_lines.amount decimal(18,2)
+accounting_budget_lines.budget_id int
+accounting_budget_lines.chart_of_account_id int
+accounting_budget_lines.cost_center_id int null
+accounting_budget_lines.cost_center_key int
+accounting_budget_lines.created_at timestamp null
+accounting_budget_lines.created_by int null
+accounting_budget_lines.id int
+accounting_budget_lines.month_start date
+accounting_budget_lines.updated_at timestamp null
+accounting_budget_lines.updated_by int null
+accounting_budgets.approved_at timestamp null
+accounting_budgets.approved_by int null
+accounting_budgets.company_id int
+accounting_budgets.created_at timestamp null
+accounting_budgets.created_by int null
+accounting_budgets.end_date date
+accounting_budgets.id int
+accounting_budgets.name text
+accounting_budgets.notes text null
+accounting_budgets.start_date date
+accounting_budgets.status text
+accounting_budgets.updated_at timestamp null
+accounting_budgets.updated_by int null
+accounting_chart_of_accounts.account_code text
+accounting_chart_of_accounts.account_name text
+accounting_chart_of_accounts.account_type_id int
+accounting_chart_of_accounts.cash_flow_category text null
+accounting_chart_of_accounts.company_id int
+accounting_chart_of_accounts.control_type text null
+accounting_chart_of_accounts.created_at timestamp null
+accounting_chart_of_accounts.created_by int null
+accounting_chart_of_accounts.currency_id int
+accounting_chart_of_accounts.description text null
+accounting_chart_of_accounts.id int
+accounting_chart_of_accounts.is_active bool
+accounting_chart_of_accounts.is_group bool
+accounting_chart_of_accounts.is_system bool
+accounting_chart_of_accounts.metadata json null
+accounting_chart_of_accounts.normal_balance text
+accounting_chart_of_accounts.parent_id int null
+accounting_chart_of_accounts.report_line_id int null
+accounting_chart_of_accounts.updated_at timestamp null
+accounting_chart_of_accounts.updated_by int null
+accounting_companies.address text null
+accounting_companies.code text
+accounting_companies.created_at timestamp null
+accounting_companies.created_by int null
+accounting_companies.email text null
+accounting_companies.fiscal_year_start_month int
+accounting_companies.id int
+accounting_companies.is_active bool
+accounting_companies.legal_name text null
+accounting_companies.logo_path text null
+accounting_companies.name text
+accounting_companies.phone text null
+accounting_companies.registration_number text null
+accounting_companies.settings json null
+accounting_companies.tax_number text null
+accounting_companies.updated_at timestamp null
+accounting_companies.updated_by int null
+accounting_company_user.company_id int
+accounting_company_user.created_at timestamp null
+accounting_company_user.id int
+accounting_company_user.is_default bool
+accounting_company_user.updated_at timestamp null
+accounting_company_user.user_id int
+accounting_contribution_schemes.applies_to_all bool
+accounting_contribution_schemes.base text
+accounting_contribution_schemes.ceiling decimal(18,2) null
+accounting_contribution_schemes.code text
+accounting_contribution_schemes.company_id int
+accounting_contribution_schemes.created_at timestamp null
+accounting_contribution_schemes.created_by int null
+accounting_contribution_schemes.employee_account_id int null
+accounting_contribution_schemes.employee_fixed decimal(18,2)
+accounting_contribution_schemes.employee_rate decimal(8,4)
+accounting_contribution_schemes.employer_expense_account_id int null
+accounting_contribution_schemes.employer_fixed decimal(18,2)
+accounting_contribution_schemes.employer_liability_account_id int null
+accounting_contribution_schemes.employer_rate decimal(8,4)
+accounting_contribution_schemes.id int
+accounting_contribution_schemes.is_active bool
+accounting_contribution_schemes.name text
+accounting_contribution_schemes.on_arrears bool
+accounting_contribution_schemes.updated_at timestamp null
+accounting_contribution_schemes.updated_by int null
+accounting_cost_centers.code text
+accounting_cost_centers.company_id int
+accounting_cost_centers.created_at timestamp null
+accounting_cost_centers.created_by int null
+accounting_cost_centers.description text null
+accounting_cost_centers.end_date date null
+accounting_cost_centers.id int
+accounting_cost_centers.is_active bool
+accounting_cost_centers.name text
+accounting_cost_centers.parent_id int null
+accounting_cost_centers.start_date date null
+accounting_cost_centers.type text
+accounting_cost_centers.updated_at timestamp null
+accounting_cost_centers.updated_by int null
+accounting_currencies.code text
+accounting_currencies.created_at timestamp null
+accounting_currencies.created_by int null
+accounting_currencies.exchange_rate_to_base decimal(18,8)
+accounting_currencies.id int
+accounting_currencies.is_active bool
+accounting_currencies.is_base bool
+accounting_currencies.name text
+accounting_currencies.symbol text null
+accounting_currencies.updated_at timestamp null
+accounting_currencies.updated_by int null
+accounting_document_sequences.company_id int
+accounting_document_sequences.created_at timestamp null
+accounting_document_sequences.id int
+accounting_document_sequences.key text
+accounting_document_sequences.last_number int
+accounting_document_sequences.updated_at timestamp null
+accounting_document_sequences.year int
+accounting_employee_components.created_at timestamp null
+accounting_employee_components.employee_id int
+accounting_employee_components.id int
+accounting_employee_components.pay_component_id int
+accounting_employee_components.updated_at timestamp null
+accounting_employee_components.value decimal(18,4) null
+accounting_employee_schemes.contribution_scheme_id int
+accounting_employee_schemes.created_at timestamp null
+accounting_employee_schemes.employee_id int
+accounting_employee_schemes.id int
+accounting_employee_schemes.updated_at timestamp null
+accounting_employees.bank_account text null
+accounting_employees.bank_name text null
+accounting_employees.base_salary decimal(18,2)
+accounting_employees.branch_id int null
+accounting_employees.code text
+accounting_employees.company_id int
+accounting_employees.cost_center_id int null
+accounting_employees.created_at timestamp null
+accounting_employees.created_by int null
+accounting_employees.designation text null
+accounting_employees.email text null
+accounting_employees.id int
+accounting_employees.is_active bool
+accounting_employees.join_date date
+accounting_employees.leave_date date null
+accounting_employees.name text
+accounting_employees.national_id text null
+accounting_employees.overtime_eligible bool
+accounting_employees.salary_grade_id int null
+accounting_employees.updated_at timestamp null
+accounting_employees.updated_by int null
+accounting_employees.withhold_tax bool
+accounting_employees.working_hours_per_month decimal(6,2) null
+accounting_exchange_rates.company_id int
+accounting_exchange_rates.created_at timestamp null
+accounting_exchange_rates.created_by int null
+accounting_exchange_rates.currency_id int
+accounting_exchange_rates.id int
+accounting_exchange_rates.rate decimal(18,8)
+accounting_exchange_rates.rate_date date
+accounting_exchange_rates.source text null
+accounting_exchange_rates.updated_at timestamp null
+accounting_exchange_rates.updated_by int null
+accounting_features.created_at timestamp null
+accounting_features.enabled bool
+accounting_features.feature text
+accounting_features.id int
+accounting_features.updated_at timestamp null
+accounting_features.updated_by int null
+accounting_fixed_assets.accumulated_account_id int
+accounting_fixed_assets.accumulated_depreciation decimal(18,2)
+accounting_fixed_assets.acquisition_date date
+accounting_fixed_assets.acquisition_entry_id int null
+accounting_fixed_assets.asset_account_id int
+accounting_fixed_assets.branch_id int null
+accounting_fixed_assets.category text null
+accounting_fixed_assets.code text
+accounting_fixed_assets.company_id int
+accounting_fixed_assets.cost decimal(18,2)
+accounting_fixed_assets.created_at timestamp null
+accounting_fixed_assets.created_by int null
+accounting_fixed_assets.declining_rate decimal(6,2) null
+accounting_fixed_assets.depreciate_from date null
+accounting_fixed_assets.description text null
+accounting_fixed_assets.disposal_entry_id int null
+accounting_fixed_assets.disposal_gain_loss decimal(18,2) null
+accounting_fixed_assets.disposal_proceeds decimal(18,2) null
+accounting_fixed_assets.disposed_at date null
+accounting_fixed_assets.expense_account_id int
+accounting_fixed_assets.id int
+accounting_fixed_assets.in_service_date date
+accounting_fixed_assets.method text
+accounting_fixed_assets.name text
+accounting_fixed_assets.opening_accumulated_depreciation decimal(18,2)
+accounting_fixed_assets.salvage_value decimal(18,2)
+accounting_fixed_assets.status text
+accounting_fixed_assets.updated_at timestamp null
+accounting_fixed_assets.updated_by int null
+accounting_fixed_assets.useful_life_months int
+accounting_fx_revaluation_lines.adjustment decimal(18,2)
+accounting_fx_revaluation_lines.carrying_base decimal(18,2)
+accounting_fx_revaluation_lines.chart_of_account_id int
+accounting_fx_revaluation_lines.created_at timestamp null
+accounting_fx_revaluation_lines.created_by int null
+accounting_fx_revaluation_lines.currency_id int
+accounting_fx_revaluation_lines.foreign_balance decimal(18,2)
+accounting_fx_revaluation_lines.fx_revaluation_id int
+accounting_fx_revaluation_lines.id int
+accounting_fx_revaluation_lines.rate decimal(18,8)
+accounting_fx_revaluation_lines.revalued_base decimal(18,2)
+accounting_fx_revaluation_lines.updated_at timestamp null
+accounting_fx_revaluation_lines.updated_by int null
+accounting_fx_revaluations.as_of_date date
+accounting_fx_revaluations.company_id int
+accounting_fx_revaluations.created_at timestamp null
+accounting_fx_revaluations.created_by int null
+accounting_fx_revaluations.gain_loss_account_id int
+accounting_fx_revaluations.id int
+accounting_fx_revaluations.journal_entry_id int
+accounting_fx_revaluations.notes text null
+accounting_fx_revaluations.reversal_date date null
+accounting_fx_revaluations.reversal_entry_id int null
+accounting_fx_revaluations.total_gain decimal(18,2)
+accounting_fx_revaluations.total_loss decimal(18,2)
+accounting_fx_revaluations.updated_at timestamp null
+accounting_fx_revaluations.updated_by int null
+accounting_inventory_items.category text null
+accounting_inventory_items.cogs_account_id int
+accounting_inventory_items.company_id int
+accounting_inventory_items.created_at timestamp null
+accounting_inventory_items.created_by int null
+accounting_inventory_items.id int
+accounting_inventory_items.inventory_account_id int
+accounting_inventory_items.is_active bool
+accounting_inventory_items.name text
+accounting_inventory_items.on_hand_quantity decimal(18,4)
+accounting_inventory_items.on_hand_value decimal(18,2)
+accounting_inventory_items.reorder_level decimal(18,4)
+accounting_inventory_items.sku text
+accounting_inventory_items.unit text
+accounting_inventory_items.updated_at timestamp null
+accounting_inventory_items.updated_by int null
+accounting_journal_entries.accounting_period_id int null
+accounting_journal_entries.active_source_key text null
+accounting_journal_entries.approval_status text null
+accounting_journal_entries.approved_at timestamp null
+accounting_journal_entries.approved_by int null
+accounting_journal_entries.branch_id int null
+accounting_journal_entries.closes_period_id int null
+accounting_journal_entries.company_id int
+accounting_journal_entries.created_at timestamp null
+accounting_journal_entries.created_by int null
+accounting_journal_entries.currency_id int
+accounting_journal_entries.deleted_at timestamp null
+accounting_journal_entries.description text null
+accounting_journal_entries.edited_by int null
+accounting_journal_entries.entry_date date
+accounting_journal_entries.fx_rate_to_base decimal(18,8)
+accounting_journal_entries.id int
+accounting_journal_entries.idempotency_hash text null
+accounting_journal_entries.idempotency_key text null
+accounting_journal_entries.is_closing_entry bool
+accounting_journal_entries.origin_module text null
+accounting_journal_entries.posted_at timestamp null
+accounting_journal_entries.posted_by int null
+accounting_journal_entries.reference text null
+accounting_journal_entries.rejected_at timestamp null
+accounting_journal_entries.rejected_by int null
+accounting_journal_entries.rejection_reason text null
+accounting_journal_entries.reversed_at timestamp null
+accounting_journal_entries.reversed_by_entry_id int null
+accounting_journal_entries.reverses_entry_id int null
+accounting_journal_entries.source_document_date date null
+accounting_journal_entries.source_document_number text null
+accounting_journal_entries.source_document_type text null
+accounting_journal_entries.sourceable_id int null
+accounting_journal_entries.sourceable_type text null
+accounting_journal_entries.status text
+accounting_journal_entries.submitted_at timestamp null
+accounting_journal_entries.submitted_by int null
+accounting_journal_entries.updated_at timestamp null
+accounting_journal_entries.updated_by int null
+accounting_journal_entries.voucher_number text null
+accounting_journal_entries.voucher_type_id int null
+accounting_journal_entry_lines.base_credit decimal(18,2)
+accounting_journal_entry_lines.base_debit decimal(18,2)
+accounting_journal_entry_lines.chart_of_account_id int
+accounting_journal_entry_lines.cost_center_id int null
+accounting_journal_entry_lines.created_at timestamp null
+accounting_journal_entry_lines.credit decimal(18,2)
+accounting_journal_entry_lines.debit decimal(18,2)
+accounting_journal_entry_lines.description text null
+accounting_journal_entry_lines.id int
+accounting_journal_entry_lines.journal_entry_id int
+accounting_journal_entry_lines.line_no int
+accounting_journal_entry_lines.reconciled_at timestamp null
+accounting_journal_entry_lines.reconciled_by int null
+accounting_journal_entry_lines.reconciliation_id int null
+accounting_journal_entry_lines.reconciliation_status text
+accounting_journal_entry_lines.tax_code_id int null
+accounting_journal_entry_lines.tax_rate decimal(8,4) null
+accounting_journal_entry_lines.tax_role text null
+accounting_journal_entry_lines.updated_at timestamp null
+accounting_leave_types.annual_days decimal(6,2)
+accounting_leave_types.code text
+accounting_leave_types.company_id int
+accounting_leave_types.created_at timestamp null
+accounting_leave_types.created_by int null
+accounting_leave_types.id int
+accounting_leave_types.is_active bool
+accounting_leave_types.is_paid bool
+accounting_leave_types.name text
+accounting_leave_types.updated_at timestamp null
+accounting_leave_types.updated_by int null
+accounting_leaves.company_id int
+accounting_leaves.created_at timestamp null
+accounting_leaves.created_by int null
+accounting_leaves.days decimal(6,2)
+accounting_leaves.employee_id int
+accounting_leaves.from_date date
+accounting_leaves.id int
+accounting_leaves.leave_type_id int
+accounting_leaves.notes text null
+accounting_leaves.status text
+accounting_leaves.to_date date
+accounting_leaves.updated_at timestamp null
+accounting_leaves.updated_by int null
+accounting_loan_installments.amount decimal(18,2)
+accounting_loan_installments.created_at timestamp null
+accounting_loan_installments.due_month date
+accounting_loan_installments.id int
+accounting_loan_installments.loan_id int
+accounting_loan_installments.payroll_run_id int null
+accounting_loan_installments.status text
+accounting_loan_installments.updated_at timestamp null
+accounting_loans.company_id int
+accounting_loans.created_at timestamp null
+accounting_loans.created_by int null
+accounting_loans.employee_id int
+accounting_loans.id int
+accounting_loans.installments int
+accounting_loans.issued_on date null
+accounting_loans.journal_entry_id int null
+accounting_loans.kind text
+accounting_loans.notes text null
+accounting_loans.principal decimal(18,2)
+accounting_loans.settled_amount decimal(18,2)
+accounting_loans.start_month date
+accounting_loans.status text
+accounting_loans.updated_at timestamp null
+accounting_loans.updated_by int null
+accounting_parties.address text null
+accounting_parties.branch_id int null
+accounting_parties.code text
+accounting_parties.company_id int
+accounting_parties.created_at timestamp null
+accounting_parties.created_by int null
+accounting_parties.credit_limit decimal(18,2) null
+accounting_parties.email text null
+accounting_parties.id int
+accounting_parties.is_active bool
+accounting_parties.name text
+accounting_parties.notes text null
+accounting_parties.payable_account_id int null
+accounting_parties.payment_terms_days int
+accounting_parties.phone text null
+accounting_parties.receivable_account_id int null
+accounting_parties.tax_number text null
+accounting_parties.type text
+accounting_parties.updated_at timestamp null
+accounting_parties.updated_by int null
+accounting_party_allocations.allocated_on date
+accounting_party_allocations.amount decimal(18,2)
+accounting_party_allocations.company_id int
+accounting_party_allocations.created_at timestamp null
+accounting_party_allocations.created_by int null
+accounting_party_allocations.credit_document_id int null
+accounting_party_allocations.document_id int
+accounting_party_allocations.id int
+accounting_party_allocations.party_id int
+accounting_party_allocations.payment_id int null
+accounting_party_allocations.updated_at timestamp null
+accounting_party_allocations.updated_by int null
+accounting_party_document_lines.chart_of_account_id int
+accounting_party_document_lines.cost_center_id int null
+accounting_party_document_lines.created_at timestamp null
+accounting_party_document_lines.created_by int null
+accounting_party_document_lines.description text null
+accounting_party_document_lines.document_id int
+accounting_party_document_lines.id int
+accounting_party_document_lines.line_no int
+accounting_party_document_lines.net_amount decimal(18,2)
+accounting_party_document_lines.quantity decimal(18,4)
+accounting_party_document_lines.tax_amount decimal(18,2)
+accounting_party_document_lines.tax_code_id int null
+accounting_party_document_lines.tax_rate decimal(8,4) null
+accounting_party_document_lines.unit_price decimal(18,4)
+accounting_party_document_lines.updated_at timestamp null
+accounting_party_document_lines.updated_by int null
+accounting_party_documents.branch_id int null
+accounting_party_documents.company_id int
+accounting_party_documents.created_at timestamp null
+accounting_party_documents.created_by int null
+accounting_party_documents.due_date date
+accounting_party_documents.id int
+accounting_party_documents.issue_date date
+accounting_party_documents.journal_entry_id int null
+accounting_party_documents.kind text
+accounting_party_documents.notes text null
+accounting_party_documents.number text null
+accounting_party_documents.opening_date date null
+accounting_party_documents.party_id int
+accounting_party_documents.prices_include_tax bool
+accounting_party_documents.reference text null
+accounting_party_documents.status text
+accounting_party_documents.subtotal decimal(18,2)
+accounting_party_documents.tax_total decimal(18,2)
+accounting_party_documents.total decimal(18,2)
+accounting_party_documents.updated_at timestamp null
+accounting_party_documents.updated_by int null
+accounting_party_payments.account_id int
+accounting_party_payments.amount decimal(18,2)
+accounting_party_payments.branch_id int null
+accounting_party_payments.company_id int
+accounting_party_payments.created_at timestamp null
+accounting_party_payments.created_by int null
+accounting_party_payments.id int
+accounting_party_payments.journal_entry_id int null
+accounting_party_payments.kind text
+accounting_party_payments.method text null
+accounting_party_payments.notes text null
+accounting_party_payments.number text null
+accounting_party_payments.party_id int
+accounting_party_payments.payment_date date
+accounting_party_payments.reference text null
+accounting_party_payments.status text
+accounting_party_payments.updated_at timestamp null
+accounting_party_payments.updated_by int null
+accounting_pay_components.account_id int
+accounting_pay_components.code text
+accounting_pay_components.company_id int
+accounting_pay_components.created_at timestamp null
+accounting_pay_components.created_by int null
+accounting_pay_components.id int
+accounting_pay_components.is_active bool
+accounting_pay_components.kind text
+accounting_pay_components.method text
+accounting_pay_components.name text
+accounting_pay_components.rate decimal(18,4)
+accounting_pay_components.taxable bool
+accounting_pay_components.unit text null
+accounting_pay_components.updated_at timestamp null
+accounting_pay_components.updated_by int null
+accounting_pay_components.value decimal(18,4)
+accounting_payroll_adjustments.account_id int null
+accounting_payroll_adjustments.amount decimal(18,2)
+accounting_payroll_adjustments.company_id int
+accounting_payroll_adjustments.created_at timestamp null
+accounting_payroll_adjustments.created_by int null
+accounting_payroll_adjustments.description text
+accounting_payroll_adjustments.employee_id int
+accounting_payroll_adjustments.id int
+accounting_payroll_adjustments.kind text
+accounting_payroll_adjustments.month date
+accounting_payroll_adjustments.notes text null
+accounting_payroll_adjustments.pay_component_id int null
+accounting_payroll_adjustments.payroll_run_id int null
+accounting_payroll_adjustments.status text
+accounting_payroll_adjustments.taxable bool
+accounting_payroll_adjustments.updated_at timestamp null
+accounting_payroll_adjustments.updated_by int null
+accounting_payroll_arrears.amount decimal(18,2)
+accounting_payroll_arrears.approved_by int null
+accounting_payroll_arrears.breakdown text
+accounting_payroll_arrears.company_id int
+accounting_payroll_arrears.created_at timestamp null
+accounting_payroll_arrears.created_by int null
+accounting_payroll_arrears.employee_id int
+accounting_payroll_arrears.from_month date
+accounting_payroll_arrears.id int
+accounting_payroll_arrears.notes text null
+accounting_payroll_arrears.payment_month date
+accounting_payroll_arrears.payroll_run_id int null
+accounting_payroll_arrears.status text
+accounting_payroll_arrears.to_month date
+accounting_payroll_arrears.updated_at timestamp null
+accounting_payroll_arrears.updated_by int null
+accounting_payroll_runs.approved_at timestamp null
+accounting_payroll_runs.approved_by int null
+accounting_payroll_runs.company_id int
+accounting_payroll_runs.created_at timestamp null
+accounting_payroll_runs.created_by int null
+accounting_payroll_runs.deductions decimal(18,2)
+accounting_payroll_runs.employer decimal(18,2)
+accounting_payroll_runs.gross decimal(18,2)
+accounting_payroll_runs.id int
+accounting_payroll_runs.journal_entry_id int null
+accounting_payroll_runs.net decimal(18,2)
+accounting_payroll_runs.notes text null
+accounting_payroll_runs.paid_on date null
+accounting_payroll_runs.payable_account_id int null
+accounting_payroll_runs.payment_entry_id int null
+accounting_payroll_runs.period_month date
+accounting_payroll_runs.posted_on date null
+accounting_payroll_runs.rejection_reason text null
+accounting_payroll_runs.status text
+accounting_payroll_runs.submitted_at timestamp null
+accounting_payroll_runs.submitted_by int null
+accounting_payroll_runs.tax decimal(18,2)
+accounting_payroll_runs.updated_at timestamp null
+accounting_payroll_runs.updated_by int null
+accounting_payroll_settlements.adjustment decimal(18,2)
+accounting_payroll_settlements.basic decimal(18,2)
+accounting_payroll_settlements.breakdown text null
+accounting_payroll_settlements.company_id int
+accounting_payroll_settlements.created_at timestamp null
+accounting_payroll_settlements.created_by int null
+accounting_payroll_settlements.employee_id int
+accounting_payroll_settlements.gratuity decimal(18,2)
+accounting_payroll_settlements.id int
+accounting_payroll_settlements.journal_entry_id int null
+accounting_payroll_settlements.leave_date date
+accounting_payroll_settlements.leave_days decimal(6,2)
+accounting_payroll_settlements.leave_encashment decimal(18,2)
+accounting_payroll_settlements.loan_recovery decimal(18,2)
+accounting_payroll_settlements.net decimal(18,2)
+accounting_payroll_settlements.notes text null
+accounting_payroll_settlements.paid_on date null
+accounting_payroll_settlements.payable_account_id int null
+accounting_payroll_settlements.payment_entry_id int null
+accounting_payroll_settlements.posted_on date null
+accounting_payroll_settlements.service_years decimal(6,2)
+accounting_payroll_settlements.status text
+accounting_payroll_settlements.updated_at timestamp null
+accounting_payroll_settlements.updated_by int null
+accounting_payslip_lines.account_id int
+accounting_payslip_lines.amount decimal(18,2)
+accounting_payslip_lines.created_at timestamp null
+accounting_payslip_lines.description text
+accounting_payslip_lines.id int
+accounting_payslip_lines.kind text
+accounting_payslip_lines.pay_component_id int null
+accounting_payslip_lines.payslip_id int
+accounting_payslip_lines.updated_at timestamp null
+accounting_payslips.basic decimal(18,2)
+accounting_payslips.created_at timestamp null
+accounting_payslips.days_in_month decimal(8,2)
+accounting_payslips.days_paid decimal(8,2)
+accounting_payslips.deductions decimal(18,2)
+accounting_payslips.employee_id int
+accounting_payslips.employer decimal(18,2)
+accounting_payslips.gross decimal(18,2)
+accounting_payslips.id int
+accounting_payslips.net decimal(18,2)
+accounting_payslips.payroll_run_id int
+accounting_payslips.tax decimal(18,2)
+accounting_payslips.updated_at timestamp null
+accounting_periods.closed_at timestamp null
+accounting_periods.closed_by int null
+accounting_periods.closing_journal_entry_id int null
+accounting_periods.closing_net_income decimal(18,2) null
+accounting_periods.closing_total_credits decimal(18,2) null
+accounting_periods.closing_total_debits decimal(18,2) null
+accounting_periods.company_id int
+accounting_periods.created_at timestamp null
+accounting_periods.created_by int null
+accounting_periods.end_date date
+accounting_periods.id int
+accounting_periods.name text
+accounting_periods.start_date date
+accounting_periods.status text
+accounting_periods.updated_at timestamp null
+accounting_periods.updated_by int null
+accounting_reconciliations.bank_account_id int
+accounting_reconciliations.book_balance decimal(18,2)
+accounting_reconciliations.company_id int
+accounting_reconciliations.completed_at timestamp null
+accounting_reconciliations.completed_by int null
+accounting_reconciliations.created_at timestamp null
+accounting_reconciliations.created_by int null
+accounting_reconciliations.id int
+accounting_reconciliations.statement_balance decimal(18,2)
+accounting_reconciliations.statement_date date
+accounting_reconciliations.status text
+accounting_reconciliations.updated_at timestamp null
+accounting_reconciliations.updated_by int null
+accounting_recurring_entries.company_id int
+accounting_recurring_entries.created_at timestamp null
+accounting_recurring_entries.created_by int null
+accounting_recurring_entries.day_of_month int null
+accounting_recurring_entries.description text null
+accounting_recurring_entries.end_date date null
+accounting_recurring_entries.frequency text
+accounting_recurring_entries.id int
+accounting_recurring_entries.interval int
+accounting_recurring_entries.is_active bool
+accounting_recurring_entries.last_run_at timestamp null
+accounting_recurring_entries.max_runs int null
+accounting_recurring_entries.mode text
+accounting_recurring_entries.name text
+accounting_recurring_entries.next_run_date date null
+accounting_recurring_entries.reference text null
+accounting_recurring_entries.runs_count int
+accounting_recurring_entries.start_date date
+accounting_recurring_entries.updated_at timestamp null
+accounting_recurring_entries.updated_by int null
+accounting_recurring_entries.voucher_type_id int null
+accounting_recurring_entry_lines.chart_of_account_id int
+accounting_recurring_entry_lines.cost_center_id int null
+accounting_recurring_entry_lines.created_at timestamp null
+accounting_recurring_entry_lines.created_by int null
+accounting_recurring_entry_lines.credit decimal(18,2)
+accounting_recurring_entry_lines.debit decimal(18,2)
+accounting_recurring_entry_lines.description text null
+accounting_recurring_entry_lines.id int
+accounting_recurring_entry_lines.line_no int
+accounting_recurring_entry_lines.recurring_entry_id int
+accounting_recurring_entry_lines.updated_at timestamp null
+accounting_recurring_entry_lines.updated_by int null
+accounting_recurring_entry_runs.company_id int
+accounting_recurring_entry_runs.created_at timestamp null
+accounting_recurring_entry_runs.created_by int null
+accounting_recurring_entry_runs.error text null
+accounting_recurring_entry_runs.id int
+accounting_recurring_entry_runs.journal_entry_id int null
+accounting_recurring_entry_runs.recurring_entry_id int
+accounting_recurring_entry_runs.run_date date
+accounting_recurring_entry_runs.status text
+accounting_recurring_entry_runs.updated_at timestamp null
+accounting_recurring_entry_runs.updated_by int null
+accounting_report_exports.company_id int
+accounting_report_exports.created_at timestamp null
+accounting_report_exports.disk text null
+accounting_report_exports.error text null
+accounting_report_exports.filters json null
+accounting_report_exports.finished_at timestamp null
+accounting_report_exports.format text
+accounting_report_exports.id int
+accounting_report_exports.path text null
+accounting_report_exports.report text
+accounting_report_exports.rows int null
+accounting_report_exports.size int null
+accounting_report_exports.started_at timestamp null
+accounting_report_exports.status text
+accounting_report_exports.updated_at timestamp null
+accounting_report_exports.user_id int
+accounting_report_lines.cash_flow_category text null
+accounting_report_lines.code text
+accounting_report_lines.company_id int
+accounting_report_lines.created_at timestamp null
+accounting_report_lines.created_by int null
+accounting_report_lines.id int
+accounting_report_lines.is_system bool
+accounting_report_lines.name text
+accounting_report_lines.section text
+accounting_report_lines.sort_order int
+accounting_report_lines.statement text
+accounting_report_lines.updated_at timestamp null
+accounting_report_lines.updated_by int null
+accounting_salary_grade_components.created_at timestamp null
+accounting_salary_grade_components.id int
+accounting_salary_grade_components.pay_component_id int
+accounting_salary_grade_components.salary_grade_id int
+accounting_salary_grade_components.updated_at timestamp null
+accounting_salary_grade_components.value decimal(18,4) null
+accounting_salary_grades.base_salary decimal(18,2)
+accounting_salary_grades.code text
+accounting_salary_grades.company_id int
+accounting_salary_grades.created_at timestamp null
+accounting_salary_grades.created_by int null
+accounting_salary_grades.id int
+accounting_salary_grades.is_active bool
+accounting_salary_grades.name text
+accounting_salary_grades.updated_at timestamp null
+accounting_salary_grades.updated_by int null
+accounting_salary_grades.working_hours_per_month decimal(6,2) null
+accounting_salary_revisions.company_id int
+accounting_salary_revisions.created_at timestamp null
+accounting_salary_revisions.created_by int null
+accounting_salary_revisions.effective_from date
+accounting_salary_revisions.employee_id int
+accounting_salary_revisions.id int
+accounting_salary_revisions.new_salary decimal(18,2)
+accounting_salary_revisions.old_salary decimal(18,2)
+accounting_salary_revisions.reason text null
+accounting_salary_revisions.updated_at timestamp null
+accounting_salary_revisions.updated_by int null
+accounting_settings.company_id int
+accounting_settings.created_at timestamp null
+accounting_settings.id int
+accounting_settings.key text
+accounting_settings.updated_at timestamp null
+accounting_settings.value text null
+accounting_stock_movements.company_id int
+accounting_stock_movements.created_at timestamp null
+accounting_stock_movements.created_by int null
+accounting_stock_movements.id int
+accounting_stock_movements.item_id int
+accounting_stock_movements.journal_entry_id int null
+accounting_stock_movements.movement_date date
+accounting_stock_movements.notes text null
+accounting_stock_movements.quantity decimal(18,4)
+accounting_stock_movements.reference text null
+accounting_stock_movements.transfer_key text null
+accounting_stock_movements.type text
+accounting_stock_movements.unit_cost decimal(18,4)
+accounting_stock_movements.updated_at timestamp null
+accounting_stock_movements.value decimal(18,2)
+accounting_stock_movements.warehouse_id int
+accounting_tax_codes.code text
+accounting_tax_codes.company_id int
+accounting_tax_codes.created_at timestamp null
+accounting_tax_codes.created_by int null
+accounting_tax_codes.description text null
+accounting_tax_codes.id int
+accounting_tax_codes.is_active bool
+accounting_tax_codes.jurisdiction text null
+accounting_tax_codes.kind text
+accounting_tax_codes.name text
+accounting_tax_codes.tax_account_id int null
+accounting_tax_codes.updated_at timestamp null
+accounting_tax_codes.updated_by int null
+accounting_tax_rates.company_id int
+accounting_tax_rates.created_at timestamp null
+accounting_tax_rates.created_by int null
+accounting_tax_rates.effective_from date
+accounting_tax_rates.effective_to date null
+accounting_tax_rates.id int
+accounting_tax_rates.is_active bool
+accounting_tax_rates.rate decimal(8,4)
+accounting_tax_rates.tax_code_id int
+accounting_tax_rates.updated_at timestamp null
+accounting_tax_rates.updated_by int null
+accounting_tax_returns.company_id int
+accounting_tax_returns.created_at timestamp null
+accounting_tax_returns.created_by int null
+accounting_tax_returns.id int
+accounting_tax_returns.input_tax decimal(18,2)
+accounting_tax_returns.journal_entry_id int null
+accounting_tax_returns.net_payable decimal(18,2)
+accounting_tax_returns.notes text null
+accounting_tax_returns.output_tax decimal(18,2)
+accounting_tax_returns.payable_account_id int
+accounting_tax_returns.period_from date
+accounting_tax_returns.period_to date
+accounting_tax_returns.reference text null
+accounting_tax_returns.updated_at timestamp null
+accounting_tax_returns.updated_by int null
+accounting_voucher_sequences.company_id int
+accounting_voucher_sequences.created_at timestamp null
+accounting_voucher_sequences.id int
+accounting_voucher_sequences.next_number int
+accounting_voucher_sequences.scope text
+accounting_voucher_sequences.updated_at timestamp null
+accounting_voucher_sequences.voucher_type_id int
+accounting_voucher_types.code text
+accounting_voucher_types.company_id int
+accounting_voucher_types.created_at timestamp null
+accounting_voucher_types.created_by int null
+accounting_voucher_types.description text null
+accounting_voucher_types.format text
+accounting_voucher_types.id int
+accounting_voucher_types.is_active bool
+accounting_voucher_types.is_system bool
+accounting_voucher_types.name text
+accounting_voucher_types.prefix text
+accounting_voucher_types.reset text
+accounting_voucher_types.updated_at timestamp null
+accounting_voucher_types.updated_by int null
+accounting_warehouses.address text null
+accounting_warehouses.branch_id int null
+accounting_warehouses.code text
+accounting_warehouses.company_id int
+accounting_warehouses.created_at timestamp null
+accounting_warehouses.created_by int null
+accounting_warehouses.id int
+accounting_warehouses.is_active bool
+accounting_warehouses.name text
+accounting_warehouses.updated_at timestamp null
+accounting_warehouses.updated_by int null
+accounting_whatsapp_messages.attempts int
+accounting_whatsapp_messages.body text null
+accounting_whatsapp_messages.company_id int
+accounting_whatsapp_messages.created_at timestamp null
+accounting_whatsapp_messages.created_by int null
+accounting_whatsapp_messages.delivered_at timestamp null
+accounting_whatsapp_messages.direction text
+accounting_whatsapp_messages.error text null
+accounting_whatsapp_messages.error_code text null
+accounting_whatsapp_messages.failed_at timestamp null
+accounting_whatsapp_messages.id int
+accounting_whatsapp_messages.language text null
+accounting_whatsapp_messages.mode text
+accounting_whatsapp_messages.payload text null
+accounting_whatsapp_messages.read_at timestamp null
+accounting_whatsapp_messages.related_id int null
+accounting_whatsapp_messages.related_type text null
+accounting_whatsapp_messages.response text null
+accounting_whatsapp_messages.sent_at timestamp null
+accounting_whatsapp_messages.status text
+accounting_whatsapp_messages.template text null
+accounting_whatsapp_messages.to_number text
+accounting_whatsapp_messages.type text
+accounting_whatsapp_messages.updated_at timestamp null
+accounting_whatsapp_messages.wamid text null
+activity_log.batch_uuid uuid null
+activity_log.branch_id uuid null
+activity_log.causer_id text null
+activity_log.causer_type text null
+activity_log.company_id uuid null
+activity_log.created_at timestamp null
+activity_log.description text
+activity_log.event text null
+activity_log.id int
+activity_log.ip_address text null
+activity_log.log_name text null
+activity_log.properties json null
+activity_log.subject_id text null
+activity_log.subject_type text null
+activity_log.updated_at timestamp null
+ai_usage.calls int
+ai_usage.chars_in int
+ai_usage.chars_out int
+ai_usage.company_id uuid
+ai_usage.day date
+ai_usage.updated_at timestamp
+appointments.branch_id uuid
+appointments.company_id uuid
+appointments.contact_name text
+appointments.contact_phone text null
+appointments.created_at timestamp
+appointments.created_by int null
+appointments.duration_minutes int
+appointments.id uuid
+appointments.kind text
+appointments.lead_id uuid null
+appointments.notes text null
+appointments.remind_before_minutes int null
+appointments.reminder_sent_at timestamp null
+appointments.room_id uuid null
+appointments.staff_id int null
+appointments.staff_notified_at timestamp null
+appointments.starts_at timestamp
+appointments.status text
+appointments.student_id uuid null
+appointments.updated_at timestamp
+assessment_components.code text
+assessment_components.company_id uuid
+assessment_components.created_at timestamp
+assessment_components.id uuid
+assessment_components.is_active bool
+assessment_components.max_marks decimal(5,2)
+assessment_components.name text
+assessment_components.name_ur text null
+assessment_components.sort int
+assessment_components.updated_at timestamp
+attendance.company_id uuid
+attendance.created_at timestamp
+attendance.date date
+attendance.enrollment_item_id uuid
+attendance.id uuid
+attendance.marked_by int null
+attendance.status text
+attendance.updated_at timestamp
+blood_groups.code text
+blood_groups.company_id uuid
+blood_groups.created_at timestamp
+blood_groups.id uuid
+blood_groups.is_active bool
+blood_groups.sort int
+blood_groups.updated_at timestamp
+branch_user.branch_id uuid
+branch_user.company_id uuid
+branch_user.created_at timestamp
+branch_user.user_id int
+branches.accounting_branch_id int null
+branches.address text null
+branches.city text null
+branches.code text
+branches.company_id uuid
+branches.created_at timestamp
+branches.deleted_at timestamp null
+branches.email text null
+branches.id uuid
+branches.is_active bool
+branches.is_main bool
+branches.name text
+branches.phone text null
+branches.updated_at timestamp
+cache.expiration int
+cache.key text
+cache.value text
+cache_locks.expiration int
+cache_locks.key text
+cache_locks.owner text
+campaign_recipients.address text
+campaign_recipients.campaign_id uuid
+campaign_recipients.channel text
+campaign_recipients.company_id uuid
+campaign_recipients.created_at timestamp
+campaign_recipients.id uuid
+campaign_recipients.outbox_id uuid null
+campaign_recipients.skip_reason text null
+campaign_recipients.source_id uuid
+campaign_recipients.source_type text
+campaign_recipients.status text
+campaigns.audience json
+campaigns.body text
+campaigns.branch_id uuid null
+campaigns.channels json
+campaigns.company_id uuid
+campaigns.created_at timestamp
+campaigns.created_by int null
+campaigns.finished_at timestamp null
+campaigns.id uuid
+campaigns.locale text
+campaigns.name text
+campaigns.scheduled_at timestamp null
+campaigns.started_at timestamp null
+campaigns.status text
+campaigns.subject text null
+campaigns.template_key text null
+campaigns.updated_at timestamp
+cash_closings.branch_id uuid
+cash_closings.business_date date
+cash_closings.closed_by int
+cash_closings.company_id uuid
+cash_closings.counted_cash decimal(14,2)
+cash_closings.created_at timestamp
+cash_closings.difference decimal(14,2) null
+cash_closings.expected_cash decimal(14,2)
+cash_closings.id uuid
+cash_closings.note text null
+cash_closings.reopen_reason text null
+cash_closings.reopened_at timestamp null
+cash_closings.reopened_by int null
+cash_closings.updated_at timestamp
+category_room_rules.category text
+category_room_rules.company_id uuid
+category_room_rules.created_at timestamp
+category_room_rules.id uuid
+category_room_rules.room_kind text
+category_room_rules.updated_at timestamp
+certificate_issues.branch_id uuid
+certificate_issues.company_id uuid
+certificate_issues.created_at timestamp
+certificate_issues.enrollment_id uuid null
+certificate_issues.grade text null
+certificate_issues.id uuid
+certificate_issues.issued_by int
+certificate_issues.issued_on date
+certificate_issues.kind text
+certificate_issues.language text
+certificate_issues.pdf_sha256 text null
+certificate_issues.print_bw bool
+certificate_issues.reissued_from_id uuid null
+certificate_issues.revoke_reason text null
+certificate_issues.revoked_at timestamp null
+certificate_issues.revoked_by int null
+certificate_issues.serial text
+certificate_issues.snapshot json
+certificate_issues.student_id uuid null
+certificate_issues.template_id uuid
+certificate_issues.updated_at timestamp
+certificate_issues.verify_code text
+certificate_templates.accent_primary text null
+certificate_templates.accent_secondary text null
+certificate_templates.company_id uuid
+certificate_templates.created_at timestamp
+certificate_templates.default_wording text null
+certificate_templates.id uuid
+certificate_templates.is_active bool
+certificate_templates.is_bw_friendly bool
+certificate_templates.key text
+certificate_templates.layout_view text
+certificate_templates.logo_placement text
+certificate_templates.name text
+certificate_templates.orientation text
+certificate_templates.sort int
+certificate_templates.updated_at timestamp
+companies.accounting_company_id int null
+companies.address text null
+companies.city text null
+companies.country text
+companies.created_at timestamp
+companies.currency text
+companies.deleted_at timestamp null
+companies.email text null
+companies.id uuid
+companies.is_active bool
+companies.legal_name text null
+companies.locale text
+companies.logo_path text null
+companies.name text
+companies.ntn text null
+companies.phone text null
+companies.short_name text null
+companies.slug text
+companies.timezone text
+companies.updated_at timestamp
+companies.website text null
+contact_points.company_id uuid
+contact_points.created_at timestamp
+contact_points.email_opt_in bool
+contact_points.guardian_id uuid null
+contact_points.id uuid
+contact_points.is_active bool
+contact_points.is_primary bool
+contact_points.kind text
+contact_points.label text null
+contact_points.phone_network_id uuid null
+contact_points.sms_opt_in bool
+contact_points.student_id uuid null
+contact_points.updated_at timestamp
+contact_points.user_id int null
+contact_points.value text
+contact_points.whatsapp_opt_in bool
+coupon_redemptions.branch_id uuid
+coupon_redemptions.company_id uuid
+coupon_redemptions.coupon_id uuid
+coupon_redemptions.enrollment_discount_id uuid null
+coupon_redemptions.enrollment_id uuid
+coupon_redemptions.id uuid
+coupon_redemptions.offer_id uuid
+coupon_redemptions.redeemed_at timestamp
+coupon_redemptions.student_id uuid
+coupon_sends.branch_id uuid null
+coupon_sends.channel text
+coupon_sends.company_id uuid
+coupon_sends.coupon_id uuid
+coupon_sends.created_at timestamp
+coupon_sends.id uuid
+coupon_sends.offer_id uuid
+coupon_sends.outbox_id uuid null
+coupon_sends.recipient_id uuid
+coupon_sends.recipient_type text
+coupon_sends.sent_by int null
+coupon_sends.skip_reason text null
+coupon_sends.status text
+coupons.code text
+coupons.company_id uuid
+coupons.created_at timestamp
+coupons.created_by int null
+coupons.expires_on date null
+coupons.id uuid
+coupons.is_void bool
+coupons.kind text
+coupons.max_uses int null
+coupons.offer_id uuid
+coupons.recipient_id uuid null
+coupons.recipient_name text null
+coupons.recipient_type text null
+coupons.updated_at timestamp
+course_teachers.company_id uuid
+course_teachers.course_id uuid
+course_teachers.created_at timestamp
+course_teachers.id uuid
+course_teachers.role text null
+course_teachers.sort int
+course_teachers.teacher_id int
+course_teachers.updated_at timestamp
+courses.category text
+courses.code text
+courses.company_id uuid
+courses.created_at timestamp
+courses.credit_hours int
+courses.duration_unit text null
+courses.duration_value int null
+courses.hours_per_day decimal(3,1) null
+courses.id uuid
+courses.is_active bool
+courses.is_demo bool
+courses.name text
+courses.name_ur text null
+courses.nvqf_level int null
+courses.room_kind text null
+courses.software_version text null
+courses.updated_at timestamp
+discount_scheme_fee_kinds.company_id uuid
+discount_scheme_fee_kinds.created_at timestamp
+discount_scheme_fee_kinds.discount_scheme_id uuid
+discount_scheme_fee_kinds.fee_kind text
+discount_scheme_fee_kinds.id uuid
+discount_scheme_fee_kinds.updated_at timestamp
+discount_schemes.code text
+discount_schemes.company_id uuid
+discount_schemes.coupon_code text null
+discount_schemes.created_at timestamp
+discount_schemes.id uuid
+discount_schemes.is_active bool
+discount_schemes.max_redemptions int null
+discount_schemes.name text
+discount_schemes.requires_approval bool
+discount_schemes.type text
+discount_schemes.updated_at timestamp
+discount_schemes.valid_from date null
+discount_schemes.valid_to date null
+discount_schemes.value decimal(12,2)
+districts.company_id uuid
+districts.created_at timestamp
+districts.id uuid
+districts.is_active bool
+districts.name text
+districts.name_ur text null
+districts.region text
+districts.sort int
+districts.updated_at timestamp
+enrollment_attempts.attempt_no int
+enrollment_attempts.company_id uuid
+enrollment_attempts.created_at timestamp
+enrollment_attempts.enrollment_item_id uuid
+enrollment_attempts.grade text null
+enrollment_attempts.id uuid
+enrollment_attempts.marks json
+enrollment_attempts.max_marks decimal(7,2) null
+enrollment_attempts.note text null
+enrollment_attempts.obtained decimal(7,2) null
+enrollment_attempts.passed bool
+enrollment_attempts.percent decimal(5,2) null
+enrollment_attempts.recorded_by int null
+enrollment_discounts.approved_at timestamp null
+enrollment_discounts.approved_by int null
+enrollment_discounts.company_id uuid
+enrollment_discounts.concession_reason_id uuid null
+enrollment_discounts.created_at timestamp
+enrollment_discounts.discount_scheme_id uuid null
+enrollment_discounts.enrollment_id uuid
+enrollment_discounts.id uuid
+enrollment_discounts.manual_scope text null
+enrollment_discounts.note text null
+enrollment_discounts.requested_by int null
+enrollment_discounts.type text
+enrollment_discounts.updated_at timestamp
+enrollment_discounts.value decimal(12,2)
+enrollment_item_teachers.company_id uuid
+enrollment_item_teachers.created_at timestamp
+enrollment_item_teachers.enrollment_item_id uuid
+enrollment_item_teachers.id uuid
+enrollment_item_teachers.role text null
+enrollment_item_teachers.teacher_id int
+enrollment_item_teachers.updated_at timestamp
+enrollment_items.company_id uuid
+enrollment_items.course_id uuid
+enrollment_items.created_at timestamp
+enrollment_items.ends_on date
+enrollment_items.enrollment_id uuid
+enrollment_items.id uuid
+enrollment_items.length_unit text null
+enrollment_items.length_value int null
+enrollment_items.planned_from date null
+enrollment_items.room_id uuid null
+enrollment_items.sequence int
+enrollment_items.slot_count int
+enrollment_items.slot_id uuid null
+enrollment_items.slot_ids json null
+enrollment_items.starts_on date
+enrollment_items.status text
+enrollment_items.teacher_id int null
+enrollment_items.updated_at timestamp
+enrollment_marks.company_id uuid
+enrollment_marks.component_id uuid
+enrollment_marks.created_at timestamp
+enrollment_marks.enrollment_item_id uuid
+enrollment_marks.entered_by int null
+enrollment_marks.id uuid
+enrollment_marks.max_marks decimal(5,2)
+enrollment_marks.obtained decimal(5,2)
+enrollment_marks.remarks text null
+enrollment_marks.updated_at timestamp
+enrollments.branch_id uuid
+enrollments.company_id uuid
+enrollments.created_at timestamp
+enrollments.created_by int null
+enrollments.enrolled_on date
+enrollments.expected_return_on date null
+enrollments.id uuid
+enrollments.joining_date date
+enrollments.pace_plan_id uuid
+enrollments.price_locked_as_of date null
+enrollments.program_id uuid
+enrollments.status text
+enrollments.status_changed_at timestamp null
+enrollments.student_id uuid
+enrollments.teacher_id int null
+enrollments.updated_at timestamp
+failed_jobs.connection text
+failed_jobs.exception text
+failed_jobs.failed_at timestamp
+failed_jobs.id int
+failed_jobs.payload text
+failed_jobs.queue text
+failed_jobs.uuid text
+fee_promises.branch_id uuid
+fee_promises.cancelled_at timestamp null
+fee_promises.cancelled_by int null
+fee_promises.company_id uuid
+fee_promises.created_at timestamp
+fee_promises.created_by int null
+fee_promises.id uuid
+fee_promises.invoice_id uuid null
+fee_promises.note text null
+fee_promises.promised_date date
+fee_promises.status text
+fee_promises.student_id uuid
+fee_promises.updated_at timestamp
+fee_rates.amount decimal(14,2)
+fee_rates.branch_id uuid null
+fee_rates.company_id uuid
+fee_rates.course_id uuid null
+fee_rates.created_at timestamp
+fee_rates.created_by int null
+fee_rates.effective_from date
+fee_rates.effective_to date null
+fee_rates.fee_revision_id uuid null
+fee_rates.fee_type_id uuid
+fee_rates.id uuid
+fee_rates.pace_plan_id uuid null
+fee_rates.program_id uuid null
+fee_rates.reason text null
+fee_rates.updated_at timestamp
+fee_revision_items.company_id uuid
+fee_revision_items.created_at timestamp
+fee_revision_items.fee_revision_id uuid
+fee_revision_items.id uuid
+fee_revision_items.invoice_line_id uuid
+fee_revision_items.is_selected bool
+fee_revision_items.new_discount_amount decimal(14,2)
+fee_revision_items.new_fee_rate_id uuid null
+fee_revision_items.new_unit_amount decimal(14,2)
+fee_revision_items.old_discount_amount decimal(14,2)
+fee_revision_items.old_fee_rate_id uuid null
+fee_revision_items.old_unit_amount decimal(14,2)
+fee_revision_items.updated_at timestamp
+fee_revision_rates.company_id uuid
+fee_revision_rates.created_at timestamp
+fee_revision_rates.fee_revision_id uuid
+fee_revision_rates.id uuid
+fee_revision_rates.new_amount decimal(14,2)
+fee_revision_rates.new_rate_id uuid null
+fee_revision_rates.previous_rate_id uuid
+fee_revision_rates.updated_at timestamp
+fee_revisions.applied_at timestamp null
+fee_revisions.applied_by int null
+fee_revisions.apply_to text
+fee_revisions.company_id uuid
+fee_revisions.created_at timestamp
+fee_revisions.created_by int null
+fee_revisions.effective_from date
+fee_revisions.honour_price_lock bool
+fee_revisions.id uuid
+fee_revisions.reason text null
+fee_revisions.reversal_reason text null
+fee_revisions.reversed_at timestamp null
+fee_revisions.reversed_by int null
+fee_revisions.status text
+fee_revisions.title text
+fee_revisions.updated_at timestamp
+fee_types.code text
+fee_types.company_id uuid
+fee_types.created_at timestamp
+fee_types.id uuid
+fee_types.income_account_role text null
+fee_types.is_active bool
+fee_types.kind text
+fee_types.name text
+fee_types.name_ur text null
+fee_types.sort int
+fee_types.updated_at timestamp
+guardians.cnic text null
+guardians.company_id uuid
+guardians.created_at timestamp
+guardians.id uuid
+guardians.name text
+guardians.occupation text null
+guardians.updated_at timestamp
+holidays.branch_id uuid null
+holidays.company_id uuid
+holidays.created_at timestamp
+holidays.date date
+holidays.id uuid
+holidays.is_closed bool
+holidays.kind text
+holidays.name text
+holidays.name_ur text null
+holidays.updated_at timestamp
+invoice_lines.amount decimal(14,2) null
+invoice_lines.company_id uuid
+invoice_lines.created_at timestamp
+invoice_lines.description text
+invoice_lines.discount_amount decimal(14,2)
+invoice_lines.enrollment_discount_id uuid null
+invoice_lines.enrollment_item_id uuid null
+invoice_lines.fee_rate_id uuid null
+invoice_lines.fee_type_id uuid
+invoice_lines.id uuid
+invoice_lines.invoice_id uuid
+invoice_lines.qty int
+invoice_lines.sort int
+invoice_lines.unit_amount decimal(14,2)
+invoice_lines.updated_at timestamp
+invoices.balance decimal(14,2) null
+invoices.branch_id uuid
+invoices.company_id uuid
+invoices.created_at timestamp
+invoices.created_by int null
+invoices.discount_total decimal(14,2)
+invoices.due_anchor date null
+invoices.due_date date
+invoices.due_late_since date null
+invoices.due_offset int null
+invoices.enrollment_id uuid null
+invoices.fine_total decimal(14,2)
+invoices.held_at timestamp null
+invoices.held_reason text null
+invoices.id uuid
+invoices.issue_date date
+invoices.number text null
+invoices.paid_amount decimal(14,2)
+invoices.status text
+invoices.student_id uuid
+invoices.subtotal decimal(14,2)
+invoices.total decimal(14,2) null
+invoices.updated_at timestamp
+invoices.void_reason text null
+invoices.voided_at timestamp null
+invoices.voided_by int null
+job_batches.cancelled_at int null
+job_batches.created_at int
+job_batches.failed_job_ids text
+job_batches.failed_jobs int
+job_batches.finished_at int null
+job_batches.id text
+job_batches.name text
+job_batches.options text null
+job_batches.pending_jobs int
+job_batches.total_jobs int
+jobs.attempts int
+jobs.available_at int
+jobs.created_at int
+jobs.id int
+jobs.payload text
+jobs.queue text
+jobs.reserved_at int null
+late_fee_rules.branch_id uuid null
+late_fee_rules.cap decimal(14,2) null
+late_fee_rules.company_id uuid
+late_fee_rules.created_at timestamp
+late_fee_rules.created_by int null
+late_fee_rules.effective_from date
+late_fee_rules.effective_to date null
+late_fee_rules.fee_type_id uuid
+late_fee_rules.grace_days int
+late_fee_rules.id uuid
+late_fee_rules.type text
+late_fee_rules.updated_at timestamp
+late_fee_rules.value decimal(12,2)
+lead_activities.body text null
+lead_activities.company_id uuid
+lead_activities.created_at timestamp
+lead_activities.id uuid
+lead_activities.kind text
+lead_activities.lead_id uuid
+lead_activities.user_id int null
+lead_programs.company_id uuid
+lead_programs.lead_id uuid
+lead_programs.program_id uuid
+leads.admitted_at timestamp null
+leads.assigned_to int null
+leads.branch_id uuid
+leads.company_id uuid
+leads.consent_at timestamp null
+leads.consent_email bool
+leads.consent_sms bool
+leads.consent_whatsapp bool
+leads.created_at timestamp
+leads.created_by int null
+leads.deleted_at timestamp null
+leads.email text null
+leads.id uuid
+leads.lost_reason text null
+leads.name text
+leads.next_follow_up_on date null
+leads.notes text null
+leads.opted_out_at timestamp null
+leads.phone text null
+leads.phone2 text null
+leads.preferred_time text null
+leads.source text
+leads.status text
+leads.student_id uuid null
+leads.updated_at timestamp
+lifecycle_events.branch_id uuid null
+lifecycle_events.company_id uuid
+lifecycle_events.created_at timestamp
+lifecycle_events.created_by int null
+lifecycle_events.effective_on date
+lifecycle_events.enrollment_id uuid null
+lifecycle_events.event text
+lifecycle_events.from_status text null
+lifecycle_events.id uuid
+lifecycle_events.meta json
+lifecycle_events.reason text null
+lifecycle_events.student_id uuid
+lifecycle_events.to_status text null
+lookups.code text
+lookups.company_id uuid
+lookups.created_at timestamp
+lookups.id uuid
+lookups.is_active bool
+lookups.is_required bool
+lookups.is_system bool
+lookups.label_en text
+lookups.label_ur text null
+lookups.sort int
+lookups.type text
+lookups.updated_at timestamp
+marketing_contact_tags.company_id uuid
+marketing_contact_tags.contact_id uuid
+marketing_contact_tags.tag text
+marketing_contacts.branch_id uuid null
+marketing_contacts.company_id uuid
+marketing_contacts.consent_at timestamp null
+marketing_contacts.consent_source text null
+marketing_contacts.created_at timestamp
+marketing_contacts.created_by int null
+marketing_contacts.deleted_at timestamp null
+marketing_contacts.email text null
+marketing_contacts.email_consent bool
+marketing_contacts.id uuid
+marketing_contacts.import_id uuid null
+marketing_contacts.name text
+marketing_contacts.notes text null
+marketing_contacts.opted_out_at timestamp null
+marketing_contacts.phone text null
+marketing_contacts.sms_consent bool
+marketing_contacts.source text
+marketing_contacts.updated_at timestamp
+marketing_contacts.whatsapp_consent bool
+marketing_imports.branch_id uuid null
+marketing_imports.company_id uuid
+marketing_imports.consent_confirmed_at timestamp null
+marketing_imports.consent_confirmed_by int null
+marketing_imports.created_at timestamp
+marketing_imports.duplicate_count int
+marketing_imports.error text null
+marketing_imports.filename text
+marketing_imports.finished_at timestamp null
+marketing_imports.format text
+marketing_imports.id uuid
+marketing_imports.invalid_count int
+marketing_imports.mapping json
+marketing_imports.new_count int
+marketing_imports.options json
+marketing_imports.path text
+marketing_imports.processed_rows int
+marketing_imports.started_at timestamp null
+marketing_imports.status text
+marketing_imports.total_rows int
+marketing_imports.updated_at timestamp
+marketing_imports.user_id int null
+message_outbox.attachment_path text null
+message_outbox.attempts int
+message_outbox.body text null
+message_outbox.branch_id uuid null
+message_outbox.channel text
+message_outbox.company_id uuid
+message_outbox.created_at timestamp
+message_outbox.created_by int null
+message_outbox.dedupe_key text null
+message_outbox.delivered_at timestamp null
+message_outbox.error text null
+message_outbox.id uuid
+message_outbox.last_attempt_at timestamp null
+message_outbox.payload json
+message_outbox.provider_message_id text null
+message_outbox.read_at timestamp null
+message_outbox.related_id uuid null
+message_outbox.related_type text null
+message_outbox.scheduled_at timestamp
+message_outbox.sent_at timestamp null
+message_outbox.status text
+message_outbox.subject text null
+message_outbox.template_id uuid null
+message_outbox.template_key text null
+message_outbox.to_address text
+message_outbox.updated_at timestamp
+message_templates.body text
+message_templates.channel text
+message_templates.company_id uuid
+message_templates.created_at timestamp
+message_templates.id uuid
+message_templates.is_active bool
+message_templates.key text
+message_templates.locale text
+message_templates.subject text null
+message_templates.updated_at timestamp
+messaging_webhook_events.event_key text
+messaging_webhook_events.kind text
+messaging_webhook_events.received_at timestamp
+migrations.batch int
+migrations.id int
+migrations.migration text
+model_has_permissions.model_id int
+model_has_permissions.model_type text
+model_has_permissions.permission_id int
+model_has_roles.model_id int
+model_has_roles.model_type text
+model_has_roles.role_id int
+notifications.branch_id uuid null
+notifications.company_id uuid null
+notifications.created_at timestamp null
+notifications.data text
+notifications.dedupe_key text null
+notifications.id uuid
+notifications.level text
+notifications.notifiable_id text
+notifications.notifiable_type text
+notifications.read_at timestamp null
+notifications.type text
+notifications.updated_at timestamp null
+number_sequences.branch_id uuid null
+number_sequences.company_id uuid
+number_sequences.created_at timestamp
+number_sequences.id uuid
+number_sequences.next_value int
+number_sequences.type text
+number_sequences.updated_at timestamp
+number_sequences.year int
+offer_branches.branch_id uuid
+offer_branches.company_id uuid
+offer_branches.offer_id uuid
+offer_courses.company_id uuid
+offer_courses.course_id uuid
+offer_courses.offer_id uuid
+offer_programs.company_id uuid
+offer_programs.offer_id uuid
+offer_programs.program_id uuid
+offers.accent text
+offers.company_id uuid
+offers.created_at timestamp
+offers.created_by int null
+offers.deleted_at timestamp null
+offers.design text
+offers.discount_scheme_id uuid
+offers.headline_en text null
+offers.headline_ur text null
+offers.id uuid
+offers.is_paused bool
+offers.name text
+offers.one_per_student bool
+offers.stackable bool
+offers.terms_en text null
+offers.terms_ur text null
+offers.updated_at timestamp
+online_bookings.appointment_id uuid
+online_bookings.branch_id uuid
+online_bookings.cancelled_at timestamp null
+online_bookings.channel text null
+online_bookings.company_id uuid
+online_bookings.created_at timestamp
+online_bookings.id uuid
+online_bookings.idempotency_key uuid
+online_bookings.ip_hash text null
+online_bookings.lead_id uuid null
+online_bookings.link_id uuid null
+online_bookings.locale text
+online_bookings.mobile text
+online_bookings.name text
+online_bookings.purpose text
+online_bookings.reference text
+online_bookings.reschedules int
+online_bookings.token_hash text
+online_bookings.updated_at timestamp
+online_bookings.utm json
+online_bookings.whatsapp_opt_in bool
+online_links.branch_id uuid null
+online_links.channel text
+online_links.code text
+online_links.company_id uuid
+online_links.coupon_code text null
+online_links.created_at timestamp
+online_links.created_by int null
+online_links.expires_on date null
+online_links.id uuid
+online_links.is_active bool
+online_links.is_default bool
+online_links.name text
+online_links.page text
+online_links.submissions int
+online_links.updated_at timestamp
+online_links.utm_campaign text null
+online_links.utm_medium text null
+online_links.utm_source text null
+online_links.visits int
+online_registrations.branch_id uuid
+online_registrations.channel text null
+online_registrations.city text null
+online_registrations.cnic text null
+online_registrations.company_id uuid
+online_registrations.coupon_code text null
+online_registrations.created_at timestamp
+online_registrations.email text null
+online_registrations.father_name text null
+online_registrations.gender text
+online_registrations.id uuid
+online_registrations.idempotency_key uuid
+online_registrations.ip_hash text null
+online_registrations.lead_id uuid null
+online_registrations.link_id uuid null
+online_registrations.locale text
+online_registrations.mobile text
+online_registrations.name text
+online_registrations.photo_path text null
+online_registrations.program_id uuid null
+online_registrations.reference text
+online_registrations.reject_reason text null
+online_registrations.reviewed_at timestamp null
+online_registrations.reviewed_by int null
+online_registrations.slot_id uuid null
+online_registrations.status text
+online_registrations.student_id uuid null
+online_registrations.token_hash text
+online_registrations.updated_at timestamp
+online_registrations.utm json
+online_registrations.whatsapp_opt_in bool
+pace_plans.code text
+pace_plans.company_id uuid
+pace_plans.created_at timestamp
+pace_plans.hours_per_day decimal(3,1)
+pace_plans.id uuid
+pace_plans.is_active bool
+pace_plans.name text
+pace_plans.name_ur text null
+pace_plans.sort int
+pace_plans.updated_at timestamp
+password_reset_tokens.created_at timestamp null
+password_reset_tokens.email text
+password_reset_tokens.token text
+payment_allocations.amount decimal(14,2)
+payment_allocations.company_id uuid
+payment_allocations.created_at timestamp
+payment_allocations.id uuid
+payment_allocations.invoice_id uuid
+payment_allocations.payment_id uuid
+payment_allocations.updated_at timestamp
+payment_attachments.branch_id uuid
+payment_attachments.company_id uuid
+payment_attachments.created_at timestamp
+payment_attachments.disk text
+payment_attachments.id uuid
+payment_attachments.mime text
+payment_attachments.original_name text
+payment_attachments.path text
+payment_attachments.payment_id uuid
+payment_attachments.size_bytes int
+payment_attachments.updated_at timestamp
+payment_attachments.uploaded_by int null
+payments.amount decimal(14,2)
+payments.bank_account_id int null
+payments.branch_id uuid
+payments.company_id uuid
+payments.created_at timestamp
+payments.from_refund_id uuid null
+payments.id uuid
+payments.method text
+payments.number text
+payments.received_by int
+payments.received_on date
+payments.reference text null
+payments.status text
+payments.student_id uuid
+payments.updated_at timestamp
+payments.void_reason text null
+payments.voided_at timestamp null
+payments.voided_by int null
+payroll_advances.amount decimal(14,2)
+payroll_advances.branch_id uuid
+payroll_advances.company_id uuid
+payroll_advances.created_at timestamp
+payroll_advances.created_by int null
+payroll_advances.given_on date
+payroll_advances.id uuid
+payroll_advances.instalment decimal(14,2)
+payroll_advances.journal_entry_id int null
+payroll_advances.kind text
+payroll_advances.method text
+payroll_advances.profile_id uuid
+payroll_advances.reason text null
+payroll_advances.status text
+payroll_advances.updated_at timestamp
+payroll_advances.voided_at timestamp null
+payroll_advances.voucher_number text null
+payroll_extras.amount decimal(14,2)
+payroll_extras.branch_id uuid
+payroll_extras.company_id uuid
+payroll_extras.created_at timestamp
+payroll_extras.created_by int null
+payroll_extras.direction text
+payroll_extras.id uuid
+payroll_extras.label text
+payroll_extras.period date
+payroll_extras.profile_id uuid
+payroll_extras.reason text null
+payroll_extras.student_id uuid null
+payroll_extras.updated_at timestamp
+payroll_item_types.company_id uuid
+payroll_item_types.created_at timestamp
+payroll_item_types.created_by int null
+payroll_item_types.direction text
+payroll_item_types.id uuid
+payroll_item_types.is_active bool
+payroll_item_types.name text
+payroll_item_types.name_ur text null
+payroll_item_types.updated_at timestamp
+payroll_item_weights.company_id uuid
+payroll_item_weights.created_at timestamp
+payroll_item_weights.enrollment_item_id uuid
+payroll_item_weights.id uuid
+payroll_item_weights.teacher_id int
+payroll_item_weights.updated_at timestamp
+payroll_item_weights.weight int
+payroll_leaves.amount decimal(14,2) null
+payroll_leaves.branch_id uuid
+payroll_leaves.company_id uuid
+payroll_leaves.created_at timestamp
+payroll_leaves.created_by int null
+payroll_leaves.cut_share bool
+payroll_leaves.ends_on date
+payroll_leaves.id uuid
+payroll_leaves.pay text
+payroll_leaves.profile_id uuid
+payroll_leaves.reason text null
+payroll_leaves.starts_on date
+payroll_leaves.updated_at timestamp
+payroll_profiles.bank_account text null
+payroll_profiles.branch_id uuid
+payroll_profiles.cnic text null
+payroll_profiles.company_id uuid
+payroll_profiles.created_at timestamp
+payroll_profiles.created_by int null
+payroll_profiles.designation text null
+payroll_profiles.id uuid
+payroll_profiles.is_active bool
+payroll_profiles.joined_on date
+payroll_profiles.left_on date null
+payroll_profiles.name text
+payroll_profiles.notes text null
+payroll_profiles.phone text null
+payroll_profiles.updated_at timestamp
+payroll_profiles.user_id int null
+payroll_rules.amount decimal(14,2) null
+payroll_rules.branch_id uuid null
+payroll_rules.cap decimal(14,2) null
+payroll_rules.company_id uuid
+payroll_rules.course_id uuid null
+payroll_rules.created_at timestamp
+payroll_rules.created_by int null
+payroll_rules.effective_from date
+payroll_rules.effective_to date null
+payroll_rules.enrollment_id uuid null
+payroll_rules.id uuid
+payroll_rules.kind text
+payroll_rules.label text null
+payroll_rules.percent decimal(5,2) null
+payroll_rules.profile_id uuid
+payroll_rules.program_id uuid null
+payroll_rules.reason text null
+payroll_rules.student_id uuid null
+payroll_rules.time_from time null
+payroll_rules.time_to time null
+payroll_rules.unit text null
+payroll_rules.updated_at timestamp
+payroll_run_items.advance_id uuid null
+payroll_run_items.amount decimal(14,2)
+payroll_run_items.auto_amount decimal(14,2) null
+payroll_run_items.basis decimal(14,2) null
+payroll_run_items.company_id uuid
+payroll_run_items.course_id uuid null
+payroll_run_items.created_at timestamp
+payroll_run_items.created_by int null
+payroll_run_items.id uuid
+payroll_run_items.is_manual bool
+payroll_run_items.kind text
+payroll_run_items.label text
+payroll_run_items.line_id uuid
+payroll_run_items.meta json null
+payroll_run_items.percent decimal(5,2) null
+payroll_run_items.qty decimal(10,2) null
+payroll_run_items.rate decimal(14,2) null
+payroll_run_items.reason text null
+payroll_run_items.rule_id uuid null
+payroll_run_items.sort int
+payroll_run_items.updated_at timestamp
+payroll_run_lines.auto_net decimal(14,2) null
+payroll_run_lines.by_hand bool
+payroll_run_lines.company_id uuid
+payroll_run_lines.created_at timestamp
+payroll_run_lines.deductions decimal(14,2)
+payroll_run_lines.designation text null
+payroll_run_lines.earnings decimal(14,2)
+payroll_run_lines.hand_auto_net decimal(14,2) null
+payroll_run_lines.hand_by int null
+payroll_run_lines.hand_reason text null
+payroll_run_lines.id uuid
+payroll_run_lines.name text
+payroll_run_lines.net decimal(14,2) null
+payroll_run_lines.paid_by int null
+payroll_run_lines.paid_method text null
+payroll_run_lines.paid_on date null
+payroll_run_lines.paid_reference text null
+payroll_run_lines.payment_entry_id int null
+payroll_run_lines.payment_voucher text null
+payroll_run_lines.profile_id uuid
+payroll_run_lines.recovery decimal(14,2)
+payroll_run_lines.retention decimal(14,2)
+payroll_run_lines.run_id uuid
+payroll_run_lines.updated_at timestamp
+payroll_runs.basis text
+payroll_runs.branch_id uuid
+payroll_runs.company_id uuid
+payroll_runs.computed_at timestamp null
+payroll_runs.created_at timestamp
+payroll_runs.created_by int null
+payroll_runs.ends_on date
+payroll_runs.id uuid
+payroll_runs.journal_entry_id int null
+payroll_runs.notes text null
+payroll_runs.number text
+payroll_runs.only_profile_id uuid null
+payroll_runs.period date
+payroll_runs.post_count int
+payroll_runs.posted_at timestamp null
+payroll_runs.posted_by int null
+payroll_runs.share_from date
+payroll_runs.starts_on date
+payroll_runs.status text
+payroll_runs.updated_at timestamp
+payroll_runs.voucher_number text null
+payroll_security_entries.amount decimal(14,2)
+payroll_security_entries.branch_id uuid
+payroll_security_entries.company_id uuid
+payroll_security_entries.created_at timestamp
+payroll_security_entries.created_by int null
+payroll_security_entries.entry_on date
+payroll_security_entries.id uuid
+payroll_security_entries.journal_entry_id int null
+payroll_security_entries.kind text
+payroll_security_entries.line_id uuid null
+payroll_security_entries.method text null
+payroll_security_entries.note text null
+payroll_security_entries.profile_id uuid
+payroll_security_entries.run_id uuid null
+payroll_security_entries.voucher_number text null
+payroll_share_basis.allocation_id uuid null
+payroll_share_basis.basis_on date
+payroll_share_basis.branch_id uuid
+payroll_share_basis.company_id uuid
+payroll_share_basis.counted bool
+payroll_share_basis.course_id uuid null
+payroll_share_basis.created_at timestamp
+payroll_share_basis.fee_amount decimal(14,2)
+payroll_share_basis.id uuid
+payroll_share_basis.invoice_id uuid
+payroll_share_basis.invoice_line_id uuid
+payroll_share_basis.left_out bool
+payroll_share_basis.line_id uuid
+payroll_share_basis.payment_id uuid null
+payroll_share_basis.percent decimal(5,2)
+payroll_share_basis.profile_id uuid
+payroll_share_basis.program_id uuid null
+payroll_share_basis.rule_id uuid null
+payroll_share_basis.run_id uuid
+payroll_share_basis.share_amount decimal(14,2)
+payroll_share_basis.source text
+payroll_share_basis.source_key text
+payroll_share_basis.student_id uuid
+payroll_share_basis.weight_share decimal(7,4)
+payroll_share_holds.company_id uuid
+payroll_share_holds.created_at timestamp
+payroll_share_holds.created_by int null
+payroll_share_holds.id uuid
+payroll_share_holds.profile_id uuid
+payroll_share_holds.reason text
+payroll_share_holds.run_id uuid
+payroll_share_holds.student_id uuid
+permissions.created_at timestamp null
+permissions.guard_name text
+permissions.id int
+permissions.name text
+permissions.updated_at timestamp null
+personal_access_tokens.abilities text null
+personal_access_tokens.created_at timestamp null
+personal_access_tokens.expires_at timestamp null
+personal_access_tokens.id int
+personal_access_tokens.last_used_at timestamp null
+personal_access_tokens.name text
+personal_access_tokens.token text
+personal_access_tokens.tokenable_id int
+personal_access_tokens.tokenable_type text
+personal_access_tokens.updated_at timestamp null
+phone_networks.code text
+phone_networks.company_id uuid
+phone_networks.created_at timestamp
+phone_networks.id uuid
+phone_networks.is_active bool
+phone_networks.name text
+phone_networks.name_ur text null
+phone_networks.sort int
+phone_networks.updated_at timestamp
+program_courses.company_id uuid
+program_courses.course_id uuid
+program_courses.created_at timestamp
+program_courses.duration_unit text null
+program_courses.duration_value int null
+program_courses.elective_group_id uuid null
+program_courses.id uuid
+program_courses.program_id uuid
+program_courses.sequence int
+program_courses.updated_at timestamp
+program_elective_groups.company_id uuid
+program_elective_groups.created_at timestamp
+program_elective_groups.id uuid
+program_elective_groups.max_select int
+program_elective_groups.min_select int
+program_elective_groups.name text
+program_elective_groups.name_ur text null
+program_elective_groups.program_id uuid
+program_elective_groups.sort int
+program_elective_groups.updated_at timestamp
+programs.billing_mode text
+programs.category text
+programs.code text
+programs.company_id uuid
+programs.course_mode text
+programs.created_at timestamp
+programs.duration_months int null
+programs.id uuid
+programs.is_active bool
+programs.is_demo bool
+programs.kind text
+programs.name text
+programs.name_ur text null
+programs.note text null
+programs.nvqf_level int null
+programs.updated_at timestamp
+qualifications.company_id uuid
+qualifications.created_at timestamp
+qualifications.id uuid
+qualifications.is_active bool
+qualifications.name text
+qualifications.name_ur text null
+qualifications.sort int
+qualifications.updated_at timestamp
+refunds.amount decimal(14,2)
+refunds.approved_by int null
+refunds.branch_id uuid
+refunds.company_id uuid
+refunds.created_at timestamp
+refunds.created_by int
+refunds.id uuid
+refunds.method text
+refunds.number text
+refunds.payment_id uuid
+refunds.reason text
+refunds.refunded_on date
+refunds.status text
+refunds.updated_at timestamp
+refunds.void_reason text null
+refunds.voided_at timestamp null
+refunds.voided_by int null
+reminder_rule_channels.channel text
+reminder_rule_channels.company_id uuid
+reminder_rule_channels.created_at timestamp
+reminder_rule_channels.id uuid
+reminder_rule_channels.reminder_rule_id uuid
+reminder_rule_channels.updated_at timestamp
+reminder_rules.branch_id uuid null
+reminder_rules.company_id uuid
+reminder_rules.created_at timestamp
+reminder_rules.event text
+reminder_rules.id uuid
+reminder_rules.is_active bool
+reminder_rules.offset_days int
+reminder_rules.program_id uuid null
+reminder_rules.send_time time
+reminder_rules.template_key text
+reminder_rules.updated_at timestamp
+report_views.company_id uuid
+report_views.created_at timestamp
+report_views.filters json
+report_views.id text
+report_views.name text
+report_views.per_page int null
+report_views.report text
+report_views.sort text null
+report_views.updated_at timestamp
+report_views.user_id int
+role_default_grants.created_at timestamp
+role_default_grants.permission_id int
+role_default_grants.role_id int
+role_has_permissions.permission_id int
+role_has_permissions.role_id int
+roles.company_id uuid null
+roles.created_at timestamp null
+roles.description text null
+roles.guard_name text
+roles.id int
+roles.is_customized bool
+roles.label_en text null
+roles.label_ur text null
+roles.name text
+roles.updated_at timestamp null
+rooms.branch_id uuid
+rooms.capacity int
+rooms.company_id uuid
+rooms.created_at timestamp
+rooms.equipment_notes text null
+rooms.id uuid
+rooms.is_active bool
+rooms.kind text
+rooms.name text
+rooms.updated_at timestamp
+saved_reports.branch_id uuid null
+saved_reports.company_id uuid
+saved_reports.created_at timestamp
+saved_reports.created_by int null
+saved_reports.definition json
+saved_reports.id uuid
+saved_reports.name text
+saved_reports.shared bool
+saved_reports.source text
+saved_reports.updated_at timestamp
+sessions.id text
+sessions.ip_address text null
+sessions.last_activity int
+sessions.payload text
+sessions.user_agent text null
+sessions.user_id int null
+settings.branch_id uuid null
+settings.company_id uuid
+settings.created_at timestamp
+settings.group text
+settings.id uuid
+settings.key text
+settings.updated_at timestamp
+settings.value json
+student_applied_programs.company_id uuid
+student_applied_programs.created_at timestamp
+student_applied_programs.id uuid
+student_applied_programs.program_id uuid
+student_applied_programs.student_id uuid
+student_applied_programs.updated_at timestamp
+student_documents.company_id uuid
+student_documents.created_at timestamp
+student_documents.disk text
+student_documents.id uuid
+student_documents.kind text
+student_documents.mime text
+student_documents.path text
+student_documents.size_bytes int
+student_documents.student_id uuid
+student_documents.taken_at timestamp null
+student_documents.updated_at timestamp
+student_documents.uploaded_by int null
+student_guardians.company_id uuid
+student_guardians.created_at timestamp
+student_guardians.guardian_id uuid
+student_guardians.id uuid
+student_guardians.is_emergency bool
+student_guardians.is_primary bool
+student_guardians.relationship text
+student_guardians.student_id uuid
+student_guardians.updated_at timestamp
+student_notes.body text
+student_notes.company_id uuid
+student_notes.created_at timestamp
+student_notes.created_by int null
+student_notes.id uuid
+student_notes.student_id uuid
+student_notes.updated_at timestamp
+student_reminder_settings.branch_id uuid
+student_reminder_settings.channels text null
+student_reminder_settings.company_id uuid
+student_reminder_settings.created_at timestamp
+student_reminder_settings.id uuid
+student_reminder_settings.muted bool
+student_reminder_settings.muted_until date null
+student_reminder_settings.note text null
+student_reminder_settings.student_id uuid
+student_reminder_settings.updated_at timestamp
+student_reminder_settings.updated_by int null
+student_status_history.changed_at timestamp
+student_status_history.changed_by int null
+student_status_history.company_id uuid
+student_status_history.id uuid
+student_status_history.reason text null
+student_status_history.status_id uuid
+student_status_history.student_id uuid
+student_statuses.code text
+student_statuses.color text
+student_statuses.company_id uuid
+student_statuses.created_at timestamp
+student_statuses.id uuid
+student_statuses.is_active bool
+student_statuses.is_system bool
+student_statuses.label_en text
+student_statuses.label_ur text null
+student_statuses.sort int
+student_statuses.updated_at timestamp
+student_transfers.approved_at timestamp null
+student_transfers.approved_by int null
+student_transfers.company_id uuid
+student_transfers.created_at timestamp
+student_transfers.effective_on date
+student_transfers.from_branch_id uuid
+student_transfers.id uuid
+student_transfers.reason text
+student_transfers.requested_by int null
+student_transfers.student_id uuid
+student_transfers.to_branch_id uuid
+student_transfers.updated_at timestamp
+students.address text null
+students.admission_no text
+students.admission_type_id uuid null
+students.admitted_on date
+students.blood_group_id uuid null
+students.branch_id uuid
+students.certification_required_id uuid null
+students.cnic text null
+students.company_id uuid
+students.computer_knowledge_id uuid null
+students.created_at timestamp
+students.created_by int null
+students.deleted_at timestamp null
+students.district_id uuid null
+students.dob date null
+students.first_name text
+students.gender text
+students.id uuid
+students.last_name text null
+students.qualification_id uuid null
+students.referral_source_id uuid null
+students.status_id uuid
+students.updated_at timestamp
+teacher_absences.absent_on date
+teacher_absences.branch_id uuid
+teacher_absences.classes_missed int
+teacher_absences.company_id uuid
+teacher_absences.created_at timestamp
+teacher_absences.created_by int null
+teacher_absences.deduct_amount decimal(14,2) null
+teacher_absences.id uuid
+teacher_absences.is_paid bool
+teacher_absences.kind text
+teacher_absences.profile_id uuid
+teacher_absences.reason text null
+teacher_absences.updated_at timestamp
+time_slots.branch_id uuid
+time_slots.company_id uuid
+time_slots.created_at timestamp
+time_slots.ends_at time
+time_slots.id uuid
+time_slots.is_active bool
+time_slots.label text
+time_slots.sort int
+time_slots.starts_at time
+time_slots.updated_at timestamp
+user_notification_preferences.created_at timestamp
+user_notification_preferences.muted_levels json
+user_notification_preferences.quiet_mode bool
+user_notification_preferences.reduced_motion bool
+user_notification_preferences.sound_enabled bool
+user_notification_preferences.updated_at timestamp
+user_notification_preferences.user_id int
+user_notification_preferences.volume int
+user_permission_overrides.company_id uuid null
+user_permission_overrides.created_at timestamp
+user_permission_overrides.effect text
+user_permission_overrides.granted_by int null
+user_permission_overrides.id uuid
+user_permission_overrides.permission_id int
+user_permission_overrides.reason text null
+user_permission_overrides.updated_at timestamp
+user_permission_overrides.user_id int
+users.account_type text
+users.company_id uuid null
+users.created_at timestamp null
+users.default_branch_id uuid null
+users.deleted_at timestamp null
+users.email text
+users.email_verified_at timestamp null
+users.id int
+users.is_active bool
+users.last_login_at timestamp null
+users.locale text
+users.name text
+users.password text
+users.password_changed_at timestamp null
+users.phone text null
+users.remember_token text null
+users.two_factor_confirmed_at timestamp null
+users.two_factor_recovery_codes text null
+users.two_factor_secret text null
+users.updated_at timestamp null
+users.uuid uuid

@@ -59,6 +59,7 @@ final class StudentService
             $student->status_id = $status->id;
             $student->created_by = $user->id;
             $student->admission_no = app(NumberSequenceService::class)->next('admission', $branch);
+            $this->assertNoDuplicates($cnic, $contacts, null, (bool) ($data['confirm_duplicates'] ?? false)); // again: the number may have waited for the same form
             $this->saveGuarded(fn () => $student->save());
 
             $this->history($student, $status->id, __('Admitted'), $user);
@@ -79,7 +80,7 @@ final class StudentService
             event(new StudentAdmitted($student->id, $student->company_id, $student->branch_id));
 
             return $student;
-        });
+        }, $files === [] ? 3 : 1); // stored files cannot be taken back
 
         return $student;
     }
@@ -215,7 +216,7 @@ final class StudentService
             event(new StudentTransferred($student->id, $from, $to->id, $student->company_id, $to->id));
 
             return $transfer;
-        });
+        }, 3);
     }
 
     /** Archive (soft delete). Refused while the student still owes money. */

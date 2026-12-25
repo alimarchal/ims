@@ -5,6 +5,7 @@ namespace App\Services\Reports\Definitions;
 use App\Enums\PaymentMethod;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 /** Head office only: branches side by side for a period. Confined to the branches the user may see. */
@@ -74,18 +75,18 @@ class BranchComparisonReport extends Report
         $s = $c->scope();
 
         $stu = $s->across('students as s')->join('student_statuses as st', 'st.id', '=', 's.status_id')->whereNull('s.deleted_at')
-            ->selectRaw("s.branch_id, count(*) filter (where st.code = 'active') as active, count(*) filter (where s.admitted_on between ?::date and ?::date) as admitted", [$f, $t])->groupBy('s.branch_id');
+            ->selectRaw("s.branch_id, count(case when st.code = 'active' then 1 end) as active, count(case when s.admitted_on between ? and ? then 1 end) as admitted", [$f, $t])->groupBy('s.branch_id');
         $inv = $s->across('invoices as i')->where('i.status', '<>', 'void')
-            ->selectRaw("i.branch_id, coalesce(sum(i.total) filter (where i.due_date between ?::date and ?::date), 0) as due,
-                coalesce(sum(i.discount_total) filter (where i.issue_date between ?::date and ?::date), 0) as discounts,
-                coalesce(sum(i.balance) filter (where i.status in ('issued', 'partial') and i.due_date < ?::date), 0) as overdue", [$f, $t, $f, $t, $c->today()->toDateString()])->groupBy('i.branch_id');
+            ->selectRaw("i.branch_id, sum(case when i.due_date between ? and ? then i.total else 0 end) as due,
+                sum(case when i.issue_date between ? and ? then i.discount_total else 0 end) as discounts,
+                sum(case when i.status in ('issued', 'partial') and i.due_date < ? then i.balance else 0 end) as overdue", [$f, $t, $f, $t, $c->today()->toDateString()])->groupBy('i.branch_id');
         $pay = $s->across('payments as p')->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->whereBetween('p.received_on', [$f, $t])
             ->selectRaw('p.branch_id, coalesce(sum(p.amount), 0) as collected')->groupBy('p.branch_id');
 
         // the branch list itself is confined to the viewer's branches, whatever filters were sent
         return $s->c('branches as b')->whereIn('b.id', $s->branchIds)->where('b.is_active', true)
             ->leftJoinSub($stu, 'a', 'a.branch_id', '=', 'b.id')->leftJoinSub($inv, 'v', 'v.branch_id', '=', 'b.id')->leftJoinSub($pay, 'y', 'y.branch_id', '=', 'b.id')
-            ->selectRaw('b.id::text as row_key, b.code, b.name, coalesce(a.active, 0) as active, coalesce(a.admitted, 0) as admitted, coalesce(v.due, 0) as due,
+            ->selectRaw(Sql::text('b.id').' as row_key, b.code, b.name, coalesce(a.active, 0) as active, coalesce(a.admitted, 0) as admitted, coalesce(v.due, 0) as due,
                 coalesce(y.collected, 0) as collected, coalesce(v.discounts, 0) as discounts, coalesce(v.overdue, 0) as overdue');
     }
 }

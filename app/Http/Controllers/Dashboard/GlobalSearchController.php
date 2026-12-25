@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -125,7 +126,7 @@ class GlobalSearchController extends Controller
     private function certificates(string $q, int $limit): array
     {
         return DB::table('certificate_issues as ci')->forCompany()->forBranch()->join('enrollments as e', 'e.id', '=', 'ci.enrollment_id')->join('students as st', 'st.id', '=', 'e.student_id')
-            ->whereRaw('ci.serial ilike ?', [ReportContext::like($q)])
+            ->whereRaw('ci.serial '.Sql::ilike().' ?', [ReportContext::like($q)])
             ->selectRaw("ci.id, ci.serial, ci.issued_on, ci.revoked_at, st.first_name || ' ' || coalesce(st.last_name, '') as student")
             ->orderBy('ci.serial')->limit($limit)->get()
             ->map(fn ($r) => ['id' => $r->id, 'title' => $r->serial, 'subtitle' => trim($r->student).' · '.$r->issued_on.($r->revoked_at ? ' · revoked' : ''),

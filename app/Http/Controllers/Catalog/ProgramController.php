@@ -15,12 +15,14 @@ use App\Models\Academic\Program;
 use App\Services\Audit\AuditLogger;
 use App\Services\Catalog\CourseDesigner;
 use App\Services\Catalog\ProgramCourseService;
+use App\Support\Database\Sql;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class ProgramController extends CatalogController
@@ -29,13 +31,13 @@ class ProgramController extends CatalogController
     {
         $programs = QueryBuilder::for(Program::query()->withCount('programCourses'))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', Sql::ilike(), '%'.$v.'%')->orWhere('code', Sql::ilike(), '%'.$v.'%')->orWhere('name_ur', Sql::ilike(), '%'.$v.'%'))),
                 AllowedFilter::callback('kind', fn ($q, $v) => $q->whereIn('kind', array_intersect((array) $v, ProgramKind::values()))),
                 AllowedFilter::callback('category', fn ($q, $v) => $q->whereIn('category', array_intersect((array) $v, CourseCategory::values()))),
                 AllowedFilter::callback('nvqf', fn ($q, $v) => $q->whereIn('nvqf_level', array_map('intval', (array) $v))),
                 $this->statusFilter(),
             ])
-            ->allowedSorts(['name', 'code', 'duration_months'])->defaultSort('name')
+            ->allowedSorts(['name', 'code', AllowedSort::callback('duration_months', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('duration_months', $desc)))])->defaultSort('name')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Catalog/Programs/Index', [

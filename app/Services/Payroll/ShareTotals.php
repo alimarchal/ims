@@ -69,16 +69,19 @@ final class ShareTotals
     /** The first fee of this payroll that would be paid out for more than 100 %, everybody paid for it so far included. @return ?array{student: string, course: string, percent: string} */
     public static function overInRun(PayrollRun $run): ?array
     {
-        // source_key without ":<profile uuid>" = the piece of money; its size = a person's part / their weight (a part may be what others left)
-        $r = DB::selectOne("SELECT MAX(btrim(concat(s.first_name, ' ', s.last_name))) AS student, MAX(c.name) AS course, ROUND(SUM(t.share) * 100 / MAX(t.fee / t.weight), 2) AS percent
-            FROM (SELECT left(b.source_key, -37) AS piece, b.profile_id, MAX(b.student_id::text)::uuid AS student_id, MAX(b.course_id::text)::uuid AS course_id,
-                         SUM(b.fee_amount) AS fee, SUM(b.share_amount) AS share, (array_agg(b.weight_share ORDER BY b.created_at DESC, b.id DESC))[1] AS weight
-                  FROM payroll_share_basis b
-                  WHERE b.company_id = ? AND b.branch_id = ? AND NOT b.left_out AND (b.counted OR b.run_id = ?)
-                    AND b.invoice_line_id IN (SELECT invoice_line_id FROM payroll_share_basis WHERE run_id = ? AND NOT left_out AND fee_amount > 0)
-                    AND left(b.source_key, -37) IN (SELECT left(source_key, -37) FROM payroll_share_basis WHERE run_id = ? AND NOT left_out AND fee_amount > 0)
-                  GROUP BY left(b.source_key, -37), b.profile_id HAVING SUM(b.fee_amount) > 0) t
-            LEFT JOIN students s ON s.id = t.student_id LEFT JOIN courses c ON c.id = t.course_id
+        // piece = source_key without ":<profile uuid>": the piece of money; its size = a person's part / their newest weight (a part may be what others left)
+        $piece = 'substr(source_key, 1, length(source_key) - 37)';
+        $r = DB::selectOne("SELECT MAX(t.student) AS student, MAX(t.course) AS course, ROUND(SUM(t.share) * 100 / MAX(t.fee / t.weight), 2) AS percent
+            FROM (SELECT b.piece, b.profile_id, MAX(TRIM(concat_ws(' ', s.first_name, s.last_name))) AS student, MAX(c.name) AS course,
+                         SUM(b.fee_amount) AS fee, SUM(b.share_amount) AS share, MAX(CASE WHEN b.newest = 1 THEN b.weight_share END) AS weight
+                  FROM (SELECT {$piece} AS piece, profile_id, student_id, course_id, fee_amount, share_amount, weight_share,
+                               row_number() OVER (PARTITION BY source_key, profile_id ORDER BY created_at DESC, id DESC) AS newest
+                        FROM payroll_share_basis
+                        WHERE company_id = ? AND branch_id = ? AND NOT left_out AND (counted OR run_id = ?)
+                          AND invoice_line_id IN (SELECT invoice_line_id FROM payroll_share_basis WHERE run_id = ? AND NOT left_out AND fee_amount > 0)
+                          AND {$piece} IN (SELECT {$piece} FROM payroll_share_basis WHERE run_id = ? AND NOT left_out AND fee_amount > 0)) b
+                  LEFT JOIN students s ON s.id = b.student_id LEFT JOIN courses c ON c.id = b.course_id
+                  GROUP BY b.piece, b.profile_id HAVING SUM(b.fee_amount) > 0) t
             GROUP BY t.piece HAVING SUM(t.share) > MAX(t.fee / t.weight) * 1.0005 + 0.05 LIMIT 1", [$run->company_id, $run->branch_id, $run->id, $run->id, $run->id]);
 
         return $r === null ? null : ['student' => (string) $r->student, 'course' => (string) $r->course, 'percent' => rtrim(rtrim((string) $r->percent, '0'), '.')];

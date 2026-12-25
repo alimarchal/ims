@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Audit\AuditLogger;
 use App\Services\Audit\AuditTrail;
+use App\Support\Database\Sql;
 use App\Support\Rbac\PermissionCatalog;
 use App\Support\Rbac\RoleManager;
 use App\Support\Validation\Fields;
@@ -25,6 +26,7 @@ use Inertia\Response;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
@@ -41,14 +43,14 @@ class UserController extends AdminController
         $users = QueryBuilder::for($this->visibleUsers($request))
             ->allowedFilters([
                 // a comma in the text arrives as an array (Spatie splits filter values)
-                AllowedFilter::callback('q', fn ($q, $v) => ($v = implode(',', (array) $v)) === '' ? $q : $q->where(fn ($w) => $w->where('users.name', 'ilike', '%'.$v.'%')->orWhere('users.email', 'ilike', '%'.$v.'%')->orWhere('users.phone', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('q', fn ($q, $v) => ($v = implode(',', (array) $v)) === '' ? $q : $q->where(fn ($w) => $w->where('users.name', Sql::ilike(), '%'.$v.'%')->orWhere('users.email', Sql::ilike(), '%'.$v.'%')->orWhere('users.phone', Sql::ilike(), '%'.$v.'%'))),
                 AllowedFilter::callback('role', fn ($q, $v) => $q->whereHas('roles', fn ($r) => $r->whereIn('name', (array) $v))),
                 AllowedFilter::callback('branch', fn ($q, $v) => $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', array_filter((array) $v, fn ($id) => Str::isUuid($id))))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->where('users.is_active', $v === 'active')),
                 AllowedFilter::callback('login_from', fn ($q, $v) => $this->loginDay($q, '>=', $v)),
                 AllowedFilter::callback('login_to', fn ($q, $v) => $this->loginDay($q, '<=', $v)),
             ])
-            ->allowedSorts(['name', 'email', 'last_login_at', 'created_at'])
+            ->allowedSorts(['name', 'email', AllowedSort::callback('last_login_at', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('users.last_login_at', $desc))), 'created_at'])
             ->defaultSort('name')
             ->with(['roles:id,name', 'branches:id,name,code'])
             ->paginate($this->perPage($request))

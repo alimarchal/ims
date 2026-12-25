@@ -37,6 +37,15 @@ final class MySqlSchema
         self::run(self::statements('ims-mysql-triggers.sql', '/^\$\$\s*$/m'));
     }
 
+    /** @return list<string> triggers of the ready-made schema that this database lacks */
+    public static function missingTriggers(): array
+    {
+        preg_match_all('/^CREATE TRIGGER `(\w+)`/m', (string) file_get_contents(database_path('schema/ims-mysql-triggers.sql')), $m);
+        $have = DB::table('information_schema.triggers')->whereRaw('trigger_schema = database()')->selectRaw('trigger_name AS name')->pluck('name')->all();
+
+        return array_values(array_diff($m[1], $have));
+    }
+
     private static function drop(): void
     {
         preg_match_all('/^CREATE TABLE `(\w+)`/m', (string) file_get_contents(database_path('schema/ims-mysql.sql')), $m);

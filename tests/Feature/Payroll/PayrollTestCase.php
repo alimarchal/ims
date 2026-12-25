@@ -14,6 +14,7 @@ use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Payroll\PayrollRunService;
 use App\Services\Payroll\PayrollStaffService;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -82,7 +83,7 @@ abstract class PayrollTestCase extends AccountingTestCase
     {
         return DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')
             ->where('l.run_id', $run->id)->where('l.profile_id', $p->id)->groupBy('it.kind')
-            ->selectRaw('it.kind, SUM(it.amount)::text AS total')->pluck('total', 'kind')->all();
+            ->selectRaw('it.kind, '.Sql::text('SUM(it.amount)').' AS total')->pluck('total', 'kind')->all();
     }
 
     protected function net(PayrollRun $run, PayrollProfile $p): ?string
@@ -95,6 +96,6 @@ abstract class PayrollTestCase extends AccountingTestCase
     {
         return DB::table('accounting_journal_entry_lines as l')->join('accounting_chart_of_accounts as a', 'a.id', '=', 'l.chart_of_account_id')
             ->where('l.journal_entry_id', $entryId)->groupBy('a.account_code')
-            ->selectRaw('a.account_code, SUM(l.debit - l.credit)::text AS amt')->pluck('amt', 'account_code')->all();
+            ->selectRaw('a.account_code, '.Sql::text('SUM(l.debit - l.credit)').' AS amt')->pluck('amt', 'account_code')->all();
     }
 }
