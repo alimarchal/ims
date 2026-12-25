@@ -61,3 +61,19 @@ test('a click writes the session, and the same person can switch on a second dev
             ->assertSessionHas('current_branch_id', $second->id)->assertHeaderMissing('X-Idempotent-Replay');
     }
 });
+
+test('signing in starts a new session that is really stored, and signing out ends it', function () {
+    $this->get('/login')->assertOk();
+    $guest = DB::table('sessions')->sole()->id;
+    $as = fn (?string $id) => $this->withCookie(config('session.cookie'), (string) $id)->withCredentials();
+
+    $as($guest)->post('/login', ['email' => $this->school['owner']->email, 'password' => 'secret-123'])->assertRedirect();
+    $signedIn = DB::table('sessions')->whereNotNull('user_id')->sole();
+    expect($signedIn->id)->not->toBe($guest);
+
+    app('auth')->forgetGuards();
+    app('session')->forgetDrivers();
+    $as($signedIn->id)->get('/dashboard')->assertOk();
+    $as($signedIn->id)->post('/logout')->assertRedirect();
+    expect(DB::table('sessions')->where('id', $signedIn->id)->exists())->toBeFalse();
+});
