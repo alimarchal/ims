@@ -3,6 +3,7 @@
 namespace App\Services\Accounting\Concerns;
 
 use Alimarchal\LaravelChartOfAccounts\Models\Company as LedgerCompany;
+use Alimarchal\LaravelChartOfAccounts\Services\LedgerChainService;
 use Alimarchal\LaravelChartOfAccounts\Support\Money;
 use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
@@ -10,11 +11,14 @@ use Illuminate\Support\Facades\DB;
 /**
  * `php artisan ims:accounting:verify`: proves the books are sound for one institute.
  *  1. every posted entry balances (debits = credits, base currency);
- *  2. every posted entry carries a branch, and every ledger object booked for an IMS document carries THAT document's branch
- *     (document, payment and journal entry alike): no cross-branch contamination;
+ *  2. every posted entry carries a branch (except a year-end closing entry, which is for the whole institute), and every ledger
+ *     object booked for an IMS document carries THAT document's branch (document, payment and journal entry alike): no cross-branch
+ *     contamination;
  *  3. nothing is missing or stale: issued invoices, posted receipts and refunds are in the ledger, voided ones are voided there;
  *  4. student ledger (IMS invoices - payments + refunds) = sub-ledger (party documents and receipts) per student;
- *  5. per branch: the receivable control accounts in the general ledger = the sub-ledger of that branch.
+ *  5. per branch: the receivable control accounts in the general ledger = the sub-ledger of that branch;
+ *  6. the package's hash chain: no posted entry was changed, removed or slipped in behind the application (entries posted before the
+ *     chain existed, package 3.10.0, are not covered).
  */
 trait VerifiesBooks
 {
@@ -41,7 +45,7 @@ trait VerifiesBooks
             }
 
             // 2a. no entry without a branch
-            foreach (DB::table('accounting_journal_entries')->where('company_id', $company->id)->where('status', 'posted')->whereNull('branch_id')->limit(50)->get(['id', 'voucher_number']) as $row) {
+            foreach (DB::table('accounting_journal_entries')->where('company_id', $company->id)->where('status', 'posted')->whereNull('branch_id')->where('is_closing_entry', false)->limit(50)->get(['id', 'voucher_number']) as $row) {
                 $add('branch', "Entry {$row->voucher_number} (#{$row->id}) has no branch.");
             }
 
@@ -145,6 +149,13 @@ SQL, [$imsCompanyId]);
                 if ($ledger !== $sub) {
                     $add('control', 'Branch #'.($branchId ?? 'none').': receivable control '.Money::fromCents($ledger).' but sub-ledger '.Money::fromCents($sub).'.');
                 }
+            }
+
+            // 6. tamper check
+            $chain = app(LedgerChainService::class)->verify((int) $company->id);
+            $checks['sealed entries'] = $chain['checked'];
+            foreach ($chain['problems'] as $problem) {
+                $add('chain', $problem);
             }
 
             return ['checks' => $checks, 'problems' => $problems];

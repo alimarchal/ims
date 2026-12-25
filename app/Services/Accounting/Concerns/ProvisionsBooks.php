@@ -45,6 +45,14 @@ trait ProvisionsBooks
     /** @var array<string, bool> company.month => covered */
     private array $periodCache = [];
 
+    /** Books created by a transaction that was rolled back no longer exist: look them up again. */
+    private function forgetBooks(): void
+    {
+        $this->companyCache = [];
+        $this->branchCache = [];
+        $this->periodCache = [];
+    }
+
     public function ensureCompany(string $imsCompanyId): LedgerCompany
     {
         if (isset($this->companyCache[$imsCompanyId])) {

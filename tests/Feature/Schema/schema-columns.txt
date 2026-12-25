@@ -196,6 +196,7 @@ accounting_chart_of_accounts.description text null
 accounting_chart_of_accounts.id int
 accounting_chart_of_accounts.is_active bool
 accounting_chart_of_accounts.is_group bool
+accounting_chart_of_accounts.is_intercompany bool
 accounting_chart_of_accounts.is_system bool
 accounting_chart_of_accounts.metadata json null
 accounting_chart_of_accounts.normal_balance text
@@ -273,6 +274,7 @@ accounting_currencies.updated_at timestamp null
 accounting_currencies.updated_by int null
 accounting_document_sequences.company_id int
 accounting_document_sequences.created_at timestamp null
+accounting_document_sequences.head_hash text null
 accounting_document_sequences.id int
 accounting_document_sequences.key text
 accounting_document_sequences.last_number int
@@ -401,12 +403,15 @@ accounting_inventory_items.sku text
 accounting_inventory_items.unit text
 accounting_inventory_items.updated_at timestamp null
 accounting_inventory_items.updated_by int null
+accounting_inventory_items.valuation_method text
 accounting_journal_entries.accounting_period_id int null
 accounting_journal_entries.active_source_key text null
 accounting_journal_entries.approval_status text null
 accounting_journal_entries.approved_at timestamp null
 accounting_journal_entries.approved_by int null
+accounting_journal_entries.auto_reverse_on date null
 accounting_journal_entries.branch_id int null
+accounting_journal_entries.chain_seq int null
 accounting_journal_entries.closes_period_id int null
 accounting_journal_entries.company_id int
 accounting_journal_entries.created_at timestamp null
@@ -416,6 +421,7 @@ accounting_journal_entries.deleted_at timestamp null
 accounting_journal_entries.description text null
 accounting_journal_entries.edited_by int null
 accounting_journal_entries.entry_date date
+accounting_journal_entries.entry_hash text null
 accounting_journal_entries.fx_rate_to_base decimal(18,8)
 accounting_journal_entries.id int
 accounting_journal_entries.idempotency_hash text null
@@ -424,6 +430,7 @@ accounting_journal_entries.is_closing_entry bool
 accounting_journal_entries.origin_module text null
 accounting_journal_entries.posted_at timestamp null
 accounting_journal_entries.posted_by int null
+accounting_journal_entries.previous_hash text null
 accounting_journal_entries.reference text null
 accounting_journal_entries.rejected_at timestamp null
 accounting_journal_entries.rejected_by int null
@@ -537,6 +544,8 @@ accounting_party_allocations.created_at timestamp null
 accounting_party_allocations.created_by int null
 accounting_party_allocations.credit_document_id int null
 accounting_party_allocations.document_id int
+accounting_party_allocations.fx_entry_id int null
+accounting_party_allocations.fx_gain_loss decimal(18,2)
 accounting_party_allocations.id int
 accounting_party_allocations.party_id int
 accounting_party_allocations.payment_id int null
@@ -549,6 +558,7 @@ accounting_party_document_lines.created_by int null
 accounting_party_document_lines.description text null
 accounting_party_document_lines.document_id int
 accounting_party_document_lines.id int
+accounting_party_document_lines.item_id int null
 accounting_party_document_lines.line_no int
 accounting_party_document_lines.net_amount decimal(18,2)
 accounting_party_document_lines.quantity decimal(18,4)
@@ -558,11 +568,15 @@ accounting_party_document_lines.tax_rate decimal(8,4) null
 accounting_party_document_lines.unit_price decimal(18,4)
 accounting_party_document_lines.updated_at timestamp null
 accounting_party_document_lines.updated_by int null
+accounting_party_document_lines.warehouse_id int null
+accounting_party_documents.base_total decimal(18,2) null
 accounting_party_documents.branch_id int null
 accounting_party_documents.company_id int
 accounting_party_documents.created_at timestamp null
 accounting_party_documents.created_by int null
+accounting_party_documents.currency_id int null
 accounting_party_documents.due_date date
+accounting_party_documents.fx_rate_to_base decimal(18,8) null
 accounting_party_documents.id int
 accounting_party_documents.issue_date date
 accounting_party_documents.journal_entry_id int null
@@ -579,13 +593,18 @@ accounting_party_documents.tax_total decimal(18,2)
 accounting_party_documents.total decimal(18,2)
 accounting_party_documents.updated_at timestamp null
 accounting_party_documents.updated_by int null
+accounting_party_documents.voided_on date null
 accounting_party_payments.account_id int
 accounting_party_payments.amount decimal(18,2)
+accounting_party_payments.base_amount decimal(18,2) null
 accounting_party_payments.branch_id int null
 accounting_party_payments.company_id int
 accounting_party_payments.created_at timestamp null
 accounting_party_payments.created_by int null
+accounting_party_payments.currency_id int null
+accounting_party_payments.fx_rate_to_base decimal(18,8) null
 accounting_party_payments.id int
+accounting_party_payments.is_refund bool
 accounting_party_payments.journal_entry_id int null
 accounting_party_payments.kind text
 accounting_party_payments.method text null
@@ -597,6 +616,7 @@ accounting_party_payments.reference text null
 accounting_party_payments.status text
 accounting_party_payments.updated_at timestamp null
 accounting_party_payments.updated_by int null
+accounting_party_payments.voided_on date null
 accounting_pay_components.account_id int
 accounting_pay_components.code text
 accounting_pay_components.company_id int
@@ -852,6 +872,15 @@ accounting_settings.id int
 accounting_settings.key text
 accounting_settings.updated_at timestamp null
 accounting_settings.value text null
+accounting_stock_layers.company_id int
+accounting_stock_layers.created_at timestamp null
+accounting_stock_layers.id int
+accounting_stock_layers.item_id int
+accounting_stock_layers.movement_date date
+accounting_stock_layers.movement_id int null
+accounting_stock_layers.remaining_quantity decimal(18,4)
+accounting_stock_layers.remaining_value decimal(18,2)
+accounting_stock_layers.updated_at timestamp null
 accounting_stock_movements.company_id int
 accounting_stock_movements.created_at timestamp null
 accounting_stock_movements.created_by int null

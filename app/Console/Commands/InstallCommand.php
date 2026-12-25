@@ -19,7 +19,7 @@ use function Laravel\Prompts\text;
 
 /**
  * One-shot, re-runnable installer:
- *   1. requirements check   2. .env (APP_KEY, DB_* from flags)   3. migrate   4. roles & permissions
+ *   1. requirements check   2. .env (APP_KEY, DB_* from flags)   3. migrate + accounting triggers   4. roles & permissions
  *   5. first institute + owner (skipped when an institute already exists)   6. storage link + installed marker
  * Non-interactive: php artisan ims:install -n --db-connection=mariadb --db-database=ims --db-username=ims --db-password=secret \
  *   --company="Moon Creations School of IT" --short-name=MCSIT --owner-name="Owner" --owner-email=owner@example.com --owner-password=...
@@ -79,6 +79,8 @@ class InstallCommand extends Command
         }
 
         $this->components->task('Migrating database', fn () => Artisan::call('migrate', ['--force' => true]) === 0);
+        // triggers and views of the accounting package: migrations create them once, an update of the package needs them again
+        $this->components->task('Accounting database rules', fn () => Artisan::call('accounting:sync-db-objects') === 0);
         $this->components->task('Roles and permissions', fn () => (bool) DefaultRoles::sync());
 
         if (! $this->option('skip-company')) {

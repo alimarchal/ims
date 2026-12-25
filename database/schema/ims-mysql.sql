@@ -3190,14 +3190,13 @@ ALTER TABLE `users`
     ADD CONSTRAINT `users_company_id_fkey` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`),
     ADD CONSTRAINT `users_default_branch_fk` FOREIGN KEY (`company_id`, `default_branch_id`) REFERENCES `branches` (`company_id`, `id`);
 
--- the accounting package adds these rules on PostgreSQL only
+-- the accounting package adds these rules on PostgreSQL only (that a line has one side, debit or credit, is a trigger of the package here)
 ALTER TABLE `accounting_account_types` ADD CONSTRAINT `acct_types_report_group_chk` CHECK (CAST(`report_group` AS binary) IN ('BalanceSheet', 'IncomeStatement'));
 ALTER TABLE `accounting_currencies`
     ADD COLUMN `single_base_flag` tinyint GENERATED ALWAYS AS (CASE WHEN `is_base` THEN 1 END) VIRTUAL INVISIBLE,
     ADD CONSTRAINT `acct_currencies_fx_positive_chk` CHECK (`exchange_rate_to_base` > 0),
     ADD UNIQUE KEY `acct_currencies_single_base_idx` (`single_base_flag`);
 ALTER TABLE `accounting_journal_entries` ADD CONSTRAINT `acct_journals_fx_positive_chk` CHECK (`fx_rate_to_base` > 0);
-ALTER TABLE `accounting_journal_entry_lines` ADD CONSTRAINT `acct_lines_debit_credit_chk` CHECK ((`debit` > 0 AND `credit` = 0) OR (`credit` > 0 AND `debit` = 0));
 
 -- for searches without company_id: PostgreSQL can use an index that starts with company_id for them, MariaDB reads (and locks) the whole table
 ALTER TABLE `attendance` ADD KEY `attendance_date_idx` (`date`);

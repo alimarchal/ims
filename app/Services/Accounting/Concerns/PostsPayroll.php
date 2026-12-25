@@ -105,7 +105,7 @@ trait PostsPayroll
                     'lines' => $entryLines,
                     'auto_post' => true,
                     'system_generated' => true,
-                ]));
+                ]), 3);
             } catch (UniqueConstraintViolationException) {
                 $entry = JournalEntry::query()->where('idempotency_key', $key)->firstOrFail();
             }
