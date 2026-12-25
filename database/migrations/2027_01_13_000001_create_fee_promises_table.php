@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -10,6 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 CREATE TABLE fee_promises (
     id             uuid PRIMARY KEY,
@@ -41,6 +45,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared('DROP TABLE IF EXISTS fee_promises');
     }
 };

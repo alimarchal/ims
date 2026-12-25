@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -11,6 +12,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 UPDATE enrollment_items ei
 SET slot_ids = h.ids, slot_count = jsonb_array_length(h.ids)

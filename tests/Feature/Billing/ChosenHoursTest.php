@@ -5,10 +5,12 @@ namespace Tests\Feature\Billing;
 use App\Exceptions\RuleViolation;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\Room;
+use App\Models\Academic\TimeSlot;
 use App\Services\Catalog\RoomRules;
 use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\ScheduleGenerator;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\DB;
 
 uses(ChosenHoursTestHelpers::class);
@@ -136,6 +138,9 @@ test('booked hours never move when slots of the branch change', function () {
 });
 
 test('the migration writes down the hours of older runs', function () {
+    if (Sql::isMySql()) {
+        $this->markTestSkipped('An old PostgreSQL migration: MySQL databases start with the finished tables.');
+    }
     $item = $this->enrol([1, 2], 'Old')[0];
     $late = $this->enrol([3, 4], 'Late')[0];
     $last = end($this->slots);
@@ -158,7 +163,7 @@ test('a slot with planned or running classes cannot be switched off or re-timed'
         ->assertSessionHas('rule.reason', 'slot_in_use')->assertSessionHas('rule.message', fn ($m) => str_starts_with($m, '2 planned or running'));
     $this->actingAs($admin)->put("/academics/slots/{$slot->id}", ['ends_at' => '10:45'] + $data)->assertSessionHas('rule.reason', 'slot_in_use');
     $this->actingAs($admin)->put("/academics/slots/{$slot->id}", ['is_active' => false] + $data)->assertSessionHas('rule.reason', 'slot_in_use');
-    $this->assertSame(['10:00:00', '11:00:00', true], array_values((array) DB::table('time_slots')->where('id', $slot->id)->first(['starts_at', 'ends_at', 'is_active'])));
+    $this->assertSame(['10:00:00', '11:00:00', true], array_values(TimeSlot::withoutGlobalScopes()->findOrFail($slot->id)->only(['starts_at', 'ends_at', 'is_active'])));
 
     // another name is fine, and so is a slot nobody uses
     $this->actingAs($admin)->put("/academics/slots/{$slot->id}", ['label' => 'Second hour'] + $data)->assertSessionHas('success');

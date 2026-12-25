@@ -5,6 +5,7 @@ namespace Tests\Feature\Dashboard;
 use App\Services\Reports\ReportRegistry;
 use App\Services\Reports\ReportRunner;
 use App\Support\Rbac\PermissionCatalog;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\PermissionRegistrar;
@@ -17,6 +18,27 @@ test('every report runs with totals and sorting for head office', function () {
     foreach (array_keys(ReportRegistry::all()) as $key) {
         $this->allBranches($owner)->get("/reports/{$key}?{$q}")->assertOk()->assertInertia(fn (Assert $p) => $p->component('Reports/Show')->where('report.key', $key)->has('rows')->has('meta.total')->has('totals'));
     }
+
+    // every choice of every filter, and a text search
+    $this->actingAs($owner);
+    app(CurrentTenant::class)->runAs($this->company->id, null, function () use ($owner) {
+        foreach (ReportRegistry::all() as $key => $def) {
+            $runner = new ReportRunner($def);
+            $run = fn (array $f, ?string $sort = null) => $runner->page($runner->context($owner, $f + ['from' => '2025-01-01', 'to' => '2027-12-31']), $sort, 1, 200);
+            $ctx = $runner->context($owner, []);
+            foreach ($def->filters($ctx) as $f) {
+                foreach (($f['type'] === 'text' ? ['a'] : array_column($f['options'] ?? [], 'value')) as $value) {
+                    $this->assertIsInt($run([$f['key'] => $value])['meta']['total'], "$key {$f['key']}=$value");
+                }
+            }
+            foreach (array_column($def->columns($ctx), 'key') as $col) { // empty values are last ascending, first descending
+                $up = array_column($run([], $col)['rows'], $col);
+                $down = array_column($run([], '-'.$col)['rows'], $col);
+                $this->assertFalse(in_array(null, $up, true) && end($up) !== null, "$key $col");
+                $this->assertFalse(in_array(null, $down, true) && $down[0] !== null, "$key -$col");
+            }
+        }
+    });
 });
 
 test('fee collection totals match the database and group by works', function () {
@@ -144,4 +166,17 @@ test('report list depends on permissions', function () {
     $this->assertSame($expected, collect($manager)->sort()->values()->all());
     $this->assertContains('promotions', $manager);
     $this->assertNotContains('branch-comparison', $manager);
+});
+
+test('reports write codes as words in the language of the user', function () {
+    $this->demo();
+    $owner = $this->user(['owner'], [$this->main, $this->second]);
+    $page = fn (string $url) => $this->allBranches($owner)->get($url.'?filter[from]=2025-01-01&filter[to]=2027-12-31&per_page=200')->assertOk()->viewData('page')['props']['rows'];
+
+    foreach (['en' => ['Cash', ['Male', 'Female']], 'ur' => ['نقد', ['مرد', 'خاتون']]] as $locale => [$cash, $genders]) {
+        $owner->forceFill(['locale' => $locale])->save();
+        $this->assertContains($cash, array_column($page('/reports/fee-collection'), 'method'));
+        $this->assertEmpty(array_diff(array_column($page('/reports/admissions'), 'gender'), $genders));
+        $this->assertStringContainsString($cash, $this->get('/reports/fee-collection/export?filter[from]=2025-01-01&filter[to]=2027-12-31')->streamedContent());
+    }
 });

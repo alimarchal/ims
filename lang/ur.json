@@ -22,6 +22,19 @@
     "Enter the CNIC / B-Form number as 12345-1234567-1 (13 digits).": "شناختی کارڈ / ب فارم نمبر اس طرح لکھیں: 12345-1234567-1 (13 ہندسے)",
     "This CNIC number does not look real. Check it against the card.": "یہ شناختی کارڈ نمبر درست نہیں لگتا۔ کارڈ سے ملا کر دیکھیں۔",
     "Enter a valid e-mail address.": "درست ای میل پتہ لکھیں۔",
+    "Write the name of the person, or choose a student or an inquiry.": "شخص کا نام لکھیں، یا طالب علم یا انکوائری منتخب کریں۔",
+    "Not Found": "یہ صفحہ نہیں ملا",
+    "Forbidden": "آپ کو یہ صفحہ کھولنے کی اجازت نہیں",
+    "Unauthorized": "پہلے لاگ اِن کریں",
+    "Page Expired": "صفحے کا وقت ختم ہو گیا، دوبارہ کوشش کریں",
+    "Too Many Requests": "بہت زیادہ درخواستیں، تھوڑی دیر بعد کوشش کریں",
+    "Server Error": "سرور میں خرابی آ گئی",
+    "Service Unavailable": "سافٹ ویئر عارضی طور پر بند ہے",
+    "This address is not valid": "یہ پتہ درست نہیں",
+    "Male": "مرد",
+    "Female": "خاتون",
+    "Other": "دیگر",
+    "Back to dashboard": "ڈیش بورڈ پر واپس جائیں",
     "Enter a mobile number or an e-mail.": "موبائل نمبر یا ای میل لکھیں۔",
     "This does not look like a valid mobile number.": "یہ درست موبائل نمبر نہیں لگتا۔",
     "This number is already entered above.": "یہ نمبر اوپر پہلے سے درج ہے۔",
@@ -340,5 +353,7 @@
     "Due date changed.": "آخری تاریخ بدل گئی۔",
     "The advance of this receipt moved to another branch with the student. That branch must void its receipt \":n\" first.": "اس رسید کی پیشگی رقم طالب علم کے ساتھ دوسری برانچ میں جا چکی ہے۔ پہلے وہ برانچ اپنی رسید \":n\" منسوخ کرے۔",
     "This advance moved to another branch with the student. That branch must void its receipt \":n\" first.": "یہ پیشگی رقم طالب علم کے ساتھ دوسری برانچ میں جا چکی ہے۔ پہلے وہ برانچ اپنی رسید \":n\" منسوخ کرے۔",
-    "Advance moved to :branch": "پیشگی رقم :branch میں منتقل"
+    "Advance moved to :branch": "پیشگی رقم :branch میں منتقل",
+    "Someone saved at the same moment. Please try again.": "کسی اور نے اسی لمحے محفوظ کیا ہے۔ براہ کرم دوبارہ کوشش کریں۔",
+    "A chosen invoice is already paid or void. Someone may have just collected it: reload and try again.": "منتخب انوائس پہلے ہی ادا یا منسوخ ہو چکی ہے۔ شاید کسی نے ابھی رقم وصول کی ہے: صفحہ دوبارہ کھول کر کوشش کریں۔"
 }

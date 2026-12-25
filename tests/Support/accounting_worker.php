@@ -1,9 +1,9 @@
 <?php
 
-// Worker for ConcurrentPostingTest, a separate PHP process with its own database session.
-//   post <startAt> <branchId> <count>   Money In vouchers dated today, one after the other, beginning at the unix time <startAt>
-//   hold <date> <branchId> <ms>         one Money In voucher on <date>; says "posted", then keeps its transaction open for <ms>
-// Prints the voucher numbers, one per line. "Today" is 2027-03-01, as in the accounting tests.
+// Worker for ConcurrentPostingTest, a separate PHP process with its own database session. Prints "ready", then its voucher numbers, one per line.
+//   post <branchId> <count>       waits for an input line, then Money In vouchers dated today, one after the other
+//   hold <branchId> <date> <ms>   one Money In voucher on <date>; says "ready" when it is written and keeps the transaction open for <ms>
+// "Today" is 2027-03-01, as in the accounting tests.
 
 use App\Models\Branch;
 use App\Services\Accounting\AccountingBridge;
@@ -20,23 +20,23 @@ $app->make(Kernel::class)->bootstrap();
 CarbonImmutable::setTestNow('2027-03-01 10:00:00');
 Carbon::setTestNow('2027-03-01 10:00:00');
 
-[$_, $mode, $when, $branchId, $number] = $argv;
+[$_, $mode, $branchId, $what] = $argv;
 $branch = app(CurrentTenant::class)->withoutTenancy(fn () => Branch::query()->findOrFail($branchId));
 $post = fn (string $date): string => app(AccountingBridge::class)->moneyIn($branch, ['category' => 'exam', 'amount' => '100', 'date' => $date, 'method' => 'cash',
     'description' => 'Worker '.getmypid(), 'idempotency_key' => (string) Str::uuid()]);
 
 if ($mode === 'hold') {
-    DB::transaction(function () use ($post, $when, $number) {
-        $voucher = $post($when);
-        echo "posted\n{$voucher}\n";
-        usleep((int) $number * 1000);
+    DB::transaction(function () use ($post, $what, $argv) {
+        $voucher = $post($what);
+        echo "ready\n{$voucher}\n";
+        usleep((int) $argv[4] * 1000);
     });
 
     exit(0);
 }
 
-time_sleep_until((float) $when);
-
-for ($i = 0; $i < (int) $number; $i++) {
+echo "ready\n";
+fgets(STDIN);
+for ($i = 0; $i < (int) $what; $i++) {
     echo $post('2027-03-01'), "\n";
 }

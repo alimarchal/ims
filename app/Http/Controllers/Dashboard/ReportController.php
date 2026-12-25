@@ -64,8 +64,7 @@ class ReportController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, array_map(fn ($c) => $c['label'][$ur], $cols), ',', '"', '\\');
 
-            foreach ($runner->ordered($ctx, is_string($sort) ? $sort : null)->cursor() as $row) {
-                $row = (array) $row;
+            foreach ($runner->ordered($ctx, is_string($sort) ? $sort : null)->cursor()->map($runner->named($ctx)) as $row) {
                 fputcsv($out, array_map(fn ($c) => ReportRunner::csvCell($row[$c['key']] ?? '', $c['type']), $cols), ',', '"', '\\');
             }
 

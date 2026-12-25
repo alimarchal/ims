@@ -9,6 +9,7 @@ use App\Models\Student\Student;
 use App\Services\Billing\BillingSettings;
 use App\Services\Collections\DeskQuery;
 use App\Services\Messaging\Messenger;
+use App\Support\Database\Sql;
 use App\Support\Flash;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -36,7 +37,7 @@ class ReminderController extends Controller
         // one aggregate for everybody: what is due now (promised-for-later students are skipped on purpose)
         $due = DB::query()->fromSub($desk->base(null, $desk->today, promises: 'visible'), 'd')
             ->whereIn('student_id', $students->pluck('id')->all())
-            ->selectRaw("student_id, sum(balance) AS amount, min(due_date) AS oldest, string_agg(DISTINCT NULLIF(program_name, ''), ', ') AS programs")->groupBy('student_id')->get()->keyBy('student_id');
+            ->selectRaw('student_id, sum(balance) AS amount, min(due_date) AS oldest, '.Sql::join("NULLIF(program_name, '')", distinct: true).' AS programs')->groupBy('student_id')->get()->keyBy('student_id');
 
         $messenger = app(Messenger::class);
         $n = ['queued' => 0, 'no_consent' => 0, 'already' => 0, 'nothing_due' => 0, 'missing' => count($ids) - $students->count()];

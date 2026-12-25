@@ -6,6 +6,7 @@ use App\Services\Enrollment\ItemSlots;
 use App\Services\Reporting\SlotMatrix;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 /** Students attending per program and time slot on a given day. A run counts in every hour it takes, once in the total. */
@@ -88,7 +89,7 @@ class StrengthReport extends Report
 
     public function query(ReportContext $c): Builder
     {
-        return $this->runs($c)->selectRaw("p.id::text || '|' || coalesce(ts.label, '') || '|' || b.id::text as row_key, p.name as program, coalesce(ts.label, '-') as slot, b.name as branch, count(*) as runs, count(distinct e.student_id) as students")
+        return $this->runs($c)->selectRaw(Sql::text('p.id')." || '|' || coalesce(ts.label, '') || '|' || ".Sql::text('b.id')." as row_key, p.name as program, coalesce(ts.label, '-') as slot, b.name as branch, count(*) as runs, count(distinct e.student_id) as students")
             ->groupBy('p.id', 'p.name', 'ts.label', 'b.id', 'b.name');
     }
 }

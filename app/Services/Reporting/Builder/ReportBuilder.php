@@ -3,6 +3,7 @@
 namespace App\Services\Reporting\Builder;
 
 use App\Services\Dashboard\DashboardScope;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -134,20 +135,24 @@ final class ReportBuilder
             $sel = array_map(fn ($k) => $sql($k).' as "'.$k.'"', $this->def['columns']);
             $q->selectRaw(implode(', ', $sel));
         } else {
+            // the values first, then the groups over them: a value may be a sub-query, which MySQL does not accept in GROUP BY
+            $used = array_unique(array_filter([...array_column($this->def['group'], 'field'), ...array_column($this->def['aggregates'], 'field')]));
+            $q = DB::query()->fromSub($q->selectRaw(implode(', ', array_map(fn ($k) => $sql($k).' as "'.$k.'"', $used))), 'v');
             $sel = [];
             $by = [];
             foreach ($this->def['group'] as $g) {
-                $expr = isset($g['grain']) ? match ($g['grain']) {
-                    'month' => "to_char({$sql($g['field'])}, 'YYYY-MM')", 'year' => "to_char({$sql($g['field'])}, 'YYYY')", default => $sql($g['field'])
-                } : $sql($g['field']);
+                $expr = 'v."'.$g['field'].'"';
+                $expr = match ($g['grain'] ?? null) {
+                    'month' => Sql::yearMonth($expr), 'year' => Sql::year($expr), default => $expr
+                };
                 $sel[] = $expr.' as "'.$g['field'].'"';
                 $by[] = $expr;
             }
             foreach (self::aggregateKeys($this->def['aggregates']) as $key => $a) {
-                $inner = isset($a['field']) ? $sql($a['field']) : '*';
+                $inner = isset($a['field']) ? 'v."'.$a['field'].'"' : '*';
                 $sel[] = match ($a['fn']) {
                     'count' => isset($a['field']) ? "count(distinct $inner)" : 'count(*)',
-                    'avg' => "round(avg($inner)::numeric, 2)",
+                    'avg' => "round(avg($inner), 2)",
                     default => "{$a['fn']}($inner)",
                 }.' as "'.$key.'"';
             }
@@ -156,7 +161,8 @@ final class ReportBuilder
 
         $out = DB::query()->fromSub($q, 'r');
         if ($this->def['sort']['key']) {
-            $out->orderByRaw('r."'.$this->def['sort']['key'].'" '.$this->def['sort']['dir'].' nulls last');
+            $key = 'r."'.$this->def['sort']['key'].'"';
+            $out->orderByRaw("$key is null, $key ".$this->def['sort']['dir']);
         }
 
         return $out;
@@ -205,10 +211,10 @@ final class ReportBuilder
         $today = $this->scope->today;
         match ($op) {
             'eq' => $q->whereRaw("$expr = ?", [$v]),
-            'contains' => $q->whereRaw("lower(($expr)::text) like ?", ['%'.addcslashes(mb_strtolower((string) $v), '%_\\').'%']),
-            'starts' => $q->whereRaw("lower(($expr)::text) like ?", [addcslashes(mb_strtolower((string) $v), '%_\\').'%']),
-            'empty' => $q->whereRaw("coalesce(($expr)::text, '') = ''"),
-            'not_empty' => $q->whereRaw("coalesce(($expr)::text, '') <> ''"),
+            'contains' => $q->whereRaw('lower('.Sql::text($expr).') like ?', ['%'.addcslashes(mb_strtolower((string) $v), '%_\\').'%']),
+            'starts' => $q->whereRaw('lower('.Sql::text($expr).') like ?', [addcslashes(mb_strtolower((string) $v), '%_\\').'%']),
+            'empty' => $q->whereRaw('coalesce('.Sql::text($expr).", '') = ''"),
+            'not_empty' => $q->whereRaw('coalesce('.Sql::text($expr).", '') <> ''"),
             'gt' => $q->whereRaw("$expr > ?", [$v]),
             'gte' => $q->whereRaw("$expr >= ?", [$v]),
             'lt' => $q->whereRaw("$expr < ?", [$v]),
@@ -219,7 +225,7 @@ final class ReportBuilder
             'last_days' => $q->whereRaw("$expr between ? and ?", [$today->subDays((int) $v)->toDateString(), $today->toDateString()]),
             'this_month' => $q->whereRaw("$expr between ? and ?", [$today->startOfMonth()->toDateString(), $today->endOfMonth()->toDateString()]),
             'in' => $q->whereRaw("$expr in (".implode(', ', array_fill(0, count($v), '?')).')', $v),
-            'not_in' => $q->whereRaw("coalesce(($expr)::text, '') not in (".implode(', ', array_fill(0, count($v), '?')).')', $v),
+            'not_in' => $q->whereRaw('coalesce('.Sql::text($expr).", '') not in (".implode(', ', array_fill(0, count($v), '?')).')', $v),
             'is' => $q->whereRaw($v ? "coalesce($expr, false)" : "not coalesce($expr, false)"),
         };
     }

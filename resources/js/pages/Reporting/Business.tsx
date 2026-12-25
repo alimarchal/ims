@@ -7,7 +7,7 @@ import { DateInput } from '@/components/form';
 import { Kpis } from '@/components/reporting/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatDay, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 type Preset = 'month' | 'last_month' | 'quarter' | 'fiscal_year' | 'custom';
@@ -177,7 +177,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
 function TrendChart({ trend }: { trend: Data['trend'] }) {
     const { t } = useT();
     const max = Math.max(1, ...trend.flatMap((m) => [Number(m.income), Number(m.expense)]));
-    const month = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' });
+    const month = (ym: string) => formatDay(`${ym}-01`, { month: 'short' });
     return (
         <figure>
             <div className="mb-3 flex gap-4 text-[12px] text-ink-2" aria-hidden>

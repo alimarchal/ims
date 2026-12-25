@@ -60,6 +60,8 @@ export interface DataListProps<T> {
     emptyTitle?: string;
     emptyDescription?: ReactNode;
     emptyAction?: ReactNode;
+    /** The list needs a choice first (an account): say so, also when other filters are set. */
+    emptyBecause?: string;
     viewStore?: SavedViewStore;
     /** Heading row above each run of rows with the same key (rows must arrive sorted by it), e.g. one group per day. */
     groupBy?: (row: T) => { key: string; label: ReactNode };
@@ -79,7 +81,7 @@ export interface DataListProps<T> {
  */
 export function DataList<T>({
     id, title, list, columns, rows, meta, rowKey, filters = [], searchKey, searchPlaceholder, quickKey, rowHref, onRowClick, rowActions, bulkActions, selectAllLimit,
-    error, toolbar, exports = [], emptyTitle, emptyDescription, emptyAction, viewStore, groupBy, simple, noPrint, printAs,
+    error, toolbar, exports = [], emptyTitle, emptyDescription, emptyAction, emptyBecause, viewStore, groupBy, simple, noPrint, printAs,
 }: DataListProps<T>) {
     const viewport = useViewport();
     const phone = viewport === 'phone';
@@ -201,6 +203,8 @@ export function DataList<T>({
                         <p className="max-w-sm text-[13px] text-ink-3">{error}</p>
                         <Button onClick={list.reload}>{t('common.retry')}</Button>
                     </div>
+                ) : showEmpty && emptyBecause ? (
+                    <EmptyState icon={Rows3} title={emptyBecause} />
                 ) : showEmpty ? (
                     <EmptyState
                         icon={active.length > 0 ? SearchX : Rows3}

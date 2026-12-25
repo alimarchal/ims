@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -73,10 +74,13 @@ class EnrolmentTrendReport extends Report
             ->whereBetween('e.enrolled_on', [$from, $to])
             ->when($c->filter('program'), fn ($q, $p) => $q->where('e.program_id', $p));
 
-        return $q->groupByRaw("to_char(e.enrolled_on, 'YYYY-MM'), p.id, p.name")
-            ->selectRaw("to_char(e.enrolled_on, 'YYYY-MM') || ':' || p.id::text as row_key, to_char(e.enrolled_on, 'YYYY-MM') as month, p.name as program,
-                count(*) as enrolled, count(*) filter (where e.status = 'completed') as completed, count(*) filter (where e.status = 'dropped') as dropped,
-                coalesce(sum(f.total), 0) as fees");
+        $month = Sql::yearMonth('e.enrolled_on');
+        $grouped = $q->groupByRaw("$month, p.id, p.name")->selectRaw("$month as month, p.id as program_id, p.name as program,
+            count(*) as enrolled, count(case when e.status = 'completed' then 1 end) as completed, count(case when e.status = 'dropped' then 1 end) as dropped,
+            coalesce(sum(f.total), 0) as fees");
+
+        return DB::query()->fromSub($grouped, 'g')
+            ->selectRaw("g.month || ':' || ".Sql::text('g.program_id').' as row_key, g.month, g.program, g.enrolled, g.completed, g.dropped, g.fees');
     }
 
     /** Default: the last 12 months. @return array{0: string, 1: string} */

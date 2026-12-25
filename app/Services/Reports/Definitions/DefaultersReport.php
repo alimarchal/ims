@@ -4,6 +4,7 @@ namespace App\Services\Reports\Definitions;
 
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
+use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 
 /** Overdue invoices with ageing bucket and a phone number to call. */
@@ -63,16 +64,18 @@ class DefaultersReport extends Report
     public function query(ReportContext $c): Builder
     {
         $asOf = $c->date('as_of')->toDateString();
+        $days = Sql::daysBetween('i.due_date', '?');
+        [$phone, $branches] = $c->scope()->phoneOf('st');
         $q = $c->q('invoices as i')->join('students as st', 'st.id', '=', 'i.student_id')->join('branches as b', 'b.id', '=', 'i.branch_id')
             ->whereIn('i.status', ['issued', 'partial'])->where('i.balance', '>', 0)->where('i.due_date', '<', $asOf);
 
         if ($buckets = $c->list('bucket')) {
-            $q->where(function ($w) use ($buckets, $asOf) {
+            $q->where(function ($w) use ($buckets, $days, $asOf) {
                 foreach ($buckets as $b) {
                     [$lo, $hi] = match ($b) {
                         '1-30' => [1, 30], '31-60' => [31, 60], '61-90' => [61, 90], default => [91, 100000],
                     };
-                    $w->orWhereRaw('(?::date - i.due_date) between ? and ?', [$asOf, $lo, $hi]);
+                    $w->orWhereRaw("$days between ? and ?", [$asOf, $lo, $hi]);
                 }
             });
         }
@@ -86,12 +89,12 @@ class DefaultersReport extends Report
         }
 
         return $q->selectRaw(
-            "i.id::text as row_key, st.first_name || ' ' || coalesce(st.last_name, '') || ' (' || st.admission_no || ')' as student,
-             (select cp.value from contact_points cp where cp.company_id = st.company_id and cp.student_id = st.id and st.branch_id = any(?::uuid[]) and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1) as phone,
-             i.number, i.due_date, (?::date - i.due_date) as days,
-             case when ?::date - i.due_date <= 30 then '1-30' when ?::date - i.due_date <= 60 then '31-60' when ?::date - i.due_date <= 90 then '61-90' else '90+' end as bucket,
+            Sql::text('i.id')." as row_key, st.first_name || ' ' || coalesce(st.last_name, '') || ' (' || st.admission_no || ')' as student,
+             $phone as phone,
+             i.number, i.due_date, $days as days,
+             case when $days <= 30 then '1-30' when $days <= 60 then '31-60' when $days <= 90 then '61-90' else '90+' end as bucket,
              b.name as branch, i.balance",
-            [$c->scope()->branchArray(), $asOf, $asOf, $asOf, $asOf],
+            [...$branches, $asOf, $asOf, $asOf, $asOf],
         );
     }
 }

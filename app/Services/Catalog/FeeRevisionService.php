@@ -15,6 +15,7 @@ use App\Models\Fee\FeeType;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Fees\FeeRateResolver;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -279,7 +280,7 @@ class FeeRevisionService
                 ->join('invoice_lines as l', 'l.id', '=', 'ri.invoice_line_id')
                 ->join('invoices as i', 'i.id', '=', 'l.invoice_id')
                 ->where('ri.company_id', $cid)->where('ri.fee_revision_id', $locked->id)->where('i.status', '!=', 'void')
-                ->select('ri.*', 'l.invoice_id', 'i.total as invoice_total')->orderBy('ri.id')->lock('for update of l, i')->get();
+                ->select('ri.*', 'l.invoice_id', 'i.total as invoice_total')->orderBy('ri.id')->lock(self::lineLock())->get();
 
             $invoices = [];
             $lines = [];
@@ -406,7 +407,7 @@ class FeeRevisionService
                 's.first_name', 's.last_name', 's.admission_no', 'e.price_locked_as_of',
             ])->orderBy('i.due_date')->orderBy('l.id');
         if ($lock) {
-            $query->lock('for update of l, i');
+            $query->lock(self::lineLock());
         }
 
         $items = [];
@@ -459,18 +460,20 @@ class FeeRevisionService
     /** @param list<array{id:string, unit:string, discount:string, rate:?string}> $lines */
     private function writeLines(string $companyId, array $lines): void
     {
-        foreach (array_chunk($lines, 400) as $chunk) {
-            $values = implode(',', array_fill(0, count($chunk), '(?::uuid, ?::numeric, ?::numeric, ?::uuid)'));
-            $bindings = [];
-            foreach ($chunk as $l) {
-                array_push($bindings, $l['id'], $l['unit'], $l['discount'], $l['rate']);
+        // a revision has few different prices: one update for all lines that get the same
+        foreach (collect($lines)->groupBy(fn (array $l) => implode('|', [$l['unit'], $l['discount'], $l['rate']])) as $same) {
+            $to = $same->first();
+            foreach ($same->pluck('id')->chunk(1000) as $ids) {
+                DB::table('invoice_lines')->where('company_id', $companyId)->whereIn('id', $ids)
+                    ->update(['unit_amount' => $to['unit'], 'discount_amount' => $to['discount'], 'fee_rate_id' => $to['rate'], 'updated_at' => DB::raw('now()')]);
             }
-            DB::update(
-                "UPDATE invoice_lines l SET unit_amount = v.unit, discount_amount = v.disc, fee_rate_id = v.rate, updated_at = now()
-                   FROM (VALUES {$values}) AS v(id, unit, disc, rate) WHERE l.id = v.id AND l.company_id = ?",
-                [...$bindings, $companyId],
-            );
         }
+    }
+
+    /** Lock the lines (l) and their invoices (i) of a join; MariaDB can only lock every joined table. */
+    private static function lineLock(): string
+    {
+        return Sql::pick('for update of l, i', 'for update');
     }
 
     /** @param array<string, string> $oldTotals invoice id => total before */

@@ -13,12 +13,13 @@ before release; the output you should see is noted where it matters.
 | Component | Version | Notes |
 |---|---|---|
 | PHP | 8.3 or newer | CLI and FPM |
-| PHP extensions | `pdo_pgsql`, `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`, `dom`, `curl`, `zip`, `tokenizer`, `gd` | `ims:install --check` lists anything missing |
+| PHP extensions | `pdo_pgsql` or `pdo_mysql`, `mbstring`, `intl`, `openssl`, `fileinfo`, `ctype`, `json`, `xml`, `dom`, `curl`, `zip`, `tokenizer`, `gd` | `ims:install --check` lists anything missing |
 | Composer | 2.x | |
 | PostgreSQL | 16 to 19 | extensions `btree_gist` and `pg_trgm` (both *trusted*: the database owner can create them, no superuser needed) |
+| or MariaDB / MySQL | 10.11+ / 8.0.23+ | an empty `utf8mb4` database, see [MariaDB and MySQL](#mariadb-and-mysql) |
 | Node.js | 20 or newer (22 LTS recommended) | only to build the front end; not needed at run time |
 | Web server | nginx or Apache with PHP-FPM | |
-| `pg_dump` | same major version as the server or newer | used by `ims:backup` |
+| `pg_dump`, or `mariadb-dump` / `mysqldump` | same major version as the server or newer | used by `ims:backup` (`IMS_PG_DUMP`, `IMS_MYSQL_DUMP` set another path) |
 | Disk / RAM | 2 GB RAM, 10 GB disk for a single institute | photos and PDFs live in `storage/` |
 
 The application has **no CDN or remote dependency at run time**: fonts, icons and scripts are bundled by the
@@ -40,6 +41,13 @@ Create a role and an empty UTF-8 database owned by it:
 sudo -u postgres psql -c "CREATE ROLE ims LOGIN PASSWORD 'change-me';"
 sudo -u postgres createdb -O ims -E UTF8 -T template0 ims
 ```
+
+### MariaDB and MySQL
+
+Set `DB_CONNECTION=mariadb` (or `mysql`), `DB_PORT=3306` and the other `DB_*` values in `.env`, or give `--db-connection=mariadb` to `ims:install`. Everything else is
+the same: the same screens, rules and figures. The database must be empty and use `utf8mb4`. Where the binary log is on (the default of MySQL 8), an administrator
+runs `SET GLOBAL log_bin_trust_function_creators = 1;` first and adds `log_bin_trust_function_creators = 1` under `[mysqld]` in `my.cnf`; otherwise the server refuses
+to create the triggers. `php artisan ims:doctor` checks this. With XAMPP use host `127.0.0.1`, port `3306`.
 
 A split owner/app role setup for stricter installs is described in [database.md](database.md) (section 8).
 
@@ -233,6 +241,7 @@ Each institute has its own users, branches, numbering and books; data never cros
 
 ```bash
 pg_restore --clean --if-exists --no-owner -d ims storage/app/backups/ims-20270101-021000.dump
+gunzip -c storage/app/backups/ims-20270101-021000.sql.gz | mariadb -u ims -p ims   # MariaDB / MySQL: into an empty database
 ```
 
 Copy backups off the server regularly (USB disk, another PC or cloud storage) and also keep `storage/app/public`
@@ -270,7 +279,7 @@ composer test               # Pest; uses DB_DATABASE=ims_test from phpunit.xml
 | Symptom | Cause and fix |
 |---|---|
 | `composer install` fails on `alimarchal/laravel-chart-of-accounts` | The package is downloaded from GitHub. Allow `github.com` (and ideally `codeload.github.com`); when the zip download is blocked Composer falls back to `git clone`, which needs `git` installed. |
-| `could not find driver` | `php8.3-pgsql` (pdo_pgsql) is missing for the PHP that runs the command or FPM. |
+| `could not find driver` | `php8.3-pgsql` (pdo_pgsql) or `php8.3-mysql` (pdo_mysql) is missing for the PHP that runs the command or FPM. |
 | `permission denied to create extension "btree_gist"` | The database is not owned by the application role, or the provider does not allow these extensions. Make the role the owner (`ALTER DATABASE ims OWNER TO ims`) or ask the provider to enable `btree_gist` and `pg_trgm`. |
 | `ims:install` shows `PostgreSQL not reachable yet` | Normal before the `--db-*` options are written to `.env`. If migration then fails, check host, port, password and `pg_hba.conf`. |
 | Blank page or `Vite manifest not found` | Run `npm ci && npm run build`. |

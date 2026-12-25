@@ -83,10 +83,18 @@ final class DashboardScope
         return $this->branchIds === [] ? $q->whereRaw('1 = 0') : $q->whereIn($alias.'.branch_id', $this->branchIds);
     }
 
-    /** Branches on screen as a PostgreSQL array: contacts are shown only of students who are in one of them now (`st.branch_id = any(?::uuid[])`). */
-    public function branchArray(): string
+    /**
+     * Sub-query for the mobile number of student $st: contacts are shown only of students who are in one of the branches on screen now.
+     *
+     * @return array{0: string, 1: list<string>} SQL and its bindings
+     */
+    public function phoneOf(string $st): array
     {
-        return '{'.implode(',', $this->branchId !== null ? [$this->branchId] : $this->branchIds).'}';
+        $ids = $this->branchId !== null ? [$this->branchId] : $this->branchIds;
+        $in = $ids === [] ? 'null' : implode(', ', array_fill(0, count($ids), '?'));
+
+        return ["(select cp.value from contact_points cp where cp.company_id = $st.company_id and cp.student_id = $st.id and $st.branch_id in ($in)
+            and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1)", $ids];
     }
 
     public function cacheKey(string $suffix = ''): string

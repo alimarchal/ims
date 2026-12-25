@@ -8,6 +8,7 @@ use App\Models\Billing\InvoiceLine;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\User;
 use App\Services\Calendar\WorkingCalendar;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -123,6 +124,6 @@ class EnrollmentItem extends Model
     /** Overlapping [from, to] (inclusive) - matches the GiST capacity index. */
     public function scopeOverlapping(Builder $query, string $from, string $to): Builder
     {
-        return $query->whereRaw("daterange(starts_on, ends_on, '[]') && daterange(?::date, ?::date, '[]')", [$from, $to]);
+        return $query->whereRaw(Sql::pick("daterange(starts_on, ends_on, '[]') && daterange(?::date, ?::date, '[]')", 'ends_on >= ? AND starts_on <= ?'), [$from, $to]);
     }
 }

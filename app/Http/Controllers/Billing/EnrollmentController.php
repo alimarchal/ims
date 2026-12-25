@@ -225,7 +225,7 @@ class EnrollmentController extends BillingController
             }
 
             return [$enrollment, $payment];
-        });
+        }, 3);
 
         return response()->json([
             'enrollment_id' => $enrollment->id,

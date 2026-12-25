@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- apply_to: new_admissions = only future enrolments; unissued = + scheduled (not yet issued) lines;
 -- issued_unpaid = + issued lines of invoices with nothing paid; selected_students = only lines ticked in the preview.
@@ -93,6 +97,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::statement('ALTER TABLE fee_rates DROP CONSTRAINT IF EXISTS fee_rates_fee_revision_fk');
         foreach (['fee_revision_items', 'fee_revision_rates', 'fee_revisions'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");

@@ -9,6 +9,7 @@ use App\Models\Payroll\PayrollShareBasis;
 use App\Services\Calendar\WorkingCalendar;
 use App\Services\Enrollment\CapacityService;
 use App\Services\Enrollment\ItemSlots;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -65,7 +66,7 @@ final class PayrollCalculator
         $teaching = $this->teaching($companyId, $branchId, $s, $e, $profiles, $rules, $anchor, $alone, $leaves);
         // one-off items whose month is over and that no approved payslip holds yet, whoever has left meanwhile
         $extras = DB::table('payroll_extras as x')->leftJoin('students as st', 'st.id', '=', 'x.student_id')
-            ->where('x.company_id', $companyId)->where('x.branch_id', $branchId)->whereRaw("(x.period + interval '1 month - 1 day')::date <= ?", [$e])
+            ->where('x.company_id', $companyId)->where('x.branch_id', $branchId)->where('x.period', '<=', CarbonImmutable::parse($e)->addDay()->startOfMonth()->subMonth()->toDateString())
             ->whereNotIn('x.id', self::paidExtras($companyId))->orderBy('x.created_at')
             ->get(['x.id', 'x.profile_id', 'x.direction', 'x.label', 'x.amount', 'x.reason', 'x.student_id', 'st.first_name', 'st.last_name', 'st.admission_no'])
             ->filter(fn ($x) => self::payable($profiles[$x->profile_id]))->groupBy('profile_id');
@@ -580,7 +581,7 @@ final class PayrollCalculator
     {
         return DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')->join('payroll_runs as r', 'r.id', '=', 'l.run_id')
             ->where('l.company_id', $companyId)->when($profileId !== null, fn ($q) => $q->where('l.profile_id', $profileId))->where('r.status', '<>', 'draft')
-            ->whereRaw("it.meta->>'extra_id' IS NOT NULL")->selectRaw("it.meta->>'extra_id' AS id")->pluck('id')->unique()->values()->all();
+            ->whereRaw(Sql::json('it.meta', 'extra_id').' IS NOT NULL')->selectRaw(Sql::json('it.meta', 'extra_id').' AS id')->pluck('id')->unique()->values()->all();
     }
 
     /** Payslip item of classes, hours or students at a rate. @return ?array<string, mixed> */

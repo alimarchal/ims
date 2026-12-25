@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Enrollment\ScheduleIntent;
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -10,6 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- planned_from: the run does not start before this day; NULL = it follows the run before it. length: agreed at enrolment.
 ALTER TABLE enrollment_items
@@ -30,6 +34,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE enrollment_items DROP COLUMN planned_from, DROP COLUMN length_value, DROP COLUMN length_unit;
 ALTER TABLE invoices DROP COLUMN due_anchor, DROP COLUMN due_offset, DROP COLUMN due_late_since;

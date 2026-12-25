@@ -20,7 +20,7 @@
         @if ($card['logo'])<img src="{{ $card['logo'] }}" style="max-height: 11mm; max-width: 24mm;"><br>@endif
         <div style="font-size: {{ $card['free'] ? 21 : 19 }}pt; font-weight: bold; line-height: 1.05; margin-top: 1mm;">{{ $card['free'] ? 'FREE' : preg_replace('/ OFF$/', '', $card['value_en']) }}</div>
         <div style="font-size: 9pt; letter-spacing: 0.6mm; margin-top: 0.5mm;">{{ $card['free'] ? '' : 'OFF' }}</div>
-        @if ($ur)<div dir="rtl" style="{{ $urFont }} font-size: 12pt; margin-top: 1mm;">{{ $card['value_ur'] }}</div>@endif
+        @if ($ur)<div dir="rtl" style="{{ $urFont }} font-size: 12pt; margin-top: 1mm;"><span dir="rtl">&rlm;{{ $card['value_ur'] }}</span></div>@endif
     </td>
     <td style="height: 53mm; padding: 3mm 3mm 2mm 3.5mm; vertical-align: middle;">
         <div style="font-size: 6.5pt; color: #555; text-transform: uppercase; letter-spacing: 0.3mm;">{{ $card['institute'] }}</div>
@@ -87,14 +87,14 @@
 </table>
 </div>
 @else
-{{-- classic: colour header band, value + details left, QR right, footer line --}}
+{{-- classic: colour header band, value + details left, QR right, footer line (mPDF does not hand the colour of a cell down to a table inside it) --}}
 <div style="width: 90mm; height: 54mm; border: 0.3mm solid {{ $line }}; border-radius: 2.5mm; overflow: hidden;">
 <table cellpadding="0" cellspacing="0" style="width: 90mm; height: 54mm; border-collapse: collapse;">
-<tr><td colspan="2" style="height: 10mm; background-color: {{ $bw ? '#ffffff' : $a }}; color: {{ $bw ? '#000' : '#fff' }}; padding: 1.5mm 4mm; vertical-align: middle; {{ $bw ? 'border-bottom: 0.5mm solid #000;' : '' }}">
+<tr><td colspan="2" style="height: 10mm; background-color: {{ $bw ? '#ffffff' : $a }}; padding: 1.5mm 4mm; vertical-align: middle; {{ $bw ? 'border-bottom: 0.5mm solid #000;' : '' }}">
     <table cellpadding="0" cellspacing="0" style="width: 100%;"><tr>
         @if ($card['logo'])<td style="width: 11mm; vertical-align: middle;"><img src="{{ $card['logo'] }}" style="max-height: 8mm; max-width: 10mm;"></td>@endif
-        <td style="font-size: 9pt; font-weight: bold; vertical-align: middle;">{{ $card['institute'] }}</td>
-        <td style="text-align: right; font-size: 6.5pt; letter-spacing: 0.5mm; vertical-align: middle;">COUPON</td>
+        <td style="color: {{ $bw ? '#000' : '#fff' }}; font-size: 9pt; font-weight: bold; vertical-align: middle;">{{ $card['institute'] }}</td>
+        <td style="color: {{ $bw ? '#000' : '#fff' }}; text-align: right; font-size: 6.5pt; letter-spacing: 0.5mm; vertical-align: middle;">COUPON</td>
     </tr></table>
 </td></tr>
 <tr>

@@ -76,7 +76,7 @@ const ur: Dict<typeof en> = {
     'promotions.make.batch': 'ایک بار کے کوڈ کا بیچ',
     'promotions.make.sharedHint': 'ایک کوڈ جو کوئی بھی استعمال کر سکے، مثلاً پوسٹر کے لیے۔',
     'promotions.make.batchHint': 'ہر کوڈ ایک بار چلتا ہے؛ چھپے ہوئے کارڈ کے لیے بہتر۔',
-    'promotions.make.code': 'کوڈ (اختیاری)',
+    'promotions.make.code': 'کوڈ',
     'promotions.make.codeHint': 'خالی چھوڑیں تو خود بن جائے گا۔',
     'promotions.make.maxUses': 'کتنی بار استعمال',
     'promotions.make.expires': 'کوپن کی میعاد',

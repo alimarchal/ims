@@ -8,6 +8,7 @@ use App\Models\Academic\PacePlan;
 use App\Models\Academic\Room;
 use App\Models\Academic\TimeSlot;
 use App\Services\Calendar\WorkingCalendar;
+use App\Support\Database\Sql;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -227,7 +228,9 @@ class CapacityService
     /** Lock every room of the branch in one fixed order: a plan may use more than one room, and a fixed order cannot deadlock. */
     public function lockRooms(string $branchId): void
     {
-        Room::allBranches()->where('branch_id', $branchId)->orderBy('id')->lockForUpdate()->get(['id']);
+        if (Room::allBranches()->where('branch_id', $branchId)->orderBy('id')->lockForUpdate()->get(['id'])->isEmpty()) {
+            Sql::lock('rooms:'.$branchId);
+        }
     }
 
     /**

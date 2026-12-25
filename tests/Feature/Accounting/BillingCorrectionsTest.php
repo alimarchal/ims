@@ -265,7 +265,7 @@ test('money work locks the student before invoices and receipts, like a transfer
     [$s, $id] = $this->billed($this->branchA, '800');
     $locks = [];
     DB::listen(function ($q) use (&$locks) {
-        if (preg_match('/from "?(\w+)"?.* for (update|key share)$/i', $q->sql, $m)) {
+        if (preg_match('/from ["`]?(\w+)["`]?.* for (no key )?update$/i', $q->sql, $m)) {
             $locks[] = $m[1];
         }
     });

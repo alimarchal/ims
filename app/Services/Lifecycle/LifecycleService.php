@@ -12,6 +12,7 @@ use App\Models\Academic\EnrollmentItem;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Lifecycle\LifecycleEvent;
+use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Billing\DbRules;
@@ -194,6 +195,10 @@ final class LifecycleService
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($enrollment, $action, $in, $user, $reason) {
+            Student::hold($enrollment->student_id);
+            if ($action === 'rejoin') {
+                $this->capacity->lockRooms($enrollment->branch_id);
+            }
             /** @var Enrollment $e */
             $e = Enrollment::query()->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
             $from = $e->status->value;
@@ -206,6 +211,7 @@ final class LifecycleService
             $to = self::RULES[$action]['to'];
 
             $items = EnrollmentItem::query()->where('enrollment_id', $e->id)->orderBy('sequence')->lockForUpdate()->get();
+            Invoice::query()->where('enrollment_id', $e->id)->orderBy('id')->lockForUpdate()->get(['id']);
             $rows = $this->invoiceRows($e, $items, $action, $date, $user);
             // the user's choice for the optional rows; absent = the defaults shown in the preview
             $wanted = array_key_exists('void_invoice_ids', $in) && $in['void_invoice_ids'] !== null
@@ -292,7 +298,7 @@ final class LifecycleService
             event(new EnrollmentLifecycleChanged($e->id, $e->student_id, $action, $from, $to, $changed, $e->company_id, $e->branch_id));
 
             return $event;
-        }));
+        }, 3));
     }
 
     /* ------------------------------------------------------------------ rules */

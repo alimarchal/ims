@@ -42,7 +42,7 @@ class ProgressEnrollments extends Command
             }
 
             return [$started, $done, $completed];
-        }));
+        }, 3));
 
         $this->info("Started {$started}, finished {$done} course run(s); completed {$completed} enrolment(s).");
 

@@ -111,7 +111,7 @@ final class AiAssistant
     private function spend(string $companyId, int $limit, int $chars): void
     {
         $day = now()->toDateString();
-        DB::statement('INSERT INTO ai_usage (company_id, day, calls, chars_in, updated_at) VALUES (?, ?, 0, 0, now()) ON CONFLICT (company_id, day) DO NOTHING', [$companyId, $day]);
+        DB::table('ai_usage')->insertOrIgnore(['company_id' => $companyId, 'day' => $day, 'calls' => 0, 'chars_in' => 0, 'updated_at' => now()]);
         $ok = DB::table('ai_usage')->where('company_id', $companyId)->where('day', $day)->where('calls', '<', $limit)
             ->update(['calls' => DB::raw('calls + 1'), 'chars_in' => DB::raw('chars_in + '.(int) $chars), 'updated_at' => now()]);
 

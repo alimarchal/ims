@@ -12,6 +12,7 @@ use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
 use App\Services\Students\ContactNormalizer;
 use App\Services\Students\StudentAccess;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -55,14 +56,14 @@ final class TeacherWorkload
             ->leftJoin('rooms as r', 'r.id', '=', 'enrollment_items.room_id')
             ->leftJoin('time_slots as ts', fn ($j) => $j->on('ts.company_id', '=', 'enrollment_items.company_id')->whereRaw(ItemSlots::covers('enrollment_items')))
             ->groupBy('c.id', 'c.name', 'c.code', 'r.id', 'r.name', 'ts.id', 'ts.label', 'ts.starts_at', 'ts.ends_at')
-            ->selectRaw("c.id as course_id, c.name as course, c.code as course_code, r.id as room_id, r.name as room, ts.id as slot_id, ts.label as slot,
-                to_char(ts.starts_at, 'HH24:MI') as starts_at, to_char(ts.ends_at, 'HH24:MI') as ends_at,
-                count(*) filter (where enrollment_items.status = 'running') as running,
-                count(*) filter (where enrollment_items.status = 'planned') as planned,
-                count(*) filter (where enrollment_items.status = 'done') as done,
-                count(*) filter (where ? between enrollment_items.starts_on and enrollment_items.ends_on and enrollment_items.status = 'running') as today,
+            ->selectRaw('c.id as course_id, c.name as course, c.code as course_code, r.id as room_id, r.name as room, ts.id as slot_id, ts.label as slot,
+                '.Sql::hourMinute('ts.starts_at').' as starts_at, '.Sql::hourMinute('ts.ends_at')." as ends_at,
+                count(case when enrollment_items.status = 'running' then 1 end) as running,
+                count(case when enrollment_items.status = 'planned' then 1 end) as planned,
+                count(case when enrollment_items.status = 'done' then 1 end) as done,
+                count(case when ? between enrollment_items.starts_on and enrollment_items.ends_on and enrollment_items.status = 'running' then 1 end) as today,
                 min(enrollment_items.starts_on) as first_day, max(enrollment_items.ends_on) as last_day", [$today])
-            ->orderBy('ts.starts_at')->orderBy('c.name')
+            ->orderByRaw(Sql::order('ts.starts_at'))->orderBy('c.name')
             ->toBase()->get();
 
         return $rows->map(fn ($r) => [
@@ -167,7 +168,7 @@ final class TeacherWorkload
         $phones = $contacts && $studentIds !== [] ? DB::table('contact_points')->forCompany()->whereIn('student_id', Student::query()->select('id')->whereIn('id', $studentIds))->where('kind', 'mobile')
             ->where('is_active', true)->orderByDesc('is_primary')->get(['student_id', 'value'])->groupBy('student_id') : collect();
         $dues = $fees && $studentIds !== [] ? DB::table('invoices')->forCompany()->whereIn('student_id', $studentIds)->whereIn('status', ['issued', 'partial'])
-            ->groupBy('student_id')->selectRaw('student_id, sum(balance) as due, sum(balance) filter (where due_date < ?::date) as overdue', [$today])->get()->keyBy('student_id') : collect();
+            ->groupBy('student_id')->selectRaw('student_id, sum(balance) as due, sum(case when due_date < ? then balance end) as overdue', [$today])->get()->keyBy('student_id') : collect();
 
         return $items->map(function (EnrollmentItem $i) use ($today, $phones, $dues, $contacts, $fees) {
             $att = $i->attendance;

@@ -44,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
             $max = (int) config('ims.security.login_max_attempts', 5);
 
             return [
-                Limit::perMinute($max)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+                Limit::perMinute($max)->by(strtolower((string) ($request->input('email') ?? $request->user()?->email)).'|'.$request->ip()),
                 Limit::perMinute($max * 4)->by('ip|'.$request->ip()),
             ];
         });

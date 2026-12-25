@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- price_locked_as_of: grandfathering. NULL = follows rate changes; a date = fee revisions price this enrolment as of that date.
 -- (No separate boolean: "price_lock" is exactly "price_locked_as_of IS NOT NULL".)
@@ -128,6 +132,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['attendance', 'enrollment_marks', 'enrollment_items', 'enrollments'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");
         }

@@ -153,7 +153,7 @@ export default function StaffShow({ profile: p, rules, absences, leaves, advance
                             <SimpleTable head={<tr><th>{t('payroll.advance.given')}</th><th>{t('payroll.advance.kind')}</th><th className="!text-end">{t('payroll.advance.amount')}</th><th className="!text-end">{t('payroll.advance.instalment')}</th><th className="!text-end">{t('payroll.advance.recovered')}</th><th className="!text-end">{t('payroll.advance.outstanding')}</th><th /></tr>}>
                                 {advances.map((a) => (
                                     <tr key={a.id} className={a.status === 'void' ? 'opacity-50 line-through' : undefined}>
-                                        <td><DateText value={a.given_on} /><div className="ltr-iso text-[11.5px] text-ink-3">{a.voucher}</div></td>
+                                        <td><DateText value={a.given_on} /><div className="ltr-iso block text-[11.5px] text-ink-3">{a.voucher}</div></td>
                                         <td>{t(`payroll.advance.${a.kind}` as MessageKey)}{a.reason ? <span className="block text-[12px] text-ink-3">{a.reason}</span> : null}</td>
                                         <td className="text-end"><Money value={a.amount} /></td>
                                         <td className="text-end"><Money value={a.instalment} /></td>
@@ -179,7 +179,7 @@ export default function StaffShow({ profile: p, rules, absences, leaves, advance
                                     <tr key={e.id}>
                                         <td><DateText value={e.entry_on} /></td>
                                         <td>{t(e.kind === 'retain' ? 'payroll.security.retain' : e.kind === 'release' ? 'payroll.security.release' : 'payroll.security.refunded')}</td>
-                                        <td className="text-ink-2">{e.note}<div className="ltr-iso text-[11.5px] text-ink-3">{e.voucher_number}</div></td>
+                                        <td className="text-ink-2">{e.note}<div className="ltr-iso block text-[11.5px] text-ink-3">{e.voucher_number}</div></td>
                                         <td className="text-end"><Money value={e.kind === 'retain' ? e.amount : `-${e.amount}`} className={e.kind === 'retain' ? undefined : 'text-success'} /></td>
                                     </tr>
                                 ))}
@@ -194,7 +194,7 @@ export default function StaffShow({ profile: p, rules, absences, leaves, advance
                             <SimpleTable head={<tr><th>{t('payroll.month')}</th><th>{t('payroll.status')}</th><th className="!text-end">{t('payroll.earnings')}</th><th className="!text-end">{t('payroll.cuts')}</th><th className="!text-end">{t('payroll.net')}</th><th>{t('payroll.paid')}</th></tr>}>
                                 {payslips.map((s) => (
                                     <tr key={s.line_id}>
-                                        <td><Link href={`/payroll/runs/${s.run_id}`} className="font-medium hover:underline">{periodName(s.starts_on, s.ends_on, locale)}</Link><div className="ltr-iso text-[11.5px] text-ink-3">{s.number}</div></td>
+                                        <td><Link href={`/payroll/runs/${s.run_id}`} className="font-medium hover:underline">{periodName(s.starts_on, s.ends_on, locale)}</Link><div className="ltr-iso block text-[11.5px] text-ink-3">{s.number}</div></td>
                                         <td><RunStatus status={s.status} /></td>
                                         <td className="text-end"><Money value={s.earnings} /></td>
                                         <td className="text-end"><Money value={Number(s.deductions) + Number(s.retention) + Number(s.recovery)} /></td>

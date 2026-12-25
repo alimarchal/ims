@@ -46,7 +46,7 @@
             <tr><td width="18%" class="muted">{{ $T['name'] }}</td><td class="bold">{{ $line->name }}</td>
                 <td width="18%" class="muted">{{ $T['month'] }}</td><td class="bold num">{{ $run->title() }}</td></tr>
             <tr><td class="muted">{{ $T['designation'] }}</td><td>{{ $line->designation ?: $T['none'] }}</td>
-                <td class="muted">{{ $T['cnic'] }}</td><td class="num">{{ $s['profile']?->cnic ?: $T['none'] }}</td></tr>
+                <td class="muted">{{ $T['cnic'] }}</td><td class="num">{{ \App\Support\Validation\Pk::displayCnic($s['profile']?->cnic) ?: $T['none'] }}</td></tr>
             @if ($s['profile']?->bank_account)
                 <tr><td class="muted">{{ $T['account'] }}</td><td class="num" colspan="3">{{ $s['profile']->bank_account }}</td></tr>
             @endif

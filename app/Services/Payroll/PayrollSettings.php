@@ -3,6 +3,7 @@
 namespace App\Services\Payroll;
 
 use App\Models\Platform\Setting;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Institute payroll settings (settings table, group `payroll`, company-wide):
@@ -40,11 +41,13 @@ final class PayrollSettings
     /** @param list<string> $kinds */
     public static function save(string $companyId, string $basis, array $kinds, ?int $startDay = null): void
     {
-        if ($startDay !== null) {
-            Setting::put('payroll.period_start_day', max(1, min(28, $startDay)), 'payroll', null, $companyId);
-        }
-        Setting::put('payroll.share_basis', in_array($basis, self::BASES, true) ? $basis : 'collected', 'payroll', null, $companyId);
-        Setting::put('payroll.share_fee_kinds', array_values(array_intersect(self::KINDS, $kinds)) ?: ['tuition'], 'payroll', null, $companyId);
+        DB::transaction(function () use ($companyId, $basis, $kinds, $startDay) {
+            if ($startDay !== null) {
+                Setting::put('payroll.period_start_day', max(1, min(28, $startDay)), 'payroll', null, $companyId);
+            }
+            Setting::put('payroll.share_basis', in_array($basis, self::BASES, true) ? $basis : 'collected', 'payroll', null, $companyId);
+            Setting::put('payroll.share_fee_kinds', array_values(array_intersect(self::KINDS, $kinds)) ?: ['tuition'], 'payroll', null, $companyId);
+        });
         Setting::flush();
     }
 }

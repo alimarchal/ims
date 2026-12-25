@@ -31,7 +31,7 @@ test('a registration is stored as pending with campaign data, an inquiry and a s
         ->and(DB::table('students')->where('company_id', $c->id)->where('first_name', 'Ayesha')->exists())->toBeFalse();
 
     $lead = DB::table('leads')->where('id', $reg->lead_id)->sole();
-    expect($lead->source)->toBe('facebook')->and($lead->consent_whatsapp)->toBeTrue()->and($lead->status)->toBe('new');
+    expect($lead->source)->toBe('facebook')->and((bool) $lead->consent_whatsapp)->toBeTrue()->and($lead->status)->toBe('new');
     expect(DB::table('online_links')->where('code', $code)->value('submissions'))->toBe(1);
     expect(DB::table('activity_log')->where('event', 'online.registration_received')->exists())->toBeTrue();
 

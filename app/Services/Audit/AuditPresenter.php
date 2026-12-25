@@ -3,6 +3,7 @@
 namespace App\Services\Audit;
 
 use App\Models\User;
+use App\Support\Database\Sql;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -245,7 +246,7 @@ class AuditPresenter
             // roles are shared between institutes (no company_id) and a company is its own row
             $query = DB::table($table.' as r')->when(! in_array($table, ['roles', 'companies'], true), fn ($q) => $q->forCompany());
             $found = $query->where(fn ($w) => $w->whereIn('r.id', $ids)->when($people !== [], fn ($p) => $p->orWhereIn('r.uuid', $people)))
-                ->selectRaw('r.id::text AS id, '.($table === 'users' ? 'r.uuid::text AS uuid, ' : '')."{$expr} AS name")->get();
+                ->selectRaw(Sql::text('r.id').' AS id, '.($table === 'users' ? Sql::text('r.uuid').' AS uuid, ' : '')."{$expr} AS name")->get();
 
             foreach ($found as $record) {
                 $this->names[$type][$record->id] = $record;

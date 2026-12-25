@@ -33,7 +33,7 @@ class DefaulterController extends BillingController
         $totals = (clone $overdue)->selectRaw('count(DISTINCT student_id) AS students, COALESCE(sum(balance), 0) AS amount')->first();
         $agg = $overdue->groupBy('student_id')
             ->select('student_id', DB::raw('count(*) AS invoices'), DB::raw('sum(balance) AS overdue'), DB::raw('min(due_date) AS oldest_due'))
-            ->orderByDesc(DB::raw('sum(balance)'));
+            ->orderByDesc(DB::raw('sum(balance)'))->orderBy('student_id');
 
         $page = $agg->paginate($this->perPage($request))->withQueryString();
         $ids = collect($page->items())->pluck('student_id');

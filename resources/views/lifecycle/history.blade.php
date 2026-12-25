@@ -7,7 +7,7 @@
     $dues = $academics['dues'] ?? null;
     $describe = function (array $e) use ($label, $money) {
         return match ($e['type']) {
-            'lifecycle' => ucfirst(str_replace('_', ' ', $e['event'])).(($e['from'] ?? null) || ($e['to'] ?? null) ? ' ('.$label($e['from'] ?? null).' → '.$label($e['to'] ?? null).')' : '')
+            'lifecycle' => ucfirst(str_replace('_', ' ', $e['event'])).(($e['from'] ?? null) || ($e['to'] ?? null) ? ' ('.implode(' → ', array_filter([$label($e['from'] ?? null), $label($e['to'] ?? null)])).')' : '')
                 .(($e['program'] ?? null) ? ' · '.$e['program'] : '').(($e['return_on'] ?? null) ? ' · expected back '.\Carbon\Carbon::parse($e['return_on'])->format('d-M-Y') : ''),
             'enrolment' => 'Enrolled in '.($e['program'] ?? '—').' ('.$label($e['status'] ?? null).')',
             'marks' => ($e['event'] === 'attempt'
@@ -15,7 +15,7 @@
                 : 'Marks · '.($e['course'] ?? '').' · '.rtrim(rtrim((string) $e['obtained'], '0'), '.').'/'.rtrim(rtrim((string) $e['max'], '0'), '.')),
             'certificate' => ($e['event'] === 'revoked' ? 'Certificate revoked ' : 'Certificate issued ').($e['serial'] ?? '').(($e['grade'] ?? null) ? ' · grade '.$e['grade'] : ''),
             'payment' => match ($e['event']) { 'refund' => 'Refund ', 'payment_void' => 'Payment voided ', default => 'Payment ' }.$money($e['amount'] ?? 0).' · '.($e['number'] ?? ''),
-            'message' => 'Message by '.($e['channel'] ?? '').' ('.($e['status'] ?? '').')'.(($e['subject'] ?? null) ? ' · '.$e['subject'] : ''),
+            'message' => 'Message by '.(['whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'email' => 'e-mail'][$e['channel'] ?? ''] ?? $e['channel'] ?? '').' ('.($e['status'] ?? '').')'.(($e['subject'] ?? null) ? ' · '.$e['subject'] : ''),
             'transfer' => 'Transferred '.($e['from'] ?? '').' → '.($e['to'] ?? ''),
             default => 'Document added: '.$label($e['kind'] ?? ''),
         };

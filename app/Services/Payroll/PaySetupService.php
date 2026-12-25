@@ -8,6 +8,7 @@ use App\Models\Payroll\PayrollProfile;
 use App\Models\Payroll\PayrollRule;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -62,7 +63,7 @@ final class PaySetupService
     {
         return $this->tenant->runAs($profile->company_id, $profile->branch_id, fn () => DB::transaction(function () use ($profile, $data, $actor) {
             // same lock as the payroll run: an approval cannot slip between the checks and the writes
-            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$profile->branch_id]);
+            Sql::lock('payroll:'.$profile->branch_id);
             PayrollProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
             if (! empty($data['version']) && $data['version'] !== $this->version($profile)) {
                 throw new RuleViolation('payroll_setup_stale', __('Somebody changed this pay setup meanwhile. Reload the page and try again.'));
@@ -71,7 +72,7 @@ final class PaySetupService
             $changes = $this->saveComponents($profile, $data['components'], (string) $data['effective_from'], $data['reason'] ?? null, $actor);
             if (array_filter($changes, fn (array $c) => ($c['kind'] ?? null) === 'fee_share') !== []) {
                 // two setups naming the same student at the same moment must see each other
-                DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll-shares:'.$profile->company_id]);
+                Sql::lock('payroll-shares:'.$profile->company_id);
                 $over = ShareTotals::over($profile->company_id, self::companyBook($profile->company_id), (string) $data['effective_from'], $profile->id);
                 if ($over !== []) {
                     throw ShareTotals::violation($over[0]);

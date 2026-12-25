@@ -5,14 +5,16 @@ namespace Tests\Feature\Accounting;
 use Alimarchal\LaravelChartOfAccounts\Actions\CloseFiscalYearAction;
 use Alimarchal\LaravelChartOfAccounts\Models\AccountingPeriod;
 use App\Exceptions\RuleViolation;
+use App\Support\Database\Sql;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\Workers;
 
 uses(ConcurrentPostingTestHelpers::class);
 
 /**
- * Real, separate PostgreSQL sessions (tests/Support/accounting_worker.php). The fixtures are COMMITTED (no wrapping test transaction)
+ * Real, separate database sessions (tests/Support/accounting_worker.php). The fixtures are COMMITTED (no wrapping test transaction)
  * so the workers can see them; the next test class rebuilds the database.
  */
 beforeEach(function () {
@@ -24,13 +26,12 @@ afterEach(function () {
 });
 
 test('vouchers posted at the same moment are all booked, numbered without gaps and sealed in one chain', function () {
-    $start = (string) (microtime(true) + 2.5);
-    $workers = [
-        $this->worker('post', $start, $this->branchA->id, '12'),
-        $this->worker('post', $start, $this->branchA->id, '12'),
-        $this->worker('post', $start, $this->branchB->id, '12'),
-    ];
-    $numbers = array_merge(...array_map(fn ($worker) => $this->finish($worker), $workers));
+    $workers = new Workers('accounting_worker.php', [['post', $this->branchA->id, '12'], ['post', $this->branchA->id, '12'], ['post', $this->branchB->id, '12']]);
+    $workers->ready();
+    foreach ([0, 1, 2] as $i) {
+        $workers->send($i, 'go');
+    }
+    $numbers = explode("\n", implode("\n", $workers->finish()));
 
     $this->assertCount(36, $numbers);
     $this->assertCount(36, array_unique($numbers));
@@ -49,10 +50,10 @@ test('a year end close waits for a voucher being posted and includes it', functi
     $this->bridge()->moneyIn($this->branchA, ['category' => 'exam', 'amount' => '1000', 'date' => '2026-06-10', 'method' => 'cash', 'description' => 'June', 'idempotency_key' => (string) Str::uuid()]);
     $june = $this->closeMonthsBefore('2026-06-01');
 
-    $worker = $this->worker('hold', '2026-06-30', $this->branchB->id, '1500');
-    $this->assertSame("posted\n", fgets($worker[1][1]));   // booked by the other session, not committed yet
+    $worker = new Workers('accounting_worker.php', [['hold', $this->branchB->id, '2026-06-30', '1500']]);
+    $worker->ready();   // booked by the other session, not committed yet
     $this->bridge()->inCompany($this->company->id, fn () => app(CloseFiscalYearAction::class)->execute(AccountingPeriod::query()->findOrFail($june)));
-    $this->assertCount(1, $this->finish($worker));
+    $this->assertNotSame('', $worker->finish()[0]);
 
     $period = DB::table('accounting_periods')->find($june);
     $this->assertSame('closed', $period->status);
@@ -71,11 +72,8 @@ test('the nightly check reports a posted entry that was changed behind the appli
     $number = $this->moneyIn($this->branchA);
     $this->assertSame([], $this->bridge()->verify($this->company->id)['problems']);
 
-    DB::transaction(function () use ($number) {
-        DB::statement('ALTER TABLE accounting_journal_entries DISABLE TRIGGER USER');
-        DB::table('accounting_journal_entries')->where('voucher_number', $number)->update(['description' => 'changed by hand']);
-        DB::statement('ALTER TABLE accounting_journal_entries ENABLE TRIGGER USER');
-    });
+    DB::statement(Sql::pick('ALTER TABLE accounting_journal_entries DISABLE TRIGGER USER', 'DROP TRIGGER acct_journals_posted_guard_update'));
+    DB::table('accounting_journal_entries')->where('voucher_number', $number)->update(['description' => 'changed by hand']);
 
     $problems = $this->bridge()->verify($this->company->id)['problems'];
     $this->assertSame(['chain'], array_column($problems, 'check'));
@@ -88,28 +86,6 @@ trait ConcurrentPostingTestHelpers
     {
         $this->artisan('migrate:fresh', $this->migrateFreshUsing());
         RefreshDatabaseState::$migrated = false;   // committed rows below: force a clean rebuild for whoever runs next
-    }
-
-    /** @return array{0: resource, 1: array<int, resource>} */
-    private function worker(string ...$arguments): array
-    {
-        $pipes = [];
-        $process = proc_open([PHP_BINARY, base_path('tests/Support/accounting_worker.php'), ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), getenv());
-
-        return [$process, $pipes];
-    }
-
-    /**
-     * @param  array{0: resource, 1: array<int, resource>}  $worker
-     * @return list<string> the voucher numbers it printed
-     */
-    private function finish(array $worker): array
-    {
-        $out = stream_get_contents($worker[1][1]);
-        $err = stream_get_contents($worker[1][2]);
-        $this->assertSame(0, proc_close($worker[0]), 'worker failed: '.$err.$out);
-
-        return array_values(array_filter(explode("\n", $out), fn ($line) => $line !== '' && $line !== 'posted'));
     }
 
     /** Close every month before $date and return the id of the period that starts on it. */

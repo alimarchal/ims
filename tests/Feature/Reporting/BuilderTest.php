@@ -1,7 +1,10 @@
 <?php
 
 use App\Services\Billing\PaymentService;
+use App\Services\Dashboard\DashboardScope;
 use App\Services\Enrollment\ScheduleGenerator;
+use App\Services\Reporting\Builder\ReportBuilder;
+use App\Services\Reporting\Builder\Sources;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Support\Facades\DB;
 
@@ -74,6 +77,27 @@ test('only whitelisted fields; values are bound, never SQL', function () {
         'filters' => [['field' => 'student', 'op' => 'contains', 'value' => "' or 1=1 --"]]]])->assertOk()->json();
     expect($p['total'])->toBe(0);
     expect(DB::table('students')->count())->toBe(2);
+});
+
+test('every field of every source can be listed, sorted and grouped with the same totals', function () {
+    $this->actingAs($this->owner);
+    $this->as($this->branchA, function () {
+        $scope = DashboardScope::forUser($this->owner);
+        foreach (Sources::KEYS as $source) {
+            $fields = Sources::fields($source);
+            $list = (new ReportBuilder(['source' => $source, 'columns' => array_keys($fields)], $scope))->page(1, 1000);
+            $number = array_key_last(array_filter($fields, fn ($f) => in_array($f['type'], ['number', 'money'], true)));
+            foreach ($fields as $key => $f) {
+                expect((new ReportBuilder(['source' => $source, 'columns' => [$key], 'sort' => ['key' => $key, 'dir' => 'desc']], $scope))->page()['total'])->toBe($list['total']);
+                foreach ($f['type'] === 'date' ? ['day', 'month', 'year'] : [null] as $grain) {
+                    $rows = (new ReportBuilder(['source' => $source, 'group' => [['field' => $key, 'grain' => $grain]],
+                        'aggregates' => [['fn' => 'count'], ...array_map(fn ($fn) => ['fn' => $fn, 'field' => $number], $number ? ['sum', 'avg', 'min', 'max'] : [])]], $scope))->page(1, 1000)['rows'];
+                    expect(array_sum(array_column($rows, 'count_rows')))->toEqual($list['total'], "$source $key $grain")
+                        ->and(array_sum(array_column($rows, "sum_$number")))->toEqual(array_sum(array_column($list['rows'], (string) $number)), "$source $key $grain $number");
+                }
+            }
+        }
+    });
 });
 
 test('branch isolation: a shared report shows each viewer only their own branches; private stays private', function () {

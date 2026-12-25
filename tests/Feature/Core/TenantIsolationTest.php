@@ -9,8 +9,10 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 class CoreTestNote extends Model
 {
@@ -24,9 +26,15 @@ class CoreTestNote extends Model
 uses(TenantIsolationTestHelpers::class);
 
 beforeEach(function () {
-
-    DB::statement('CREATE TABLE core_test_notes (id uuid PRIMARY KEY, company_id uuid NOT NULL, branch_id uuid NOT NULL, body text NOT NULL,
-        created_at timestamptz, updated_at timestamptz, FOREIGN KEY (company_id, branch_id) REFERENCES branches (company_id, id))');
+    // temporary: creating any other table would commit the test's transaction on MariaDB/MySQL
+    Schema::create('core_test_notes', function (Blueprint $t) {
+        $t->temporary();
+        $t->uuid('id')->primary();
+        $t->uuid('company_id');
+        $t->uuid('branch_id');
+        $t->text('body');
+        $t->timestampsTz();
+    });
 
     Route::middleware(['web', 'auth'])->get('/_test/notes', fn () => CoreTestNote::query()->orderBy('body')->pluck('body'));
     Route::middleware(['web', 'auth'])->get('/_test/raw-notes', fn () => DB::table('core_test_notes')->forCompany()->forBranch()->orderBy('body')->pluck('body'));

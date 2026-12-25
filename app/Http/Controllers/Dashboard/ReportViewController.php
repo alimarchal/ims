@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Services\Reports\ReportRegistry;
 use App\Support\Tenancy\CurrentTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class ReportViewController extends Controller
         $rows = DB::table('report_views')->where('company_id', $this->company())->where('user_id', $request->user()->id)->where('report', $report)->orderBy('name')->get();
 
         return response()->json(['data' => $rows->map(fn ($v) => [
-            'id' => $v->id, 'name' => $v->name, 'createdAt' => $v->created_at,
+            'id' => $v->id, 'name' => $v->name, 'createdAt' => CarbonImmutable::parse($v->created_at)->toIso8601String(),
             'query' => ['filters' => (object) json_decode($v->filters, true), 'sort' => $v->sort, 'perPage' => $v->per_page],
         ])->all()]);
     }

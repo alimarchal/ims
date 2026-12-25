@@ -89,7 +89,7 @@ export default function InvoiceShow({ invoice: i, fee_types, can }: Props) {
                     >
                         {i.lines.map((l) => (
                             <tr key={l.id}>
-                                <td>{l.description}<span className="block text-[12px] text-ink-3">{l.fee_type}</span></td>
+                                <td>{l.description}{l.fee_type && l.fee_type !== l.description ? <span className="block text-[12px] text-ink-3">{l.fee_type}</span> : null}</td>
                                 <td className="text-end tabular-nums">{l.qty}</td>
                                 <td className="text-end"><Money value={l.unit_amount} /></td>
                                 <td className="text-end">{l.discount_amount !== '0.00' ? <><Money value={l.discount_amount} className="text-success" />{l.discount ? <span className="block text-[12px] text-ink-3">{discountText(t, { ...l.discount, scope: null })}</span> : null}</> : '—'}</td>

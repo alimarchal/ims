@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -12,12 +13,18 @@ return new class extends Migration
 
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::table('courses')->whereIn('code', self::CODES)->where('room_kind', 'design_lab')
             ->update(['room_kind' => 'computer_lab', 'updated_at' => now()]);
     }
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         // Not reversed: afterwards a moved course cannot be told apart from one that was set to computer_lab by hand.
     }
 };

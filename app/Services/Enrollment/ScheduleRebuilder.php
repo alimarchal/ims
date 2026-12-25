@@ -39,9 +39,9 @@ class ScheduleRebuilder
         }
 
         return DbRules::guard(fn () => DB::transaction(function () use ($enrollment, $from, $reason) {
+            $this->capacity->lockRooms($enrollment->branch_id); // before the enrolment, as a calendar change does
             /** @var Enrollment $e */
             $e = Enrollment::allBranches()->with('pacePlan')->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
-            $this->capacity->lockRooms($e->branch_id); // before any seat check: locking room by room in course order could deadlock
             $calendar = WorkingCalendar::for($e->company_id, $e->branch_id);
             $from = CarbonImmutable::parse($from->toDateString());
             $items = EnrollmentItem::query()->with(['course', 'slot'])->where('enrollment_id', $e->id)->orderBy('sequence')->lockForUpdate()->get();
@@ -128,7 +128,7 @@ class ScheduleRebuilder
             ]);
 
             return count($moved);
-        }));
+        }, 3));
     }
 
     /** @param list<string> $movedIds @param Collection<int, EnrollmentItem> $items every run, by sequence */

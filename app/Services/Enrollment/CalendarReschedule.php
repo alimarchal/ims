@@ -16,6 +16,8 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Billing\BillingSettings;
 use App\Services\Calendar\WorkingCalendar;
 use App\Services\Notifications\Notifier;
+use App\Support\Database\Concurrency;
+use App\Support\Database\Sql;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -75,13 +77,17 @@ class CalendarReschedule
                 DB::transaction(function () use ($companyId, $branch, $from, $reason, $total) {
                     $move = new CalendarMove;
                     [$runs, $fees] = $this->plan($companyId, $branch, $from, $move, true);
-                    self::write('enrollment_items', ['starts_on' => 'date', 'ends_on' => 'date', 'planned_from' => 'date', 'status' => 'varchar'], array_column($runs, 'row'));
-                    self::write('invoices', ['issue_date' => 'date', 'due_date' => 'date', 'due_anchor' => 'date', 'due_late_since' => 'date'], $fees);
+                    $stamp = fn (array $row) => $row + ['updated_at' => now()];
+                    Sql::updateRows('enrollment_items', ['starts_on' => 'date', 'ends_on' => 'date', 'planned_from' => 'date', 'status' => 'varchar', 'updated_at' => 'timestamptz'], array_map($stamp, array_column($runs, 'row')));
+                    Sql::updateRows('invoices', ['issue_date' => 'date', 'due_date' => 'date', 'due_anchor' => 'date', 'due_late_since' => 'date', 'updated_at' => 'timestamptz'], array_map($stamp, $fees));
                     $this->record($branch, $from, $reason, $runs, $move);
                     $this->tellOffice($companyId, $branch, $from, $move);
                     $total->add($move);
                 }, 3);
             } catch (Throwable $e) {
+                if (Concurrency::caused($e)) {
+                    throw $e;   // the database gave up the whole transaction, not only this part
+                }
                 report($e);
                 $total->failed = true;
             }
@@ -370,17 +376,6 @@ class CalendarReschedule
         }
 
         return $rows;
-    }
-
-    /** One statement for many rows. @param array<string, string> $columns name => SQL type @param list<array<string, mixed>> $rows with id */
-    private static function write(string $table, array $columns, array $rows): void
-    {
-        $set = implode(', ', array_map(fn ($c) => "{$c} = v.{$c}", array_keys($columns)));
-        $tuple = '(?::uuid, '.implode(', ', array_map(fn ($type) => "?::{$type}", $columns)).')';
-        foreach (array_chunk($rows, 500) as $chunk) {
-            DB::update("UPDATE {$table} t SET {$set}, updated_at = now() FROM (VALUES ".implode(', ', array_fill(0, count($chunk), $tuple)).') v (id, '.implode(', ', array_keys($columns)).') WHERE t.id = v.id',
-                array_merge(...array_map(fn ($r) => [$r['id'], ...array_map(fn ($c) => $r[$c], array_keys($columns))], $chunk)));
-        }
     }
 
     /** Audit trail: one line per enrolment (its page shows why the dates moved) and one for the office with the numbers, per direction. */

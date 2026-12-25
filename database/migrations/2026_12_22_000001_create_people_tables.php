@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- students.status_id is the CURRENT status (read on every list); student_status_history is the append-only log of changes.
 -- Contacts live in contact_points (any number of mobiles / e-mails, per-channel opt-ins); guardians in guardians.
@@ -242,6 +246,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         foreach (['student_transfers', 'student_status_history', 'student_notes', 'student_documents', 'contact_points',
             'student_guardians', 'guardians', 'students'] as $t) {
             DB::statement("DROP TABLE IF EXISTS {$t} CASCADE");

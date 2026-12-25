@@ -99,6 +99,13 @@ test('empty database is safe for every role', function () {
     $this->actingAs($owner)->get('/reports/fee-collection')->assertOk()->assertInertia(fn (Assert $p) => $p->where('meta.total', 0)->where('totals.amount', '0.00'));
 });
 
+test('somebody who may not open receipts and invoices sees no money on the dashboard', function () {
+    $this->demo(5);
+    $this->actingAs($this->user(['certificate_officer'], [$this->main]))->get('/dashboard')->assertOk()->assertInertia(fn (Assert $p) => $p
+        ->where('dashboard.kind', 'reception')->has('dashboard.kpis.admissions_today')->missing('dashboard.kpis.collected_today')
+        ->missing('dashboard.kpis.overdue_amount')->where('dashboard.dues', null)->where('dashboard.today_by_method', null));
+});
+
 test('ai card only appears when a provider exists and is enabled', function () {
     $this->demo(5);
     $owner = $this->user(['owner'], [$this->main, $this->second]);

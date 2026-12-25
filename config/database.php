@@ -58,9 +58,16 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // the same behaviour as PostgreSQL: "name" is an identifier, || joins text, every reader sees what others have committed,
+            // and times are kept in the zone of config/app.php
+            'modes' => ['ANSI_QUOTES', 'PIPES_AS_CONCAT', 'ONLY_FULL_GROUP_BY', 'STRICT_TRANS_TABLES', 'NO_ZERO_IN_DATE', 'NO_ZERO_DATE', 'ERROR_FOR_DIVISION_BY_ZERO', 'NO_ENGINE_SUBSTITUTION'],
+            'isolation_level' => 'READ COMMITTED',
+            'timezone' => (new DateTime('now', new DateTimeZone(env('APP_TIMEZONE', 'Asia/Karachi'))))->format('P'),
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_FOUND_ROWS => true, // an update counts the rows it matched, not only those it changed
+                Mysql::ATTR_INIT_COMMAND => 'SET SESSION group_concat_max_len = 1048576, innodb_lock_wait_timeout = 10', // lists are not cut at 1024 characters; nobody waits 50 s for a lock
             ]) : [],
         ],
 
@@ -78,9 +85,16 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // the same behaviour as PostgreSQL: "name" is an identifier, || joins text, every reader sees what others have committed,
+            // and times are kept in the zone of config/app.php
+            'modes' => ['ANSI_QUOTES', 'PIPES_AS_CONCAT', 'ONLY_FULL_GROUP_BY', 'STRICT_TRANS_TABLES', 'NO_ZERO_IN_DATE', 'NO_ZERO_DATE', 'ERROR_FOR_DIVISION_BY_ZERO', 'NO_ENGINE_SUBSTITUTION'],
+            'isolation_level' => 'READ COMMITTED',
+            'timezone' => (new DateTime('now', new DateTimeZone(env('APP_TIMEZONE', 'Asia/Karachi'))))->format('P'),
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_FOUND_ROWS => true, // an update counts the rows it matched, not only those it changed
+                Mysql::ATTR_INIT_COMMAND => 'SET SESSION group_concat_max_len = 1048576, innodb_lock_wait_timeout = 10', // lists are not cut at 1024 characters; nobody waits 50 s for a lock
             ]) : [],
         ],
 

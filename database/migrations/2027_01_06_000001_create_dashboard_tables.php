@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -8,6 +9,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 -- id is the id the browser generated (DataList saved views; not necessarily a uuid), so the key is (user, id): it can never collide across people.
 CREATE TABLE report_views (
@@ -33,6 +37,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP INDEX IF EXISTS payments_number_search_idx;
 DROP INDEX IF EXISTS invoices_number_search_idx;

@@ -6,6 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Models\User;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
+use App\Support\Database\Sql;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -35,7 +36,7 @@ class DashboardService
             'owner', 'manager' => $this->management($s, $user),
             'accountant' => $this->accountant($s),
             'teacher' => $this->teacher($s),
-            default => $this->reception($s),
+            default => $this->reception($s, $user),
         };
     }
 
@@ -116,24 +117,26 @@ class DashboardService
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function reception(DashboardScope $s): array
+    /** Front desk, and everybody without a dashboard of their own: receipts and dues only for people who may open them. @return array<string, mixed> */
+    private function reception(DashboardScope $s, ?User $user): array
     {
         $adm = $this->admissions($s);
-        $money = $this->money($s, withMine: true);
-        $ageing = $this->ageing($s);
+        $money = $user === null || $user->can('payments.view') ? $this->money($s, withMine: true) : null;
+        $ageing = $user === null || $user->can('invoices.view') ? $this->ageing($s) : null;
 
         return [
             'kpis' => [
                 'admissions_today' => $adm['today'],
                 'admissions_month' => collect($adm['months'])->last()['n'] ?? 0,
+            ] + ($money === null ? [] : [
                 'collected_today' => $money['collected_today'],
                 'collected_mine_today' => $money['mine_today'],
+            ]) + ($ageing === null ? [] : [
                 'overdue_amount' => $ageing['overdue_amount'],
                 'overdue_count' => $ageing['overdue_count'],
-            ],
-            'today_by_method' => $money['today_by_method'],
-            'dues' => $this->dues($s, 10),
+            ]),
+            'today_by_method' => $money['today_by_method'] ?? null,
+            'dues' => $ageing === null ? null : $this->dues($s, 10),
             'starting_today' => $this->classes($s, startingToday: true),
             'upcoming' => $this->upcoming($s, 8),
         ];
@@ -156,44 +159,39 @@ class DashboardService
     // ------------------------------------------------------------------ metrics
 
     /**
-     * Students by status / gender / branch / district / age band in ONE scan (GROUPING SETS).
+     * Students by status / gender / branch / district / age band in ONE scan: counted per combination, added up here.
      *
      * @return array{status: array<string,int>, status_labels: array<string,array<string,string>>, gender: array<string,int>, branch: list<array<string,mixed>>, district: list<array<string,mixed>>, age: array<string,int>}
      */
     private function students(DashboardScope $s): array
     {
+        $age = Sql::age("'{$s->today->toDateString()}'", 's.dob');
         $inner = $s->q('students as s')
             ->join('student_statuses as st', 'st.id', '=', 's.status_id')
             ->join('branches as b', 'b.id', '=', 's.branch_id')
             ->leftJoin('districts as d', 'd.id', '=', 's.district_id')
             ->whereNull('s.deleted_at')
-            ->selectRaw(<<<'SQL'
-                st.code as status, st.label_en, st.label_ur, s.gender, s.branch_id, b.name as branch, b.code as branch_code, s.district_id, d.name as district, d.name_ur as district_ur,
-                case when s.dob is null then 'unknown'
-                     when extract(year from age(?::date, s.dob)) < 15 then 'u15'
-                     when extract(year from age(?::date, s.dob)) < 18 then '15-17'
-                     when extract(year from age(?::date, s.dob)) < 25 then '18-24'
-                     when extract(year from age(?::date, s.dob)) < 35 then '25-34'
-                     else '35+' end as band
-                SQL, [$s->today->toDateString(), $s->today->toDateString(), $s->today->toDateString(), $s->today->toDateString()]);
+            ->selectRaw("st.code as status, st.sort, s.gender, s.branch_id, s.district_id, case when s.dob is null then 'unknown'
+                when {$age} < 15 then 'u15' when {$age} < 18 then '15-17' when {$age} < 25 then '18-24' when {$age} < 35 then '25-34' else '35+' end as band,
+                st.label_en, st.label_ur, b.name as branch, b.code as branch_code, d.name as district, d.name_ur as district_ur");
 
         $rows = DB::query()->fromSub($inner, 'x')
-            ->selectRaw('grouping(status, gender, branch_id, district_id, band) as g, status, min(label_en) as label_en, min(label_ur) as label_ur, gender, branch_id, min(branch) as branch, min(branch_code) as branch_code, district_id, min(district) as district, min(district_ur) as district_ur, band, count(*) as n')
-            ->groupByRaw('grouping sets ((status), (gender), (branch_id), (district_id), (band))')
+            ->selectRaw('status, min(label_en) as label_en, min(label_ur) as label_ur, gender, branch_id, min(branch) as branch, min(branch_code) as branch_code, district_id, min(district) as district, min(district_ur) as district_ur, band, count(*) as n')
+            ->groupBy('status', 'gender', 'branch_id', 'district_id', 'band')->orderByRaw('min(sort), status, min(branch_code), min(district), gender, band')
             ->get();
 
         $out = ['status' => [], 'status_labels' => [], 'gender' => [], 'branch' => [], 'district' => [], 'age' => []];
 
         foreach ($rows as $r) {
             $n = (int) $r->n;
-            match ((int) $r->g) {
-                15 => [$out['status'][$r->status] = $n, $out['status_labels'][$r->status] = ['en' => $r->label_en, 'ur' => $r->label_ur]],
-                23 => $out['gender'][$r->gender ?? 'unknown'] = $n,
-                27 => $out['branch'][] = ['id' => $r->branch_id, 'name' => $r->branch, 'code' => $r->branch_code, 'n' => $n],
-                29 => $out['district'][] = ['id' => $r->district_id, 'name' => $r->district ?? '—', 'name_ur' => $r->district_ur ?? $r->district ?? '—', 'n' => $n],
-                30 => $out['age'][$r->band] = $n,
-                default => null,
-            };
+            $out['status'][$r->status] = ($out['status'][$r->status] ?? 0) + $n;
+            $out['status_labels'][$r->status] = ['en' => $r->label_en, 'ur' => $r->label_ur];
+            $out['gender'][$r->gender ?? 'unknown'] = ($out['gender'][$r->gender ?? 'unknown'] ?? 0) + $n;
+            $out['age'][$r->band] = ($out['age'][$r->band] ?? 0) + $n;
+            $out['branch'][$r->branch_id] ??= ['id' => $r->branch_id, 'name' => $r->branch, 'code' => $r->branch_code, 'n' => 0];
+            $out['branch'][$r->branch_id]['n'] += $n;
+            $out['district'][$r->district_id ?? ''] ??= ['id' => $r->district_id, 'name' => $r->district ?? '—', 'name_ur' => $r->district_ur ?? $r->district ?? '—', 'n' => 0];
+            $out['district'][$r->district_id ?? '']['n'] += $n;
         }
 
         usort($out['district'], fn ($a, $b) => $b['n'] <=> $a['n']);
@@ -210,23 +208,13 @@ class DashboardService
      */
     private function admissions(DashboardScope $s): array
     {
-        $inner = $s->q('students as s')->whereNull('s.deleted_at')
+        $byDay = $s->q('students as s')->whereNull('s.deleted_at')
             ->whereBetween('s.admitted_on', [$s->windowStart()->toDateString(), $s->today->toDateString()])
-            ->selectRaw("date_trunc('month', s.admitted_on)::date as m, s.admitted_on as d");
-
-        $rows = DB::query()->fromSub($inner, 'x')
-            ->selectRaw('grouping(m) as gm, m, d, count(*) as n')
-            ->groupByRaw('grouping sets ((m), (d))')
-            ->get();
-
+            ->groupBy('s.admitted_on')->selectRaw('s.admitted_on as d, count(*) as n')->pluck('n', 'd')->map(fn ($n) => (int) $n)->all();
         $byMonth = [];
-        $byDay = [];
-        foreach ($rows as $r) {
-            if ((int) $r->gm === 0) {
-                $byMonth[(string) $r->m] = (int) $r->n;
-            } else {
-                $byDay[(string) $r->d] = (int) $r->n;
-            }
+        foreach ($byDay as $d => $n) {
+            $m = substr($d, 0, 7).'-01';
+            $byMonth[$m] = ($byMonth[$m] ?? 0) + $n;
         }
 
         $months = [];
@@ -256,14 +244,14 @@ class DashboardService
 
         $inv = $s->q('invoices as i')->where('i.status', '<>', 'void')
             ->whereBetween('i.due_date', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw("date_trunc('month', i.due_date)::date as m, sum(i.total) as due, sum(i.paid_amount) as paid")
+            ->selectRaw(Sql::monthStart('i.due_date').' as m, sum(i.total) as due, sum(i.paid_amount) as paid')
             ->groupByRaw('1')->get()->keyBy(fn ($r) => (string) $r->m);
 
         $pay = $s->q('payments as p')->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->where('p.received_on', '>=', $start->toDateString())->where('p.received_on', '<=', $s->today->toDateString())
             ->selectRaw(
-                "date_trunc('month', p.received_on)::date as m, p.method, sum(p.amount) as amt, count(*) as n,
-                 coalesce(sum(p.amount) filter (where p.received_on = ?::date), 0) as today_amt, count(*) filter (where p.received_on = ?::date) as today_n,
-                 coalesce(sum(p.amount) filter (where p.received_on = ?::date and p.received_by = ?), 0) as mine_amt",
+                Sql::monthStart('p.received_on').' as m, p.method, sum(p.amount) as amt, count(*) as n,
+                 sum(case when p.received_on = ? then p.amount else 0 end) as today_amt, count(case when p.received_on = ? then 1 end) as today_n,
+                 sum(case when p.received_on = ? and p.received_by = ? then p.amount else 0 end) as mine_amt',
                 [$s->today->toDateString(), $s->today->toDateString(), $s->today->toDateString(), $s->userId],
             )->groupByRaw('1, 2')->get();
 
@@ -324,23 +312,21 @@ class DashboardService
      */
     private function ageing(DashboardScope $s): array
     {
-        $t = $s->today->toDateString();
-        $r = $s->q('invoices as i')->whereIn('i.status', ['issued', 'partial'])->selectRaw(
-            "coalesce(sum(i.balance), 0) as receivable,
-             coalesce(sum(i.balance) filter (where i.due_date >= '".$t."'::date), 0) as b0, count(*) filter (where i.due_date >= '".$t."'::date) as n0,
-             coalesce(sum(i.balance) filter (where i.due_date < '".$t."'::date and i.due_date >= ('".$t."'::date - 30)), 0) as b1, count(*) filter (where i.due_date < '".$t."'::date and i.due_date >= ('".$t."'::date - 30)) as n1,
-             coalesce(sum(i.balance) filter (where i.due_date < ('".$t."'::date - 30) and i.due_date >= ('".$t."'::date - 60)), 0) as b2, count(*) filter (where i.due_date < ('".$t."'::date - 30) and i.due_date >= ('".$t."'::date - 60)) as n2,
-             coalesce(sum(i.balance) filter (where i.due_date < ('".$t."'::date - 60) and i.due_date >= ('".$t."'::date - 90)), 0) as b3, count(*) filter (where i.due_date < ('".$t."'::date - 60) and i.due_date >= ('".$t."'::date - 90)) as n3,
-             coalesce(sum(i.balance) filter (where i.due_date < ('".$t."'::date - 90)), 0) as b4, count(*) filter (where i.due_date < ('".$t."'::date - 90)) as n4",
-        )->first();
-
-        $buckets = [
-            ['key' => 'current', 'amount' => $this->dec($r->b0), 'n' => (int) $r->n0],
-            ['key' => '1-30', 'amount' => $this->dec($r->b1), 'n' => (int) $r->n1],
-            ['key' => '31-60', 'amount' => $this->dec($r->b2), 'n' => (int) $r->n2],
-            ['key' => '61-90', 'amount' => $this->dec($r->b3), 'n' => (int) $r->n3],
-            ['key' => '90+', 'amount' => $this->dec($r->b4), 'n' => (int) $r->n4],
+        $day = fn (int $ago): string => "'".$s->today->subDays($ago)->toDateString()."'";
+        $when = [
+            'current' => "i.due_date >= {$day(0)}",
+            '1-30' => "i.due_date < {$day(0)} and i.due_date >= {$day(30)}",
+            '31-60' => "i.due_date < {$day(30)} and i.due_date >= {$day(60)}",
+            '61-90' => "i.due_date < {$day(60)} and i.due_date >= {$day(90)}",
+            '90+' => "i.due_date < {$day(90)}",
         ];
+        $sums = array_map(fn (string $w, int $i) => "sum(case when $w then i.balance end) as b$i, count(case when $w then 1 end) as n$i", $when, array_keys(array_keys($when)));
+        $r = $s->q('invoices as i')->whereIn('i.status', ['issued', 'partial'])->selectRaw('sum(i.balance) as receivable, '.implode(', ', $sums))->first();
+
+        $buckets = [];
+        foreach (array_keys($when) as $i => $key) {
+            $buckets[] = ['key' => $key, 'amount' => $this->dec($r->{"b$i"}), 'n' => (int) $r->{"n$i"}];
+        }
         $overdue = array_slice($buckets, 1);
 
         return [
@@ -376,8 +362,8 @@ class DashboardService
     {
         $returning = 'exists (select 1 from enrollments e2 where e2.company_id = e.company_id and e2.student_id = e.student_id and (e2.enrolled_on, e2.id) < (e.enrolled_on, e.id))';
         $r = $s->q('enrollments as e')->where('e.enrolled_on', '>=', $s->windowStart()->toDateString())
-            ->selectRaw("count(*) filter (where not $returning) as new_y, count(*) filter (where $returning) as ret_y,
-                count(*) filter (where e.enrolled_on >= ?::date and not $returning) as new_m, count(*) filter (where e.enrolled_on >= ?::date and $returning) as ret_m",
+            ->selectRaw("count(case when not $returning then 1 end) as new_y, count(case when $returning then 1 end) as ret_y,
+                count(case when e.enrolled_on >= ? and not $returning then 1 end) as new_m, count(case when e.enrolled_on >= ? and $returning then 1 end) as ret_m",
                 [$s->monthStart()->toDateString(), $s->monthStart()->toDateString()])->first();
 
         return ['new_year' => (int) $r->new_y, 'returning_year' => (int) $r->ret_y, 'new_month' => (int) $r->new_m, 'returning_month' => (int) $r->ret_m];
@@ -395,7 +381,7 @@ class DashboardService
             ->join('enrollment_items as ei', 'ei.room_id', '=', 'r2.id')
             ->join('time_slots as ts2', fn ($j) => $j->on('ts2.branch_id', '=', 'r2.branch_id')->whereRaw(ItemSlots::covers('ei', 'ts2.id')))
             ->where('ei.company_id', $s->companyId)->whereIn('ei.status', ['planned', 'running'])
-            ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d])
+            ->whereRaw('CAST(? AS date) between ei.starts_on and ei.ends_on', [$d])
             ->selectRaw('r2.id as room_id, ts2.id as slot_id, count(*) as used')->groupBy('r2.id', 'ts2.id');
 
         $rows = $s->q('rooms as r')->join('branches as b', 'b.id', '=', 'r.branch_id')
@@ -431,7 +417,7 @@ class DashboardService
             ->where('ei.company_id', $s->companyId)->where('ei.status', 'planned')
             ->whereBetween('ei.starts_on', [$s->today->toDateString(), $s->today->addDays(7)->toDateString()])
             ->selectRaw("st.id as student_id, st.first_name || ' ' || coalesce(st.last_name, '') as student, c.name as course, c.name_ur as course_ur, ei.starts_on, e.branch_id, ei.slot_id, ei.slot_count, ei.slot_ids, count(*) over () as total")
-            ->orderBy('ei.starts_on')->orderBy('ts.starts_at')->orderBy('ei.id')->limit($limit)->get();
+            ->orderBy('ei.starts_on')->orderByRaw('ts.starts_at is null, ts.starts_at')->orderBy('ei.id')->limit($limit)->get();
 
         return [
             'total' => (int) ($rows->first()->total ?? 0),
@@ -443,7 +429,7 @@ class DashboardService
     private function certificates(DashboardScope $s): array
     {
         $r = $s->q('certificate_issues as ci')->whereNull('ci.revoked_at')->selectRaw(
-            'count(*) as valid, count(*) filter (where ci.issued_on >= ?::date) as month, count(*) filter (where ci.issued_on >= ?::date) as year',
+            'count(*) as valid, count(case when ci.issued_on >= ? then 1 end) as month, count(case when ci.issued_on >= ? then 1 end) as year',
             [$s->monthStart()->toDateString(), $s->yearStart()->toDateString()],
         )->first();
 
@@ -454,13 +440,13 @@ class DashboardService
     private function dues(DashboardScope $s, int $limit): array
     {
         $t = $s->today->toDateString();
+        [$phone, $branches] = $s->phoneOf('st');
 
         return $s->q('invoices as i')->join('students as st', 'st.id', '=', 'i.student_id')
             ->whereIn('i.status', ['issued', 'partial'])->where('i.due_date', '<', $t)->where('i.balance', '>', 0)
             ->selectRaw(
-                "i.id, i.number, st.id as student_id, st.admission_no, st.first_name || ' ' || coalesce(st.last_name, '') as student, i.balance, i.due_date, (?::date - i.due_date) as days,
-                 (select cp.value from contact_points cp where cp.company_id = st.company_id and cp.student_id = st.id and st.branch_id = any(?::uuid[]) and cp.kind = 'mobile' and cp.is_active order by cp.is_primary desc, cp.created_at limit 1) as phone",
-                [$t, $s->branchArray()],
+                "i.id, i.number, st.id as student_id, st.admission_no, st.first_name || ' ' || coalesce(st.last_name, '') as student, i.balance, i.due_date, ".Sql::daysBetween('i.due_date', '?')." as days, $phone as phone",
+                [$t, ...$branches],
             )->orderBy('i.due_date')->orderByDesc('i.balance')->orderBy('i.id')->limit($limit)->get()
             ->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'student_id' => $r->student_id, 'admission_no' => $r->admission_no, 'student' => trim($r->student),
                 'balance' => $this->dec($r->balance), 'due_date' => $r->due_date, 'days' => (int) $r->days, 'phone' => $r->phone])->all();
@@ -485,7 +471,7 @@ class DashboardService
         if ($startingToday) {
             $q->where('ei.starts_on', $d);
         } else {
-            $q->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
+            $q->whereRaw('CAST(? AS date) between ei.starts_on and ei.ends_on', [$d]);
         }
         if ($teacher !== null) {
             $q->whereIn('ei.id', TeacherLinks::itemIds($teacher, $s->companyId));
@@ -495,14 +481,16 @@ class DashboardService
             $people = $q->clone()->distinct()->count('e.student_id');
         }
 
+        $names = Sql::join("st.first_name || ' ' || coalesce(st.last_name, '')", "\n", 'st.first_name');
+
         return $q->selectRaw(
-            "c.id as course_id, c.name as course, c.name_ur as course_ur, r.name as room, ts.label as slot, to_char(ts.starts_at, 'HH24:MI') as starts_at, to_char(ts.ends_at, 'HH24:MI') as ends_at,
-             count(distinct e.student_id) as students, (array_agg(st.first_name || ' ' || coalesce(st.last_name, '') order by st.first_name))[1:5] as sample",
+            'c.id as course_id, c.name as course, c.name_ur as course_ur, r.name as room, ts.label as slot, '.Sql::hourMinute('ts.starts_at').' as starts_at, '.Sql::hourMinute('ts.ends_at')." as ends_at,
+             count(distinct e.student_id) as students, {$names} as sample",
         )->groupBy('c.id', 'c.name', 'c.name_ur', 'r.name', 'ts.label', 'ts.starts_at', 'ts.ends_at')
-            ->orderBy('ts.starts_at')->orderBy('c.name')->limit(60)->get()
+            ->orderByRaw('ts.starts_at is null, ts.starts_at')->orderBy('c.name')->limit(60)->get()
             ->map(fn ($r) => ['course_id' => $r->course_id, 'course' => $r->course, 'course_ur' => $r->course_ur ?: $r->course, 'room' => $r->room, 'slot' => $r->slot,
                 'starts_at' => $r->starts_at, 'ends_at' => $r->ends_at, 'students' => (int) $r->students,
-                'sample' => array_map('trim', $this->pgArray($r->sample))])->all();
+                'sample' => array_map('trim', array_slice(explode("\n", $r->sample), 0, 5))])->all();
     }
 
     private function refundsMonth(DashboardScope $s): string
@@ -528,10 +516,10 @@ class DashboardService
         $t = $s->today->toDateString();
 
         $stu = $s->across('students as s')->join('student_statuses as st', 'st.id', '=', 's.status_id')->whereNull('s.deleted_at')
-            ->selectRaw("s.branch_id, count(*) filter (where st.code = 'active') as active, count(*) filter (where s.admitted_on >= ?::date) as admitted", [$m])->groupBy('s.branch_id');
+            ->selectRaw("s.branch_id, count(case when st.code = 'active' then 1 end) as active, count(case when s.admitted_on >= ? then 1 end) as admitted", [$m])->groupBy('s.branch_id');
         $inv = $s->across('invoices as i')->where('i.status', '<>', 'void')
-            ->selectRaw("i.branch_id, coalesce(sum(i.total) filter (where i.due_date >= ?::date and i.due_date <= (date_trunc('month', ?::date) + interval '1 month - 1 day')::date), 0) as due,
-                coalesce(sum(i.balance) filter (where i.status in ('issued', 'partial') and i.due_date < ?::date), 0) as overdue", [$m, $m, $t])->groupBy('i.branch_id');
+            ->selectRaw("i.branch_id, sum(case when i.due_date between ? and ? then i.total else 0 end) as due,
+                sum(case when i.status in ('issued', 'partial') and i.due_date < ? then i.balance else 0 end) as overdue", [$m, $s->today->endOfMonth()->toDateString(), $t])->groupBy('i.branch_id');
         $pay = $s->across('payments as p')->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->where('p.received_on', '>=', $m)
             ->selectRaw('p.branch_id, coalesce(sum(p.amount), 0) as collected')->groupBy('p.branch_id');
 
@@ -554,15 +542,5 @@ class DashboardService
     private function add(mixed $a, mixed $b): string
     {
         return number_format(((int) round((float) $a * 100) + (int) round((float) $b * 100)) / 100, 2, '.', '');
-    }
-
-    /** @return list<string> */
-    private function pgArray(?string $v): array
-    {
-        if ($v === null || $v === '{}' || $v === '') {
-            return [];
-        }
-
-        return array_map(fn ($x) => stripcslashes(trim($x, '"')), str_getcsv(trim($v, '{}'), ',', '"', '\\'));
     }
 }

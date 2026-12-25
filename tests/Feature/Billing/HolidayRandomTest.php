@@ -58,7 +58,7 @@ test('dates are always what a calendar worked out by hand says', function (int $
             $close = $last($next, $x['classes'], $x['branch']);
             $this->assertSame([[$start, $end], [$next, $close]], DB::table('enrollment_items')->where('enrollment_id', $x['enrollment']->id)->orderBy('sequence')->get()
                 ->map(fn ($i) => [$i->starts_on, $i->ends_on])->all(), $this->story());
-            $this->assertSame([$start, $next, $close], DB::table('invoices')->where('enrollment_id', $x['enrollment']->id)->orderBy('id')->skip(1)->pluck('due_date')->all(), $this->story());
+            $this->assertSame([$start, $next, $close], DB::table('invoices')->where('enrollment_id', $x['enrollment']->id)->orderBy('id')->pluck('due_date')->slice(1)->values()->all(), $this->story());
         }
     };
 

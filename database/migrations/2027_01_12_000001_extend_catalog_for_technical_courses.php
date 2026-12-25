@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MySqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +13,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (MySqlSchema::covers(__FILE__)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 ALTER TABLE courses  DROP CONSTRAINT courses_category_check;
 ALTER TABLE programs DROP CONSTRAINT programs_category_check;
@@ -52,6 +56,9 @@ SQL);
 
     public function down(): void
     {
+        if (MySqlSchema::covers(__FILE__, true)) {
+            return;
+        }
         DB::unprepared(<<<'SQL'
 DROP TABLE IF EXISTS category_room_rules;
 ALTER TABLE programs DROP COLUMN IF EXISTS is_demo, DROP COLUMN IF EXISTS note, DROP COLUMN IF EXISTS nvqf_level;

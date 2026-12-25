@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Promotions;
 use App\Models\Promotions\Coupon;
 use App\Models\Promotions\Offer;
 use App\Services\Promotions\CouponService;
+use App\Support\Database\Sql;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -19,12 +21,12 @@ class CouponListing
         $schemeEnd = DB::table('discount_schemes')->forCompany()->where('id', $offer->discount_scheme_id)->value('valid_to');
 
         $q = Coupon::query()->where('offer_id', $offer->id)
-            ->when($term !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', 'like', '%'.strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', $term)).'%')->orWhere('recipient_name', 'ilike', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%')))
+            ->when($term !== '', fn ($w) => $w->where(fn ($x) => $x->where('code', 'like', '%'.strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', $term)).'%')->orWhere('recipient_name', Sql::ilike(), '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%')))
             ->addSelect(['coupons.*'])
             ->selectSub(DB::table('coupon_sends')->whereColumn('coupon_sends.coupon_id', 'coupons.id')->where('status', 'queued')->selectRaw('count(*)'), 'sent_count')
             ->selectSub(DB::table('coupon_sends')->whereColumn('coupon_sends.coupon_id', 'coupons.id')->where('status', 'skipped')->selectRaw('count(*)'), 'skipped_count')
             ->selectSub(DB::table('coupon_sends as cs')->join('message_outbox as mo', 'mo.id', '=', 'cs.outbox_id')->whereColumn('cs.coupon_id', 'coupons.id')->where('mo.status', 'sent')->selectRaw('count(*)'), 'delivered_count')
-            ->selectSub(DB::table('coupon_sends')->whereColumn('coupon_sends.coupon_id', 'coupons.id')->selectRaw("string_agg(distinct channel, ',')"), 'channels')
+            ->selectSub(DB::table('coupon_sends')->whereColumn('coupon_sends.coupon_id', 'coupons.id')->selectRaw(Sql::join('channel', ',', distinct: true)), 'channels')
             ->selectSub(DB::table('coupon_redemptions')->whereColumn('coupon_redemptions.coupon_id', 'coupons.id')->selectRaw('count(*)'), 'used_count')
             ->selectSub(DB::table('coupon_sends')->whereColumn('coupon_sends.coupon_id', 'coupons.id')->selectRaw('max(created_at)'), 'last_sent_at')
             ->orderByDesc('created_at');
@@ -45,7 +47,7 @@ class CouponListing
 
             return ['id' => $c->id, 'code' => $c->code, 'kind' => $c->kind, 'recipient' => $c->recipient_name, 'recipient_type' => $c->recipient_type, 'max_uses' => $c->kind === 'shared' ? $c->max_uses : 1,
                 'used' => $used, 'sent' => (int) $c->sent_count, 'skipped' => (int) $c->skipped_count, 'delivered' => (int) $c->delivered_count, 'channels' => $c->channels ? explode(',', $c->channels) : [],
-                'last_sent_at' => $c->last_sent_at, 'expires_on' => $last, 'state' => $state];
+                'last_sent_at' => $c->last_sent_at ? CarbonImmutable::parse($c->last_sent_at)->toIso8601String() : null, 'expires_on' => $last, 'state' => $state];
         });
 
         return [
