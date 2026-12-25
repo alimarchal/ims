@@ -12,6 +12,7 @@ use App\Support\Rbac\DefaultRoles;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\Workers;
 
 uses(RaceHelpers::class);
 
@@ -126,31 +127,20 @@ trait RaceHelpers
      */
     private function race(array $requests, User|array $by, array $config = []): array
     {
-        $workers = $pipes = $out = [];
+        $workers = new Workers('race_worker.php', array_fill(0, count($requests), []));
         foreach ($requests as $i => [$method, $url, $body]) {
-            $workers[$i] = proc_open([PHP_BINARY, base_path('tests/Support/race_worker.php')], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes[$i], base_path());
-            fwrite($pipes[$i][0], json_encode(['method' => $method, 'url' => $url, 'body' => $body, 'config' => $config, 'now' => now()->toDateTimeString(),
-                'user' => (is_array($by) ? $by[$i] : $by)->id, 'branch' => $this->branchA->id])."\n");
+            $workers->send($i, json_encode(['method' => $method, 'url' => $url, 'body' => $body, 'config' => $config, 'now' => now()->toDateTimeString(),
+                'user' => (is_array($by) ? $by[$i] : $by)->id, 'branch' => $this->branchA->id]));
         }
-        foreach ($workers as $i => $worker) {
-            $said = fgets($pipes[$i][1]);
-            if ($said !== "ready\n") {
-                proc_terminate($worker);
-                $this->fail($said.stream_get_contents($pipes[$i][1]).stream_get_contents($pipes[$i][2]));
-            }
+        $workers->ready();
+        foreach (array_keys($requests) as $i) {
+            $workers->send($i, 'go');
         }
-        foreach ($workers as $i => $worker) {
-            fwrite($pipes[$i][0], "go\n");
-        }
-        foreach ($workers as $i => $worker) {
-            $text = stream_get_contents($pipes[$i][1]);
-            $out[$i] = json_decode($text, true) ?? ['status' => 0, 'body' => $text.stream_get_contents($pipes[$i][2])];
-            proc_close($worker);
-        }
+        $out = array_map(fn (string $text) => json_decode($text, true) ?? ['status' => 0, 'body' => $text], $workers->finish());
         foreach ($out as $i => $answer) {
-            $said = Str::limit(json_encode($out[$i]), 600);
-            $this->assertContains($out[$i]['status'], [200, 201, 302, 303, 404, 422], "{$requests[$i][1]}: {$said}");
-            $this->assertNotSame('try_again', $out[$i]['body']['reason'] ?? null, "{$requests[$i][1]}: {$said}");
+            $said = Str::limit(json_encode($answer), 600);
+            $this->assertContains($answer['status'], [200, 201, 302, 303, 404, 422], "{$requests[$i][1]}: {$said}");
+            $this->assertNotSame('try_again', $answer['body']['reason'] ?? null, "{$requests[$i][1]}: {$said}");
         }
 
         return $out;

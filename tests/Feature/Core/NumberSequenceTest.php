@@ -9,6 +9,7 @@ use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use Tests\Support\Workers;
 
 uses(NumberSequenceTestHelpers::class);
 
@@ -66,25 +67,8 @@ test('outside a transaction is refused', function () {
 test('gapless and unique under concurrency', function () {
     $workers = 4;
     $each = 15;
-    $procs = [];
-    $pipes = [];
-
-    for ($w = 0; $w < $workers; $w++) {
-        $procs[$w] = proc_open(
-            [PHP_BINARY, base_path('tests/Support/number_sequence_worker.php'), $this->company->id, $this->branchId, (string) $each],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes[$w],
-            base_path(), // the environment is inherited: a list of variables would lose the empty ones (DB_PASSWORD)
-        );
-    }
-
-    $numbers = [];
-    foreach ($procs as $w => $proc) {
-        $out = stream_get_contents($pipes[$w][1]);
-        $err = stream_get_contents($pipes[$w][2]);
-        $this->assertSame(0, proc_close($proc), "worker {$w} failed: {$err}");
-        $numbers = array_merge($numbers, array_filter(explode("\n", trim($out))));
-    }
+    $written = (new Workers('number_sequence_worker.php', array_fill(0, $workers, [$this->company->id, $this->branchId, (string) $each])))->finish();
+    $numbers = array_filter(explode("\n", implode("\n", $written)));
 
     $values = array_map(fn ($n) => (int) substr($n, strrpos($n, '-') + 1), $numbers);
     sort($values);

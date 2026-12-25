@@ -36,7 +36,7 @@ class DashboardService
             'owner', 'manager' => $this->management($s, $user),
             'accountant' => $this->accountant($s),
             'teacher' => $this->teacher($s),
-            default => $this->reception($s),
+            default => $this->reception($s, $user),
         };
     }
 
@@ -117,24 +117,26 @@ class DashboardService
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function reception(DashboardScope $s): array
+    /** Front desk, and everybody without a dashboard of their own: receipts and dues only for people who may open them. @return array<string, mixed> */
+    private function reception(DashboardScope $s, ?User $user): array
     {
         $adm = $this->admissions($s);
-        $money = $this->money($s, withMine: true);
-        $ageing = $this->ageing($s);
+        $money = $user === null || $user->can('payments.view') ? $this->money($s, withMine: true) : null;
+        $ageing = $user === null || $user->can('invoices.view') ? $this->ageing($s) : null;
 
         return [
             'kpis' => [
                 'admissions_today' => $adm['today'],
                 'admissions_month' => collect($adm['months'])->last()['n'] ?? 0,
+            ] + ($money === null ? [] : [
                 'collected_today' => $money['collected_today'],
                 'collected_mine_today' => $money['mine_today'],
+            ]) + ($ageing === null ? [] : [
                 'overdue_amount' => $ageing['overdue_amount'],
                 'overdue_count' => $ageing['overdue_count'],
-            ],
-            'today_by_method' => $money['today_by_method'],
-            'dues' => $this->dues($s, 10),
+            ]),
+            'today_by_method' => $money['today_by_method'] ?? null,
+            'dues' => $ageing === null ? null : $this->dues($s, 10),
             'starting_today' => $this->classes($s, startingToday: true),
             'upcoming' => $this->upcoming($s, 8),
         ];

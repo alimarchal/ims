@@ -56,7 +56,7 @@ export default function ReportShow({ report, result, accounts, ...scope }: Props
             <DataList<Row>
                 id={`accounting-${report}`} title={title} list={list} rows={result.rows.map((r, i) => ({ ...r, _k: String(i) }))} meta={null} rowKey={(r) => r._k ?? ''}
                 columns={columns} filters={filters} noPrint
-                emptyTitle={result.needs_account ? t('accounting.chooseAccount') : t('accounting.noRows')}
+                emptyTitle={t('accounting.noRows')} emptyBecause={result.needs_account ? t('accounting.chooseAccount') : undefined}
             />
             {Object.keys(result.totals).length > 0 ? (
                 <Card className="mt-4" data-testid="report-totals">

@@ -44,13 +44,13 @@ test('temporary password must be changed first', function () {
     $i['owner']->forceFill(['password_changed_at' => null])->save();
 
     $this->actingAs($i['owner'])->get('/admin/users')->assertRedirect('/account/password');
-    $this->actingAs($i['owner'])->get('/account/password')->assertOk()->assertInertia(fn ($p) => $p->component('Auth/ChangePassword')->where('forced', true));
+    $this->actingAs($i['owner'])->get('/account/password')->assertOk()->assertInertia(fn ($p) => $p->component('Auth/ChangePassword')->where('forced', true)->where('auth.blocked', true));
 
     $this->actingAs($i['owner'])->put('/account/password', [
         'current_password' => 'secret-123', 'password' => 'NewSecret99', 'password_confirmation' => 'NewSecret99',
     ])->assertRedirect('/dashboard');
 
-    $this->actingAs($i['owner']->fresh())->get('/admin/users')->assertOk();
+    $this->actingAs($i['owner']->fresh())->get('/admin/users')->assertOk()->assertInertia(fn ($p) => $p->where('auth.blocked', false));
 });
 
 test('password max age setting forces change', function () {

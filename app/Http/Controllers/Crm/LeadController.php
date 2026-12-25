@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -41,7 +42,7 @@ class LeadController extends Controller
                 AllowedFilter::exact('source', 'leads.source'),
                 AllowedFilter::callback('assigned_to', fn ($q, $v) => $v === 'none' ? $q->whereNull('leads.assigned_to') : $q->where('leads.assigned_to', (int) (is_array($v) ? $v[0] : $v))),
                 AllowedFilter::callback('branch_id', fn ($q, $v) => in_array((string) $v, $this->accessibleBranches(request()), true) ? $q->where('leads.branch_id', (string) $v) : $q),
-                AllowedFilter::callback('program_id', fn ($q, $v) => $q->whereExists(fn ($w) => $w->select(DB::raw(1))->from('lead_programs as lp')->whereColumn('lp.lead_id', 'leads.id')->where('lp.program_id', (string) $v))),
+                AllowedFilter::callback('program_id', fn ($q, $v) => ! Str::isUuid($v) ? $q->whereRaw('0 = 1') : $q->whereExists(fn ($w) => $w->select(DB::raw(1))->from('lead_programs as lp')->whereColumn('lp.lead_id', 'leads.id')->where('lp.program_id', (string) $v))),
                 AllowedFilter::callback('follow_up_due', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereIn('leads.status', Lead::OPEN)->whereDate('leads.next_follow_up_on', '<=', $today) : $q),
                 AllowedFilter::callback('created_from', fn ($q, $v) => strtotime((string) $v) ? $q->where('leads.created_at', '>=', (string) $v) : $q),
                 AllowedFilter::callback('created_to', fn ($q, $v) => strtotime((string) $v) ? $q->where('leads.created_at', '<', now()->parse((string) $v)->addDay()->toDateString()) : $q),

@@ -138,10 +138,24 @@ class PdfFactory
                 $mpdf->SetDisplayPreferences('NoPrintScaling');
             }
 
-            $mpdf->WriteHTML($html);
+            $mpdf->WriteHTML(self::urduFont($html));
 
             return $mpdf->Output('', 'S');
         });
+    }
+
+    /**
+     * Urdu words typed by staff (a student's name on an English receipt) in the Urdu font: the Latin fonts have no such letters and mPDF
+     * does not replace Arabic script by itself, so they would print as empty boxes. The Urdu font is small, so it is set larger there.
+     * Elements and documents that are Urdu already (class "ur", dir="rtl") have their own font and size.
+     */
+    private static function urduFont(string $html): string
+    {
+        $urdu = 'class="[^"]*\bur\b|dir="rtl"';
+        $style = 'font-family:'.self::FONT_URDU.(preg_match("/<html[^>]*dir=\"rtl\"|<body[^>]*>\s*<[^>]*({$urdu})/", $html) === 1 ? '' : ';font-size:1.3em');
+
+        return preg_replace_callback('/(<[^<>]*>)([^<]*\p{Arabic}[^<]*)(?=<)/u', fn (array $m) => $m[1].(preg_match("/{$urdu}/", $m[1]) === 1 ? $m[2]
+            : preg_replace('/\p{Arabic}+(?:[\s،۔]+\p{Arabic}+)*/u', '<span style="'.$style.'">$0</span>', $m[2])), $html) ?? $html;
     }
 
     /**
@@ -173,6 +187,8 @@ class PdfFactory
      */
     public function batch(array $documents, string $format = self::A4, ?string $title = null): string
     {
+        $documents = array_map(self::urduFont(...), $documents);
+
         return $this->mute(function () use ($documents, $format, $title) {
             $roll = $format === self::RECEIPT_80MM;
             $heights = $roll ? $this->rollHeights($documents) : [];

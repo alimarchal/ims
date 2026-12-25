@@ -88,6 +88,7 @@ test('scheduled invoice rules void and cross student allocation', function () {
         $this->assertSame(InvoiceStatus::Scheduled, $sched->refresh()->status);
         $this->assertDbRejects('invoices_number_chk', fn () => DB::table('invoices')->where('id', $sched->id)->update(['status' => 'issued']));
         DB::table('invoices')->where('id', $sched->id)->update(['status' => 'issued', 'number' => 'INV-9']);
+        $this->assertDbRejects('invoice_immutable', fn () => DB::table('invoices')->where('id', $sched->id)->update(['number' => 'inv-9']));
         $this->assertSame(InvoiceStatus::Paid, $sched->refresh()->status);
         $this->assertDbRejects('invoice_immutable', fn () => DB::table('invoices')->where('id', $sched->id)->update(['status' => 'scheduled']));
 

@@ -2616,7 +2616,7 @@ ALTER TABLE `users`
     MODIFY COLUMN `email_verified_at` datetime(6) NULL,
     MODIFY COLUMN `created_at` datetime(6) NULL,
     MODIFY COLUMN `updated_at` datetime(6) NULL,
-    ADD COLUMN `uuid` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (uuid()),
+    ADD COLUMN `uuid` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     ADD COLUMN `company_id` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     ADD COLUMN `default_branch_id` varchar(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
     ADD COLUMN `phone` varchar(30) NULL,
@@ -2636,6 +2636,9 @@ ALTER TABLE `users`
     ADD CONSTRAINT `users_account_type_chk` CHECK ((CAST(`account_type` AS binary) IN ('staff', 'teacher', 'student', 'guardian', 'platform'))),
     ADD CONSTRAINT `users_branch_requires_company_chk` CHECK (((`default_branch_id` IS NULL) OR (`company_id` IS NOT NULL))),
     ADD CONSTRAINT `users_locale_chk` CHECK ((CAST(`locale` AS binary) IN ('en', 'ur')));
+
+-- on its own: MySQL refuses a uuid() default in the statement that adds the column
+ALTER TABLE `users` ALTER COLUMN `uuid` SET DEFAULT (uuid());
 
 ALTER TABLE `companies`
     ADD CONSTRAINT `companies_accounting_company_fk` FOREIGN KEY (`accounting_company_id`) REFERENCES `accounting_companies` (`id`) ON DELETE RESTRICT;

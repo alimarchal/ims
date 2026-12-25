@@ -144,5 +144,8 @@ jobs:
       - name: Allow triggers
         run: docker exec ${{ job.services.database.id }} ${{ matrix.database.client }} -uroot -pims -e 'SET GLOBAL log_bin_trust_function_creators = 1'
 
+      - name: Build the tables
+        run: php artisan migrate --force
+
       - name: Execute tests
         run: ./vendor/bin/pest --shard=${{ matrix.shard }}/4

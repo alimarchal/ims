@@ -449,7 +449,7 @@ trait ReadsLedger
             'columns' => ['section', 'code', 'account', 'amount'],
             // a contra account (accumulated depreciation, owner drawings) lowers its side
             'rows' => $rows->map(fn ($r) => ['section' => $section($r), 'code' => $r->account_code, 'account' => $r->account_name, 'amount' => Money::fromCents(($r->normal_balance === $r->type_normal_balance ? 1 : -1) * Money::toCents((string) $r->balance))])
-                ->sortBy(fn ($r) => array_search($r['section'], ['assets', 'liabilities', 'equity'], true).$r['code'])->values()->all(),
+                ->sortBy(fn ($r) => array_search($r['section'], ['assets', 'liabilities', 'equity'], true).'-'.($r['code'] ?: 'z'), SORT_STRING)->values()->all(),
             'totals' => ['assets' => number_format((float) $totals['assets'], 2, '.', ''), 'liabilities_equity' => number_format((float) $totals['liabilities_and_equity'], 2, '.', ''), 'difference' => number_format((float) $totals['difference'], 2, '.', '')],
             'as_of' => true,
         ];
@@ -558,7 +558,10 @@ trait ReadsLedger
             }
         }
 
-        $names = DB::table('accounting_parties')->whereIn('id', array_keys($parties))->get(['id', 'code', 'name'])->keyBy('id');
+        // the name the student has today: the party keeps the one of the first posting
+        $names = DB::table('accounting_parties as p')->leftJoin('acc_student_parties as l', 'l.accounting_party_id', '=', 'p.id')->leftJoin('students as s', 's.id', '=', 'l.student_id')
+            ->whereIn('p.id', array_keys($parties))->get(['p.id', 'p.code', 'p.name', 's.first_name', 's.last_name'])
+            ->each(fn (object $p) => $p->name = trim($p->first_name.' '.$p->last_name) ?: $p->name)->keyBy('id');
         $totals = array_fill_keys([...$buckets, 'total'], 0);
         $rows = [];
 

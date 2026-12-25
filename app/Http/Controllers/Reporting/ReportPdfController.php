@@ -57,7 +57,7 @@ class ReportPdfController extends Controller
         }
         foreach (($lang === 'ur' ? ['from' => 'سے', 'to' => 'تک', 'as_of' => 'بتاریخ'] : ['from' => 'From', 'to' => 'To', 'as_of' => 'As of']) as $k => $label) {
             if (isset($applied[$k]) && ! collect($schema)->contains('key', $k)) {
-                $parts[] = $label.': '.$applied[$k];
+                $parts[] = $label.': '.date('d-M-Y', strtotime((string) $applied[$k]));
             }
         }
 

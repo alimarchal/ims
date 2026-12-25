@@ -8,6 +8,7 @@ use App\Services\Payroll\PayrollRunService;
 use App\Support\Database\Sql;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Workers;
 
 uses(PayrollConcurrencyHelpers::class);
 
@@ -60,29 +61,17 @@ trait PayrollConcurrencyHelpers
     /** Two processes wait for the payroll lock of the branch and are let go together. @return list<string> their answers, sorted */
     private function atOnce(string $action, PayrollRun $run, PayrollRunLine $line): array
     {
-        $workers = $pipes = [];
-        DB::transaction(function () use ($action, $run, $line, &$workers, &$pipes) {
+        $arguments = [$action, $run->id, $line->id, (string) $this->owner->id, now()->toDateTimeString()];
+        $workers = DB::transaction(function () use ($run, $arguments) {
             Sql::lock('payroll:'.$run->branch_id);
-            foreach ([0, 1] as $i) {
-                $workers[$i] = proc_open([PHP_BINARY, base_path('tests/Support/payroll_worker.php'), $action, $run->id, $line->id, (string) $this->owner->id, now()->toDateTimeString()],
-                    [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes[$i], base_path());
-            }
-            foreach ([0, 1] as $i) {
-                $this->assertSame("ready\n", fgets($pipes[$i][1]));
-            }
+            $workers = new Workers('payroll_worker.php', [$arguments, $arguments]);
+            $workers->ready();
             usleep(500_000);
-            foreach ($workers as $i => $worker) {
-                if (! proc_get_status($worker)['running']) {
-                    $this->fail('did not wait for the lock: '.stream_get_contents($pipes[$i][1]).stream_get_contents($pipes[$i][2]));
-                }
-            }
+            $workers->assertRunning();
+
+            return $workers;
         });
-        $answers = [];
-        foreach ($workers as $i => $worker) {
-            $answers[] = trim((string) stream_get_contents($pipes[$i][1]));
-            $errors = stream_get_contents($pipes[$i][2]);
-            $this->assertSame(0, proc_close($worker), $errors);
-        }
+        $answers = $workers->finish();
         sort($answers);
 
         return $answers;

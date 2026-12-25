@@ -192,7 +192,7 @@ final class AwkwardDemo
         $first = fn (string $table, string $col = 'id') => DB::table($table)->where('company_id', $this->company)->orderBy('id')->value($col);
 
         return ['program' => $first('programs'), 'course' => $first('courses'), 'branch' => $b->id, 'role' => 'viewer',
-            'user' => (string) DB::table('users')->where('default_branch_id', $b->id)->where('email', '!=', $this->owner->email)->value('uuid'),
+            'user' => (string) DB::table('users')->where('default_branch_id', $b->id)->whereNull('deleted_at')->where('email', '!=', $this->owner->email)->orderBy('id')->value('uuid'),
             'voucher' => DB::table('accounting_journal_entries')->where('branch_id', DB::table('branches')->where('id', $b->id)->value('accounting_branch_id'))->whereNotNull('voucher_number')->value('voucher_number')];
     }
 }

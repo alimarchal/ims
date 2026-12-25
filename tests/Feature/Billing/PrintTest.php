@@ -26,6 +26,15 @@ beforeEach(function () {
     $this->widthOf = fn (string $url) => (int) round((float) (preg_match('/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)/', $this->get($url)->assertOk()->assertHeader('content-type', 'application/pdf')->getContent(), $m) ? $m[1] : 0));
 });
 
+test('an Urdu name on an English document is printed in the Urdu font, not as empty boxes', function () {
+    $pdf = app(PdfFactory::class);
+    $row = fn (string $name) => '<html><body><table><tr><td>Student</td><td><b>'.$name.'</b> (MAIN-26-00002)</td></tr></table></body></html>';
+
+    expect($pdf->fromHtml($row('بلال احمد')))->toContain('Lateef')
+        ->and($pdf->batch([$row('Ali Khan'), $row('بلال احمد')], PdfFactory::RECEIPT_80MM))->toContain('Lateef')
+        ->and($pdf->fromHtml($row('Ali Khan')))->not->toContain('Lateef');
+});
+
 test('a list prints on A4, landscape and 80 mm from one link', function () {
     $url = $this->actingAs($this->owner)->postJson('/print/list', ($this->doc)())->assertOk()->json('url');
 
