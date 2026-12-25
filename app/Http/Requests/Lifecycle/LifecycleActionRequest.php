@@ -32,7 +32,7 @@ class LifecycleActionRequest extends FormRequest
             'slot_ids' => ['nullable', 'array', 'min:1', 'max:12', 'required_with:room_id'],
             'slot_ids.*' => ['uuid', 'distinct'],
             'refund_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
-            'refund_method' => ['nullable', Rule::in(array_column(PaymentMethod::cases(), 'value'))],
+            'refund_method' => ['nullable', Rule::in(PaymentMethod::values())],
         ];
     }
 }

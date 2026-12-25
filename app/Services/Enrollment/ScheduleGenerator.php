@@ -86,7 +86,8 @@ class ScheduleGenerator
      * @param  array{program_id: string, pace_plan_id: string, joining_date: string, enrolled_on?: ?string, room_id?: ?string, slot_id?: ?string, slot_ids?: ?list<string>,
      *     teacher_id?: ?int, discount_scheme_ids?: list<string>, manual_discount?: ?array{type: string, value: string, scope?: string, note?: ?string}, coupon_code?: ?string, extra_fee_type_ids?: list<string>, price_lock?: bool,
      *     course_ids?: ?list<string>, charge_registration?: bool, charge_closing?: bool, branch_id?: ?string, exclude_enrollment_id?: ?string,
-     *     price_locked_as_of?: ?string, skip_discount_checks?: bool, carried_fee_type_ids?: list<string>}  $input
+     *     price_locked_as_of?: ?string, skip_discount_checks?: bool, carried_fee_type_ids?: list<string>,
+     *     billed_course_ids?: list<string>}  $input  billed_course_ids (a transfer): courses the old branch has billed already
      */
     public function preview(array $input): SchedulePlan
     {
@@ -460,6 +461,9 @@ class ScheduleGenerator
         // one tuition invoice per course run
         $tuitionTypes = $types->filter(fn (FeeType $t) => $t->kind === FeeKind::Tuition);
         foreach ($items as $item) {
+            if (in_array($item['course_id'], $in['billed_course_ids'] ?? [], true)) {
+                continue;
+            }
             $start = CarbonImmutable::parse($item['starts_on']);
             $issue = $single ? $enrolledOn : $start->subDays($settings->invoiceLeadDays());
             $issue = $issue->lt($enrolledOn) ? $enrolledOn : $issue;

@@ -3,12 +3,14 @@
 namespace App\Listeners\Accounting;
 
 use App\Events\Billing\CreditApplied;
+use App\Events\Billing\CreditMoved;
 use App\Events\Billing\InvoiceIssued;
 use App\Events\Billing\InvoiceRepriced;
 use App\Events\Billing\InvoiceVoided;
 use App\Events\Billing\PaymentPosted;
 use App\Events\Billing\PaymentVoided;
 use App\Events\Billing\RefundIssued;
+use App\Events\Billing\RefundVoided;
 use App\Services\Accounting\AccountingBridge;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -65,6 +67,20 @@ class PostBillingToLedger implements ShouldQueue
     public function handleRefundIssued(RefundIssued $event): void
     {
         $this->sync(fn () => $this->bridge->syncRefund($event->companyId, $event->refundId));
+    }
+
+    public function handleRefundVoided(RefundVoided $event): void
+    {
+        $this->sync(fn () => $this->bridge->syncRefund($event->companyId, $event->refundId));
+    }
+
+    /** Advance that followed a student to another branch: out of the old branch's books, into the new one's. */
+    public function handleCreditMoved(CreditMoved $event): void
+    {
+        $this->sync(function () use ($event) {
+            $this->bridge->syncRefund($event->companyId, $event->refundId);
+            $this->bridge->syncPayment($event->companyId, $event->paymentId);
+        });
     }
 
     /** A document that no longer exists (rolled back, unknown id) has nothing to post: skip it instead of retrying forever. */

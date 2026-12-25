@@ -11,6 +11,8 @@ enum PaymentMethod: string
     case Jazzcash = 'jazzcash';
     case Easypaisa = 'easypaisa';
     case Card = 'card';
+    /** Advance that moved with a student to another branch: no money was received, so a person can never choose it. */
+    case Transfer = 'transfer';
 
     /** @param  string|null  $locale  'en' on the printed documents, which are in English */
     public function label(?string $locale = null): string
@@ -22,12 +24,19 @@ enum PaymentMethod: string
             self::Jazzcash => __('JazzCash', [], $locale),
             self::Easypaisa => __('Easypaisa', [], $locale),
             self::Card => __('Card', [], $locale),
+            self::Transfer => __('Moved from another branch', [], $locale),
         };
+    }
+
+    /** Methods by which money is received or paid back: the choices on every form. @return list<self> */
+    public static function real(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $m) => $m !== self::Transfer));
     }
 
     /** @return list<string> */
     public static function values(): array
     {
-        return array_column(self::cases(), 'value');
+        return array_column(self::real(), 'value');
     }
 }

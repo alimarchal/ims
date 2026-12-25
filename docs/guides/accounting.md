@@ -56,6 +56,9 @@ IMS document under a per-document advisory lock, so duplicates, retries and out-
 |---|---|
 | Student | Party `STU-<admission no>` (primary mobile / email), receivable 1104 (`acc_student_parties`) |
 | Invoice issued | Party invoice: Dr 1104 / Cr income by fee type (tuition 4101, admission 4102, exam 4103, diploma 4110, material 4111, fine 4202, other 4205) |
+| Advance moves with a student to another branch | Old branch: Dr 1104 / Cr 2108, Dr 2108 / Cr 1190. New branch: receipt Dr 1190 / Cr 1104 |
+| Late fee waived | Credit note: Dr 4202 / Cr 1104 |
+| Refund cancelled | Both refund entries are reversed |
 | Discount / concession on a line | Credit note: Dr 5207 Scholarships and Concessions / Cr 1104 |
 | Invoice repriced (fee revision, fine added) | Only the difference: extra invoice (up) or credit note (down) |
 | Invoice voided | Allocations removed, documents voided (reversing entries) |

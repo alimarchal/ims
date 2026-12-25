@@ -84,7 +84,7 @@ test('check lists match the php enums', function () {
         $this->assertNotNull($def, "CHECK list for {$column}");
         preg_match_all("/'([^']+)'::/", $def, $m);
         $db = $m[1];
-        $php = $enum::values();
+        $php = array_column($enum::cases(), 'value');
         sort($db);
         sort($php);
         $this->assertSame($php, $db, "{$column} vs ".class_basename($enum));

@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports\Definitions;
 
+use App\Enums\PaymentMethod;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
 use Illuminate\Database\Query\Builder;
@@ -92,7 +93,7 @@ class FeeCollectionReport extends Report
         [$from, $to] = $c->period();
         $q = $c->q('payments as p')->join('students as st', 'st.id', '=', 'p.student_id')->join('branches as b', 'b.id', '=', 'p.branch_id')
             ->leftJoin('users as u', 'u.id', '=', 'p.received_by')
-            ->where('p.status', 'posted')->whereBetween('p.received_on', [$from->toDateString(), $to->toDateString()]);
+            ->where('p.status', 'posted')->where('p.method', '<>', PaymentMethod::Transfer->value)->whereBetween('p.received_on', [$from->toDateString(), $to->toDateString()]);
 
         if ($methods = $c->list('method')) {
             $q->whereIn('p.method', $methods);

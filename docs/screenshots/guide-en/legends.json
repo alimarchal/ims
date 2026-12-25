@@ -1708,6 +1708,44 @@
   ],
   "mobile": false
  },
+ "5r-refund-cancel": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Cancel a refund entered by mistake (reason required)"
+   }
+  ],
+  "mobile": false
+ },
+ "5s-invoice-more": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Another due date"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Waive the late fee, all or a part"
+   }
+  ],
+  "mobile": false
+ },
+ "5t-day-reopen": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Open the closed day again (reason required)"
+   }
+  ],
+  "mobile": false
+ },
  "60-matrix-teachers": {
   "title": "",
   "marks": [

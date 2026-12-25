@@ -25,7 +25,7 @@ class CashBookController extends BillingController
             'today' => CarbonImmutable::today()->toDateString(),
             'branch_ready' => $branchId !== null,
             'day' => $branchId ? $book->day($branchId, $date) : null,
-            'can' => ['close' => $request->user()->can('cashbook.close')],
+            'can' => ['close' => $request->user()->can('cashbook.close'), 'reopen' => $request->user()->can('cashbook.reopen')],
         ]);
     }
 
@@ -39,6 +39,14 @@ class CashBookController extends BillingController
         $book->close($this->branchId(), $data['date'], $data['counted_cash'], $data['note'] ?? null, $request->user());
 
         return back()->with('success', __('Cash book closed for the day.'));
+    }
+
+    public function reopen(Request $request, CashBook $book): RedirectResponse
+    {
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $book->reopen($this->branchId(), $data['date'], $data['reason'], $request->user());
+
+        return back()->with('success', __('The day is open again. Close it once more when you are done.'));
     }
 
     public function pdf(Request $request, CashBook $book, BillingDocuments $docs): HttpResponse

@@ -29,6 +29,8 @@ Format: `version (date)`. Dates are placeholders until the first marketplace rel
 - Payroll: pay setup with a live example, share from chosen students, absence over a range of days, own pay period, payslip by hand, approval of one person.
 - Financial statements, invoices, receipts and timetables on one letterhead; fee-day print for many students on A4 or 80 mm.
 - `migrate:fresh --seed --empty`: an empty institute with all master data.
+- Corrections with a reason: waive a late fee, another due date for an issued invoice, cancel a refund, open a closed day again.
+- Fees paid in advance follow a student to another branch; the books show what one branch owes the other.
 - One Print menu on every list and document: A4, black and white, or 80 mm, with the filters or ticked rows on screen.
 - Closing a day moves class and unpaid fee dates later; opening it again brings them back. Two settings switch this off.
 - Help on every page (`?`) in English and Urdu with pictures and search; client manuals in both languages as PDF.

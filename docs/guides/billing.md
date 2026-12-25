@@ -8,7 +8,7 @@ and closing the cash at the end of the day. The screenshots are from the demo in
 | Role | Can do |
 |---|---|
 | Receptionist | Enrol students, see schedules and invoices, collect fees, print receipts, see the day book. Cannot void or refund. |
-| Accountant | See everything. Void invoices and receipts, make refunds, close the day. Cannot enrol. |
+| Accountant | See everything. Void invoices, receipts and refunds, waive late fees, change due dates, make refunds, close the day. Cannot enrol or open a closed day again (`cashbook.reopen`: manager, head office, owner). |
 | Branch manager / head office admin | Everything in their branch(es), including shifting schedules and approving discounts that need approval. |
 | Teacher | Only the course schedules of the students they teach. No money screens. |
 
@@ -80,6 +80,18 @@ Dates are never moved "by one day": they are worked out again from what was plan
 10. Holidays of one branch only concern that branch. Every change is in the audit log.
 11. **New weekly off days count from the day you save them.** Classes already held on such a day stay counted.
 
+### A student moves to another branch
+
+Issued invoices stay with the old branch. The advance (receipts not yet used, and what had been put on fees not yet issued) first settles
+those; the rest moves: per receipt one refund at the old branch and one receipt at the new one, both with the method `transfer`, tied by
+`payments.from_refund_id`. It pays the new branch's fees, oldest due first, also those not issued yet.
+
+No cash changes hands, so moved advance is **not** in the day book, in "collected" figures or in collection reports, and no "payment
+received" message goes out. Teacher shares at the new branch do count it. The books show it in account 1190 *Student Advances with Other
+Branches*: credit at the old branch, debit at the new one, zero for the institute. When the branches settle in cash, enter a journal in each.
+
+Undo: the new branch voids its receipt; the advance goes back to the old branch.
+
 ## 3. Collect fee (Fees > Collect fee)
 
 1. Search the student by name, admission number, phone or CNIC.
@@ -103,10 +115,14 @@ payments at the same time.
 * **Invoices** lists every invoice with filters for status, overdue and due date (behind the *Filters* button).
   Invoices that are not issued yet (*Scheduled*) can be edited or issued early. Issued invoices cannot be edited.
   ![Invoice](../screenshots/billing/09-invoice-show-1440.png)
+* **More > Change due date** and **Waive late fee** (`invoices.void`), on an issued invoice that is not fully paid, with a reason. Late
+  fees count from the new date. A waived fine line stays with what is left of it, so the nightly run never adds a second one; the fine
+  income goes down by a credit note dated today. A fine that is paid already cannot be waived.
+* **Cancel a refund** (`payments.void`) on the receipt: the amount is advance again, cash and books are corrected.
 * **Void an invoice** (accountant/manager): a reason is required. Money already paid on it stays with the student as
   advance credit.
 * **Receipts**: open a receipt to reprint it. *Void* (with a reason) takes the money off the invoices again; use it for
-  mistakes only. *Refund* pays back unused advance credit. A receipt that has a refund cannot be voided.
+  mistakes only. *Refund* pays back unused advance credit. A receipt that has a refund cannot be voided until the refund is cancelled.
   ![Receipt](../screenshots/billing/10-receipt-show-1440.png)
 * Late fines are added automatically every night after the grace days of the late-fee rule (once per invoice).
 

@@ -9,6 +9,7 @@ use App\Models\Billing\Invoice;
 use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Lifecycle\LifecycleService;
+use App\Services\Students\StudentService;
 use App\Support\Rbac\DefaultRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -31,7 +32,7 @@ test('unissued schedule moves to the new branch and issued invoices stay', funct
         $left = Invoice::query()->where('student_id', $s->id)->get();
         $this->assertCount(1, $left, 'only the issued admission invoice stays at the old branch');
         $this->assertSame('paid', $left[0]->status->value);
-        $this->assertSame('300.00', app(PaymentService::class)->credit($s), 'the advance returns to credit at the old branch');
+        $this->assertSame('0.00', app(PaymentService::class)->credit($s), 'the advance moved along');
     });
 
     $this->as($this->branchB, function () use ($s) {
@@ -42,6 +43,7 @@ test('unissued schedule moves to the new branch and issued invoices stay', funct
         $this->assertCount(3, $invoices, 'two courses + certificate, no second admission fee');
         $this->assertSame(['scheduled', 'scheduled', 'scheduled'], $invoices->map(fn ($i) => $i->status->value)->all());
         $this->assertSame('2027-03-15', $invoices[0]->due_date->toDateString());
+        $this->assertSame(['300.00', '0.00', '0.00'], $invoices->map(fn ($i) => (string) $i->paid_amount)->all(), 'the advance pays the first fee here');
     });
 });
 
@@ -119,3 +121,21 @@ test('the old branch can still open its lists and documents after the student mo
         $this->actingAs($desk)->get($url)->assertOk()->assertSee($s->admission_no);
     }
 });
+
+test('a course billed at the old branch already is not charged again, however often the student moves', function (string $mode) {
+    DB::table('programs')->where('id', $this->program->id)->update(['billing_mode' => $mode]);
+    $s = $this->student();
+    // course 1 starts today and course 2 within the lead days: their fees are issued; course billing: only the certificate is still to come
+    $this->as($this->branchA, fn () => app(ScheduleGenerator::class)->create($s, $this->input(['room_id' => null, 'slot_id' => null]), $this->owner));
+    $this->as($this->branchA, fn () => app(PaymentService::class)->collect($s, ['amount' => '2800', 'method' => 'cash', 'mode' => 'auto', 'include_scheduled' => true], $this->owner));
+    $this->actingAs($this->owner);
+    $charged = fn () => DB::table('invoices')->where('student_id', $s->id)->where('status', '<>', 'void')->sum('total');
+    expect($charged())->toBe('2800.00');
+
+    foreach ([$this->branchB, $this->branchA, $this->branchB] as $to) {
+        app(StudentService::class)->transfer($s->refresh(), $to->id, '2027-03-01', 'Moved house', $this->owner);
+        expect($charged())->toBe('2800.00')
+            ->and(DB::table('invoices')->where('student_id', $s->id)->sum('balance'))->toBe('0.00')
+            ->and(DB::table('enrollment_items as i')->join('enrollments as e', 'e.id', '=', 'i.enrollment_id')->where('e.student_id', $s->id)->where('e.status', 'active')->count())->toBe(2);
+    }
+})->with(['per_course', 'single']);

@@ -21,6 +21,7 @@ final class ChartMap
         'ims.income.other' => '4205',
         'ims.concession' => '5207',          // Scholarship and Concession Expense (discounts)
         'ims.refunds_clearing' => '2108',    // Student Refunds Clearing
+        'ims.branch_clearing' => '1190',     // advances that moved with students: what one branch owes another (0 for the whole institute)
         'ims.expense.rent' => '5102',
         'ims.expense.electricity' => '5119',
         'ims.expense.internet' => '5109',

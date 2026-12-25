@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Enums\InvoiceStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Refund;
@@ -52,10 +53,10 @@ class StudentLedger
 
         $refunds = Refund::query()->where('status', 'posted')
             ->whereIn('payment_id', Payment::query()->select('id')->where('student_id', $student->id))
-            ->get(['id', 'number', 'refunded_on', 'amount', 'reason']);
+            ->get(['id', 'number', 'method', 'refunded_on', 'amount', 'reason']);
         foreach ($refunds as $r) {
             $rows[] = ['date' => $r->refunded_on->toDateString(), 'kind' => 'refund', 'id' => $r->id, 'number' => $r->number,
-                'text' => __('Refund: :reason', ['reason' => $r->reason], $locale), 'debit' => (string) $r->amount, 'credit' => '0.00', 'status' => 'posted'];
+                'text' => $r->method === PaymentMethod::Transfer ? $r->reason : __('Refund: :reason', ['reason' => $r->reason], $locale), 'debit' => (string) $r->amount, 'credit' => '0.00', 'status' => 'posted'];
         }
 
         usort($rows, fn ($a, $b) => [$a['date'], $a['kind'] === 'invoice' ? 0 : 1] <=> [$b['date'], $b['kind'] === 'invoice' ? 0 : 1]);

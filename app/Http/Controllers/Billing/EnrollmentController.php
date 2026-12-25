@@ -125,7 +125,7 @@ class EnrollmentController extends BillingController
                     'requires_approval' => (bool) $s->requires_approval, 'kinds' => $s->feeKinds->pluck('fee_kind')->map(fn ($k) => $k->value ?? $k)->all()]),
             'reasons' => Lookup::query()->where('type', 'concession_reason')->where('is_active', true)->orderBy('sort')->get(['id', 'label_en', 'label_ur'])
                 ->map(fn ($l) => ['value' => $l->id, 'label' => ['en' => $l->label_en, 'ur' => $l->label_ur ?? $l->label_en]]),
-            'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
+            'methods' => collect(PaymentMethod::real())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'today' => $today,
             'manual_discount' => ['enabled' => $settings->manualDiscountEnabled(), 'max_percent' => $settings->manualDiscountMaxPercent()],
             // prefill from an approved online registration (or any link): coupon text and programme id, both re-checked on save

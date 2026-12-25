@@ -2,6 +2,7 @@
 
 namespace App\Services\Collections;
 
+use App\Enums\PaymentMethod;
 use App\Models\Student\Student;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Students\StudentAccess;
@@ -235,7 +236,7 @@ SQL, [$this->today])->groupBy('student_id')->orderByRaw($order);
     /** Money received today (posted receipts of the day), in total and by the signed-in user. @return array{amount: string, receipts: int, mine: string} */
     public function collectedToday(?int $userId): array
     {
-        $r = DB::table('payments as pm')->forCompany()->forBranch()->where('pm.status', 'posted')->where('pm.received_on', $this->today)
+        $r = DB::table('payments as pm')->forCompany()->forBranch()->where('pm.status', 'posted')->where('pm.method', '<>', PaymentMethod::Transfer->value)->where('pm.received_on', $this->today)
             ->selectRaw('COALESCE(sum(pm.amount), 0) AS amount, count(*) AS receipts, COALESCE(sum(pm.amount) FILTER (WHERE pm.received_by = ?), 0) AS mine', [$userId ?? 0])
             ->first();
 

@@ -6,6 +6,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
+use App\Models\Billing\Refund;
 use App\Models\Student\Student;
 use App\Models\User;
 use App\Services\Billing\BillingDocuments;
@@ -36,7 +37,7 @@ class PaymentController extends BillingController
                     $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
                         ->orWhereIn('student_id', StudentAccess::ofDocuments()->select('id')->search($v)));
                 }),
-                AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect(self::many($v), PaymentMethod::values()))),
+                AllowedFilter::callback('method', fn ($q, $v) => $q->whereIn('method', array_intersect(self::many($v), array_column(PaymentMethod::cases(), 'value')))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), ['posted', 'void']))),
                 self::dateFilter('from', 'received_on', '>='),
                 self::dateFilter('to', 'received_on', '<='),
@@ -78,7 +79,7 @@ class PaymentController extends BillingController
         return Inertia::render('Billing/Payments/Collect', [
             'initial' => $student,
             'branch_ready' => $this->tenant()->branchId() !== null,
-            'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
+            'methods' => collect(PaymentMethod::real())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'today' => CarbonImmutable::today()->toDateString(),
         ]);
     }
@@ -124,14 +125,14 @@ class PaymentController extends BillingController
     public function show(Request $request, Payment $payment, PaymentService $payments): Response
     {
         $payment->load(['student:id,admission_no,first_name,last_name', 'receiver:id,name', 'voider:id,name',
-            'allocations.invoice:id,number,due_date,total,balance,status', 'refunds.creator:id,name', 'attachments' => fn ($q) => $q->with('uploader:id,name')->orderBy('created_at')]);
+            'allocations.invoice:id,number,due_date,total,balance,status', 'refunds.creator:id,name', 'refunds.voider:id,name', 'attachments' => fn ($q) => $q->with('uploader:id,name')->orderBy('created_at')]);
         $user = $request->user();
         $unallocated = $payments->unallocated($payment);
 
         return Inertia::render('Billing/Payments/Show', [
             'payment' => [
                 'id' => $payment->id, 'number' => $payment->number, 'student' => self::student($payment->student),
-                'received_on' => $payment->received_on->toDateString(), 'method' => $payment->method->value, 'amount' => (string) $payment->amount,
+                'received_on' => $payment->received_on->toDateString(), 'method' => $payment->method->value, 'method_label' => $payment->method->label(), 'amount' => (string) $payment->amount,
                 'reference' => $payment->reference, 'status' => $payment->status->value, 'cashier' => $payment->receiver?->name,
                 'created_at' => $payment->created_at?->toIso8601String(), 'void_reason' => $payment->void_reason, 'voided_by' => $payment->voider?->name,
                 'unallocated' => $unallocated,
@@ -141,9 +142,11 @@ class PaymentController extends BillingController
                     'at' => $a->created_at?->toIso8601String(), 'by' => $a->uploader?->name,
                     'url' => route('payments.attachments.show', [$payment->id, $a->id], false)])->all(),
                 'refunds' => $payment->refunds->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'date' => $r->refunded_on->toDateString(),
-                    'method' => $r->method->value, 'amount' => (string) $r->amount, 'reason' => $r->reason, 'status' => $r->status->value, 'by' => $r->creator?->name])->all(),
+                    'method_label' => $r->method === PaymentMethod::Transfer ? __('Moved to another branch') : $r->method->label(), 'amount' => (string) $r->amount, 'reason' => $r->reason,
+                    'status' => $r->status->value, 'by' => $r->creator?->name, 'void_reason' => $r->void_reason, 'voided_by' => $r->voider?->name,
+                    'can_void' => $r->status->value === 'posted' && $r->method !== PaymentMethod::Transfer && $user->can('payments.void')])->all(),
             ],
-            'methods' => collect(PaymentMethod::cases())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
+            'methods' => collect(PaymentMethod::real())->map(fn ($m) => ['value' => $m->value, 'label' => $m->label()]),
             'can' => [
                 'attach' => $user->can('payments.collect'),
                 'void' => $payment->status->value === 'posted' && $user->can('payments.void') && $payment->refunds->where('status.value', 'posted')->isEmpty(),
@@ -170,6 +173,15 @@ class PaymentController extends BillingController
         $refund = $payments->refund($payment, $data['amount'], $data['method'], $data['reason'], $request->user());
 
         return back()->with('success', __('Refund :n recorded.', ['n' => $refund->number]));
+    }
+
+    public function voidRefund(Request $request, Payment $payment, Refund $refund, PaymentService $payments): RedirectResponse
+    {
+        abort_unless($refund->payment_id === $payment->id, 404);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:255']]);
+        $payments->voidRefund($refund, $data['reason'], $request->user());
+
+        return back()->with('success', __('Refund :n cancelled. The money is the student\'s advance again.', ['n' => $refund->number]));
     }
 
     public function pdf(Request $request, Payment $payment, BillingDocuments $docs): HttpResponse
