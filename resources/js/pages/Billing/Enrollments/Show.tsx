@@ -7,6 +7,7 @@ import { Badge, Button, Card, DescriptionList, LinkButton, Modal, StatusPill, Te
 import { DateText, InvoiceStatus, Money, SimpleTable, Totals, type StudentRef } from '@/components/billing/parts';
 import { discountText } from '@/components/billing/plan';
 import AppLayout from '@/layouts/AppLayout';
+import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 interface Item { id: string; sequence: number; course: string; course_ur: string | null; code: string; starts_on: string; ends_on: string; status: string; room: string | null; time: string | null; hours: number; teacher: string | null; co_teachers?: string[]; moved_reason?: string | null }
@@ -51,7 +52,7 @@ export default function EnrollmentShow({ enrollment: e, invoices, totals, create
                         { label: t('billing.col.status'), value: <StatusPill status={e.status} /> },
                         { label: t('billing.col.enrolledOn'), value: <DateText value={e.enrolled_on} /> },
                         { label: t('billing.col.starts'), value: <DateText value={e.joining_date} /> },
-                        { label: t('billing.priceLock'), value: e.price_locked_as_of ? <Badge tone="info" icon={<Lock className="size-3" aria-hidden />}>{t('billing.lockedAsOf', { date: e.price_locked_as_of })}</Badge> : t('billing.priceLockOff') },
+                        { label: t('billing.priceLock'), value: e.price_locked_as_of ? <Badge tone="info" icon={<Lock className="size-3" aria-hidden />}>{t('billing.lockedAsOf', { date: formatDate(e.price_locked_as_of) })}</Badge> : t('billing.priceLockOff') },
                         { label: t('billing.discounts'), value: e.discounts.length ? <ul>{e.discounts.map((d, k) => <li key={k}>{discountText(t, d)}{d.note ? <span className="block text-[12.5px] text-ink-3">{d.note}</span> : null}</li>)}</ul> : '—' },
                     ]} />
                 </Card>

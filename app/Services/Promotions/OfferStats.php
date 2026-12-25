@@ -30,7 +30,7 @@ final class OfferStats
             $out[$r->offer_id] = array_merge($out[$r->offer_id], ['people' => (int) $r->people, 'messages' => (int) $r->messages, 'delivered' => (int) $r->delivered, 'skipped' => (int) $r->skipped]);
         }
 
-        $red = DB::table('coupon_redemptions as cr')->forCompany()->forBranch()->leftJoin('invoice_lines as il', 'il.enrollment_discount_id', '=', 'cr.enrollment_discount_id')
+        $red = DB::table('coupon_redemptions as cr')->forCompany()->forBranch()->leftJoin('invoice_lines as il', fn ($j) => $j->on('il.enrollment_discount_id', '=', 'cr.enrollment_discount_id')->on('il.company_id', '=', 'cr.company_id'))
             ->leftJoin('invoices as i', fn ($j) => $j->on('i.id', '=', 'il.invoice_id')->where('i.status', '<>', 'void'))->whereIn('cr.offer_id', $offerIds)->groupBy('cr.offer_id')
             ->selectRaw('cr.offer_id, count(distinct cr.id) as n, coalesce(sum(CASE WHEN i.id IS NOT NULL THEN il.discount_amount END), 0) as discount')->get();
         foreach ($red as $r) {
@@ -38,7 +38,7 @@ final class OfferStats
             $out[$r->offer_id]['discount'] = number_format((float) $r->discount, 2, '.', '');
         }
 
-        $billed = DB::table('coupon_redemptions as cr')->forCompany()->forBranch()->join('invoices as i', fn ($j) => $j->on('i.enrollment_id', '=', 'cr.enrollment_id')->where('i.status', '<>', 'void'))
+        $billed = DB::table('coupon_redemptions as cr')->forCompany()->forBranch()->join('invoices as i', fn ($j) => $j->on('i.enrollment_id', '=', 'cr.enrollment_id')->on('i.company_id', '=', 'cr.company_id')->where('i.status', '<>', 'void'))
             ->whereIn('cr.offer_id', $offerIds)->groupBy('cr.offer_id')->selectRaw('cr.offer_id, sum(i.total) as billed')->get();
         foreach ($billed as $r) {
             $out[$r->offer_id]['billed'] = number_format((float) $r->billed, 2, '.', '');

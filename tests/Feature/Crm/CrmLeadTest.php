@@ -26,6 +26,15 @@ test('a wrong date typed in the address of a list is ignored', function () {
     }
 });
 
+test('an unknown filter in the address of a list gets our own error page, in the language of the user', function () {
+    ['company' => $c, 'branch' => $b] = $this->setupInstitute();
+    $owner = $this->staff($c->id, $b->id, 'owner');
+
+    $this->actingAs($owner)->get('/crm/leads?filter[nothing]=x')->assertStatus(400)->assertSee('This address is not valid')->assertDontSee('Oops');
+    $owner->forceFill(['locale' => 'ur'])->save();
+    $this->actingAs($owner)->get('/crm/leads?filter[nothing]=x')->assertStatus(400)->assertSee('یہ پتہ درست نہیں');
+});
+
 test('quick add detects duplicates against students leads and contacts', function () {
     ['company' => $c, 'branch' => $b] = $this->setupInstitute();
     $u = $this->staff($c->id, $b->id, 'receptionist');

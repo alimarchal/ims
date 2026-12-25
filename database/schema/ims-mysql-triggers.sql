@@ -1,5 +1,6 @@
 -- Triggers of the IMS tables for MariaDB and MySQL, separated by a line with $$.
 -- They keep the same rules, error codes and message keys as the PostgreSQL trigger functions and exclusion constraints.
+-- CAST(.. AS binary): a change of capital letters or accents only is a change too.
 CREATE TRIGGER `student_status_history_no_update_trg` BEFORE UPDATE ON `student_status_history` FOR EACH ROW
 BEGIN
     SIGNAL SQLSTATE '42501' SET MESSAGE_TEXT = 'append_only: student_status_history rows cannot be changed or deleted';
@@ -92,7 +93,7 @@ BEGIN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'invoice_void: a void invoice cannot change';
     END IF;
     IF NEW.`student_id` <> OLD.`student_id` OR NEW.`branch_id` <> OLD.`branch_id`
-       OR (OLD.`number` IS NOT NULL AND NOT (NEW.`number` <=> OLD.`number`)) THEN
+       OR (OLD.`number` IS NOT NULL AND NOT (CAST(NEW.`number` AS binary) <=> CAST(OLD.`number` AS binary))) THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'invoice_immutable: student, branch and number of an invoice cannot change';
     END IF;
     IF OLD.`status` <> 'scheduled' AND NEW.`status` = 'scheduled' THEN
@@ -246,7 +247,7 @@ BEGIN
     IF OLD.`status` = 'void' THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'payment_void: a void payment cannot change';
     END IF;
-    IF NOT (NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND NEW.`number` <=> OLD.`number` AND NEW.`student_id` <=> OLD.`student_id` AND NEW.`received_on` <=> OLD.`received_on` AND NEW.`method` <=> OLD.`method` AND NEW.`amount` <=> OLD.`amount` AND NEW.`received_by` <=> OLD.`received_by`) THEN
+    IF NOT (NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND CAST(NEW.`number` AS binary) <=> CAST(OLD.`number` AS binary) AND NEW.`student_id` <=> OLD.`student_id` AND NEW.`received_on` <=> OLD.`received_on` AND CAST(NEW.`method` AS binary) <=> CAST(OLD.`method` AS binary) AND NEW.`amount` <=> OLD.`amount` AND NEW.`received_by` <=> OLD.`received_by`) THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'payment_immutable: void the receipt and enter a new one';
     END IF;
     IF NEW.`status` = 'void' AND EXISTS (SELECT 1 FROM `refunds` WHERE `payment_id` = OLD.`id` AND `status` = 'posted') THEN
@@ -279,7 +280,7 @@ BEGIN
     IF OLD.`status` = 'void' THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'refund_void: a void refund cannot change';
     END IF;
-    IF NOT (NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND NEW.`number` <=> OLD.`number` AND NEW.`payment_id` <=> OLD.`payment_id` AND NEW.`method` <=> OLD.`method` AND NEW.`amount` <=> OLD.`amount` AND NEW.`refunded_on` <=> OLD.`refunded_on`) THEN
+    IF NOT (NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND CAST(NEW.`number` AS binary) <=> CAST(OLD.`number` AS binary) AND NEW.`payment_id` <=> OLD.`payment_id` AND CAST(NEW.`method` AS binary) <=> CAST(OLD.`method` AS binary) AND NEW.`amount` <=> OLD.`amount` AND NEW.`refunded_on` <=> OLD.`refunded_on`) THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'refund_immutable: void the refund and enter a new one';
     END IF;
 END
@@ -311,7 +312,7 @@ BEGIN
     IF OLD.`revoked_at` IS NOT NULL THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'certificate_immutable: the certificate is already revoked';
     END IF;
-    IF NOT (NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND NEW.`enrollment_id` <=> OLD.`enrollment_id` AND NEW.`template_id` <=> OLD.`template_id` AND NEW.`serial` <=> OLD.`serial` AND NEW.`verify_code` <=> OLD.`verify_code` AND NEW.`issued_on` <=> OLD.`issued_on` AND NEW.`grade` <=> OLD.`grade` AND NEW.`snapshot` <=> OLD.`snapshot` AND NEW.`issued_by` <=> OLD.`issued_by`) THEN
+    IF NOT (NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND NEW.`enrollment_id` <=> OLD.`enrollment_id` AND NEW.`template_id` <=> OLD.`template_id` AND CAST(NEW.`serial` AS binary) <=> CAST(OLD.`serial` AS binary) AND CAST(NEW.`verify_code` AS binary) <=> CAST(OLD.`verify_code` AS binary) AND NEW.`issued_on` <=> OLD.`issued_on` AND CAST(NEW.`grade` AS binary) <=> CAST(OLD.`grade` AS binary) AND NEW.`snapshot` <=> OLD.`snapshot` AND NEW.`issued_by` <=> OLD.`issued_by`) THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'certificate_immutable: an issued certificate can only be revoked (issue a new one instead)';
     END IF;
 END
@@ -325,7 +326,7 @@ CREATE TRIGGER `cash_closings_guard_trg` BEFORE UPDATE ON `cash_closings` FOR EA
 BEGIN
     -- the only change allowed is opening the day again, once; what was counted and signed off stays
     IF OLD.`reopened_at` IS NOT NULL OR NEW.`reopened_at` IS NULL
-       OR NOT (NEW.`id` <=> OLD.`id` AND NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND NEW.`business_date` <=> OLD.`business_date` AND NEW.`expected_cash` <=> OLD.`expected_cash` AND NEW.`counted_cash` <=> OLD.`counted_cash` AND NEW.`note` <=> OLD.`note` AND NEW.`closed_by` <=> OLD.`closed_by` AND NEW.`created_at` <=> OLD.`created_at`) THEN
+       OR NOT (NEW.`id` <=> OLD.`id` AND NEW.`company_id` <=> OLD.`company_id` AND NEW.`branch_id` <=> OLD.`branch_id` AND NEW.`business_date` <=> OLD.`business_date` AND NEW.`expected_cash` <=> OLD.`expected_cash` AND NEW.`counted_cash` <=> OLD.`counted_cash` AND CAST(NEW.`note` AS binary) <=> CAST(OLD.`note` AS binary) AND NEW.`closed_by` <=> OLD.`closed_by` AND NEW.`created_at` <=> OLD.`created_at`) THEN
         SIGNAL SQLSTATE 'P0001' SET MESSAGE_TEXT = 'day_closed: a cash closing is final and cannot be changed or deleted';
     END IF;
 END
@@ -519,6 +520,189 @@ BEGIN
             SIGNAL SQLSTATE '23P01' SET MESSAGE_TEXT = 'conflicting key value violates exclusion constraint "payroll_leaves_no_overlap"';
         END IF;
     END;
+END
+$$
+-- PostgreSQL empties only the id of these (company_id, id) foreign keys when the row is deleted; MySQL cannot, so its keys hold only the id
+CREATE TRIGGER `appointments_same_company_insert_trg` BEFORE INSERT ON `appointments` FOR EACH ROW
+BEGIN
+    IF NEW.`lead_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `leads` WHERE `id` = NEW.`lead_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "appointments_lead_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`room_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `rooms` WHERE `id` = NEW.`room_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "appointments_room_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`student_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `students` WHERE `id` = NEW.`student_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "appointments_student_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `appointments_same_company_update_trg` BEFORE UPDATE ON `appointments` FOR EACH ROW
+BEGIN
+    IF NEW.`lead_id` IS NOT NULL AND NOT (NEW.`lead_id` <=> OLD.`lead_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `leads` WHERE `id` = NEW.`lead_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "appointments_lead_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`room_id` IS NOT NULL AND NOT (NEW.`room_id` <=> OLD.`room_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `rooms` WHERE `id` = NEW.`room_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "appointments_room_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`student_id` IS NOT NULL AND NOT (NEW.`student_id` <=> OLD.`student_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `students` WHERE `id` = NEW.`student_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "appointments_student_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `coupon_redemptions_same_company_insert_trg` BEFORE INSERT ON `coupon_redemptions` FOR EACH ROW
+BEGIN
+    IF NEW.`enrollment_discount_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `enrollment_discounts` WHERE `id` = NEW.`enrollment_discount_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "coupon_redemptions_discount_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `coupon_redemptions_same_company_update_trg` BEFORE UPDATE ON `coupon_redemptions` FOR EACH ROW
+BEGIN
+    IF NEW.`enrollment_discount_id` IS NOT NULL AND NOT (NEW.`enrollment_discount_id` <=> OLD.`enrollment_discount_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `enrollment_discounts` WHERE `id` = NEW.`enrollment_discount_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "coupon_redemptions_discount_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `leads_same_company_insert_trg` BEFORE INSERT ON `leads` FOR EACH ROW
+BEGIN
+    IF NEW.`student_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `students` WHERE `id` = NEW.`student_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "leads_student_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `leads_same_company_update_trg` BEFORE UPDATE ON `leads` FOR EACH ROW
+BEGIN
+    IF NEW.`student_id` IS NOT NULL AND NOT (NEW.`student_id` <=> OLD.`student_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `students` WHERE `id` = NEW.`student_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "leads_student_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `marketing_contacts_same_company_insert_trg` BEFORE INSERT ON `marketing_contacts` FOR EACH ROW
+BEGIN
+    IF NEW.`import_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `marketing_imports` WHERE `id` = NEW.`import_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "marketing_contacts_import_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `marketing_contacts_same_company_update_trg` BEFORE UPDATE ON `marketing_contacts` FOR EACH ROW
+BEGIN
+    IF NEW.`import_id` IS NOT NULL AND NOT (NEW.`import_id` <=> OLD.`import_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `marketing_imports` WHERE `id` = NEW.`import_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "marketing_contacts_import_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `message_outbox_same_company_insert_trg` BEFORE INSERT ON `message_outbox` FOR EACH ROW
+BEGIN
+    IF NEW.`template_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `message_templates` WHERE `id` = NEW.`template_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "message_outbox_template_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `message_outbox_same_company_update_trg` BEFORE UPDATE ON `message_outbox` FOR EACH ROW
+BEGIN
+    IF NEW.`template_id` IS NOT NULL AND NOT (NEW.`template_id` <=> OLD.`template_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `message_templates` WHERE `id` = NEW.`template_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "message_outbox_template_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `online_bookings_same_company_insert_trg` BEFORE INSERT ON `online_bookings` FOR EACH ROW
+BEGIN
+    IF NEW.`lead_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `leads` WHERE `id` = NEW.`lead_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_bookings_lead_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`link_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `online_links` WHERE `id` = NEW.`link_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_bookings_link_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `online_bookings_same_company_update_trg` BEFORE UPDATE ON `online_bookings` FOR EACH ROW
+BEGIN
+    IF NEW.`lead_id` IS NOT NULL AND NOT (NEW.`lead_id` <=> OLD.`lead_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `leads` WHERE `id` = NEW.`lead_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_bookings_lead_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`link_id` IS NOT NULL AND NOT (NEW.`link_id` <=> OLD.`link_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `online_links` WHERE `id` = NEW.`link_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_bookings_link_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `online_registrations_same_company_insert_trg` BEFORE INSERT ON `online_registrations` FOR EACH ROW
+BEGIN
+    IF NEW.`lead_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `leads` WHERE `id` = NEW.`lead_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_lead_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`link_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `online_links` WHERE `id` = NEW.`link_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_link_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`program_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `programs` WHERE `id` = NEW.`program_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_program_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`slot_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `time_slots` WHERE `id` = NEW.`slot_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_slot_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`student_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `students` WHERE `id` = NEW.`student_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_student_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `online_registrations_same_company_update_trg` BEFORE UPDATE ON `online_registrations` FOR EACH ROW
+BEGIN
+    IF NEW.`lead_id` IS NOT NULL AND NOT (NEW.`lead_id` <=> OLD.`lead_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `leads` WHERE `id` = NEW.`lead_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_lead_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`link_id` IS NOT NULL AND NOT (NEW.`link_id` <=> OLD.`link_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `online_links` WHERE `id` = NEW.`link_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_link_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`program_id` IS NOT NULL AND NOT (NEW.`program_id` <=> OLD.`program_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `programs` WHERE `id` = NEW.`program_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_program_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`slot_id` IS NOT NULL AND NOT (NEW.`slot_id` <=> OLD.`slot_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `time_slots` WHERE `id` = NEW.`slot_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_slot_fk": the row is missing or of another company';
+    END IF;
+    IF NEW.`student_id` IS NOT NULL AND NOT (NEW.`student_id` <=> OLD.`student_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `students` WHERE `id` = NEW.`student_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "online_registrations_student_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `payroll_run_items_same_company_insert_trg` BEFORE INSERT ON `payroll_run_items` FOR EACH ROW
+BEGIN
+    IF NEW.`rule_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `payroll_rules` WHERE `id` = NEW.`rule_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "payroll_run_items_rule_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `payroll_run_items_same_company_update_trg` BEFORE UPDATE ON `payroll_run_items` FOR EACH ROW
+BEGIN
+    IF NEW.`rule_id` IS NOT NULL AND NOT (NEW.`rule_id` <=> OLD.`rule_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `payroll_rules` WHERE `id` = NEW.`rule_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "payroll_run_items_rule_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `payroll_share_basis_same_company_insert_trg` BEFORE INSERT ON `payroll_share_basis` FOR EACH ROW
+BEGIN
+    IF NEW.`rule_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `payroll_rules` WHERE `id` = NEW.`rule_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "payroll_share_basis_rule_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `payroll_share_basis_same_company_update_trg` BEFORE UPDATE ON `payroll_share_basis` FOR EACH ROW
+BEGIN
+    IF NEW.`rule_id` IS NOT NULL AND NOT (NEW.`rule_id` <=> OLD.`rule_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `payroll_rules` WHERE `id` = NEW.`rule_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "payroll_share_basis_rule_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `program_courses_same_company_insert_trg` BEFORE INSERT ON `program_courses` FOR EACH ROW
+BEGIN
+    IF NEW.`elective_group_id` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `program_elective_groups` WHERE `id` = NEW.`elective_group_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "program_courses_elective_group_fk": the row is missing or of another company';
+    END IF;
+END
+$$
+CREATE TRIGGER `program_courses_same_company_update_trg` BEFORE UPDATE ON `program_courses` FOR EACH ROW
+BEGIN
+    IF NEW.`elective_group_id` IS NOT NULL AND NOT (NEW.`elective_group_id` <=> OLD.`elective_group_id` AND NEW.`company_id` = OLD.`company_id`) AND NOT EXISTS (SELECT 1 FROM `program_elective_groups` WHERE `id` = NEW.`elective_group_id` AND `company_id` = NEW.`company_id`) THEN
+        SIGNAL SQLSTATE '23503' SET MESSAGE_TEXT = 'foreign key constraint "program_courses_elective_group_fk": the row is missing or of another company';
+    END IF;
 END
 $$
 CREATE OR REPLACE VIEW `enrollment_item_teacher_links` AS

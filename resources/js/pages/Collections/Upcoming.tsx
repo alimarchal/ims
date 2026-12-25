@@ -7,7 +7,7 @@ import { HeatStrip, PromiseModal, RemindModal, SheetMenu, StudentCard } from '@/
 import type { DayCell, DayGroup, DeskCan, DeskRow, Group, GroupKind, Paged } from '@/components/collections/types';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatDay, formatNumber } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 interface Props {
@@ -33,7 +33,7 @@ export default function Upcoming({ today, days, date, all_branches, filters, str
     ];
     const busy = strip.filter((d) => d.invoices > 0);
     const tomorrow = strip[0]?.date;
-    const dayLabel = (d: string) => (d === tomorrow ? `${t('collections.up.tomorrow')} · ${formatDate(d)}` : new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }));
+    const dayLabel = (d: string) => (d === tomorrow ? `${t('collections.up.tomorrow')} · ${formatDate(d)}` : `${formatDay(d, { weekday: 'long' })} · ${formatDate(d)}`);
     const can3: DeskCan = { collect: can.collect, remind: can.remind, promise: false };
 
     return (

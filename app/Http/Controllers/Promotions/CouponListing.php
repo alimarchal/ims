@@ -46,7 +46,7 @@ class CouponListing
 
             return ['id' => $c->id, 'code' => $c->code, 'kind' => $c->kind, 'recipient' => $c->recipient_name, 'recipient_type' => $c->recipient_type, 'max_uses' => $c->kind === 'shared' ? $c->max_uses : 1,
                 'used' => $used, 'sent' => (int) $c->sent_count, 'skipped' => (int) $c->skipped_count, 'delivered' => (int) $c->delivered_count, 'channels' => $c->channels ? explode(',', $c->channels) : [],
-                'last_sent_at' => $c->last_sent_at, 'expires_on' => $last, 'state' => $state];
+                'last_sent_at' => $c->last_sent_at ? CarbonImmutable::parse($c->last_sent_at)->toIso8601String() : null, 'expires_on' => $last, 'state' => $state];
         });
 
         return [

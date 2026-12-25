@@ -58,6 +58,12 @@ export function formatDate(value: string | Date | null | undefined, withTime = f
     return digits(withTime ? `${base} ${pad(d.getHours())}:${pad(d.getMinutes())}` : base);
 }
 
+/** Parts of a date in the language of the screen, e.g. the weekday: `formatDay(d, { weekday: 'long' })`. */
+export function formatDay(value: string | Date, parts: Intl.DateTimeFormatOptions): string {
+    const d = toDate(value);
+    return d ? digits(toLatinDigits(d.toLocaleDateString(getLocale() === 'ur' ? 'ur-PK' : 'en-GB', parts))) : '';
+}
+
 /** "5 min ago" style via Intl.RelativeTimeFormat. */
 export function relativeTime(value: string | Date): string {
     const d = toDate(value);

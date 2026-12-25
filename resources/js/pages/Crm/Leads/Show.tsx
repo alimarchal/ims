@@ -34,6 +34,11 @@ export default function LeadShow({ lead, appointments, duplicates, options, can 
     const [body, setBody] = useState('');
     const [follow, setFollow] = useState('');
     const open = OPEN.includes(lead.status);
+    /** "new -> lost: too far" is saved with the status codes: show their names. */
+    const statusChange = (text: string) => {
+        const [, from, to, rest = ''] = /^(\w+) -> (\w+)(.*)$/s.exec(text) ?? [];
+        return from && to ? `${t(`crm.status.${from}` as MessageKey)} \u2192 ${t(`crm.status.${to}` as MessageKey)}${rest}` : text;
+    };
 
     const post = (path: string, data: Record<string, unknown> = {}, then?: () => void) => router.post(`/crm/leads/${lead.id}/${path}`, data as never, { preserveScroll: true, onSuccess: then });
 
@@ -105,7 +110,7 @@ export default function LeadShow({ lead, appointments, duplicates, options, can 
                                 <li key={a.id} className="flex gap-3 text-[14px]">
                                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent-solid" aria-hidden />
                                     <div className="min-w-0">
-                                        <p><span className="font-medium">{t(`crm.act.${a.kind}` as MessageKey)}</span>{a.body ? <span className="text-ink-2"> - <span dir="auto">{a.body}</span></span> : null}</p>
+                                        <p><span className="font-medium">{t(`crm.act.${a.kind}` as MessageKey)}</span>{a.body ? <span className="text-ink-2"> - <span dir="auto">{a.kind === 'status' ? statusChange(a.body) : a.body}</span></span> : null}</p>
                                         <p className="text-[12px] text-ink-3">{formatDate(a.at, true)}{a.by ? ` · ${a.by}` : ''}</p>
                                     </div>
                                 </li>

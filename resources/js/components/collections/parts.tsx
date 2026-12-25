@@ -5,8 +5,8 @@ import { PrintMenu } from '@/components/print';
 import { Badge, Button, Modal, Textarea, buttonClass, type Tone } from '@/components/ui';
 import { Money } from '@/components/billing/parts';
 import { cn } from '@/lib/cn';
-import { formatDate, formatNumber, isoDate, relativeTime } from '@/lib/format';
-import { useT } from '@/lib/i18n';
+import { formatDate, formatDay, formatNumber, isoDate, relativeTime } from '@/lib/format';
+import { getLocale, useT } from '@/lib/i18n';
 import type { Channel, DayCell, DeskCan, DeskRow, GroupKind } from '@/components/collections/types';
 
 /** Progress ring: share of today's expected money that is already collected. */
@@ -44,7 +44,7 @@ export function HeatStrip({ days, selected, onPick, compact }: { days: DayCell[]
                         title={`${formatDate(d.date)}: ${formatNumber(Number(d.amount))} (${d.invoices})`}
                         className={cn('flex min-h-11 flex-col items-center justify-center rounded-[9px] px-1 py-1 text-[11px] leading-tight transition', tone[lv],
                             selected === d.date && 'ring-2 ring-ink', onPick && 'hover:brightness-95 active:scale-95')}>
-                        <span className="opacity-80">{dt.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+                        <span className="opacity-80">{formatDay(dt, { weekday: getLocale() === 'ur' ? 'short' : 'narrow' })}</span>
                         <span className="text-[13px] font-semibold tabular-nums">{dt.getDate()}</span>
                     </Cell>
                 );

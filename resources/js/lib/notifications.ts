@@ -252,7 +252,7 @@ export function startNotifications(user: string | null, live: (n: AppNotificatio
         owner = user;
         set({ items: [], unread: 0, loaded: false, failed: false }); // never show the previous person's notifications
     }
-    if (!running) run();
+    if (!running && user !== null) run();
     return () => {
         started = Math.max(0, started - 1);
         if (started === 0) stopTimer = window.setTimeout(halt, STOP_GRACE_MS);

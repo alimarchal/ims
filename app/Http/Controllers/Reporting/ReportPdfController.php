@@ -27,7 +27,7 @@ class ReportPdfController extends Controller
         $ctx = $runner->context($request->user(), (array) $request->query('filter', []));
         $sort = $request->query('sort');
         $cols = $def->columns($ctx);
-        $rows = $runner->ordered($ctx, is_string($sort) ? $sort : null)->limit(ListDocument::MAX_ROWS + 1)->get()->map(fn ($r) => (array) $r)->all();
+        $rows = $runner->ordered($ctx, is_string($sort) ? $sort : null)->limit(ListDocument::MAX_ROWS + 1)->get()->map($runner->named($ctx))->all();
         $branchId = $ctx->scope()->branchId;
         $ur = app()->getLocale() === 'ur' ? 'ur' : 'en';
         $columns = array_map(fn ($c) => $c + ['text' => $c['label'][$ur]], $cols);

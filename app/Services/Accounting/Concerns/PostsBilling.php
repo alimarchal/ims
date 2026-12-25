@@ -504,11 +504,17 @@ trait PostsBilling
      */
     private function underLock(string $companyId, string $key, callable $fn): mixed
     {
-        return app(CurrentTenant::class)->runAs($companyId, null, fn () => DB::transaction(function () use ($key, $fn) {
+        $again = false;
+
+        return app(CurrentTenant::class)->runAs($companyId, null, fn () => DB::transaction(function () use ($key, $fn, &$again) {
+            if ($again) { // books made by the attempt that was rolled back do not exist
+                $this->companyCache = $this->branchCache = $this->periodCache = [];
+            }
+            $again = true;
             Sql::lock('acc:'.$key);
 
             return $fn();
-        }));
+        }, 3));
     }
 
     /** @return Collection<int, object> */

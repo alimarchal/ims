@@ -24,14 +24,14 @@ test('money: the same invoice, receipt, refund and cash day are booked once', fu
     for ($round = 0; $round < $this->rounds; $round++) {
         // the same form twice within the duplicate window: one receipt, the same answer
         [$s, $e] = $this->enrolled();
-        $pay = fn (array $more = []) => ['POST', '/payments', $more + ['student_id' => $s->id, 'amount' => 500, 'method' => 'cash', 'mode' => 'auto', 'invoice_ids' => [$this->openInvoice($s)]]];
+        $pay = fn (Student $s, array $more = []) => ['POST', '/payments', $more + ['student_id' => $s->id, 'amount' => 500, 'method' => 'cash', 'mode' => 'auto', 'invoice_ids' => [$this->openInvoice($s)]]];
         $window = ['ims.security.duplicate_window' => 15, 'cache.default' => 'database'];
-        [$a, $b] = $this->race([$pay(), $pay()], $cashier, $window);
+        [$a, $b] = $this->race([$pay($s), $pay($s)], $cashier, $window);
         expect([$a['status'], $b['status'], $a['body']['payment_id'] ?? 1])->toBe([201, 201, $b['body']['payment_id'] ?? 2])->and($this->receipts($s))->toBe(1);
 
         // two cashiers, two different forms, one invoice
         [$s] = $this->enrolled();
-        $this->oneWins($this->race([$pay(), $pay(['reference' => 'second'])], [$cashier, $this->owner]), 'invoice_overpaid');
+        $this->oneWins($this->race([$pay($s), $pay($s, ['reference' => 'second'])], [$cashier, $this->owner]), 'invoice_overpaid');
         expect($this->receipts($s))->toBe(1);
 
         // one advance paid back twice
@@ -72,7 +72,7 @@ test('seats and schedules: one seat, one enrolment, and every date follows the h
 
         // a holiday comes and goes while schedules are made, moved and held
         $day = '2027-03-0'.(3 + $round);
-        $holiday = ['date' => $day, 'name' => 'Strike', 'kind' => 'other', 'is_closed' => true];
+        $holiday = ['date' => $day, 'name' => 'Strike', 'kind' => 'custom', 'is_closed' => true];
         $e = $this->enrollmentOf($three);
         $answers = $this->race([['POST', '/calendar/holidays', $holiday], ['POST', '/calendar/holidays', $holiday + ['name_ur' => 'x']], $enrol($this->student()),
             ['POST', "/enrollments/{$e}/shift", ['from' => '2027-03-05', 'reason' => 'Asked for time']], ['POST', '/lifecycle/enrollments/'.$this->enrollmentOf($one).'/freeze', ['reason' => 'Travel', 'expected_status' => 'active']]], $this->owner);
@@ -86,17 +86,24 @@ test('seats and schedules: one seat, one enrolment, and every date follows the h
     $this->totalsAgree();
 });
 
-test('admission: one CNIC, one number', function () {
+test('admission and certificate: one CNIC, one number, one certificate', function () {
     for ($round = 0; $round < $this->rounds; $round++) {
         $form = fn (string $name, ?string $cnic, string $mobile) => ['POST', '/students', ['first_name' => $name, 'last_name' => 'Khan', 'gender' => 'male', 'cnic' => $cnic, 'dob' => '2004-05-06', 'admitted_on' => '2027-03-01',
             'contacts' => [['kind' => 'mobile', 'value' => $mobile, 'is_primary' => true]],
             'guardians' => [['name' => 'Father', 'relationship' => 'father', 'is_primary' => true, 'contacts' => [['kind' => 'mobile', 'value' => '0345000000'.$round]]]]]];
         $cnic = '82101-123456'.$round.'-1';
         $answers = $this->race([$form('Ali', $cnic, '0300-111111'.$round), $form('Aly', $cnic, '0300-222222'.$round), $form('Omar', null, '0300-333333'.$round), $form('Umar', null, '0300-333333'.$round)], $this->owner);
-        expect(collect($answers)->countBy('status')->all())->toBe([201 => 2, 422 => 2], json_encode($answers));
+        expect(collect($answers)->countBy('status')->all())->toEqual([201 => 2, 422 => 2]);
     }
     $numbers = DB::table('students')->pluck('admission_no')->map(fn ($n) => (int) substr($n, -5))->sort()->values()->all();
     expect($numbers)->toBe(range(1, 2 * $this->rounds));
+
+    [$s, $e] = $this->enrolled();
+    DB::table('enrollment_items')->where('enrollment_id', $e->id)->update(['status' => 'done']);
+    $this->as($this->branchA, fn () => app(PaymentService::class)->collect($s, ['amount' => 9000, 'method' => 'cash', 'include_scheduled' => true], $this->owner));
+    $issue = ['POST', '/certificates/issue', ['enrollments' => [$e->id], 'template' => 'classic_gold', 'language' => 'en']];
+    $answers = $this->race([$issue, $issue], $this->owner);
+    expect(array_sum(array_map(fn ($a) => $a['body']['issued'], $answers)))->toBe(1, json_encode($answers))->and(DB::table('certificate_issues')->count())->toBe(1);
 });
 
 trait RaceHelpers
@@ -126,7 +133,11 @@ trait RaceHelpers
                 'user' => (is_array($by) ? $by[$i] : $by)->id, 'branch' => $this->branchA->id])."\n");
         }
         foreach ($workers as $i => $worker) {
-            $this->assertSame("ready\n", fgets($pipes[$i][1]), stream_get_contents($pipes[$i][2]));
+            $said = fgets($pipes[$i][1]);
+            if ($said !== "ready\n") {
+                proc_terminate($worker);
+                $this->fail($said.stream_get_contents($pipes[$i][1]).stream_get_contents($pipes[$i][2]));
+            }
         }
         foreach ($workers as $i => $worker) {
             fwrite($pipes[$i][0], "go\n");
@@ -135,6 +146,8 @@ trait RaceHelpers
             $text = stream_get_contents($pipes[$i][1]);
             $out[$i] = json_decode($text, true) ?? ['status' => 0, 'body' => $text.stream_get_contents($pipes[$i][2])];
             proc_close($worker);
+        }
+        foreach ($out as $i => $answer) {
             $said = Str::limit(json_encode($out[$i]), 600);
             $this->assertContains($out[$i]['status'], [200, 201, 302, 303, 404, 422], "{$requests[$i][1]}: {$said}");
             $this->assertNotSame('try_again', $out[$i]['body']['reason'] ?? null, "{$requests[$i][1]}: {$said}");

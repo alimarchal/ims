@@ -167,3 +167,16 @@ test('report list depends on permissions', function () {
     $this->assertContains('promotions', $manager);
     $this->assertNotContains('branch-comparison', $manager);
 });
+
+test('reports write codes as words in the language of the user', function () {
+    $this->demo();
+    $owner = $this->user(['owner'], [$this->main, $this->second]);
+    $page = fn (string $url) => $this->allBranches($owner)->get($url.'?filter[from]=2025-01-01&filter[to]=2027-12-31&per_page=200')->assertOk()->viewData('page')['props']['rows'];
+
+    foreach (['en' => ['Cash', ['Male', 'Female']], 'ur' => ['نقد', ['مرد', 'خاتون']]] as $locale => [$cash, $genders]) {
+        $owner->forceFill(['locale' => $locale])->save();
+        $this->assertContains($cash, array_column($page('/reports/fee-collection'), 'method'));
+        $this->assertEmpty(array_diff(array_column($page('/reports/admissions'), 'gender'), $genders));
+        $this->assertStringContainsString($cash, $this->get('/reports/fee-collection/export?filter[from]=2025-01-01&filter[to]=2027-12-31')->streamedContent());
+    }
+});

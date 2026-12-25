@@ -6,6 +6,7 @@ use App\Services\Reports\Report;
 use App\Services\Reports\ReportContext;
 use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 class AdmissionsReport extends Report
 {
@@ -47,7 +48,7 @@ class AdmissionsReport extends Report
             ['key' => 'admitted_on', 'label' => ['en' => 'Admitted', 'ur' => 'داخلہ'], 'type' => 'date'],
             ['key' => 'admission_no', 'label' => ['en' => 'Adm. no', 'ur' => 'داخلہ نمبر'], 'type' => 'text'],
             ['key' => 'name', 'label' => ['en' => 'Student', 'ur' => 'طالب علم'], 'type' => 'text'],
-            ['key' => 'gender', 'label' => ['en' => 'Gender', 'ur' => 'جنس'], 'type' => 'text'],
+            ['key' => 'gender', 'label' => ['en' => 'Gender', 'ur' => 'جنس'], 'type' => 'text', 'names' => $this->genders()],
             ['key' => 'district', 'label' => ['en' => 'District', 'ur' => 'ضلع'], 'type' => 'text'],
             ['key' => 'program', 'label' => ['en' => 'Program', 'ur' => 'پروگرام'], 'type' => 'text'],
             ['key' => 'branch', 'label' => ['en' => 'Branch', 'ur' => 'برانچ'], 'type' => 'text'],
@@ -56,15 +57,26 @@ class AdmissionsReport extends Report
         ];
     }
 
+    /** @return array<string, string> */
+    private function genders(): array
+    {
+        return ['male' => __('Male'), 'female' => __('Female'), 'other' => __('Other')];
+    }
+
+    private function statusLabel(string $table): string
+    {
+        return app()->getLocale() === 'ur' ? "coalesce({$table}.label_ur, {$table}.label_en)" : "{$table}.label_en";
+    }
+
     public function filters(ReportContext $c): array
     {
         $programs = $c->c('programs as p')->orderBy('p.name')->get(['p.id', 'p.name'])->map(fn ($p) => ['value' => $p->id, 'label' => $p->name])->all();
-        $statuses = $c->c('student_statuses as s')->orderBy('s.sort')->get(['s.code', 's.label_en'])->map(fn ($s) => ['value' => $s->code, 'label' => $s->label_en])->all();
+        $statuses = $c->c('student_statuses as s')->orderBy('s.sort')->get(['s.code', DB::raw($this->statusLabel('s').' as label')])->map(fn ($s) => ['value' => $s->code, 'label' => $s->label])->all();
 
         return [
             ['key' => 'period', 'type' => 'dateRange', 'label' => ['en' => 'Admitted between', 'ur' => 'داخلے کی مدت'], 'fromKey' => 'from', 'toKey' => 'to'],
             ['key' => 'status', 'type' => 'multiselect', 'label' => ['en' => 'Status', 'ur' => 'حالت'], 'options' => $statuses],
-            ['key' => 'gender', 'type' => 'select', 'label' => ['en' => 'Gender', 'ur' => 'جنس'], 'options' => [['value' => 'male', 'label' => 'Male'], ['value' => 'female', 'label' => 'Female']]],
+            ['key' => 'gender', 'type' => 'select', 'label' => ['en' => 'Gender', 'ur' => 'جنس'], 'options' => array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys($this->genders()), $this->genders())],
             ['key' => 'program', 'type' => 'select', 'label' => ['en' => 'Program', 'ur' => 'پروگرام'], 'options' => $programs],
             ...$this->branchFilter($c),
             ['key' => 'q', 'type' => 'text', 'label' => ['en' => 'Search', 'ur' => 'تلاش']],
@@ -95,7 +107,7 @@ class AdmissionsReport extends Report
         return $q->selectRaw(
             Sql::text('s.id')." as row_key, s.admitted_on, s.admission_no, s.first_name || ' ' || coalesce(s.last_name, '') as name, s.gender, coalesce(d.name, '') as district,
              (select p.name from enrollments e join programs p on p.id = e.program_id where e.company_id = s.company_id and e.student_id = s.id order by e.enrolled_on desc, e.id desc limit 1) as program,
-             b.name as branch, ss.label_en as status, 1 as n",
+             b.name as branch, {$this->statusLabel('ss')} as status, 1 as n",
         );
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\PaymentMethod;
 use Illuminate\Database\Query\Builder;
 
 /**
@@ -81,6 +82,6 @@ abstract class Report
     /** @return list<array{value: string, label: string}> */
     protected function methodOptions(): array
     {
-        return array_map(fn ($m) => ['value' => $m, 'label' => ucfirst($m)], ['cash', 'bank', 'cheque', 'jazzcash', 'easypaisa', 'card']);
+        return array_map(fn (PaymentMethod $m) => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::real());
     }
 }
