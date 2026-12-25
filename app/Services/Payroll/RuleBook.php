@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The effective-dated pay rules of a set of people, loaded once per calculation. Scoped kinds (fee share, per class / hour /
  * student) pick the MOST SPECIFIC rule active on the date: course beats programme beats "any course", a branch rule beats an
- * all-branches rule (same idea as FeeRateResolver).
+ * all-branches rule (same idea as FeeRateResolver). A fee share rule for one student beats them all, one for a single enrolment of
+ * the student beats that.
  */
 final class RuleBook
 {
@@ -29,10 +30,56 @@ final class RuleBook
         }
     }
 
+    /** A book over rules that are not saved (the live example of the pay setup screen). @param array<string, list<object>> $rules profile_id => rules */
+    public static function of(array $rules): self
+    {
+        $book = new self('', []);
+        $book->rules = $rules;
+
+        return $book;
+    }
+
+    /** The same book with one person's rules replaced. @param list<object> $rules */
+    public function with(string $profileId, array $rules): self
+    {
+        return self::of([$profileId => $rules] + $this->rules);
+    }
+
+    /** Fee share rules for particular students. @return array<string, list<array{profile: string, enrollment: ?string}>> student id => who */
+    public function picks(): array
+    {
+        $out = [];
+        foreach ($this->rules as $profileId => $rules) {
+            foreach ($rules as $r) {
+                if ($r->kind === 'fee_share' && ($r->student_id ?? null) !== null) {
+                    $out[$r->student_id][] = ['profile' => (string) $profileId, 'enrollment' => $r->enrollment_id ?? null];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Days after $date on which some fee share starts. @return list<string> */
+    public function shareStartsAfter(string $date): array
+    {
+        $out = [];
+        foreach ($this->rules as $rules) {
+            foreach ($rules as $r) {
+                if ($r->kind === 'fee_share' && $r->effective_from > $date) {
+                    $out[$r->effective_from] = true;
+                }
+            }
+        }
+
+        return array_keys($out);
+    }
+
     /**
-     * Most specific scoped rule of $kind active on $date for a class of $course / $program in $branch.
+     * Most specific scoped rule of $kind active on $date for a class of $course / $program in $branch (and the student / enrolment that
+     * paid). $studentOnly = the person does not teach the class: only a rule for this very student counts.
      */
-    public function scoped(string $profileId, string $kind, string $branchId, ?string $courseId, ?string $programId, string $date): ?object
+    public function scoped(string $profileId, string $kind, string $branchId, ?string $courseId, ?string $programId, string $date, ?string $studentId = null, ?string $enrollmentId = null, bool $studentOnly = false): ?object
     {
         $best = null;
         $bestScore = -1;
@@ -43,10 +90,13 @@ final class RuleBook
             }
             if (($r->branch_id !== null && $r->branch_id !== $branchId)
                 || ($r->course_id !== null && $r->course_id !== $courseId)
-                || ($r->program_id !== null && $r->program_id !== $programId)) {
+                || ($r->program_id !== null && $r->program_id !== $programId)
+                || (($r->student_id ?? null) !== null && $r->student_id !== $studentId)
+                || (($r->enrollment_id ?? null) !== null && $r->enrollment_id !== $enrollmentId)
+                || ($studentOnly && ($r->student_id ?? null) === null)) {
                 continue;
             }
-            $score = ($r->course_id !== null ? 4 : 0) + ($r->program_id !== null ? 2 : 0) + ($r->branch_id !== null ? 1 : 0);
+            $score = (($r->enrollment_id ?? null) !== null ? 16 : 0) + (($r->student_id ?? null) !== null ? 8 : 0) + ($r->course_id !== null ? 4 : 0) + ($r->program_id !== null ? 2 : 0) + ($r->branch_id !== null ? 1 : 0);
             if ($score > $bestScore) {
                 [$best, $bestScore] = [$r, $score];
             }

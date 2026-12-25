@@ -6,10 +6,12 @@ use App\Events\Billing\PaymentPosted;
 use App\Models\Notifications\UserNotificationPreference;
 use App\Models\User;
 use App\Notifications\ImsNotification;
+use App\Services\Notifications\NotificationDigest;
 use App\Services\Notifications\Notifier;
 use App\Support\Flash;
 use App\Support\Rbac\DefaultRoles;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -192,6 +194,58 @@ test('flash helper shares every type with inertia', function () {
 test('invalid level is rejected', function () {
     $this->expectException(\InvalidArgumentException::class);
     new ImsNotification('loud', ['en' => 'x']);
+});
+
+test('many alerts of one request become one summary', function () {
+    $i = $this->institute();
+    $u = $this->u($i);
+    $digest = app(NotificationDigest::class);
+    $n = fn (string $body, string $key) => new ImsNotification('warning', ['en' => 'Status'], ['en' => $body], '/students', 'students', $i['company']->id, $i['branch']->id, $key);
+    $send = fn (ImsNotification $x) => app(Notifier::class)->toUsers([$u], $x);
+    for ($k = 1; $k <= 200; $k++) {
+        $digest->add('frozen', "s{$k}", $n("Student {$k}", "one:{$k}"), $send, fn (int $c) => $n("{$c} students", 'many'));
+    }
+    $digest->add('dropped', 's1', $n('Only one', 'single'), $send, fn (int $c) => $n('never', 'never'));
+    $this->assertSame(0, DB::table('notifications')->count());
+
+    $digest->flush();
+    $digest->flush(); // nothing left
+    $this->assertSame(['many', 'single'], DB::table('notifications')->orderBy('dedupe_key')->pluck('dedupe_key')->all());
+    $this->assertStringContainsString('200 students', (string) DB::table('notifications')->where('dedupe_key', 'many')->value('data'));
+});
+
+test('streams never take more workers than allowed', function () {
+    config(['notifications.sse_seconds' => 1, 'notifications.sse_interval' => 1, 'notifications.sse_max' => 1]);
+    $u = $this->u($this->institute());
+
+    $held = Cache::lock('ims:sse:slot:1', 60);
+    $this->assertTrue($held->get());
+    $this->assertStringContainsString('"busy":true', $this->actingAs($u)->get('/notifications/stream')->streamedContent());
+
+    $held->release();
+    $this->assertStringContainsString('event: bye', $this->actingAs($u)->get('/notifications/stream')->streamedContent());
+    $this->assertTrue(Cache::lock('ims:sse:slot:1', 5)->get(), 'the place is given back');
+});
+
+test('a stream that fails before its loop gives the place back', function () {
+    config(['notifications.sse_seconds' => 1, 'notifications.sse_interval' => 1, 'notifications.sse_max' => 1]);
+    $u = $this->u($this->institute());
+    $this->partialMock(Notifier::class, fn ($m) => $m->shouldReceive('inbox')->andThrow(new \RuntimeException('database gone')));
+    $res = $this->actingAs($u)->get('/notifications/stream')->assertOk();
+
+    $level = ob_get_level();
+    $failed = false;
+    try {
+        $res->streamedContent();
+    } catch (\RuntimeException) {
+        $failed = true;
+    } finally {
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+    }
+    $this->assertTrue($failed);
+    $this->assertTrue(Cache::lock('ims:sse:slot:1', 5)->get(), 'the place is given back');
 });
 
 trait NotificationsTestHelpers

@@ -5,7 +5,9 @@ import { ChannelBadge, type Channel } from '@/components/messaging/parts';
 import { StudentPicker, type StudentRef } from '@/components/billing/parts';
 import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Input, Modal, SegmentedControl, Select, Switch, useDialog } from '@/components/ui';
 import { DateInput, TimeInput } from '@/components/form';
+import { FilterBar, type FilterDef } from '@/components/datalist';
 import { Kpis } from '@/components/reporting/parts';
+import { PagePrint, section, type PrintSection } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -22,7 +24,7 @@ interface Sent { id: string; channel: Channel; to_address: string | null; status
 interface StudentSetting { student_id: string; admission_no: string; student: string; muted: boolean; muted_until: string | null; channels: Channel[] | null; note: string | null }
 interface Opt { id: string; name: string; code: string }
 interface Props {
-    tab: Tab; days: number; rules: Rule[]; planned: Planned[]; sent: Sent[]; students: StudentSetting[];
+    tab: Tab; days: number; applied: Record<string, string>; rules: Rule[]; planned: Planned[]; sent: Sent[]; students: StudentSetting[];
     branches: Opt[]; programs: Opt[]; templates: { key: string; event: Event; label: { en: string; ur: string } }[];
     can: { manage: boolean; all_branches: boolean };
 }
@@ -33,33 +35,72 @@ const CHANNELS: Channel[] = ['whatsapp', 'sms', 'email'];
 type Timing = 'before' | 'on' | 'after';
 interface RuleForm { id: string | null; event: Event; timing: Timing; days: number; send_time: string; branch_id: string; program_id: string; channels: Channel[]; is_active: boolean }
 
-export default function RemindersPage({ tab, days, rules, planned, sent, students, branches, programs, templates, can }: Props) {
+export default function RemindersPage({ tab, days, applied, rules, planned, sent, students, branches, programs, templates, can }: Props) {
     const { t } = useT();
-    const go = (next: Partial<{ tab: Tab; days: number }>) => router.get('/reporting/reminders', { tab, days, ...next }, { preserveScroll: true, preserveState: true });
+    const go = (next: Partial<{ tab: Tab; days: number; filter: Record<string, string> }>) => router.get('/reporting/reminders', { tab, days, filter: applied, ...next }, { preserveScroll: true, preserveState: true });
+    // the branch stays when the section changes; the other filters mean something else there
+    const openTab = (next: Tab) => go({ tab: next, filter: applied.branch ? { branch: applied.branch } : {} });
+    const branchFilter: FilterDef[] = branches.length > 1 ? [{ key: 'branch', label: t('messaging.rules.branch'), type: 'multiselect', options: branches.map((b) => ({ value: b.id, label: b.name })) }] : [];
+    const event: FilterDef = { key: 'event', label: t('messaging.rules.event'), type: 'select', options: EVENTS.map((e) => ({ value: e, label: t(`messaging.rules.event.${e}` as MessageKey) })) };
+    const channel: FilterDef = { key: 'channel', label: t('reporting.channel'), type: 'multiselect', options: CHANNELS.map((c) => ({ value: c, label: t(`messaging.channel.${c}` as MessageKey) })) };
+    const program: FilterDef = { key: 'program', label: t('reporting.rem.programme'), type: 'multiselect', options: programs.map((p) => ({ value: p.id, label: p.name })) };
+    const search: FilterDef = { key: 'q', label: t('reporting.student'), type: 'text' };
+    const filters: Record<Tab, FilterDef[]> = {
+        plan: [search, event, channel, program, ...branchFilter],
+        sent: [search, { key: 'status', label: t('reporting.rem.status'), type: 'select', options: ['queued', 'sent', 'failed', 'skipped'].map((s) => ({ value: s, label: t(`reporting.rem.st.${s}` as MessageKey) })) }, event, channel, ...branchFilter],
+        rules: [event, channel, program, ...branchFilter],
+        students: [search, { key: 'setting', label: t('reporting.rem.setting'), type: 'select', options: [{ value: 'muted', label: t('reporting.rem.muted') }, { value: 'limited', label: t('reporting.rem.onlyChannels') }] }, ...branchFilter],
+    };
+    const noMatch = Object.keys(applied).length > 0 && { plan: planned, sent, rules, students }[tab].length === 0;
     const [rule, setRule] = useState<RuleForm | null>(null);
     const [stu, setStu] = useState<(StudentSetting & { isNew?: boolean }) | null>(null);
 
+    const event_ = (e: string) => t(`messaging.rules.event.${e}` as MessageKey);
+    const via = (c: Channel[]) => c.map((x) => t(`messaging.channel.${x}` as MessageKey)).join(', ');
+    const who = (r: { student: string | null; admission_no: string | null }) => `${r.student ?? ''}\n${r.admission_no ?? ''}`;
+    const paper = (): PrintSection[] => [
+        tab === 'plan' ? section(planned, [
+            { header: t('reporting.student'), text: who }, { header: t('reporting.date'), text: (p) => `${formatDate(p.send_on)}\n${p.time}` }, { header: t('reporting.rem.for'), text: (p) => `${event_(p.event)} · ${p.what ?? ''}\n${p.program ?? ''}` },
+            { header: t('reporting.rem.due'), text: (p) => formatDate(p.due_date) }, { header: t('reporting.channel'), text: (p) => (p.reachable.length ? via(p.reachable) : t('reporting.rem.noConsent')) }, { header: t('reporting.amount'), end: true, text: (p) => (p.balance ? formatMoney(p.balance) : '') },
+        ]) : tab === 'sent' ? section(sent, [
+            { header: t('reporting.student'), text: who }, { header: t('reporting.date'), text: (m) => formatDate(m.sent_at ?? m.scheduled_at ?? m.created_at) }, { header: t('reporting.rem.for'), text: (m) => event_(m.template_key === 'fee_due_soon' ? 'fee_due' : m.template_key) },
+            { header: t('reporting.channel'), text: (m) => `${via([m.channel])}\n${m.to_address ?? ''}` }, { header: t('reporting.rem.status'), text: (m) => t(`reporting.rem.st.${m.status}` as MessageKey) },
+        ]) : tab === 'rules' ? section(rules, [
+            { header: t('messaging.rules.event'), text: (r) => `${event_(r.event)}\n${sentence(t, r)}` }, { header: t('reporting.rem.time'), text: (r) => r.send_time.slice(0, 5) }, { header: t('reporting.channel'), text: (r) => via(r.channels) },
+            { header: t('messaging.rules.branch'), text: (r) => branches.find((b) => b.id === r.branch_id)?.name }, { header: t('reporting.rem.programme'), text: (r) => programs.find((p) => p.id === r.program_id)?.name },
+            { header: t('catalog.status'), text: (r) => t(r.is_active ? 'catalog.active' : 'catalog.inactive') },
+        ]) : section(students, [
+            { header: t('reporting.student'), text: who }, { header: t('reporting.rem.setting'), text: (s) => (s.muted ? `${t('reporting.rem.muted')}${s.muted_until ? ` · ${formatDate(s.muted_until)}` : ''}` : s.channels ? via(s.channels) : '') }, { header: t('reporting.rem.note'), text: (s) => s.note },
+        ]),
+    ];
+
     return (
-        <AppLayout wide title={t('reporting.rem.title')} subtitle={t('reporting.rem.sub')}
+        <AppLayout title={t('reporting.rem.title')} subtitle={t('reporting.rem.sub')}
             actions={
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                    <PagePrint title={`${t('reporting.rem.title')} · ${t(`reporting.rem.tab.${tab}` as MessageKey)}`} filters={filters[tab]} values={applied} sections={paper} disabled={{ plan: planned, sent, rules, students }[tab].length === 0} />
                     {can.manage && tab === 'rules' ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRule(blankRule(can.all_branches, branches[0]?.id ?? ''))}>{t('messaging.rules.add')}</Button> : null}
                     {can.manage && tab === 'students' ? <Button variant="primary" icon={<VolumeX className="size-4" aria-hidden />} onClick={() => setStu({ student_id: '', admission_no: '', student: '', muted: true, muted_until: null, channels: null, note: null, isNew: true })}>{t('reporting.rem.addStudent')}</Button> : null}
                 </div>
             }>
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-                <SegmentedControl<Tab> label={t('reporting.rem.title')} value={tab} onChange={(v) => go({ tab: v })}
+            <div className="mb-4 max-w-full overflow-x-auto">
+                <SegmentedControl<Tab> label={t('reporting.rem.title')} value={tab} onChange={openTab}
                     options={(['plan', 'sent', 'rules', 'students'] as Tab[]).map((v) => ({ value: v, label: t(`reporting.rem.tab.${v}` as MessageKey) }))} />
-                {tab === 'plan' || tab === 'sent' ? (
-                    <SegmentedControl<string> size="sm" label={t('reporting.date')} value={String(days)} onChange={(v) => go({ days: Number(v) })}
-                        options={[7, 14, 30].map((n) => ({ value: String(n), label: t(tab === 'plan' ? 'reporting.rem.nextDays' : 'reporting.rem.lastDays', { n }) }))} />
-                ) : null}
             </div>
+            <Card flush className="no-print mb-5 px-4 py-4 sm:px-6">
+                <FilterBar key={tab} id={`reminders-${tab}`} values={applied} filters={filters[tab]} onChange={(filter) => go({ filter })} searchKey={tab === 'rules' ? undefined : 'q'}
+                    searchPlaceholder={t('reporting.rem.search')} quickKey={{ plan: 'event', sent: 'status', rules: 'event', students: 'setting' }[tab]} />
+                {tab === 'plan' || tab === 'sent' ? (
+                    <div className="mt-3"><SegmentedControl<string> size="sm" label={t('reporting.date')} value={String(days)} onChange={(v) => go({ days: Number(v) })}
+                        options={[7, 14, 30].map((n) => ({ value: String(n), label: t(tab === 'plan' ? 'reporting.rem.nextDays' : 'reporting.rem.lastDays', { n }) }))} /></div>
+                ) : null}
+            </Card>
 
-            {tab === 'plan' ? <PlanTab planned={planned} /> : null}
-            {tab === 'sent' ? <SentTab sent={sent} /> : null}
-            {tab === 'rules' ? <RulesTab rules={rules} branches={branches} programs={programs} can={can} onEdit={setRule} /> : null}
-            {tab === 'students' ? <StudentsTab students={students} can={can.manage} onEdit={setStu} /> : null}
+            {noMatch ? <Card><EmptyState title={t('list.emptyFiltered')} description={t('list.emptyFilteredHint')} /></Card> : null}
+            {tab === 'plan' && !noMatch ? <PlanTab planned={planned} /> : null}
+            {tab === 'sent' && !noMatch ? <SentTab sent={sent} /> : null}
+            {tab === 'rules' && !noMatch ? <RulesTab rules={rules} branches={branches} programs={programs} can={can} onEdit={setRule} /> : null}
+            {tab === 'students' && !noMatch ? <StudentsTab students={students} can={can.manage} onEdit={setStu} /> : null}
 
             {rule ? <RuleModal form={rule} setForm={setRule} branches={branches} programs={programs} templates={templates} canAll={can.all_branches} /> : null}
             {stu ? <StudentModal value={stu} onClose={() => setStu(null)} /> : null}

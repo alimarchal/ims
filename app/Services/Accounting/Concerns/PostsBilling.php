@@ -203,7 +203,8 @@ trait PostsBilling
 
         $party = $this->ensureParty($invoice->student_id, $branch);
         $first = $postings->isEmpty();
-        $issue = $first ? $invoice->issue_date : CarbonImmutable::parse(max($invoice->issue_date->toDateString(), now()->toDateString()));
+        // changes, and an invoice dated in a month that is closed already, are booked today
+        $issue = $first && ! $this->monthClosed($invoice->issue_date->toDateString()) ? $invoice->issue_date : CarbonImmutable::parse(max($invoice->issue_date->toDateString(), now()->toDateString()));
         $due = CarbonImmutable::parse(max($invoice->due_date->toDateString(), $issue->toDateString()));
         $names = ChartOfAccount::query()->whereIn('id', array_keys($up + $down))->pluck('account_name', 'id');
         $sequence = $this->postings('invoice', $invoice->id)->count();

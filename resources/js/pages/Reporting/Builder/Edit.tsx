@@ -66,7 +66,7 @@ export default function BuilderEdit({ saved, sources, ops, fns, source }: Props)
     };
 
     return (
-        <AppLayout wide title={saved ? saved.name : t('reporting.builder.new')} subtitle={t('reporting.builder.designSub')} backHref="/reporting/builder">
+        <AppLayout title={saved ? saved.name : t('reporting.builder.new')} subtitle={t('reporting.builder.designSub')} backHref="/reporting/builder">
             <div className="grid items-start gap-4 lg:grid-cols-[23rem_minmax(0,1fr)]">
                 <div className="flex flex-col gap-4">
                     <Card>

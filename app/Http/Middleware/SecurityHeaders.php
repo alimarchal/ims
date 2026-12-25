@@ -72,7 +72,7 @@ class SecurityHeaders
             'style-src' => $hot === [] ? ["'self'", "'nonce-{$nonce}'"] : ["'self'", "'unsafe-inline'", ...$hot],
             'style-src-attr' => ["'unsafe-inline'"],
             'img-src' => ["'self'", 'data:', 'blob:'],
-            'font-src' => ["'self'", 'data:'],
+            'font-src' => ["'self'", 'data:', ...$hot],
             'connect-src' => ["'self'", ...$hot],
             'media-src' => ["'self'", 'blob:'],
             'frame-src' => ["'self'", 'blob:'],

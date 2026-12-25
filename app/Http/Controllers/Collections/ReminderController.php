@@ -72,7 +72,7 @@ class ReminderController extends Controller
         $n['no_consent'] > 0 && $parts[] = __(':n without consent for this channel (not sent).', ['n' => $n['no_consent']]);
         $n['already'] > 0 && $parts[] = __(':n already reminded today.', ['n' => $n['already']]);
         $n['nothing_due'] > 0 && $parts[] = __(':n have nothing due now.', ['n' => $n['nothing_due']]);
-        $n['missing'] > 0 && $parts[] = __(':n not found.', ['n' => $n['missing']]);
+        $n['missing'] > 0 && $parts[] = __(':n moved to another branch or archived (not sent).', ['n' => $n['missing']]);
 
         return Flash::back($n['queued'] > 0 ? 'success' : 'warning', implode(' ', $parts) ?: __('Nothing was sent.'));
     }

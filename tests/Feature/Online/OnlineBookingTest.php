@@ -67,6 +67,15 @@ test('a full slot cannot be booked twice (capacity) and holidays are closed', fu
     expect(app(BookingService::class)->slots($c->id, $b->id, $date))->toBe([]);
 });
 
+test('a date that does not exist has no times', function () {
+    ['company' => $c, 'branch' => $b] = $this->onlineInstitute();
+    $code = $this->makeLink($c, $b, 'book');
+
+    foreach (['2026-99-99', '2026-13-01', 'abc'] as $date) {
+        $this->getJson("/j/{$code}/slots?date={$date}")->assertOk()->assertExactJson(['slots' => []]);
+    }
+});
+
 test('the visitor can move and cancel through the opaque link only', function () {
     ['company' => $c, 'branch' => $b] = $this->onlineInstitute();
     $code = $this->makeLink($c, $b, 'book');
@@ -87,4 +96,21 @@ test('the visitor can move and cancel through the opaque link only', function ()
     $this->post("{$path}/cancel")->assertSessionHas('rule');
 
     $this->get('/a/'.str_repeat('A', 32))->assertNotFound()->assertInertia(fn ($p) => $p->component('Public/Unavailable'));
+});
+
+test('the bookings inbox filters by the status each booking shows', function () {
+    ['company' => $c, 'branch' => $b] = $i = $this->onlineInstitute();
+    $code = $this->makeLink($c, $b, 'book');
+    $token = $this->props("/j/{$code}")['form_token'];
+    [$date, $time] = firstFreeSlot($this, $code, $b->id);
+    $this->post("/j/{$code}/book", ['purpose' => 'demo_class', 'date' => $date, 'time' => $time, 'name' => 'Bilal Ahmed', 'mobile' => '03451234567',
+        'whatsapp_opt_in' => '1', 'website' => '', 'form_token' => $token])->assertRedirect();
+    $this->actingAs($this->staff($c->id, $b->id, 'branch_manager'));
+
+    $count = fn (string $status) => count($this->get('/online?tab=bookings&filter[status]='.$status)->assertOk()->viewData('page')['props']['bookings']['data']);
+
+    expect($count('scheduled'))->toBe(1)->and($count('cancelled'))->toBe(0)->and($count('done,scheduled'))->toBe(1);
+
+    DB::table('online_bookings')->update(['cancelled_at' => now()]);
+    expect($count('scheduled'))->toBe(0)->and($count('cancelled'))->toBe(1);
 });

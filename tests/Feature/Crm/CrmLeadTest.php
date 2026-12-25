@@ -15,6 +15,16 @@ test('phone normalisation', function () {
     $this->assertNull(Phone::normalize(''));
 });
 
+test('a wrong date typed in the address of a list is ignored', function () {
+    ['company' => $c, 'branch' => $b] = $this->setupInstitute();
+    $this->lead($c, $b, 'Old Lead', '+923222222222');
+    $owner = $this->staff($c->id, $b->id, 'owner');
+
+    foreach (['/crm/leads', '/messages', '/online'] as $url) {
+        $this->actingAs($owner)->get($url.'?filter[created_from]=abc&filter[created_to]=xyz')->assertOk();
+    }
+});
+
 test('quick add detects duplicates against students leads and contacts', function () {
     ['company' => $c, 'branch' => $b] = $this->setupInstitute();
     $u = $this->staff($c->id, $b->id, 'receptionist');
@@ -55,7 +65,14 @@ test('convert redirects to admission with prefill', function () {
     $r = $this->actingAs($u)->post("/crm/leads/{$id}/convert");
     $r->assertRedirect();
     $this->assertStringContainsString('/students/create', $r->headers->get('Location'));
-    $this->assertStringContainsString('mobile=', $r->headers->get('Location'));
+    $this->assertStringNotContainsString('923001230000', $r->headers->get('Location'), 'no personal data in the address');
+
+    $prefill = fn (string $url) => $this->get($url)->assertOk()->viewData('page')['props']['prefill'];
+    $this->assertSame(['Zara', 'Ahmed', '+923001230000'], array_slice(array_values($prefill($r->headers->get('Location'))), 0, 3));
+    $this->assertSame($id, session('crm.converting_lead'));
+    // the admission was left; the next one is somebody else and must not close this inquiry
+    $this->assertNull($prefill('/students/create'));
+    $this->assertNull(session('crm.converting_lead'));
 });
 
 test('admitting a student marks matching lead admitted', function () {

@@ -13,8 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 
 uses(HardeningTestHelpers::class);
@@ -136,8 +138,23 @@ test('login certificate verify and search are throttled', function () {
     $this->assertSame(429, $last, 'global search is rate limited');
 });
 
+test('every throttled route counts on its own', function () {
+    foreach (['busy' => 50, 'rare' => 2] as $uri => $limit) {
+        Route::get("/_t/{$uri}", fn () => 'ok')->middleware(['web', 'auth', "throttle:{$limit},1"]);
+    }
+    $this->actingAs($this->member('receptionist'));
+    foreach (range(1, 5) as $i) {
+        $this->get('/_t/busy')->assertOk();
+    }
+    $this->get('/_t/rare')->assertOk();
+    $this->get('/_t/rare')->assertOk();
+    $this->get('/_t/rare')->assertStatus(429);
+});
+
 test('security headers and session cookie flags', function () {
     config(['ims.security.csp_mode' => 'enforce']);
+    $this->app->usePublicPath(storage_path('framework/testing/public')); // no `hot` file there: a running `npm run dev` relaxes the CSP
+    $this->assertFalse(Vite::isRunningHot());
     $res = $this->get('/login')->assertOk();
 
     $csp = (string) $res->headers->get('Content-Security-Policy');

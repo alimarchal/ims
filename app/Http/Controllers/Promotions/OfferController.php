@@ -20,7 +20,7 @@ class OfferController extends PromotionsController
 {
     public function index(Request $request): Response
     {
-        $q = trim((string) $request->query('filter.q', $request->input('filter.q', '')));
+        $q = is_string($v = $request->input('filter.q')) ? trim($v) : '';
         $status = (string) $request->input('filter.status', '');
         $rows = Offer::query()->visible()->join('discount_schemes as s', 's.id', '=', 'offers.discount_scheme_id')
             ->when($q !== '', fn ($w) => $w->where('offers.name', 'ilike', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%'))

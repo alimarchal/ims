@@ -4,6 +4,7 @@ namespace Tests\Feature\Certificates;
 
 use App\Models\Certificate\CertificateIssue;
 use App\Models\Platform\Setting;
+use App\Models\Student\Student;
 use App\Services\Certificates\CertificateIssuer;
 use App\Services\Certificates\SnapshotSigner;
 use App\Services\Certificates\Special\RecipientList;
@@ -73,6 +74,21 @@ test('http issue manual with photo and permissions', function () {
 
     $teacher = $this->teacher();
     $this->actingAs($teacher)->postJson('/certificates/special', $this->event(['mode' => 'manual', 'name' => 'X']))->assertForbidden();
+});
+
+test('the ticked fields are printed, a student is found by full name and a list over the limit is refused', function () {
+    $this->actingAs($this->owner);
+    $post = fn (array $in) => $this->postJson('/certificates/special', $this->event(['type' => 'workshop', 'mode' => 'manual', 'name' => 'Sana Malik'] + $in))->assertOk();
+    $extras = fn () => array_column(CertificateIssue::query()->withoutGlobalScopes()->where('kind', 'workshop')->latest('id')->firstOrFail()->snapshot['extras'], 'key');
+    $post(['fields' => ['remarks']]);   // not a default field of a workshop
+    $this->assertSame(['remarks'], $extras());
+    $post(['fields' => null]);          // every box cleared
+    $this->assertSame([], $extras());
+
+    $student = Student::query()->withoutGlobalScopes()->findOrFail($this->finishedEnrollment()['student']);
+    $this->assertSame([$student->id], array_column($this->getJson('/certificates/special/students?q='.urlencode($student->full_name))->json('data'), 'id'));
+
+    $this->postJson('/certificates/special', $this->event(['mode' => 'bulk', 'list' => implode("\n", array_map(fn ($i) => "Person $i", range(1, RecipientList::MAX + 1)))]))->assertJsonValidationErrors('list');
 });
 
 test('special certificates cannot be reissued but can be revoked', function () {

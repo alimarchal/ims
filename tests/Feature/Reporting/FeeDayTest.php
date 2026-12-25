@@ -52,6 +52,24 @@ test('print all makes one multi page pdf in hour order, thermal and the day list
     $this->actingAs($this->owner)->get('/reporting/fee-day/print?filter[date]=2027-02-01')->assertStatus(422);
 });
 
+test('a prepared 80 mm print holds one page for every chosen document, invoices included', function () {
+    $rows = $this->actingAs($this->owner)->get('/reporting/fee-day?filter[date]=2027-03-01')->viewData('page')['props']['rows'];
+    $ids = array_column($rows, 'id');
+    // hundreds of ids travel in the body, not in the link
+    $many = [...$ids, ...array_map(fn () => (string) Str::uuid7(), range(1, 250))];
+    $body = ['docs' => 'all', 'format' => 'thermal', 'ids' => $many, 'filter' => ['date' => '2027-03-01']];
+
+    $job = $this->actingAs($this->owner)->postJson('/reporting/fee-day/print', $body)->assertOk()->assertJsonPath('documents', count($ids))->json();
+    expect(strlen($job['url']))->toBeLessThan(200);
+    $pdf = $this->actingAs($this->owner)->get($job['url'])->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect(preg_match_all('/\/Type\s*\/Page[^s]/', $pdf->getContent()))->toBe(count($ids));
+
+    // the link belongs to the user who prepared it
+    $this->actingAs($this->cashier())->get($job['url'])->assertStatus(410);
+    $this->travel(31)->minutes();
+    $this->actingAs($this->owner)->get($job['url'])->assertStatus(410);
+});
+
 test('send previews consent and queues only for students who agreed', function () {
     $preview = $this->actingAs($this->owner)->postJson('/reporting/fee-day/send', ['channel' => 'whatsapp', 'filter' => ['date' => '2027-03-01'], 'preview' => true])->assertOk()->json();
     $bilalDocs = count(array_filter($this->actingAs($this->owner)->get('/reporting/fee-day?filter[date]=2027-03-01')->viewData('page')['props']['rows'], fn ($r) => $r['student'] === 'Bilal Khan'));

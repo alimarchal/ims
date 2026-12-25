@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { router } from '@inertiajs/react';
-import { CornerDownLeft, FileText, Languages, Moon, Search, Sun } from 'lucide-react';
+import { CircleHelp, CornerDownLeft, FileText, Languages, Moon, Search, Sun } from 'lucide-react';
 import { globalSearch, type SearchGroup } from '@/components/dashboard/GlobalSearchBox';
 import { useDebounced } from '@/hooks/useDebounced';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
+import { openHelp } from '@/components/shell/Help';
 import { iconFor } from '@/lib/icons';
+import { allItems } from '@/lib/nav';
 import { useTheme } from '@/lib/theme';
+import { normalizeSearch, searchTerms, settingsEntries } from '@/lib/settingsIndex';
 import type { NavGroup } from '@/types/core';
 
 export interface Command {
@@ -16,6 +19,8 @@ export interface Command {
     group: string;
     icon?: ReactNode;
     keywords?: string;
+    /** Only listed once the user types (keeps the opening list short). */
+    searchOnly?: boolean;
     run: () => void;
 }
 
@@ -25,8 +30,6 @@ export function registerCommands(owner: string, commands: Command[]): () => void
     registry.set(owner, commands);
     return () => registry.delete(owner);
 }
-
-const norm = (s: string) => s.toLocaleLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
 
 /** Spotlight-style palette (Ctrl/Cmd+K or "/"): jump to any screen, switch theme/language. Arrow keys + Enter. */
 export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose: () => void; nav: ReadonlyArray<NavGroup> }) {
@@ -60,12 +63,23 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
     }, [dq, open]);
 
     const commands = useMemo<Command[]>(() => {
-        const navCmds = nav.flatMap((g) =>
+        const settings = settingsEntries(nav);
+        const words = new Map(settings.map((e) => [e.id, e.text]));
+        const navCmds: Command[] = nav.flatMap((g) =>
             g.items.map((i) => {
                 const Icon = iconFor(i.icon);
-                return { id: `nav:${i.key}`, label: pick(i.label), group: pick(g.label), keywords: `${i.label.en} ${i.label.ur} ${i.href}`, icon: <Icon className="size-4" aria-hidden />, run: () => router.visit(i.href) };
+                return { id: `nav:${i.key}`, label: pick(i.label), group: pick(g.label), keywords: `${i.label.en} ${i.label.ur} ${i.href} ${words.get(i.key) ?? ''}`, icon: <Icon className="size-4" aria-hidden />, run: () => router.visit(i.href) };
             }),
         );
+        // parts of settings pages (one form list, one section) and the personal settings
+        const shown = new Set(allItems(nav).map((i) => i.key));
+        const settingCmds = settings.filter((e) => !shown.has(e.id)).map<Command>((e) => {
+            const Icon = iconFor(e.icon);
+            return {
+                id: `set:${e.id}`, label: e.parent ? `${pick(e.parent)} · ${pick(e.label)}` : pick(e.label), group: t(e.section === 'personal' ? 'admin.hub.personal' : 'admin.hub.title'),
+                keywords: e.text, searchOnly: true, icon: <Icon className="size-4" aria-hidden />, run: () => router.visit(e.href),
+            };
+        });
         const actions: Command[] = [
             {
                 id: 'theme',
@@ -75,15 +89,19 @@ export function CommandPalette({ open, onClose, nav }: { open: boolean; onClose:
                 icon: theme.resolved === 'dark' ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />,
                 run: theme.toggle,
             },
+            { id: 'help', label: t('help.open'), group: t('palette.actions'), keywords: 'help guide manual madad مدد گائیڈ', icon: <CircleHelp className="size-4" aria-hidden />, run: () => openHelp() },
             { id: 'lang', label: locale === 'ur' ? 'English' : 'اردو', group: t('palette.actions'), keywords: 'language urdu english زبان', icon: <Languages className="size-4" aria-hidden />, run: () => setLocale(locale === 'ur' ? 'en' : 'ur') },
         ];
-        return [...navCmds, ...[...registry.values()].flat(), ...actions];
+        return [...navCmds, ...settingCmds, ...[...registry.values()].flat(), ...actions];
     }, [nav, pick, t, theme, locale, setLocale]);
 
     const results = useMemo(() => {
-        const n = norm(q.trim());
-        if (!n) return commands;
-        const local = commands.filter((c) => norm(`${c.label} ${c.group} ${c.keywords ?? ''}`).includes(n));
+        const terms = searchTerms(q);
+        if (terms.length === 0) return commands.filter((c) => !c.searchOnly);
+        const local = commands.filter((c) => {
+            const text = normalizeSearch(`${c.label} ${c.group} ${c.keywords ?? ''}`);
+            return terms.every((w) => text.includes(w));
+        });
         const remote = found.flatMap((g) =>
             g.items.map<Command>((item) => ({
                 id: `srv:${g.key}:${item.id}`,

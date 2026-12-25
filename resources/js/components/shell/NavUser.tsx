@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ChevronsUpDown, Keyboard, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from 'lucide-react';
+import { ChevronsUpDown, CircleHelp, Keyboard, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from 'lucide-react';
 import { Avatar, MenuItem, MenuLabel, MenuSeparator, Modal, Popover, SegmentedControl } from '@/components/ui';
+import { openHelp } from '@/components/shell/Help';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { useTheme, type ThemePref } from '@/lib/theme';
@@ -98,6 +99,15 @@ export function UserMenuContent({ user, close, onShortcuts }: { user: AuthUser; 
             >
                 {t('access.user.shortcuts')}
             </MenuItem>
+            <MenuItem
+                icon={<CircleHelp className="size-4" aria-hidden />}
+                onClick={() => {
+                    close();
+                    openHelp('read-pictures');
+                }}
+            >
+                {t('help.menu')}
+            </MenuItem>
             <MenuSeparator />
             <MenuItem
                 icon={<LogOut className="size-4" aria-hidden />}
@@ -120,6 +130,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     const rows: Array<[string[], string]> = [
         [['Ctrl', 'K'], t('access.shortcuts.search')],
         [['/'], t('access.shortcuts.search')],
+        [['?'], t('help.open')],
         [['Ctrl', 'B'], t('access.shortcuts.sidebar')],
         [['Esc'], t('access.shortcuts.close')],
     ];

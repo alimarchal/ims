@@ -168,7 +168,7 @@ const ur: Dict<typeof en> = {
     'messaging.rules.noChannel': 'کم از کم ایک ذریعہ چنیں۔',
     'messaging.rules.perBranch': 'ایک برانچ کا اصول اسی وقت والے تمام برانچوں کے اصول کی جگہ لے لیتا ہے۔',
 
-    'messaging.settings.title': 'پیغام رسانی کی ترتیبات',
+    'messaging.settings.title': 'پیغامات کے فراہم کنندگان',
     'messaging.settings.subtitle': 'کون سی سروسز جڑی ہوئی ہیں اور پیغامات کیسے بھیجے جاتے ہیں۔',
     'messaging.settings.providers': 'رابطے',
     'messaging.settings.real': 'حقیقی ارسال جاری',

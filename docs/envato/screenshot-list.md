@@ -1,9 +1,8 @@
 # Marketplace screenshot set
 
-Source images: `docs/screenshots/guide/` (1440 px wide, demo data; the red frames and numbers are guide annotations).
-For the marketplace, use clean copies without the annotations: re-shoot without the overlay, or take the
-same screens from the live demo. (`scripts/guide/shoot.mjs` always annotates today; a clean run needs a small change
-that skips the overlay call.) The full A–Z index is in [../screenshots/README.md](../screenshots/README.md).
+Source images: `docs/screenshots/guide-en/` and `guide-ur/` (1440 px wide, demo data; the frames and numbers are guide
+annotations). For the marketplace, use copies without the annotations: give a shot in `scripts/guide/shots-en.mjs` the option
+`cover: true` (one at a time, it writes `cover.png` without marks), or take the same screens from the live demo. The full A–Z index is in [../screenshots/README.md](../screenshots/README.md).
 
 ## Required images
 

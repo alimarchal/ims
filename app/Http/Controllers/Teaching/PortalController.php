@@ -23,6 +23,7 @@ class PortalController extends Controller
         return Inertia::render('Teaching/Index', [
             'today' => CarbonImmutable::today()->toDateString(),
             'classes' => $this->work->classes($user),
+            'students' => $this->work->students($user),
             'pending' => $this->work->pending($user),
             'can' => $this->can($request),
         ]);

@@ -1,6 +1,8 @@
-import { Download, IdCard, UserPlus } from 'lucide-react';
-import { Avatar, Badge, buttonClass, LinkButton, StatusPill } from '@/components/ui';
+import { useState } from 'react';
+import { BadgeCheck, Download, IdCard, UserPlus } from 'lucide-react';
+import { Avatar, Badge, Button, buttonClass, LinkButton, StatusPill } from '@/components/ui';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
+import { StatusDialog, type StatusTarget } from '@/components/lifecycle/StatusDialog';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -11,12 +13,14 @@ interface Props {
     students: { data: StudentListRow[]; meta: PageMeta };
     options: StudentOptions;
     teacher_only: boolean;
-    can: { create: boolean; export: boolean; archive: boolean; all_branches: boolean };
+    can: { create: boolean; export: boolean; archive: boolean; all_branches: boolean; lifecycle: boolean };
 }
 
 export default function StudentsIndex({ students, options, teacher_only, can }: Props) {
     const { t, pick } = useT();
     const list = useInertiaList({ only: ['students'], defaults: { sort: '-admitted_on' } });
+    const [target, setTarget] = useState<StatusTarget | null>(null);
+    const [listKey, setListKey] = useState(0);
     const opts = (l: StudentOptions['statuses']) => l.map((o) => ({ value: o.value, label: pick(o) }));
 
     const filters: FilterDef[] = [
@@ -52,7 +56,7 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
         { key: 'branch', header: t('students.col.branch'), show: 'lg', cell: (s) => <Badge>{s.branch}</Badge>, value: (s) => s.branch_name },
         { key: 'district', header: t('students.col.district'), show: 'xl', cell: (s) => (s.district ? pick(s.district) : '—') },
         { key: 'admitted_on', header: t('students.col.admitted'), sortKey: 'admitted_on', cell: (s) => formatDate(s.admitted_on), value: (s) => s.admitted_on },
-        { key: 'dues', header: t('students.col.dues'), align: 'end', cell: (s) => (Number(s.dues) > 0 ? <span className="font-medium text-danger tabular-nums">{formatMoney(s.dues)}</span> : <span className="text-ink-3">—</span>), value: (s) => s.dues },
+        { key: 'dues', header: t('students.col.dues'), align: 'end', cell: (s) => (Number(s.dues) > 0 ? <span className="font-medium text-danger tabular-nums">{formatMoney(s.dues)}</span> : <span className="text-ink-3">—</span>), value: (s) => s.dues, total: (s) => s.dues },
     ];
 
     return (
@@ -62,6 +66,7 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
             actions={can.create ? <LinkButton href="/students/create" variant="primary" icon={<UserPlus className="size-4" aria-hidden />}>{t('students.new')}</LinkButton> : null}
         >
             <DataList
+                key={listKey}
                 id="students"
                 title={t('students.title')}
                 list={list}
@@ -69,25 +74,31 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
                 meta={students.meta}
                 rowKey={(s) => s.uuid}
                 rowHref={(s) => `/students/${s.uuid}`}
-                searchKey="q"
+                searchKey="q" quickKey="status"
                 searchPlaceholder={t('students.searchHint')}
                 filters={filters}
                 columns={columns}
                 rowActions={(s) => [
                     { key: 'open', label: t('common.view'), href: `/students/${s.uuid}` },
                     { key: 'edit', label: t('common.edit'), href: `/students/${s.uuid}/edit`, hidden: s.archived },
+                    { key: 'status', label: t('students.status.change'), icon: <BadgeCheck className="size-4" aria-hidden />, onClick: () => setTarget({ ids: [s.uuid] }), hidden: s.archived || !can.lifecycle },
                 ]}
+                selectAllLimit={can.lifecycle ? 200 : undefined}
                 exports={[
                     ...(can.export ? [{ label: t('students.exportCsv'), onClick: (qs: string) => { window.location.href = `/students/export${qs ? `?${qs}` : ''}`; } }] : []),
                     { label: t('students.cards.printList'), onClick: (qs: string) => { window.open(`/students/cards${qs ? `?${qs}` : ''}`, '_blank', 'noopener'); } },
                 ]}
-                bulkActions={(selected) => (
-                    <a href={`/students/cards?${selected.map((s) => `ids[]=${encodeURIComponent(s.uuid)}`).join('&')}`} target="_blank" rel="noopener"
+                bulkActions={(selected, _clear, all) => (<>
+                    {can.lifecycle && !selected.every((s) => s.archived) ? (
+                        <Button variant="secondary" icon={<BadgeCheck className="size-4" aria-hidden />} data-testid="bulk-status"
+                            onClick={() => setTarget(all ?? { ids: selected.map((s) => s.uuid) })}>{t('students.status.change')}</Button>
+                    ) : null}
+                    {all ? null : <a href={`/students/cards?${selected.map((s) => `ids[]=${encodeURIComponent(s.uuid)}`).join('&')}`} target="_blank" rel="noopener"
                         className={buttonClass('secondary', 'md')} data-testid="bulk-cards">
                         <IdCard className="size-4" aria-hidden />
                         {t('students.cards.printSelected', { n: selected.length })}
-                    </a>
-                )}
+                    </a>}
+                </>)}
                 emptyTitle={t('students.empty')}
                 emptyDescription={t('students.emptyHint')}
                 emptyAction={can.create ? <LinkButton href="/students/create" variant="primary" icon={<UserPlus className="size-4" aria-hidden />}>{t('students.new')}</LinkButton> : null}
@@ -98,6 +109,7 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
                     </a>
                 ) : null}
             />
+            <StatusDialog target={target} onClose={() => setTarget(null)} onDone={() => { setTarget(null); setListKey((k) => k + 1); list.reload(); }} />
         </AppLayout>
     );
 }

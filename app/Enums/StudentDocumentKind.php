@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-/** Values of student_documents.kind (database CHECK constraint lists the same values). */
+/**
+ * The document kinds the program itself uses (photo on cards and certificates, CNIC sides in the wizard). They are system rows of the
+ * institute's list of document types (lookups type `document_type`); student_documents.kind may hold any code of that list.
+ */
 enum StudentDocumentKind: string
 {
     case Photo = 'photo';

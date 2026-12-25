@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Loader2, Printer } from 'lucide-react';
 import { Button, Modal } from '@/components/ui';
 import { t } from '@/lib/i18n';
@@ -18,6 +18,7 @@ interface Props {
 export function PdfPreview({ open, onClose, title, src, downloadName, toolbar }: Props) {
     const frame = useRef<HTMLIFrameElement>(null);
     const [loading, setLoading] = useState(true);
+    useEffect(() => setLoading(true), [src]);
     return (
         <Modal
             open={open}

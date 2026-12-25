@@ -300,6 +300,7 @@ small installs (the default of `bin/install.sh`).
   StudentStatusCode, ProgramKind, RoomKind, HolidayKind, EnrollmentStatus, EnrollmentItemStatus, AttendanceStatus,
   AssessmentComponentCode, FeeKind, DiscountType, FeeRevisionScope, FeeRevisionStatus, InvoiceStatus, PaymentMethod,
   PaymentStatus, CertificateOrientation, MessageChannel, MessageStatus, ReminderEvent.
+* `EmptySetupSeeder` (`migrate:fresh --seed --empty`): master data and the owner only, no people and no money.
 * Seeders (idempotent): `LookupSeeder::seedFor($companyId)`, `HolidaySeeder::seedFor($companyId)` (+ Sunday off setting),
   `CatalogSeeder::seedFor($companyId)` (DEMO catalogue: 15 courses, 8 programs, fee heads and dated rates, discounts, late fee
   rule, pace plans, assessment components, rooms and 09:00-19:00 slots per branch), `DemoSeeder` (demo institute, 2 branches,

@@ -10,6 +10,8 @@ use App\Models\Academic\Room;
 use App\Models\Academic\TimeSlot;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Calendar\WorkingCalendar;
+use App\Services\Enrollment\ItemSlots;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,41 +51,35 @@ final class AttendanceService
     }
 
     /**
-     * Course runs held in `$room` during `$slot` on `$date` (a run occupies `slot_count` consecutive slots from its first slot).
+     * Course runs held in `$room` during `$slot` on `$date` (every hour the run occupies counts: see ItemSlots).
      *
      * @return Collection<int, EnrollmentItem> with student, course and the day's attendance loaded
      */
     public function runs(User $user, string $date, string $roomId, string $slotId): Collection
     {
-        $slots = $this->slots()->values();
-        $target = $slots->search(fn (TimeSlot $s) => $s->id === $slotId);
-
-        if ($target === false) {
+        $slot = $this->slots()->firstWhere('id', $slotId);
+        if ($slot === null || $this->closed($slot->company_id, $slot->branch_id, $date)) {
             return new Collection;
         }
+        $hours = app(ItemSlots::class);
 
-        // first-slot ids whose consecutive window of `slot_count` slots covers the target slot
-        $candidates = [];
-        foreach ($slots as $i => $s) {
-            for ($n = 1; $n <= 6; $n++) {
-                if ($i + $n - 1 === $target) {
-                    $candidates[$s->id][] = $n; // run starting at slot $i must have slot_count >= $n
-                }
-            }
-        }
-
-        $query = ItemAccess::query($user)
+        return ItemAccess::query($user)
             ->where('enrollment_items.room_id', $roomId)
-            ->whereIn('enrollment_items.slot_id', array_keys($candidates))
+            ->whereNotNull('enrollment_items.slot_id')
             ->whereIn('enrollment_items.status', ['planned', 'running', 'done'])
             ->whereDate('enrollment_items.starts_on', '<=', $date)
             ->whereDate('enrollment_items.ends_on', '>=', $date)
-            ->with(['enrollment.student', 'course', 'attendance' => fn ($q) => $q->whereDate('date', $date)]);
-
-        return $query->get()
-            ->filter(fn (EnrollmentItem $it) => $it->slot_count >= min($candidates[$it->slot_id] ?? [PHP_INT_MAX]))
+            ->get()
+            ->filter(fn (EnrollmentItem $it) => in_array($slotId, $hours->ids($slot->branch_id, $it), true))
+            ->load(['enrollment.student', 'course', 'attendance' => fn ($q) => $q->whereDate('date', $date)])
             ->sortBy(fn (EnrollmentItem $it) => $it->enrollment->student->first_name.' '.$it->enrollment->student->last_name)
             ->values();
+    }
+
+    /** Weekly off day or holiday: no classes, no attendance. */
+    public function closed(string $companyId, ?string $branchId, string $date): bool
+    {
+        return ! WorkingCalendar::for($companyId, $branchId)->isWorkingDay($date);
     }
 
     public function mark(EnrollmentItem $item, string $date, AttendanceStatus $status, User $by): Attendance
@@ -96,6 +92,10 @@ final class AttendanceService
 
         if ($day->isBefore($item->starts_on->startOfDay()) || $day->isAfter($item->ends_on->endOfDay())) {
             throw new RuleViolation('attendance_outside_run', __('This course run does not meet on that day.'));
+        }
+
+        if ($this->closed($item->company_id, $item->enrollment->branch_id, $day->toDateString())) {
+            throw new RuleViolation('attendance_closed', __('The institute is closed on that day, so there is no attendance.'));
         }
 
         return DB::transaction(function () use ($item, $day, $status, $by) {

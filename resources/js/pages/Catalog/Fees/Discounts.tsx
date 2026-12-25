@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { Badge, Button, Checkbox, Input, Select, Switch } from '@/components/ui';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { DateInput, MoneyInput, PercentInput } from '@/components/form';
-import { FormModal, Money, kindKey, useDeleter } from '@/components/catalog/parts';
+import { FormModal, Money, activeAction, kindKey, statusFilter, useActivator } from '@/components/catalog/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -17,7 +17,7 @@ const BLANK = { code: '', name: '', type: 'percent', value: '', valid_from: '', 
 export default function Discounts({ schemes, kinds, can }: Props) {
     const { t } = useT();
     const list = useInertiaList({ only: ['schemes'], defaults: { sort: 'name' } });
-    const del = useDeleter();
+    const toggle = useActivator();
     const [editing, setEditing] = useState<Scheme | 'new' | null>(null);
     const form = useForm(BLANK);
     const open = (s: Scheme | 'new') => {
@@ -33,7 +33,11 @@ export default function Discounts({ schemes, kinds, can }: Props) {
     const filters: FilterDef[] = [
         { key: 'q', label: t('catalog.search'), type: 'text' },
         { key: 'type', label: t('catalog.disc.type'), type: 'multiselect', options: ['percent', 'flat'].map((v) => ({ value: v, label: t(kindKey('catalog.valueType', v)) })) },
-        { key: 'status', label: t('catalog.status'), type: 'select', options: [{ value: 'active', label: t('catalog.active') }, { value: 'inactive', label: t('catalog.inactive') }] },
+        { key: 'kind', label: t('catalog.disc.appliesTo'), type: 'multiselect', options: kinds.map((k) => ({ value: k, label: t(`catalog.feeKind.${k}` as MessageKey) })) },
+        { key: 'validity', label: t('catalog.disc.valid'), type: 'select', options: [{ value: 'running', label: t('catalog.disc.running') }, { value: 'upcoming', label: t('catalog.disc.upcoming') }, { value: 'expired', label: t('catalog.disc.expired') }] },
+        statusFilter(),
+        { key: 'coupon', label: t('catalog.disc.onlyCoupon'), type: 'boolean' },
+        { key: 'approval', label: t('catalog.disc.approval'), type: 'boolean' },
     ];
     const columns: DataListColumn<Scheme>[] = [
         { key: 'name', header: t('catalog.disc.name'), sortKey: 'name', card: 'title', required: true, cell: (s) => <span className="font-medium text-ink">{s.name}</span>, value: (s) => s.name },
@@ -51,7 +55,7 @@ export default function Discounts({ schemes, kinds, can }: Props) {
                 id="catalog-discounts" title={t('catalog.discounts')} list={list} rows={schemes.data} meta={schemes.meta} rowKey={(s) => s.id}
                 searchKey="q" searchPlaceholder={t('catalog.disc.searchHint')} filters={filters} columns={columns}
                 onRowClick={can.manage ? (s) => open(s) : undefined}
-                rowActions={can.manage ? (s) => [{ key: 'edit', label: t('common.edit'), onClick: () => open(s) }, { key: 'del', label: t('common.delete'), danger: true, onClick: () => void del(`/fees/discounts/${s.id}`, s.name) }] : undefined}
+                rowActions={can.manage ? (s) => [{ key: 'edit', label: t('common.edit'), onClick: () => open(s) }, activeAction(s.is_active, () => void toggle(`/fees/discounts/${s.id}`, s.name, s.is_active))] : undefined}
                 emptyTitle={t('catalog.disc.empty')} emptyDescription={t('catalog.disc.emptyHint')}
                 emptyAction={can.manage ? <Button variant="primary" onClick={() => open('new')}>{t('catalog.disc.new')}</Button> : null}
             />

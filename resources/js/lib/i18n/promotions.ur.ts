@@ -2,7 +2,7 @@ import type { Dict } from '@/lib/i18n/registry';
 import type en from '@/lib/i18n/promotions.en';
 
 const ur: Dict<typeof en> = {
-    'promotions.title': 'العروض اور کوپن',
+    'promotions.title': 'آفرز اور کوپن',
     'promotions.subtitle': 'رعایتی مہمات، کوپن کارڈ اور فوری آفرز',
     'promotions.new': 'نیا آفر',
     'promotions.send': 'آفر بھیجیں',
@@ -102,6 +102,8 @@ const ur: Dict<typeof en> = {
     'promotions.form.step.rules': 'شرائط',
     'promotions.form.step.look': 'کارڈ کی شکل',
     'promotions.form.name': 'آفر کا نام',
+    'promotions.form.needed': 'یہ خانہ پُر کریں۔',
+    'promotions.form.order': 'آخری دن پہلے دن سے پہلے ہے۔',
     'promotions.form.namePh': 'مثلاً بہار داخلہ 20 فیصد رعایت',
     'promotions.form.discount': 'رعایت',
     'promotions.form.percent': 'فیصد رعایت',

@@ -3,6 +3,7 @@
 namespace App\Services\Reporting\Builder;
 
 use App\Services\Dashboard\DashboardScope;
+use App\Services\Enrollment\ItemSlots;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -74,7 +75,7 @@ final class Sources
                 'discount' => self::f('Discount', 'رعایت', 'i.discount_total', 'money'),
                 'fine' => self::f('Fine', 'جرمانہ', 'i.fine_total', 'money'),
                 'paid' => self::f('Paid', 'ادا شدہ', 'i.paid_amount', 'money'),
-                'balance' => self::f('Balance', 'بقایا', 'i.balance', 'money'),
+                'balance' => self::f('Balance', 'بقایا', "case when i.status = 'void' then 0 else i.balance end", 'money'),
                 'days_overdue' => self::f('Days overdue', 'تاخیر کے دن', "case when i.balance > 0 and i.status in ('issued', 'partial') then greatest(0, current_date - i.due_date) else 0 end", 'number'),
             ],
             'payments' => $student + [
@@ -93,7 +94,7 @@ final class Sources
                 'starts_on' => self::f('Starts', 'آغاز', 'ei.starts_on', 'date'),
                 'ends_on' => self::f('Ends', 'اختتام', 'ei.ends_on', 'date'),
                 'status' => self::f('Status', 'حالت', 'ei.status', 'enum', ['planned', 'running', 'done', 'skipped']),
-                'time' => self::f('Time', 'وقت', "to_char(ts.starts_at, 'HH24:MI')"),
+                'time' => self::f('Time', 'وقت', 'hr.hours'),
                 'hours' => self::f('Hours a day', 'روزانہ گھنٹے', 'ei.slot_count', 'number'),
                 'room' => self::f('Class / lab', 'کلاس / لیب', 'r.name'),
                 'room_kind' => self::f('Room type', 'کمرے کی قسم', 'r.kind', 'enum', ['lab', 'classroom', 'workshop', 'seminar']),
@@ -106,7 +107,7 @@ final class Sources
                 'present' => self::f('Present (1/0)', 'حاضر (1/0)', "case when a.status in ('present', 'late') then 1 else 0 end", 'number'),
                 'program' => self::f('Programme', 'پروگرام', 'p.name'),
                 'course' => self::f('Course', 'کورس', 'co.name'),
-                'time' => self::f('Time', 'وقت', "to_char(ts.starts_at, 'HH24:MI')"),
+                'time' => self::f('Time', 'وقت', 'hr.hours'),
                 'teacher' => self::f('Teacher', 'استاد', 't.name'),
             ],
             'teachers' => [
@@ -165,7 +166,10 @@ final class Sources
     private static function items(Builder $q): Builder
     {
         return $q->join('programs as p', 'p.id', '=', 'e.program_id')->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
-            ->join('courses as co', 'co.id', '=', 'ei.course_id')->leftJoin('time_slots as ts', 'ts.id', '=', 'ei.slot_id')
+            ->join('courses as co', 'co.id', '=', 'ei.course_id')
+            // every hour of the run as one text ("09:00, 12:00"), so that a run stays one row and its amounts count once
+            ->leftJoinLateral(DB::query()->fromRaw('time_slots as ts')->whereRaw('ts.branch_id = e.branch_id')->whereRaw(ItemSlots::covers())
+                ->selectRaw("string_agg(to_char(ts.starts_at, 'HH24:MI'), ', ' order by ts.starts_at) as hours"), 'hr')
             ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')->leftJoin('users as t', 't.id', '=', DB::raw('coalesce(ei.teacher_id, e.teacher_id)'));
     }
 

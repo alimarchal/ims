@@ -21,6 +21,8 @@ Route::prefix('students')->name('students.')->group(function () {
     Route::get('/cards', [CardController::class, 'sheet'])->middleware(['permission:students.view', 'throttle:20,1'])->name('cards.sheet');
     Route::get('/cards/settings', [CardController::class, 'edit'])->middleware('permission:settings.manage')->name('cards.settings');
     Route::put('/cards/settings', [CardController::class, 'update'])->middleware('permission:settings.manage')->name('cards.settings.update');
+    Route::delete('/cards/settings', [CardController::class, 'reset'])->middleware('permission:settings.manage')->name('cards.settings.reset');
+    Route::post('/cards/settings/preview', [CardController::class, 'preview'])->middleware(['permission:settings.manage', 'throttle:90,1'])->name('cards.settings.preview');
     Route::get('/card/{token}', [StudentController::class, 'card'])->middleware('permission:students.view')->where('token', 'S1\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}')->name('card');
 
     Route::prefix('{student}')->whereUuid('student')->group(function () {
@@ -47,7 +49,7 @@ Route::prefix('students')->name('students.')->group(function () {
         Route::get('/profile.pdf', [PrintController::class, 'profile'])->middleware(['signed', 'permission:students.view'])->name('pdf.profile');
         Route::get('/card.pdf', [PrintController::class, 'card'])->middleware(['signed', 'permission:students.view'])->name('pdf.card');
         // same card with print-time choices (design, color, orientation, photo_shape, bleed) for the signed-in user
-        Route::get('/id-card.pdf', [PrintController::class, 'card'])->middleware(['permission:students.view', 'throttle:60,1'])->name('pdf.id-card');
+        Route::get('/id-card.pdf', [PrintController::class, 'card'])->middleware(['permission:students.view', 'throttle:60,1,students-id-card'])->name('pdf.id-card');
         Route::post('/share', [PrintController::class, 'share'])->middleware(['permission:students.view', 'throttle:20,1'])->name('share');
     });
 });

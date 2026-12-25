@@ -1,9 +1,10 @@
 export { Button, IconButton, LinkButton, buttonClass, type ButtonProps, type ButtonVariant, type ButtonSize, type IconButtonProps } from '@/components/ui/Button';
 export { Card, CardHeader, DescriptionList } from '@/components/ui/Card';
 export {
-    Field, Input, Select, Textarea, Checkbox, Switch, RadioGroup, SegmentedControl, controlClass, describe,
-    type FieldMeta, type InputProps, type SelectProps, type SelectOption, type TextareaProps, type CheckboxProps, type ChoiceOption,
+    Field, Input, Textarea, Checkbox, Switch, RadioGroup, SegmentedControl, controlClass, describe,
+    type FieldMeta, type InputProps, type TextareaProps, type CheckboxProps, type ChoiceOption,
 } from '@/components/ui/Field';
+export { Select, SelectPicker, type SelectProps, type SelectOption } from '@/components/ui/SearchSelect';
 export { Badge, StatusPill, STATUS_TONES, type Tone } from '@/components/ui/Badge';
 export { Modal, Dialog, Sheet, type ModalProps, type ModalPlacement, type ModalSize } from '@/components/ui/Modal';
 export { DialogProvider, useDialog, useConfirm, ConfirmDialog, errorMessage, type ConfirmOptions, type ConfirmResult, type AlertOptions, type DialogApi } from '@/components/ui/Dialogs';

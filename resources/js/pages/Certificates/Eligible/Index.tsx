@@ -23,6 +23,9 @@ interface Row {
     fees_due: number;
 }
 
+/** The server issues at most this many in one go. */
+const MAX_AT_ONCE = 50;
+
 export default function EligibleIndex({ rows, options }: { rows: { data: Row[]; meta: PageMeta }; options: { programs: Option[] } }) {
     const { t } = useT();
     const dialog = useDialog();
@@ -32,6 +35,10 @@ export default function EligibleIndex({ rows, options }: { rows: { data: Row[]; 
         const ready = selected.filter((r) => r.ready);
         if (ready.length === 0) {
             await dialog.alert({ title: t('cert.elig.noneReady'), message: t('cert.elig.noneReadyHint'), tone: 'warning' });
+            return;
+        }
+        if (ready.length > MAX_AT_ONCE) {
+            await dialog.alert({ title: t('cert.elig.tooMany', { n: MAX_AT_ONCE }), message: t('cert.elig.tooManyHint', { n: ready.length }), tone: 'warning' });
             return;
         }
         router.get('/certificates/issue', { enrollments: ready.map((r) => r.id) });

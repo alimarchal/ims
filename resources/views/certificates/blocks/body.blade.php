@@ -31,7 +31,7 @@
 <div dir="{{ $t->dir() }}" style="text-align:{{ $al }};">
     <div style="font-size:{{ round(10.5 * $sc, 1) }}pt; font-style:italic; color:{{ $t->c('muted') }};">{!! $t->l('certify', true) !!}</div>
     <div style="padding-top:{{ $g * 0.6 }}mm; font-family:{{ $o['nameFont'] }}; font-size:{{ round($nameSize * $sc, 1) }}pt; {{ $o['nameItalic'] && $d->locale !== 'ur' ? 'font-style:italic;' : '' }} font-weight:{{ $o['nameWeight'] }}; color:{{ $o['nameColor'] }}; line-height:1.2;">{!! $t->holder() !!}</div>
-    <div style="width:{{ $o['ruleW'] }}; margin-top:0.6mm; margin-left:{{ $al === 'center' ? '16%' : '0' }}; border-top:0.35mm solid {{ $o['ruleColor'] }}; height:0.1mm; font-size:{{ round(1 * $sc, 1) }}pt;">&nbsp;</div>
+    <div dir="ltr" style="width:{{ $o['ruleW'] }}; margin-top:0.6mm; margin-left:{{ $al === 'center' ? '16%' : '0' }}; border-top:0.35mm solid {{ $o['ruleColor'] }}; height:0.1mm; font-size:{{ round(1 * $sc, 1) }}pt;">&nbsp;</div>
 
     @if($meta)
         <div style="padding-top:{{ $g * 0.7 }}mm; font-family:certsans; font-size:{{ round(8.2 * $sc, 1) }}pt; color:{{ $t->c('muted') }};">
@@ -93,7 +93,7 @@
 
     @if($o['courses'] && $courses && ! $rows)
         @php $cols = max(1, min($o['cols'], count($courses))); $rows = (int) ceil(count($courses) / $cols); @endphp
-        <div style="padding-top:{{ $g }}mm; font-family:certsans; font-size:{{ round(6.4 * $sc, 1) }}pt; letter-spacing:0.6pt; text-transform:uppercase; color:{{ $t->c('muted') }};">{!! $t->en('courses') !!}</div>
+        <div style="padding-top:{{ $g }}mm; font-family:certsans; font-size:{{ round(6.4 * $sc, 1) }}pt; letter-spacing:0.6pt; text-transform:uppercase; color:{{ $t->c('muted') }};">{!! $t->l('courses', true) !!}</div>
         <table @if($al === 'center') align="center" @endif style="margin-top:0.8mm;">
             @for($r = 0; $r < $rows; $r++)
                 <tr>

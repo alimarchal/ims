@@ -53,7 +53,7 @@ class FeeRevisionService
         $companyId = $this->tenant->companyId() ?? throw new RuleViolation('no_company', __('No institute selected.'));
 
         // ---------------------------------------------------------------- 1. which rates change
-        $query = FeeRate::query()->effectiveOn($x)
+        $query = FeeRate::query()->effectiveOn($x)->forActiveItems()
             ->when($branch, fn ($q) => $q->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $branch)))
             ->when($in['from_amount'] !== null, fn ($q) => $q->where('amount', $in['from_amount']))
             ->when($in['fee_type_ids'] !== [], fn ($q) => $q->whereIn('fee_type_id', $in['fee_type_ids']))
@@ -149,6 +149,7 @@ class FeeRevisionService
 
     public function apply(array $in, string $fingerprint, ?string $reason, User $actor): FeeRevision
     {
+        $this->allowTime();
         if ($in['branch_id'] ?? null) {
             $this->assertBranchAllowed($in['branch_id'], $actor);
         } elseif (! $actor->can('branches.view_all')) {
@@ -266,6 +267,7 @@ class FeeRevisionService
 
     public function undo(FeeRevision $revision, string $reason, User $actor): FeeRevision
     {
+        $this->allowTime();
         DB::transaction(function () use ($revision, $reason, $actor) {
             $locked = FeeRevision::query()->whereKey($revision->id)->lockForUpdate()->firstOrFail();
             if ($blocker = $this->undoBlocker($locked)) {
@@ -313,6 +315,14 @@ class FeeRevisionService
     }
 
     // ================================================================== internals
+
+    /** Hundreds of invoices, then one ledger job each after the commit: the 30 seconds of a web request must not stop it halfway. */
+    private function allowTime(): void
+    {
+        if (! app()->runningInConsole() && ! app()->runningUnitTests()) {
+            set_time_limit(300);
+        }
+    }
 
     /** @return array<string, mixed> */
     private function normalise(array $in): array

@@ -24,6 +24,20 @@ return [
         'auto_provision' => (bool) env('IMS_ACCOUNTING_AUTO_PROVISION', true),
     ],
 
+    // First institute and owner of `migrate:fresh --seed --empty` / `ims:fresh --empty` (Database\Seeders\EmptySetupSeeder).
+    // No password = a random temporary one is printed. 'empty' is switched on by the command, never here.
+    'setup' => [
+        'empty' => false,
+        'company' => env('IMS_SETUP_COMPANY'),
+        'short_name' => env('IMS_SETUP_SHORT_NAME'),
+        'city' => env('IMS_SETUP_CITY'),
+        'branch_name' => env('IMS_SETUP_BRANCH_NAME'),
+        'branch_code' => env('IMS_SETUP_BRANCH_CODE'),
+        'owner_name' => env('IMS_SETUP_OWNER_NAME'),
+        'owner_email' => env('IMS_SETUP_OWNER_EMAIL'),
+        'owner_password' => env('IMS_SETUP_OWNER_PASSWORD'),
+    ],
+
     'security' => [
         'csp_mode' => env('IMS_CSP_MODE'), // off | report-only | enforce (default: enforce in production, report-only elsewhere)
         'hsts' => env('IMS_HSTS', true),
@@ -46,6 +60,10 @@ return [
             'locale.date_format' => 'd-m-Y',
             'locale.default_language' => 'en',
             'finance.fiscal_year_start_month' => 7,      // July (Pakistan fiscal year)
+            'billing.manual_discount_enabled' => true,   // typed-in discount at enrolment (besides the discount schemes)
+            'billing.manual_discount_max_percent' => 100, // highest manual discount, percent of the fee
+            'billing.holiday_moves_due' => true,         // a holiday added later moves fee dates with the courses
+            'billing.holiday_returns_due' => true,       // ... and removing it brings them back
             'security.password_max_age_days' => 0,       // 0 = never expires
             'security.two_factor_required' => false,
         ],

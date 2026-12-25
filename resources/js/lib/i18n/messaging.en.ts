@@ -168,7 +168,7 @@ const en = {
     'messaging.rules.noChannel': 'Choose at least one channel.',
     'messaging.rules.perBranch': 'A rule for one branch replaces the all-branches rule of the same timing.',
 
-    'messaging.settings.title': 'Messaging settings',
+    'messaging.settings.title': 'Message providers',
     'messaging.settings.subtitle': 'Which services are connected and how messages are sent.',
     'messaging.settings.providers': 'Connections',
     'messaging.settings.real': 'Sending for real',

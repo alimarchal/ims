@@ -51,6 +51,16 @@ abstract class Report
         return null;
     }
 
+    /**
+     * Totals that are not the sum of the rows, e.g. students who appear in several rows count once. Replaces the sums by key.
+     *
+     * @return array<string, int|string>
+     */
+    public function ownTotals(ReportContext $c): array
+    {
+        return [];
+    }
+
     /** @return list<string> */
     protected function columnsKeys(): array
     {

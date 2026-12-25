@@ -37,8 +37,8 @@ class OutboxController extends Controller
                 AllowedFilter::exact('status', 'message_outbox.status'),
                 AllowedFilter::exact('channel', 'message_outbox.channel'),
                 AllowedFilter::exact('template_key', 'message_outbox.template_key'),
-                AllowedFilter::callback('created_from', fn ($q, $v) => $q->where('message_outbox.created_at', '>=', (string) $v)),
-                AllowedFilter::callback('created_to', fn ($q, $v) => $q->where('message_outbox.created_at', '<', now()->parse((string) $v)->addDay()->toDateString())),
+                AllowedFilter::callback('created_from', fn ($q, $v) => strtotime((string) $v) ? $q->where('message_outbox.created_at', '>=', (string) $v) : $q),
+                AllowedFilter::callback('created_to', fn ($q, $v) => strtotime((string) $v) ? $q->where('message_outbox.created_at', '<', now()->parse((string) $v)->addDay()->toDateString()) : $q),
                 AllowedFilter::callback('q', function ($q, $v) {
                     $like = '%'.str_replace(['%', '_'], ['\%', '\_'], mb_strtolower(trim((string) $v))).'%';
                     $q->where(fn ($w) => $w->whereRaw('lower(message_outbox.to_address) like ?', [$like])

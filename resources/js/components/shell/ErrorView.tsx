@@ -1,12 +1,13 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Ban, Clock, FileQuestion, Hourglass, ServerCrash, WifiOff } from 'lucide-react';
 import { buttonClass } from '@/components/ui/Button';
+import { BRANCH_SWITCH_URL } from './BranchSwitcher';
 import { t, type MessageKey } from '@/lib/i18n';
 
 const ICONS = { 403: Ban, 404: FileQuestion, 419: Clock, 429: Hourglass, 500: ServerCrash, 503: ServerCrash, 0: WifiOff } as const;
 
 /** Friendly full-page error: big icon, one sentence, one action. Used by pages/Errors/Error and the httpException overlay. */
-export function ErrorView({ status, message }: { status: number; message?: string | null }) {
+export function ErrorView({ status, message, branch }: { status: number; message?: string | null; branch?: { id: string; name: string } | null }) {
     const known = ([403, 404, 419, 429, 500, 503, 0] as const).find((s) => s === status) ?? 500;
     const Icon = ICONS[known];
     return (
@@ -23,7 +24,8 @@ export function ErrorView({ status, message }: { status: number; message?: strin
                 ) : (
                     <>
                         <button type="button" onClick={() => window.history.back()} className={buttonClass('secondary')}>{t('errors.back')}</button>
-                        <Link href="/" className={buttonClass('primary')}>{t('errors.home')}</Link>
+                        <Link href="/" className={buttonClass(branch ? 'secondary' : 'primary')}>{t('errors.home')}</Link>
+                        {branch ? <button type="button" onClick={() => router.post(BRANCH_SWITCH_URL, { branch_id: branch.id })} className={buttonClass('primary')}>{t('errors.openIn', { branch: branch.name })}</button> : null}
                     </>
                 )}
             </div>

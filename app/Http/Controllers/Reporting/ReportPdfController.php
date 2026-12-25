@@ -3,27 +3,23 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
-use App\Services\Reporting\PrintLayout;
 use App\Services\Reports\ReportContext;
 use App\Services\Reports\ReportRegistry;
 use App\Services\Reports\ReportRunner;
-use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Any report of the registry (Overview > Reports) as an A4 PDF: same filters, sort and permission as its CSV; portrait or landscape
- * picked from the column count (or ?orient=), fitted to one page width, header row repeated, black & white, totals row last.
+ * Any report of the registry (Overview > Reports) as a PDF, A4 or 80 mm: same filters, sort and permission as its CSV,
+ * totals row last (see ListDocument for the paper).
  */
 class ReportPdfController extends Controller
 {
-    public const MAX_ROWS = 5000;
-
-    public function __invoke(Request $request, string $report, PdfFactory $pdf): Response
+    public function __invoke(Request $request, string $report, ListDocument $list): Response
     {
         $def = ReportRegistry::find($report);
         abort_if($def === null || ! $request->user()->can($def->permission()) || ! $request->user()->can('reports.view'), 404);
@@ -31,26 +27,24 @@ class ReportPdfController extends Controller
         $ctx = $runner->context($request->user(), (array) $request->query('filter', []));
         $sort = $request->query('sort');
         $cols = $def->columns($ctx);
-        $rows = $runner->ordered($ctx, is_string($sort) ? $sort : null)->limit(self::MAX_ROWS)->get()->map(fn ($r) => (array) $r)->all();
-        $layout = PrintLayout::forColumns(count($cols), (string) $request->query('orient', 'auto'));
-        $tenant = app(CurrentTenant::class);
+        $rows = $runner->ordered($ctx, is_string($sort) ? $sort : null)->limit(ListDocument::MAX_ROWS + 1)->get()->map(fn ($r) => (array) $r)->all();
         $branchId = $ctx->scope()->branchId;
         $ur = app()->getLocale() === 'ur' ? 'ur' : 'en';
+        $columns = array_map(fn ($c) => $c + ['text' => $c['label'][$ur]], $cols);
 
-        $bytes = $pdf->fromView('reporting.table-pdf', [
-            'title' => $def->title()['en'], 'subtitle' => $def->description()['en'], 'period' => $def->period($ctx)['en'] ?? null,
-            'columns' => array_map(fn ($c) => $c + ['text' => $c['label']['en']], $cols), 'rows' => $rows, 'totals' => $runner->totals($ctx),
-            'truncated' => count($rows) >= self::MAX_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($def->filters($ctx), $ctx->filters),
-            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branchId && $branchId !== ReportContext::NO_BRANCH ? Branch::query()->find($branchId) : null,
-            'printedBy' => $request->user()->name,
-        ], $layout['format'], true, $def->title()['en']);
+        $bytes = $list->render([
+            'title' => $def->title()[$ur], 'lang' => $ur, 'period' => $def->period($ctx)[$ur] ?? null, 'signs' => true,
+            'details' => array_values(array_filter([$def->description()[$ur], $this->filterLine($def->filters($ctx), $ctx->filters, $ur)])),
+            'currency' => collect($cols)->contains(fn ($c) => $c['type'] === 'money'),
+            'sections' => [ListDocument::section($columns, $rows, $runner->totals($ctx), __('Total'))],
+        ], Letterhead::data($branchId && $branchId !== ReportContext::NO_BRANCH ? $branchId : null), (string) $request->query('format'), (string) $request->query('orient', 'auto'), $request->boolean('bw'));
         app(AuditLogger::class)->log('report.printed', null, ['report' => $def->key(), 'filters' => $ctx->filters]);
 
         return PdfFactory::inline($bytes, $def->key().'-'.$ctx->today()->toDateString().'.pdf');
     }
 
     /** @param list<array<string, mixed>> $schema @param array<string, string> $applied */
-    private function filterLine(array $schema, array $applied): string
+    private function filterLine(array $schema, array $applied, string $lang): string
     {
         $parts = [];
         foreach ($schema as $f) {
@@ -59,9 +53,9 @@ class ReportPdfController extends Controller
                 continue;
             }
             $labels = isset($f['options']) ? collect($f['options'])->whereIn('value', explode(',', $v))->pluck('label')->implode(', ') : $v;
-            $parts[] = $f['label']['en'].': '.$labels;
+            $parts[] = $f['label'][$lang].': '.$labels;
         }
-        foreach (['from' => 'From', 'to' => 'To', 'as_of' => 'As of'] as $k => $label) {
+        foreach (($lang === 'ur' ? ['from' => 'سے', 'to' => 'تک', 'as_of' => 'بتاریخ'] : ['from' => 'From', 'to' => 'To', 'as_of' => 'As of']) as $k => $label) {
             if (isset($applied[$k]) && ! collect($schema)->contains('key', $k)) {
                 $parts[] = $label.': '.$applied[$k];
             }

@@ -27,6 +27,12 @@ abstract class CatalogRequest extends FormRequest
         return Rule::exists($table, 'id')->where('company_id', $this->companyId());
     }
 
+    /** Same, but only rows still in use (is_active): deactivated master data takes no new work. */
+    protected function activeInCompany(string $table): Exists
+    {
+        return $this->existsInCompany($table)->where('is_active', true);
+    }
+
     protected function uniqueInCompany(string $table, string $column, ?string $ignore = null): Unique
     {
         return Rule::unique($table, $column)->where('company_id', $this->companyId())->ignore($ignore);

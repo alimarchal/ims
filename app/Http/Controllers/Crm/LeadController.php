@@ -41,8 +41,8 @@ class LeadController extends Controller
                 AllowedFilter::callback('branch_id', fn ($q, $v) => in_array((string) $v, $this->accessibleBranches(request()), true) ? $q->where('leads.branch_id', (string) $v) : $q),
                 AllowedFilter::callback('program_id', fn ($q, $v) => $q->whereExists(fn ($w) => $w->select(DB::raw(1))->from('lead_programs as lp')->whereColumn('lp.lead_id', 'leads.id')->where('lp.program_id', (string) $v))),
                 AllowedFilter::callback('follow_up_due', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereIn('leads.status', Lead::OPEN)->whereDate('leads.next_follow_up_on', '<=', $today) : $q),
-                AllowedFilter::callback('created_from', fn ($q, $v) => $q->where('leads.created_at', '>=', (string) $v)),
-                AllowedFilter::callback('created_to', fn ($q, $v) => $q->where('leads.created_at', '<', now()->parse((string) $v)->addDay()->toDateString())),
+                AllowedFilter::callback('created_from', fn ($q, $v) => strtotime((string) $v) ? $q->where('leads.created_at', '>=', (string) $v) : $q),
+                AllowedFilter::callback('created_to', fn ($q, $v) => strtotime((string) $v) ? $q->where('leads.created_at', '<', now()->parse((string) $v)->addDay()->toDateString()) : $q),
                 AllowedFilter::callback('q', function ($q, $v) {
                     $text = mb_strtolower(trim((string) $v));
                     $digits = Phone::normalize($text);
@@ -167,12 +167,10 @@ class LeadController extends Controller
             throw RuleViolation::because('lead_closed', __('This inquiry is already closed.'));
         }
 
-        $prefill = $this->leads->prefill($lead);
         $this->leads->log($lead, 'converted', 'Admission started', $request->user());
-        session()->put('crm.converting_lead', $lead->id);
-        session()->flash('crm.prefill', $prefill);
 
-        return redirect()->route('students.create', $prefill);
+        // only the id: a name or phone number does not belong in an address (StudentController::create reads the rest)
+        return redirect()->route('students.create', ['lead' => $lead->id]);
     }
 
     public function destroy(Request $request, Lead $lead): RedirectResponse

@@ -27,7 +27,7 @@ export function NotificationList({ items, onNavigate, onRead, onRemove, compact 
             {groupByDay(items).map((g) => (
                 <section key={g.label} aria-label={g.label}>
                     <h3 className="sticky top-0 z-[1] bg-transparent px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{g.label}</h3>
-                    <ul className="grid gap-0.5">
+                    <ul className={cn('grid gap-0.5', !compact && 'xl:grid-cols-2 xl:gap-x-3')}>
                         {g.items.map((n) => {
                             const Icon = notificationIcon(n);
                             const unread = n.read_at === null;

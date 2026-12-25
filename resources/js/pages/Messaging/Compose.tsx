@@ -218,7 +218,7 @@ export default function Compose({ branches, current_branch, programs, statuses, 
     ];
 
     return (
-        <AppLayout title={t('messaging.compose.title')} subtitle={t('messaging.compose.subtitle')} backHref="/messages" wide>
+        <AppLayout title={t('messaging.compose.title')} subtitle={t('messaging.compose.subtitle')} backHref="/messages">
             <Wizard steps={steps} busy={sending} finishLabel={t('messaging.compose.send', { n: total })} onFinish={send} onCancel={() => router.visit('/messages')} />
         </AppLayout>
     );

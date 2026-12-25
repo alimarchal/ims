@@ -7,6 +7,7 @@ use App\Enums\StudentStatusCode;
 use App\Events\Students\StudentAdmitted;
 use App\Events\Students\StudentTransferred;
 use App\Exceptions\RuleViolation;
+use App\Models\Academic\Enrollment;
 use App\Models\Branch;
 use App\Models\Lookup\StudentStatus;
 use App\Models\Student\ContactPoint;
@@ -40,7 +41,7 @@ final class StudentService
      * Admit a student: person + contacts + guardians + photo/CNIC images, admission number, status history.
      *
      * @param  array<string, mixed>  $data  validated AdmitStudentRequest data
-     * @param  array<string, UploadedFile|null>  $files  photo, cnic_front, cnic_back
+     * @param  array<string, mixed>  $files  photo, cnic_front, cnic_back (uploads) and documents: list of {kind, file}
      */
     public function admit(array $data, array $files, User $user): Student
     {
@@ -70,6 +71,9 @@ final class StudentService
                     StudentFiles::store($student, $kind, $files[$key], $user->id);
                 }
             }
+            foreach ($files['documents'] ?? [] as $extra) {
+                StudentFiles::store($student, (string) $extra['kind'], $extra['file'], $user->id);
+            }
 
             $this->audit->log('student.admitted', $student, ['admission_no' => $student->admission_no]);
             event(new StudentAdmitted($student->id, $student->company_id, $student->branch_id));
@@ -78,6 +82,28 @@ final class StudentService
         });
 
         return $student;
+    }
+
+    /**
+     * The edit wizard: person fields plus, only when given, the contact and guardian lists - all or nothing.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array<string, mixed>>|null  $contacts
+     * @param  list<array<string, mixed>>|null  $guardians
+     */
+    public function updateProfile(Student $student, array $data, ?array $contacts, ?array $guardians, User $user): void
+    {
+        DB::transaction(function () use ($student, $data, $contacts, $guardians, $user) {
+            $this->update($student, $data, $user);
+
+            if ($contacts !== null) {
+                $this->syncContacts($student, $contacts, (bool) ($data['confirm_duplicates'] ?? false));
+            }
+
+            if ($guardians !== null) {
+                $this->syncGuardians($student, $guardians);
+            }
+        });
     }
 
     /** Person + legacy fields (not contacts / guardians / status / branch). */
@@ -100,7 +126,8 @@ final class StudentService
             }
 
             if ($dirty !== []) {
-                $this->audit->log('student.updated', $student, ['fields' => $dirty, 'old' => array_intersect_key($before, array_flip($dirty))]);
+                $this->audit->log('student.updated', $student, ['fields' => $dirty, 'old' => array_intersect_key($before, array_flip($dirty)),
+                    'new' => array_intersect_key($student->getAttributes(), array_flip($dirty))]);
             }
         });
     }
@@ -199,6 +226,11 @@ final class StudentService
 
         if ($dues > 0) {
             throw new RuleViolation('student_has_dues', __('This student still owes Rs :amount. Settle or void the invoices before archiving.', ['amount' => number_format($dues)]));
+        }
+
+        // an open enrolment would keep its seat and go on making invoices for a student nobody can open any more
+        if (Enrollment::allBranches()->where('student_id', $student->id)->open()->exists()) {
+            throw new RuleViolation('student_enrolled', __('This student still has an open enrolment. Drop or complete it before archiving, so that the seat and later fees are released.'));
         }
 
         DB::transaction(function () use ($student, $reason) {

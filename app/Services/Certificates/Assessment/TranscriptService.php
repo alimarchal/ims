@@ -7,6 +7,7 @@ use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Services\Billing\BillingDocuments;
 use App\Services\Certificates\CertificateSettings;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,7 +50,7 @@ final class TranscriptService
 
                     return ['name' => $names[$m->component_id]->name ?? '-', 'marks' => $n((float) $m->obtained).' / '.$n((float) $m->max_marks), 'percent' => $n(round($pct, 2)), 'need' => $need === null ? null : $n($need), 'ok' => $need === null || $pct + 1e-9 >= $need];
                 })->values()->all(),
-                'tries' => collect($attempts[$i->id] ?? [])->map(fn ($a) => ['no' => (int) $a->attempt_no, 'percent' => $a->percent === null ? null : $n((float) $a->percent), 'grade' => $a->grade, 'at' => substr((string) $a->created_at, 0, 10)])->all(),
+                'tries' => collect($attempts[$i->id] ?? [])->map(fn ($a) => ['no' => (int) $a->attempt_no, 'percent' => $a->percent === null ? null : $n((float) $a->percent), 'grade' => $a->grade, 'at' => CarbonImmutable::parse($a->created_at)->format('d-M-Y')])->all(),
             ];
         })->all();
 

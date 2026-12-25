@@ -64,9 +64,10 @@ class PaymentService
         return DbRules::guard(fn () => DB::transaction(function () use ($student, $d, $actor, $amount, $method, $receivedOn) {
             $branchId = $this->tenant->branchId() ?? throw new RuleViolation('branch_required', __('Pick a branch first (top bar): a receipt belongs to one branch.'));
             $this->assertDayOpen($branchId, $receivedOn);
+            $this->assertMonthOpen($receivedOn);
 
             $mode = $d['mode'] ?? 'auto';
-            $candidates = $this->lockOpenInvoices($student, (bool) ($d['include_scheduled'] ?? false) || $mode === 'manual', $d['invoice_ids'] ?? null);
+            $candidates = $this->lockOpenInvoices($student, (bool) ($d['include_scheduled'] ?? false) || $mode === 'manual', $mode === 'manual' ? null : $d['invoice_ids'] ?? null);
 
             if (! empty($d['use_credit'])) {
                 $this->spendCredit($student, $candidates);
@@ -152,6 +153,7 @@ class PaymentService
             }
             $today = CarbonImmutable::today();
             $this->assertDayOpen($p->branch_id, $today);
+            $this->assertMonthOpen($today);
 
             $available = $this->unallocated($p);
             if (Money::cmp($amount, $available) > 0) {
@@ -204,6 +206,18 @@ class PaymentService
     }
 
     // ------------------------------------------------------------------ internals
+
+    /** Money dated in a closed accounting month could never be posted to the books. */
+    private function assertMonthOpen(CarbonImmutable|string $date): void
+    {
+        $date = CarbonImmutable::parse($date);
+        $closed = DB::table('accounting_periods')->where('status', '!=', 'open')
+            ->where('company_id', DB::table('companies')->select('accounting_company_id')->where('id', $this->tenant->companyId()))
+            ->whereDate('start_date', '<=', $date->toDateString())->whereDate('end_date', '>=', $date->toDateString())->exists();
+        if ($closed) {
+            throw new RuleViolation('month_closed', __('The accounts of :month are closed. Use a later date or ask the owner to reopen the month.', ['month' => $date->format('m-Y')]));
+        }
+    }
 
     /** @return Collection<int, Invoice> locked, oldest due first */
     private function lockOpenInvoices(Student $student, bool $includeScheduled, ?array $only): Collection

@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { CalendarOff, Settings2, UserPlus } from 'lucide-react';
-import { Button, Card, EmptyState, Input, Modal, SegmentedControl, Select, Skeleton, Switch, buttonClass, type SelectOption } from '@/components/ui';
-import { DayStepper, FilterSheet, Kpis, PrintMenu, query } from '@/components/reporting/parts';
+import { Button, Card, EmptyState, Input, Modal, SegmentedControl, Skeleton, buttonClass, type SelectOption } from '@/components/ui';
+import { DayStepper, CsvLink, Kpis, query } from '@/components/reporting/parts';
+import { PrintMenu } from '@/components/print';
+import { Toolbar } from '@/components/catalog/Toolbar';
+import type { FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, isoDate } from '@/lib/format';
 import { api } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
 
@@ -33,54 +36,47 @@ interface Props {
 }
 interface Pupil { student_id: string; admission_no: string; name: string; course: string; room: string | null; teacher: string | null; time: string; from: string; to: string; enrollment_id: string; role: string | null }
 
-const FILTER_KEYS = ['branch', 'course', 'room_kind', 'room', 'teacher', 'only_busy'] as const;
-
 export default function MatrixPage({ view, views, applied, options, own_only, data, teacher_capacity, can }: Props) {
     const { t } = useT();
-    const [f, setF] = useState<Record<string, string>>(applied);
     const [cell, setCell] = useState<{ row: Row; col: Col } | null>(null);
     const [settings, setSettings] = useState(false);
-    const go = (v: View, filters: Record<string, string> = f) => router.get(`/reporting/matrix?${query({ view: v }, filters)}`, {}, { preserveScroll: true, preserveState: false });
-    const setDate = (d: string) => { const next = { ...f, date: d }; setF(next); go(view, next); };
+    const go = (v: View, filters: Record<string, string> = applied) => router.get(`/reporting/matrix?${query({ view: v }, filters)}`, {}, { preserveScroll: true, preserveState: false });
     const qs = query({ view }, applied);
-    const active = FILTER_KEYS.filter((k) => applied[k] && !(own_only && k === 'teacher')).length;
     const cap = data.mode === 'capacity';
-    const any = { value: '', label: t('reporting.any') };
-    const today = new Date().toISOString().slice(0, 10);
+    const today = isoDate(new Date());
+    const date = applied.date ?? today;
+    const filters: FilterDef[] = own_only ? [] : [
+        ...(options.branches.length ? [{ key: 'branch', label: t('reporting.branch'), type: 'select' as const, options: options.branches }] : []),
+        { key: 'course', label: t('reporting.course'), type: 'select', options: options.courses },
+        { key: 'room_kind', label: t('reporting.roomKind'), type: 'select', options: options.room_kinds.map((k) => ({ value: k.value, label: t(`reporting.kind.${k.value}` as MessageKey) })) },
+        { key: 'room', label: t('reporting.room'), type: 'select', options: options.rooms },
+        ...(options.teachers.length ? [{ key: 'teacher', label: t('reporting.teacher'), type: 'select' as const, options: options.teachers }] : []),
+        { key: 'only_busy', label: t('reporting.onlyBusy'), type: 'boolean' },
+    ];
 
     return (
         <AppLayout
-            wide
             title={t('reporting.matrix.title')}
             subtitle={own_only ? t('reporting.matrix.own') : t(`reporting.matrix.sub.${view}` as MessageKey)}
-            actions={can.export ? <PrintMenu title={t(`reporting.matrix.view.${view}` as MessageKey)} pdfBase={`/reporting/matrix/pdf?${qs}`} csvHref={`/reporting/matrix/export?${qs}`}
-                extras={[{ label: t('reporting.matrix.printNames'), params: 'orient=auto&names=1' }]} /> : null}
+            actions={can.export ? <div className="flex gap-2">
+                <PrintMenu title={t(`reporting.matrix.view.${view}` as MessageKey)} url={`/reporting/matrix/pdf?${qs}`} orient thermal={false} color={false} variant="primary" extras={[{ label: t('reporting.matrix.printNames'), params: 'names=1' }]} />
+                <CsvLink href={`/reporting/matrix/export?${qs}`} />
+            </div> : null}
         >
             <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
+                <Toolbar id="matrix" filters={filters} value={Object.fromEntries(Object.entries(applied).filter(([k, v]) => k !== 'date' && v && !(own_only && k === 'teacher')))}
+                    onChange={(next) => go(view, { ...next, date })}>
                     {views.length > 1 ? (
                         <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
                             <SegmentedControl<View> label={t('reporting.matrix.title')} value={view} onChange={(v) => go(v)} className="whitespace-nowrap"
                                 options={views.map((v) => ({ value: v, label: t(`reporting.matrix.view.${v}` as MessageKey) }))} />
                         </div>
                     ) : null}
-                    <DayStepper value={applied.date ?? today} onChange={setDate} today={today} />
-                    <div className="ms-auto flex gap-2">
-                        {!own_only ? (
-                            <FilterSheet count={active} onApply={() => go(view)} onReset={() => { const next = { date: f.date ?? '' }; setF(next); go(view, next); }}>
-                                {options.branches.length ? <Select label={t('reporting.branch')} options={[any, ...options.branches]} value={f.branch ?? ''} onChange={(e) => setF({ ...f, branch: e.target.value })} /> : null}
-                                <Select label={t('reporting.course')} options={[any, ...options.courses]} value={f.course ?? ''} onChange={(e) => setF({ ...f, course: e.target.value })} />
-                                <Select label={t('reporting.roomKind')} options={[any, ...options.room_kinds.map((k) => ({ value: k.value, label: t(`reporting.kind.${k.value}` as MessageKey) }))]} value={f.room_kind ?? ''} onChange={(e) => setF({ ...f, room_kind: e.target.value })} />
-                                <Select label={t('reporting.room')} options={[any, ...options.rooms]} value={f.room ?? ''} onChange={(e) => setF({ ...f, room: e.target.value })} />
-                                {options.teachers.length ? <Select label={t('reporting.teacher')} options={[any, ...options.teachers]} value={f.teacher ?? ''} onChange={(e) => setF({ ...f, teacher: e.target.value })} /> : null}
-                                <Switch label={t('reporting.onlyBusy')} checked={f.only_busy === '1'} onChange={(v) => setF({ ...f, only_busy: v ? '1' : '' })} />
-                            </FilterSheet>
-                        ) : null}
-                        {can.settings && view === 'teacher_capacity' ? (
-                            <Button variant="ghost" onClick={() => setSettings(true)} icon={<Settings2 className="size-4" aria-hidden />}>{t('reporting.matrix.perTeacher', { n: teacher_capacity })}</Button>
-                        ) : null}
-                    </div>
-                </div>
+                    <DayStepper value={date} onChange={(d) => go(view, { ...applied, date: d })} today={today} />
+                    {can.settings && view === 'teacher_capacity' ? (
+                        <Button variant="ghost" onClick={() => setSettings(true)} icon={<Settings2 className="size-4" aria-hidden />}>{t('reporting.matrix.perTeacher', { n: teacher_capacity })}</Button>
+                    ) : null}
+                </Toolbar>
 
                 {data.off_day ? (
                     <div className="flex items-center gap-2 rounded-[12px] bg-warning-soft px-3 py-2 text-[13.5px] text-warning">

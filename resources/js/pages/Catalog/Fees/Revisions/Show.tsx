@@ -3,8 +3,10 @@ import { router, useForm } from '@inertiajs/react';
 import { Undo2 } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, DescriptionList, Pagination, Stat, Textarea } from '@/components/ui';
 import { FormModal, Money } from '@/components/catalog/parts';
+import { useInertiaList } from '@/components/datalist';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 import type { PageMeta } from '@/types/core';
 
@@ -22,13 +24,23 @@ export default function RevisionShow({ revision: r, rates, items, totals, undo_b
     const { t } = useT();
     const [undoing, setUndoing] = useState(false);
     const form = useForm({ reason: '' });
+    const list = useInertiaList({ only: ['items'] });
     const applied = r.status === 'applied';
 
     return (
         <AppLayout
             title={r.title} backHref="/fees/revisions"
             subtitle={<span className="inline-flex flex-wrap items-center gap-2"><Badge tone={applied ? 'success' : 'neutral'}>{t(`catalog.rev.status.${r.status}` as MessageKey)}</Badge>{t('catalog.rev.effectiveOn', { date: formatDate(r.effective_from) })}</span>}
-            actions={applied && can.revise ? <Button variant="danger-ghost" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => { form.reset(); setUndoing(true); }} data-testid="undo-revision">{t('catalog.rev.undo')}</Button> : null}
+            actions={<>
+                <PagePrint title={r.title} period={t('catalog.rev.effectiveOn', { date: formatDate(r.effective_from) })} sections={async () => [
+                    section(rates, [{ header: t('catalog.rate.feeType'), text: (x) => [x.fee_type, x.target, x.pace, x.branch].filter(Boolean).join(' · ') }, { header: t('catalog.rev.pOld'), end: true, text: (x) => formatMoney(x.old) }, { header: t('catalog.rev.pNew'), end: true, text: (x) => formatMoney(x.new) }], t('catalog.rev.pRatesTitle')),
+                    section((await list.fetchAll?.(items.data, items.meta, 3000)) ?? items.data, [
+                        { header: t('cert.att.student'), text: (x) => `${x.student}\n${x.admission_no}` }, { header: t('billing.invoice'), text: (x) => `${x.invoice ?? ''}\n${x.description}` }, { header: t('billing.col.due'), text: (x) => formatDate(x.due_date) },
+                        { header: t('catalog.rev.pOld'), text: (x) => formatMoney(x.old_amount), total: (x) => x.old_amount }, { header: t('catalog.rev.pNew'), text: (x) => formatMoney(x.new_amount), total: (x) => x.new_amount },
+                    ], t('catalog.rev.pRowsTitle', { n: totals.lines })),
+                ]} />
+                {applied && can.revise ? <Button variant="danger-ghost" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => { form.reset(); setUndoing(true); }} data-testid="undo-revision">{t('catalog.rev.undo')}</Button> : null}
+            </>}
         >
             {applied && undo_blocker ? <p className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning" role="status" data-testid="undo-blocker">{undo_blocker}</p> : null}
             {r.status === 'reversed' ? <p className="mb-4 rounded-xl bg-active px-4 py-3 text-[14px] text-ink-2" role="status">{t('catalog.rev.reversedNote', { by: r.reversed_by ?? '—', reason: r.reversal_reason ?? '' })}</p> : null}

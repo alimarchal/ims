@@ -43,6 +43,8 @@ class CourseRequest extends CatalogRequest
             'teachers.*.id' => ['required', 'uuid'],
             'teachers.*.role' => ['nullable', 'string', 'max:40'],
             'tuition_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'nvqf_level' => ['nullable', 'integer', 'between:1,8'],
+            'software_version' => ['nullable', 'string', 'max:80'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

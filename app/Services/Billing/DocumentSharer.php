@@ -12,6 +12,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Messaging\Messenger;
 use App\Services\Messaging\ProviderRegistry;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\StudentAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -48,7 +49,8 @@ final class DocumentSharer
      */
     public function send(Invoice|Payment $doc, string $channel, User $by): array
     {
-        $student = Student::query()->whereKey($doc->student_id)->firstOrFail();
+        $student = $doc->student;
+        StudentAccess::assertHere($student);
         $type = $doc instanceof Invoice ? 'invoice' : 'receipt';
         $number = $doc instanceof Invoice ? ($doc->number ?? '') : $doc->number;
         $link = $this->signedUrl($type, $doc->id);

@@ -339,6 +339,11 @@ const ur: Dict<typeof en> = {
     'crm.report.message': 'پیغام',
     'crm.report.problems': 'مسائل',
     'crm.report.problemsHint': 'جو پیغامات ناکام رہے یا چھوڑے گئے۔',
+    'crm.campaigns.search': 'مہم تلاش کریں',
+    'crm.campaigns.status': 'حالت',
+    'crm.campaigns.channel': 'ذریعہ',
+    'crm.campaigns.created': 'بنانے کی تاریخ',
+    'crm.appt.search': 'نام یا موبائل سے تلاش کریں',
 };
 
 export default ur;

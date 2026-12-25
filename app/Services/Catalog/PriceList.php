@@ -52,7 +52,7 @@ class PriceList
                         $prices[$pace->id] = ['amount' => (string) $rate->amount, 'next' => $this->nextOf($next($rate))];
                     }
                 }
-                $courseRows[] = ['name' => $course->name, 'name_ur' => $course->name_ur, 'code' => $course->code, 'hours' => $course->credit_hours, 'prices' => $prices];
+                $courseRows[] = ['name' => $course->name, 'name_ur' => $course->name_ur, 'code' => $course->code, 'category' => $course->category?->value, 'hours' => $course->credit_hours, 'prices' => $prices];
             }
         }
 
@@ -79,7 +79,7 @@ class PriceList
                     $perPace[$pace->id] = $sum;
                 }
             }
-            $programRows[] = ['name' => $program->name, 'name_ur' => $program->name_ur, 'code' => $program->code, 'courses' => $program->programCourses->count(),
+            $programRows[] = ['name' => $program->name, 'name_ur' => $program->name_ur, 'code' => $program->code, 'category' => $program->category?->value, 'kind' => $program->kind->value, 'courses' => $program->programCourses->count(),
                 'duration_months' => $program->duration_months, 'charges' => $charges, 'tuition_total' => $perPace];
         }
 

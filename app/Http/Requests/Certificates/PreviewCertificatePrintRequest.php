@@ -22,6 +22,10 @@ class PreviewCertificatePrintRequest extends FormRequest
             'template' => ['required', Rule::in(CertificateTemplates::keys())],
             'language' => ['required', Rule::in(CertificateData::LOCALES)],
             'bw' => ['sometimes', 'boolean'],
+            'registration_text' => ['nullable', 'string', 'max:200'],
+            'signers' => ['sometimes', 'array', 'max:3'],
+            'signers.*.name' => ['nullable', 'string', 'max:80'],
+            'signers.*.title' => ['nullable', 'string', 'max:80'],
         ];
     }
 }

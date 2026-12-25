@@ -90,6 +90,15 @@ test('duplicate phone requires confirmation', function () {
     $this->assertCount(2, $check->json('matches'));
 });
 
+test('a shared landline is found as a duplicate too', function () {
+    $user = $this->staff(['receptionist'], [$this->main]);
+    $contacts = [['kind' => 'mobile', 'value' => '03007654321'], ['kind' => 'landline', 'value' => '05822-445566']];
+    $this->actingAs($user)->postJson('/students', $this->payload(['contacts' => $contacts]))->assertCreated();
+
+    $check = $this->actingAs($user)->postJson('/students/check-duplicates', ['phones' => ['05822-445566']])->assertOk();
+    $this->assertCount(1, $check->json('matches'));
+});
+
 test('photo and cnic scans are private and need documents permission', function () {
     // A private disk with its own root: Storage::fake() shares storage/framework/testing with concurrently running suites.
     $root = sys_get_temp_dir().'/ims-students-'.bin2hex(random_bytes(6));

@@ -22,6 +22,7 @@ class PhoneNetwork extends Model
     protected $fillable = [
         'code',
         'name',
+        'name_ur',
         'sort',
         'is_active',
     ];

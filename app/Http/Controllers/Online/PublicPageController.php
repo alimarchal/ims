@@ -78,7 +78,7 @@ class PublicPageController extends Controller
             return response()->json(['dates' => $booking->dates((string) $link->company_id, $branchId)]);
         }
 
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+        if (! CarbonImmutable::canBeCreatedFromFormat($date, 'Y-m-d')) {
             return response()->json(['slots' => []]);
         }
 
@@ -155,7 +155,7 @@ class PublicPageController extends Controller
     {
         $b = $this->byToken($request, OnlineBooking::class, $token);
         $date = (string) $request->query('date', '');
-        if ($b === null || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+        if ($b === null || ! CarbonImmutable::canBeCreatedFromFormat($date, 'Y-m-d')) {
             return response()->json(['slots' => []], $b === null ? 404 : 200);
         }
 
@@ -228,7 +228,7 @@ class PublicPageController extends Controller
         if ($config['show_fees'] && $programs !== []) {
             $today = now()->toDateString();
             $fees = DB::table('fee_rates as r')->join('fee_types as t', fn ($j) => $j->on('t.id', '=', 'r.fee_type_id')->on('t.company_id', '=', 'r.company_id'))
-                ->where('r.company_id', $companyId)->whereIn('r.program_id', array_column($programs, 'id'))->whereNull('r.course_id')
+                ->where('r.company_id', $companyId)->whereIn('r.program_id', array_column($programs, 'id'))->whereNull('r.course_id')->where('t.is_active', true)
                 ->where(fn ($q) => $q->whereNull('r.branch_id')->orWhereIn('r.branch_id', array_column($branches, 'id')))
                 ->where('r.effective_from', '<=', $today)->where(fn ($q) => $q->whereNull('r.effective_to')->orWhere('r.effective_to', '>=', $today))
                 ->groupBy('r.program_id', 't.name', 't.name_ur')->selectRaw('r.program_id, t.name, t.name_ur, min(r.amount) as amount')->get()

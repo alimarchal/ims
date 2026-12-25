@@ -8,10 +8,13 @@ use App\Http\Requests\Students\ChangeStatusRequest;
 use App\Http\Requests\Students\SyncContactsRequest;
 use App\Http\Requests\Students\SyncGuardiansRequest;
 use App\Http\Requests\Students\UpdateStudentRequest;
+use App\Models\Crm\Lead;
 use App\Models\Student\Student;
 use App\Models\Student\StudentNote;
 use App\Models\Student\StudentStatusHistory;
 use App\Models\Student\StudentTransfer;
+use App\Services\Crm\LeadService;
+use App\Services\Lifecycle\StudentStatusService;
 use App\Services\Students\CardToken;
 use App\Services\Students\ContactNormalizer;
 use App\Services\Students\DuplicateFinder;
@@ -26,6 +29,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -75,6 +79,7 @@ class StudentController extends Controller
                 'create' => $user->can('students.create'),
                 'export' => $user->can('students.export'),
                 'archive' => $user->can('students.delete'),
+                'lifecycle' => $user->can('lifecycle.manage'),
                 'all_branches' => app(CurrentTenant::class)->branchId() === null,
             ],
         ]);
@@ -83,8 +88,13 @@ class StudentController extends Controller
     public function create(Request $request): Response
     {
         $tenant = app(CurrentTenant::class);
+        $id = $request->query('lead');
+        $lead = is_string($id) && Str::isUuid($id) && $request->user()->can('crm.view') ? Lead::query()->whereKey($id)->whereIn('status', Lead::OPEN)->first() : null;
+        // remembered until this admission is saved; an admission without an inquiry must not close the one left open before
+        $lead ? session()->put('crm.converting_lead', $lead->id) : session()->forget('crm.converting_lead');
 
         return Inertia::render('Students/Create', [
+            'prefill' => $lead ? app(LeadService::class)->prefill($lead) : null,
             'options' => StudentPresenter::options(true),
             'branch_required' => $tenant->branchId() === null,
             'today' => now()->toDateString(),
@@ -112,6 +122,7 @@ class StudentController extends Controller
             'photo' => $request->file('photo'),
             'cnic_front' => $request->file('cnic_front'),
             'cnic_back' => $request->file('cnic_back'),
+            'documents' => $request->validated('documents', []),
         ], $request->user());
 
         $next = Route::has('enrollments.create')
@@ -187,17 +198,38 @@ class StudentController extends Controller
         $model = StudentAccess::find($student, $request->user());
         $model->load(StudentPresenter::relations());
 
+        $user = $request->user();
+        $detail = StudentPresenter::detail($model, $user);
+        $seeContacts = TeacherWorkload::canSee($user, 'contacts');
+        if (! $seeContacts) {
+            $detail['contacts'] = [];
+            $detail['guardians'] = [];
+        }
+
         return Inertia::render('Students/Edit', [
-            'student' => StudentPresenter::detail($model, $request->user()),
-            'options' => StudentPresenter::options(true),
+            'student' => $detail,
+            'options' => StudentPresenter::options(true, $detail['applied_program_ids'] ?? [], StudentPresenter::usedValues($model)),
             'today' => now()->toDateString(),
+            'can' => ['contacts' => $seeContacts, 'documents' => $user->can('students.documents')],
         ]);
     }
 
-    public function update(UpdateStudentRequest $request, string $student): RedirectResponse
+    public function update(UpdateStudentRequest $request, string $student): RedirectResponse|JsonResponse
     {
-        $model = StudentAccess::find($student, $request->user());
-        $this->service->update($model, $request->validated(), $request->user());
+        $user = $request->user();
+        $model = StudentAccess::find($student, $user);
+        $contactsAllowed = TeacherWorkload::canSee($user, 'contacts');
+        $this->service->updateProfile(
+            $model,
+            $request->validated(),
+            $contactsAllowed && $request->has('contacts') ? $request->validated('contacts') : null,
+            $contactsAllowed && $request->has('guardians') ? ($request->validated('guardians') ?? []) : null,
+            $user,
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json(['ok' => true]);
+        }
 
         return redirect()->route('students.show', $model->id)->with('success', __('Student saved.'));
     }
@@ -219,10 +251,10 @@ class StudentController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function changeStatus(ChangeStatusRequest $request, string $student): RedirectResponse
+    public function changeStatus(ChangeStatusRequest $request, StudentStatusService $statuses, string $student): RedirectResponse
     {
         $model = StudentAccess::find($student, $request->user());
-        $this->service->changeStatus($model, $request->validated('status_id'), $request->validated('reason'), $request->user());
+        $statuses->set($model, $request->validated('status_id'), $request->validated('reason'), $request->user());
 
         return back(303)->with('success', __('Status changed.'));
     }
@@ -275,7 +307,7 @@ class StudentController extends Controller
         }
 
         foreach ($s->documents as $d) {
-            $events[] = ['type' => 'document', 'at' => $d->created_at?->toIso8601String(), 'kind' => $d->kind->value];
+            $events[] = ['type' => 'document', 'at' => $d->created_at?->toIso8601String(), 'kind' => $d->kind];
         }
 
         usort($events, fn ($a, $b) => strcmp((string) $b['at'], (string) $a['at']));

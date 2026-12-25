@@ -55,6 +55,7 @@ class AttendanceController extends CertificatesController
             'needs_branch' => false,
             'date' => $date,
             'today' => $now->toDateString(),
+            'closed' => $this->attendance->closed((string) $this->tenant()->companyId(), $this->tenant()->branchId(), $date),
             'room_id' => $roomId,
             'slot_id' => $slotId,
             'now_slot_id' => $this->attendance->slotAt($slots, $now)?->id,

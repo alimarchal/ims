@@ -7,7 +7,7 @@
 {!! $t->box(0, 0, 297, 210, 'background-color:'.$t->c('paper').';') !!}
 {!! $t->box(0, 0, 9, 210, 'background-color:'.$t->c('secondary').';') !!}
 {!! $t->box(9, 0, 1.2, 210, 'background-color:'.$t->c('primary').';') !!}
-{!! $t->box(24, 40, 18, 1.2, 'background-color:'.$t->c('secondary').';') !!}
+{!! $t->box(24, $bi ? 37 : 40, 18, 1.2, 'background-color:'.$t->c('secondary').';') !!}
 <div class="abs" style="left:24mm; top:14mm; width:200mm;">@include('certificates.blocks.header', ['o' => ['align' => 'left', 'size' => 15, 'font' => 'certsans', 'logo' => 14, 'color' => $t->c('ink'), 'weight' => 'bold']])</div>
 <div class="abs" style="left:24mm; top:{{ $bi ? 40 : 46 }}mm; width:210mm;">@include('certificates.blocks.title', ['o' => ['align' => 'left', 'font' => 'certsans', 'size' => $bi ? 22 : 27, 'spacing' => '0.5pt', 'caps' => false, 'divider' => false, 'color' => $t->c('ink')]])</div>
 <div class="abs" style="left:24mm; top:{{ $bi ? 62 : 66 }}mm; width:{{ $t->bodyW(230) }}mm; height:84mm; overflow:hidden;">@include('certificates.blocks.body', ['o' => ['align' => 'left', 'nameFont' => 'certsans', 'nameItalic' => false, 'nameSize' => 29, 'nameColor' => $t->c('secondary'), 'ruleW' => '45%', 'ruleColor' => $t->c('ink'), 'gap' => $bi ? 1.8 : 2.6, 'progSize' => 16, 'maxCourses' => $bi ? 6 : 12]])</div>

@@ -10,6 +10,7 @@ use App\Models\Lookup\Lookup;
 use App\Models\Platform\Setting;
 use App\Models\Student\Student;
 use App\Models\Student\StudentDocument;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Pdf\PdfFactory;
 use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Encoder\Encoder;
@@ -44,7 +45,7 @@ final class StudentPdf
     {
         $student->loadMissing(StudentPresenter::relations());
         $company = Company::query()->find($student->company_id);
-        $photo = $student->documents->first(fn (StudentDocument $d) => $d->kind === StudentDocumentKind::Photo);
+        $photo = $student->documents->first(fn (StudentDocument $d) => $d->kind === StudentDocumentKind::Photo->value);
         $photoPath = StudentFiles::absolutePath($photo);
         $enrolments = Enrollment::allBranches()->where('student_id', $student->id)
             ->with(['program:id,code,name', 'pacePlan:id,name'])->orderByDesc('enrolled_on')->limit(8)->get();
@@ -126,16 +127,18 @@ final class StudentPdf
     /** Fee schedule (page 2): every non-void invoice of the student with its time slot and course. @return list<array<string, mixed>> */
     private function fees(Student $student): array
     {
+        $hours = app(ItemSlots::class);
+
         return DB::table('invoices as i')->where('i.company_id', $student->company_id)->where('i.student_id', $student->id)->where('i.status', '<>', 'void')
             ->orderBy('i.due_date')->orderBy('i.number')->limit(60)
             ->get(['i.id', 'i.number', 'i.issue_date', 'i.due_date', 'i.status', 'i.subtotal', 'i.discount_total', 'i.fine_total', 'i.total', 'i.paid_amount', 'i.balance'])
-            ->map(function ($i) {
+            ->map(function ($i) use ($hours) {
                 $lines = DB::table('invoice_lines as l')->leftJoin('enrollment_items as ei', 'ei.id', '=', 'l.enrollment_item_id')
-                    ->leftJoin('time_slots as ts', 'ts.id', '=', 'ei.slot_id')->where('l.invoice_id', $i->id)->orderBy('l.sort')
-                    ->get(['l.description', DB::raw("to_char(ts.starts_at, 'HH24:MI') as t_from"), DB::raw("to_char(ts.starts_at + coalesce(ei.slot_count, 1) * (ts.ends_at - ts.starts_at), 'HH24:MI') as t_to")]);
-                $slot = $lines->firstWhere('t_from', '!=', null);
+                    ->leftJoin('enrollments as e', 'e.id', '=', 'ei.enrollment_id')->where('l.invoice_id', $i->id)->orderBy('l.sort')
+                    ->get(['l.description', 'e.branch_id', 'ei.slot_id', 'ei.slot_count', 'ei.slot_ids']);
+                $run = $lines->firstWhere('slot_id', '!=', null);
 
-                return ['number' => $i->number, 'time' => $slot ? $slot->t_from.'-'.$slot->t_to : '', 'what' => $lines->pluck('description')->unique()->implode(', '),
+                return ['number' => $i->number, 'time' => $run ? (string) $hours->label($run->branch_id, $run) : '', 'what' => $lines->pluck('description')->unique()->implode(', '),
                     'issue' => $i->issue_date, 'due' => $i->due_date, 'status' => $i->status, 'amount' => (float) $i->subtotal, 'discount' => (float) $i->discount_total,
                     'fine' => (float) $i->fine_total, 'total' => (float) $i->total, 'paid' => (float) $i->paid_amount, 'balance' => (float) $i->balance];
             })->all();

@@ -2,14 +2,15 @@
 
 namespace App\Services\Students\Cards;
 
-use Illuminate\Support\Str;
+use App\Services\Pdf\PdfFactory;
 
 /**
- * HTML (absolutely positioned, in mm) of one face of a student ID card for mPDF. ISO/IEC 7810 ID-1: 85.60 x 53.98 mm.
- * Works for a single card page (offset = bleed) and for A4 sheets (offset = card position on the sheet).
+ * HTML (absolutely positioned, in mm) of one face of a student ID card. ISO/IEC 7810 ID-1 (CR80): 85.60 x 53.98 mm.
+ * The same HTML is printed by mPDF (single card: offset = bleed, A4 sheet: offset = card position) and shown by the browser as the
+ * live preview, so only simple boxes, images and one line of text per box are used; the coloured shapes are one SVG behind them.
  *
- * Designs: classic (brand band on top), modern (side bar, photo right), minimal (no fills, hairlines), compact (photo column on
- * the left). Black & white mode turns every fill to white and every accent to black, so laser prints stay crisp.
+ * Designs: classic (colour header and footer), modern (curved colour with the photo on it), minimal (white, fine lines),
+ * compact (colour panel with the photo). Black & white: no colour fills, light grey shapes with black lines, black text.
  */
 final class CardFace
 {
@@ -17,9 +18,43 @@ final class CardFace
 
     public const H = 53.98;
 
+    private const LINE = 1.22;
+
     private string $html = '';
 
-    private function __construct(private readonly array $c, private readonly CardSettings $s, private readonly float $ox, private readonly float $oy, private readonly float $bleed) {}
+    private string $art = '';
+
+    private readonly float $w;
+
+    private readonly float $h;
+
+    private readonly bool $bw;
+
+    /** Brand colour, a darker one, a very light one, text on the brand colour, and the brand colour as text on white. */
+    private readonly string $brand;
+
+    private readonly string $dark;
+
+    private readonly string $tint;
+
+    private readonly string $onBrand;
+
+    private readonly string $accent;
+
+    private function __construct(private readonly array $c, private readonly CardSettings $s, private readonly float $ox, private readonly float $oy, private readonly float $bleed)
+    {
+        [$this->w, $this->h] = self::size($s);
+        $this->bw = $s->bw();
+        $b = (string) $s->brand_color;
+        $this->brand = $this->bw ? '#ffffff' : $b;
+        $this->dark = $this->bw ? '#ececec' : self::mix($b, '#000000', 0.28);
+        $this->tint = $this->bw ? '#f3f3f3' : self::mix($b, '#ffffff', 0.9);
+        $this->onBrand = ! $this->bw && self::contrast($b, '#ffffff') >= 3.5 ? '#ffffff' : '#111111';
+        for ($a = $b, $i = 0; self::contrast($a, '#ffffff') < 5 && $i < 12; $i++) {
+            $a = self::mix($a, '#000000', 0.12);
+        }
+        $this->accent = $this->bw ? '#000000' : $a;
+    }
 
     /** @param array<string, mixed> $card from StudentCards::card() */
     public static function render(array $card, CardSettings $s, string $side, float $ox, float $oy, float $bleed = 0): string
@@ -27,9 +62,8 @@ final class CardFace
         $f = new self($card, $s, $ox, $oy, $bleed);
         $portrait = $s->orientation === 'portrait';
         match (true) {
-            $side === 'back' && $portrait => $f->backPortrait(),
-            $side === 'back' => $f->back(),
-            $portrait => $f->frontPortrait(),
+            $side === 'back' => $f->back($portrait),
+            $portrait => $f->portrait(),
             default => match ($s->design) {
                 'modern' => $f->modern(),
                 'minimal' => $f->minimal(),
@@ -38,258 +72,468 @@ final class CardFace
             },
         };
 
-        return $f->html;
+        return $f->background().$f->html;
     }
 
+    /** @return array{0: float, 1: float} */
     public static function size(CardSettings $s): array
     {
         return $s->orientation === 'portrait' ? [self::H, self::W] : [self::W, self::H];
     }
 
-    // ---- primitives -------------------------------------------------------------------------------------------------------
-
-    private function box(float $x, float $y, float $w, ?float $h, string $style, string $inner = ''): void
-    {
-        $this->html .= sprintf('<div style="position: absolute; left: %.2fmm; top: %.2fmm; width: %.2fmm;%s %s">%s</div>',
-            $this->ox + $x, $this->oy + $y, $w, $h !== null ? sprintf(' height: %.2fmm;', $h) : '', $style, $inner);
-    }
-
-    /** A filled rectangle that runs into the bleed on the edges it touches. */
-    private function fill(float $x, float $y, float $w, float $h, string $color): void
-    {
-        [$cw, $ch] = self::size($this->s);
-        $b = $this->bleed;
-        $x0 = $x <= 0 ? $x - $b : $x;
-        $y0 = $y <= 0 ? $y - $b : $y;
-        $x1 = $x + $w >= $cw ? $x + $w + $b : $x + $w;
-        $y1 = $y + $h >= $ch ? $y + $h + $b : $y + $h;
-        $this->box($x0, $y0, $x1 - $x0, $y1 - $y0, 'background-color: '.$color.';');
-    }
-
-    private function text(float $x, float $y, float $w, string $text, float $pt, string $extra = ''): void
-    {
-        $this->box($x, $y, $w, null, sprintf('font-size: %.1fpt; line-height: 1.15;%s', $pt, $extra ? ' '.$extra : ''), e($text));
-    }
-
-    private function img(float $x, float $y, float $w, float $h, ?string $src, string $placeholder = ''): void
-    {
-        if ($src) {
-            $this->html .= sprintf('<div style="position: absolute; left: %.2fmm; top: %.2fmm; width: %.2fmm; height: %.2fmm;"><img src="%s" style="width: %.2fmm; height: %.2fmm;" /></div>',
-                $this->ox + $x, $this->oy + $y, $w, $h, $src, $w, $h);
-        } elseif ($placeholder !== '') {
-            $this->box($x, $y, $w, $h, 'border: 0.2mm solid #000; text-align: center; font-size: 5pt; color: #555;', '<br />'.e($placeholder));
-        }
-    }
-
-    private function photo(float $x, float $y, float $w): void
-    {
-        $circle = $this->s->photo_shape === 'circle';
-        $h = $circle ? $w : $w * 1.25;
-        $this->img($x, $y, $w, $h, $this->c['photo'], 'PHOTO');
-    }
-
-    private function qr(float $x, float $y, float $size): void
-    {
-        $this->img($x, $y, $size, $size, $this->c['qr']);
-    }
-
-    /** Logo + institute name honouring logo position / size / show-name, centred vertically in the given area. */
-    private function brand(float $x, float $y, float $w, float $h, string $color): void
-    {
-        $size = min((float) $this->s->logo_size, $h);
-        $logo = $this->c['logo'] ? sprintf('<img src="%s" style="height: %.1fmm; vertical-align: middle;" />', $this->c['logo'], $size) : '';
-        $pt = $size >= 10 ? 7.2 : 7.8;
-        $label = Str::limit($this->c['institute'], 60);
-        $name = $this->s->show_name ? sprintf('<span style="font-size: %.1fpt; font-weight: bold; color: %s; vertical-align: middle;">%s%s</span>',
-            $pt, $color, $logo !== '' ? '&nbsp;' : '', e($label)) : '';
-        $textW = $w - ($logo !== '' ? $size * 1.6 : 0);
-        $lines = $name === '' ? 0 : max(1, (int) ceil(mb_strlen($label) * $pt * 0.2 / max(10, $textW)));
-        $content = max($logo !== '' ? $size : 0, $lines * $pt * 0.42);
-        $align = ['left' => 'left', 'center' => 'center', 'right' => 'right'][$this->s->logo_position];
-        $this->box($x, $y + max(0, ($h - $content) / 2), $w, null, 'text-align: '.$align.'; line-height: 1.1;', $logo.$name);
-    }
-
-    /** Characters that fit on one line of $w mm at $pt (bold sans, conservative). */
-    private static function fit(float $w, float $pt): int
-    {
-        return max(8, (int) floor($w / ($pt * 0.205)));
-    }
-
-    private function field(float $x, float $y, float $w, string $label, string $value, float $pt = 7.2, bool $bold = true, string $color = '#000'): float
-    {
-        $this->text($x, $y, $w, Str::upper($label), 4.6, 'color: #444; letter-spacing: 0.2pt;');
-        $this->text($x, $y + 1.9, $w, Str::limit($value, self::fit($w, $pt) - 1), $pt, ($bold ? 'font-weight: bold; ' : '').'color: '.$color.';');
-
-        return $y + 1.9 + $pt * 0.42 + 0.9;
-    }
-
-    private function validity(float $x, float $y, float $w, string $align = 'left'): void
-    {
-        $this->box($x, $y, $w, null, 'font-size: 5.2pt; line-height: 1.2; text-align: '.$align.';',
-            'Issued <b>'.e($this->c['issued']).'</b> &nbsp; Valid until <b style="font-size: 6.2pt;">'.e($this->c['valid_until'] ?? '—').'</b>');
-    }
-
-    // ---- landscape fronts ---------------------------------------------------------------------------------------------------
+    // ---- fronts -------------------------------------------------------------------------------------------------------------
 
     private function classic(): void
     {
-        $ink = $this->s->ink();
-        $bw = $this->s->bw();
-        if ($bw) {
-            $this->box(0, 12.2, self::W, 0.01, 'border-top: 0.35mm solid #000;');
-        } else {
-            $this->fill(0, 0, self::W, 12.2, $ink);
-        }
-        $this->brand(3.2, 1.5, 62, 9.2, $bw ? '#000' : '#fff');
-        if ($this->s->logo_position !== 'right') {
-            $this->text(63, 4.3, 19.5, 'STUDENT ID', 5.6, 'text-align: right; font-weight: bold; letter-spacing: 0.8pt; color: '.($bw ? '#000' : '#fff').';');
-        }
-        $this->photo(3.4, 15, 19.5);
-        $y = $this->field(25.5, 14.6, 38, 'Name', $this->c['name'], 8.2);
-        $y = $this->field(25.5, $y, 38, 'Admission no.', $this->c['admission_no'], 7.2, true, $ink);
-        $y = $this->field(25.5, $y, 38, 'Programme', $this->c['program'] ?? '—', 6.6);
-        $this->field(25.5, $y, 38, 'Branch', $this->c['branch'], 6.4, false);
-        $this->qr(66.6, 14.8, 15.4);
-        $this->text(64.5, 30.8, 19.5, $this->c['blood_group'] ? 'Blood '.$this->c['blood_group'] : '', 5.4, 'text-align: center; font-weight: bold;');
-        $this->box(3.4, 45.8, self::W - 6.8, 0.01, 'border-top: 0.25mm solid '.($bw ? '#000' : $ink).';');
-        $this->validity(3.4, 46.7, 52);
-        $this->text(55, 46.9, 27.2, $this->c['phone'], 5.2, 'text-align: right;');
-        if (! $bw) {
-            $this->fill(0, self::H - 1.6, self::W, 1.6, $ink);
-        }
+        $this->rect(0, 0, $this->w, 14.6, $this->brand);
+        $this->bw ?: $this->shape('M60 0 L85.6 0 L85.6 14.6 L50 14.6 Z', $this->dark, 0.45);
+        $this->rect(0, 14.6, $this->w, 0.7, $this->bw ? '#000000' : $this->dark);
+        $this->institute(4, 1.6, $this->w - 8, 11.4, $this->onBrand, ! $this->bw);
+        $this->photo(4, 18.4, 21.6);
+        $qr = $this->frontQr(65.6, 29.4);
+        $this->details(29.4, 17.6, 52.2, 46.4, narrow: $qr ? 34.5 : null);
+        $this->rect(0, 48.2, $this->w, 5.78, $this->brand);
+        $this->bw && $this->rule(0, 48.2, $this->w);
+        $this->text(4, 49.7, 40, 'STUDENT', 6.4, ['bold' => true, 'color' => $this->onBrand, 'spacing' => 1.4]);
+        $this->validUntil(35.6, 49.7, 46, 'right', $this->onBrand);
     }
 
     private function modern(): void
     {
-        $ink = $this->s->ink();
-        $this->fill(0, 0, 6.5, self::H, $ink);
-        $this->text(0.2, 20, 6, 'ID', 9, 'font-weight: bold; color: #fff; text-align: center;');
-        $this->brand(9.5, 2.2, 50, 8.5, '#000');
-        $this->box(9.5, 11.6, 50, 0.01, 'border-top: 0.25mm solid '.$ink.';');
-        $this->text(9.5, 13.4, 50, Str::limit($this->c['name'], self::fit(50, 10.2)), 10.2, 'font-weight: bold; color: '.$ink.';');
-        $y = $this->field(9.5, 19.6, 50, 'Admission no.', $this->c['admission_no'], 7.4);
-        $y = $this->field(9.5, $y, 50, 'Programme', $this->c['program'] ?? '—', 6.6);
-        $this->field(9.5, $y, 50, 'Branch', $this->c['branch'].($this->c['blood_group'] ? ' · Blood '.$this->c['blood_group'] : ''), 6.4, false);
-        $this->photo(62.5, 3, 20);
-        $this->qr(71.2, 40.6, 11.6);
-        $this->validity(9.5, 47.4, 58);
+        $this->shape('M60 0 C49 17 70 34 57 53.98 L85.6 53.98 L85.6 0 Z', $this->dark);
+        $this->shape('M64 0 C54 17 74 34 62 53.98 L85.6 53.98 L85.6 0 Z', $this->brand);
+        $this->bw && $this->stroke('M60 0 C49 17 70 34 57 53.98');
+        $this->institute(4, 3.6, 49, 10.4, '#111111', false);
+        $this->photo(57.4, 7.6, 24.2);
+        $qr = $this->frontQr(39.6, 33.2);
+        $this->details(4, 15.8, 50, 46, narrow: $qr ? 34 : null);
+        $this->text(62, $this->s->photo_shape === 'circle' ? 34 : 40.2, 20, 'STUDENT', 6.4, ['bold' => true, 'align' => 'center', 'color' => $this->onBrand, 'spacing' => 1.4]);
+        $this->validUntil(4, 47.6, 50);
     }
 
     private function minimal(): void
     {
-        $this->box(0.6, 0.6, self::W - 1.2, self::H - 1.2, 'border: 0.2mm solid #000;');
-        $this->brand(3, 2.2, self::W - 6, 8, '#000');
-        $this->box(3, 11.2, self::W - 6, 0.01, 'border-top: 0.2mm solid #000;');
-        $this->photo(3.4, 14, 18);
-        $y = $this->field(24.2, 13.6, 40, 'Name', $this->c['name'], 8);
-        $y = $this->field(24.2, $y, 40, 'Admission no.', $this->c['admission_no'], 7.2);
-        $y = $this->field(24.2, $y, 40, 'Programme', $this->c['program'] ?? '—', 6.6);
-        $this->field(24.2, $y, 40, 'Branch', $this->c['branch'], 6.4, false);
-        $this->qr(67.8, 14, 14.4);
-        $this->text(64.5, 29.2, 20.5, 'STUDENT', 5.4, 'text-align: center; letter-spacing: 1pt; font-weight: bold;');
-        $this->validity(3.4, 47.2, 79, 'left');
+        $this->rect(0, 0, $this->w, 1.4, $this->bw ? '#000000' : $this->brand);
+        $this->institute(4, 3.6, 60, 9.8, '#111111', false);
+        $this->text(61.6, 7.2, 20, 'STUDENT', 6, ['bold' => true, 'align' => 'right', 'color' => $this->accent, 'spacing' => 1.4]);
+        $this->rule(4, 14.8, $this->w - 8, 0.2);
+        $this->photo(59.6, 17.6, 22);
+        $qr = $this->frontQr(40.6, 29);
+        $this->details(4, 16.4, 52, 45.4, narrow: $qr ? 34.5 : null);
+        $this->validUntil(4, 47.8, 52);
     }
 
     private function compact(): void
     {
-        $ink = $this->s->ink();
-        $bw = $this->s->bw();
-        if ($bw) {
-            $this->box(26, 2, 0.01, self::H - 4, 'border-left: 0.3mm solid #000;');
-        } else {
-            $this->fill(0, 0, 26, self::H, $ink);
-        }
-        $this->photo(3, 3.5, 20);
-        $this->text(1, 30.2, 24, $this->c['admission_no'], 7.4, 'text-align: center; font-weight: bold; color: '.($bw ? '#000' : '#fff').';');
-        $this->text(1, 34, 24, $this->c['blood_group'] ? 'Blood '.$this->c['blood_group'] : '', 5.6, 'text-align: center; color: '.($bw ? '#000' : '#fff').';');
-        $this->qr(5.5, 38.2, 15);
-        $this->brand(29, 2.2, 53.6, 8, '#000');
-        $this->box(29, 11.2, 53.6, 0.01, 'border-top: 0.25mm solid '.$ink.';');
-        $y = $this->field(29, 13.2, 53, 'Name', $this->c['name'], 9);
-        $y = $this->field(29, $y, 53, 'Programme', $this->c['program'] ?? '—', 6.8);
-        $y = $this->field(29, $y, 53, 'Branch', $this->c['branch'], 6.4, false);
-        $this->field(29, $y, 53, 'Guardian', $this->c['guardian'] ?? '—', 6.4, false);
-        $this->validity(29, 47.6, 53.6);
+        $this->rect(0, 0, 29.6, $this->h, $this->brand);
+        $this->bw ? $this->rule(29.6, 0, null, 0.3, $this->h) : $this->shape('M0 36 L29.6 27 L29.6 53.98 L0 53.98 Z', $this->dark, 0.45);
+        $circle = $this->s->photo_shape === 'circle';
+        $this->photo(3.8, $circle ? 6.6 : 4, 22);
+        [$pt] = CardText::fit($this->c['admission_no'], 26, 8.4, 6, 1, true);
+        $this->text(1.8, 35.2, 26, $this->c['admission_no'], $pt, ['bold' => true, 'align' => 'center', 'color' => $this->onBrand]);
+        $this->text(1.8, 39.2, 26, 'STUDENT', 5.8, ['align' => 'center', 'color' => $this->onBrand, 'spacing' => 1.4]);
+        $this->institute(33.4, 3.4, 48.2, 10.4, '#111111', false);
+        $this->rule(33.4, 15, 48.2, 0.25);
+        $qr = $this->frontQr(65.6, 29.6);
+        $this->details(33.4, 16.2, 48.2, 46, admission: false, narrow: $qr ? 31 : null);
+        $this->validUntil(33.4, 47.8, 48.2);
     }
 
-    // ---- portrait front ------------------------------------------------------------------------------------------------------
-
-    private function frontPortrait(): void
+    private function portrait(): void
     {
-        [$w, $h] = [self::H, self::W];
-        $ink = $this->s->ink();
-        $bw = $this->s->bw() || $this->s->design === 'minimal';
-        $band = $this->s->design !== 'minimal' && ! $this->s->bw();
-        if ($this->s->design === 'minimal') {
-            $this->box(0.6, 0.6, $w - 1.2, $h - 1.2, 'border: 0.2mm solid #000;');
-        }
-        if ($band && $this->s->design === 'modern') {
-            $this->fill(0, 0, 4, $h, $ink);
-        } elseif ($band) {
-            $this->fill(0, 0, $w, 15.5, $ink);
+        $d = $this->s->design;
+        $circle = $this->s->photo_shape === 'circle';
+        $w = $this->w;
+        if ($d === 'modern') {
+            $this->shape('M0 0 L53.98 0 L53.98 23 C38 40 18 18 0 38 Z', $this->dark);
+            $this->shape('M0 0 L53.98 0 L53.98 20 C38 36 18 15 0 34 Z', $this->brand);
+            $this->bw && $this->stroke('M53.98 23 C38 40 18 18 0 38');
+        } elseif ($d === 'minimal') {
+            $this->rect(0, 0, $w, 1.4, $this->bw ? '#000000' : $this->brand);
+            $this->rule(4, 17.6, $w - 8, 0.2);
+        } elseif ($d === 'compact') {
+            $this->rect(0, 35, $w, $this->h - 35, $this->brand);
+            $this->bw ? $this->rule(0, 35, $w, 0.3) : $this->shape('M0 66 L53.98 52 L53.98 85.6 L0 85.6 Z', $this->dark, 0.45);
         } else {
-            $this->box(3, 15.5, $w - 6, 0.01, 'border-top: 0.3mm solid #000;');
+            $this->shape('M0 0 L53.98 0 L53.98 27 C40 34 14 34 0 27 Z', $this->brand);
+            $this->bw && $this->stroke('M53.98 27 C40 34 14 34 0 27');
+            $this->rect(0, 80, $w, 5.6, $this->brand);
+            $this->bw && $this->rule(0, 80, $w);
         }
-        $onBand = $band && $this->s->design !== 'modern';
-        $this->brand(3.5, 2, $w - 7, 11.5, $onBand ? '#fff' : '#000');
-        $pw = $this->s->photo_shape === 'circle' ? 24 : 23;
-        $this->photo(($w - $pw) / 2, 18.5, $pw);
-        $top = 18.5 + ($this->s->photo_shape === 'circle' ? $pw : $pw * 1.25) + 2;
-        $this->text(3, $top, $w - 6, Str::limit($this->c['name'], self::fit($w - 6, 9.2)), 9.2, 'font-weight: bold; text-align: center; color: '.($bw ? '#000' : $ink).';');
-        $this->text(3, $top + 5, $w - 6, $this->c['admission_no'], 7.6, 'font-weight: bold; text-align: center;');
-        $this->text(3, $top + 9, $w - 6, Str::limit($this->c['program'] ?? '', self::fit($w - 6, 6.4)), 6.4, 'text-align: center;');
-        $this->text(3, $top + 12.4, $w - 6, $this->c['branch'].($this->c['blood_group'] ? ' · Blood '.$this->c['blood_group'] : ''), 5.6, 'text-align: center; color: #333;');
-        $this->qr(3.5, $h - 17.5, 14);
-        $this->box(19.5, $h - 15.8, $w - 23, null, 'font-size: 5.4pt; line-height: 1.35;',
-            'STUDENT ID<br />Issued <b>'.e($this->c['issued']).'</b><br />Valid until <b style="font-size: 6.6pt;">'.e($this->c['valid_until'] ?? '—').'</b>');
-        if ($band && $this->s->design !== 'modern') {
-            $this->fill(0, $h - 1.6, $w, 1.6, $ink);
+        $filled = in_array($d, ['classic', 'modern'], true);
+        $this->institute(4, $d === 'minimal' ? 3.4 : 3, $w - 8, 13, $filled ? $this->onBrand : '#111111', $filled && ! $this->bw);
+
+        $pw = $circle ? 27 : 23.6;
+        $left = $d === 'modern';
+        $this->photo($left ? 4 : ($w - $pw) / 2, 19.2, $pw);
+        if ($left) {
+            $this->text(31, 42.6, 19, 'STUDENT', 6.2, ['bold' => true, 'align' => 'right', 'color' => $this->accent, 'spacing' => 1.4]);
         }
+        $ink = $d === 'compact' ? $this->onBrand : null;
+        $qr = $this->frontQr(4, 62);
+        $this->details(4, 49.4, $w - 8, $d === 'classic' ? 79 : 78.4, $left ? 'left' : 'center', ink: $ink, qr: $qr);
+        $foot = $d === 'classic' ? $this->onBrand : $ink;
+        $fy = $d === 'classic' ? 81.3 : 80;
+        $left || $this->text(4, $fy, 16, 'STUDENT', 6, ['bold' => true, 'color' => $foot ?? $this->accent, 'spacing' => 1]);
+        $this->validUntil(4, $fy, $w - 8, $left ? 'left' : 'right', $foot);
     }
 
     // ---- backs --------------------------------------------------------------------------------------------------------------
 
-    private function terms(): string
+    private function back(bool $portrait): void
     {
-        return collect(preg_split('/\R/', (string) $this->s->terms))->map(fn ($l) => trim($l))->filter()->take(5)
-            ->map(fn ($l) => '&bull; '.e(Str::limit($l, 110)))->implode('<br />');
+        $d = $this->s->design;
+        $w = $this->w;
+        $h = $this->h;
+        if ($d === 'modern') {
+            $this->shape(sprintf('M0 0 L%1$.2f 0 L%1$.2f 1.6 C%2$.2f 5 %3$.2f 0 0 3.4 Z', $w, $w * 0.66, $w * 0.33), $this->bw ? $this->dark : $this->brand);
+        } elseif ($d === 'minimal') {
+            $this->rect(0, 0, $w, 1.4, $this->bw ? '#000000' : $this->brand);
+        } else {
+            $this->rect(0, 0, $w, 2.4, $this->bw ? '#000000' : $this->brand);
+            $this->rect(0, $h - 1.6, $w, 1.6, $this->bw ? '#000000' : $this->brand);
+        }
+
+        if ($portrait) {
+            $y = $this->facts(5.2, $w - 8);
+            $y = max($y + 0.8, 27);
+            $this->qr(4, $y, 19);
+            $this->text(4, $y + 19.2, 19, 'Scan to verify', CardText::MIN, ['align' => 'center']);
+            $this->signature(26, $y + 11.4, $w - 30);
+            $this->rule(4, $y + 22.8, $w - 8, 0.2);
+            $this->returnTo(4, $y + 23.6, $w - 8, $h - 2.6);
+
+            return;
+        }
+        $y = $this->facts(4.6, 54);
+        $this->rule(4, $y + 0.4, 54, 0.2);
+        $this->returnTo(4, $y + 1.2, 54, $h - 2.4);
+        $this->qr(63.1, 5.4, 18.5);
+        $this->text(61.4, 24.2, 21.9, 'Scan to verify', CardText::MIN, ['align' => 'center']);
+        $this->signature(61.4, 41.4, 20.9);
     }
 
-    private function back(): void
+    /** Details of the back, in groups that each start on a new row. */
+    private function facts(float $y, float $w): float
     {
-        $ink = $this->s->ink();
-        if (! $this->s->bw()) {
-            $this->fill(0, 0, self::W, 2.2, $ink);
+        $groups = [
+            [['CNIC', $this->field('cnic')], ['Blood group', $this->field('blood_group')]],
+            [['Emergency contact', $this->field('emergency', 'emergency_name')], ['Emergency phone', $this->field('emergency', 'emergency_phone')]],
+            [['Address', $this->field('address', 'student_address'), 2]],
+            [['Issued', $this->c['issued']], ['Valid until', $this->c['valid_until']]],
+        ];
+        foreach ($groups as $rows) {
+            $y = $this->rows($rows, 4, $y, $w);
         }
-        $this->text(3.4, 4, 60, 'TERMS OF USE', 5.6, 'font-weight: bold; letter-spacing: 0.6pt;');
-        $this->box(3.4, 7, 60, 17, 'font-size: 5.1pt; line-height: 1.28;', $this->terms());
-        $this->qr(66.4, 4, 16);
-        $this->text(64, 20.4, 21, 'Scan to verify', 4.8, 'text-align: center;');
-        $this->box(3.4, 25.2, 79, 0.01, 'border-top: 0.2mm solid #000;');
-        $this->text(3.4, 26.4, 44, 'IN EMERGENCY CONTACT', 4.8, 'color: #444; letter-spacing: 0.3pt;');
-        $this->text(3.4, 28.6, 44, Str::limit(($this->c['emergency_name'] ?? '').' '.($this->c['emergency_phone'] ?? ''), 46), 6.8, 'font-weight: bold;');
-        $this->text(3.4, 33.2, 44, 'IF FOUND, PLEASE RETURN TO', 4.8, 'color: #444; letter-spacing: 0.3pt;');
-        $this->box(3.4, 35.4, 50, null, 'font-size: 5.4pt; line-height: 1.25;',
-            '<b>'.e(Str::limit($this->c['institute'], 60)).'</b><br />'.e(Str::limit($this->c['address'], 90)).'<br />'.e($this->c['phone']));
-        $this->box(58, 45.8, 24.2, 0.01, 'border-top: 0.25mm solid #000;');
-        $this->text(58, 46.5, 24.2, 'Authorised signature', 4.8, 'text-align: center;');
+
+        return $y;
     }
 
-    private function backPortrait(): void
+    private function returnTo(float $x, float $y, float $w, float $max): void
     {
-        [$w, $h] = [self::H, self::W];
-        if (! $this->s->bw() && $this->s->design !== 'minimal') {
-            $this->fill(0, 0, $w, 2.2, $this->s->ink());
+        $y = $this->text($x, $y, $w, 'If found, please return to', CardText::MIN, ['color' => $this->muted()]);
+        $y = $this->para($x, $y, $w, $this->c['institute'], 6.6, 5.8, 2, ['bold' => true]);
+        $y = $this->para($x, $y, $w, implode(' · ', array_filter([$this->c['address'], $this->c['phone']])), 5.8, CardText::MIN, 2) + 0.7;
+        $step = CardText::MIN * CardText::MM * self::LINE;
+        foreach (array_filter(array_map('trim', preg_split('/\R/', (string) $this->s->terms) ?: [])) as $rule) {
+            $lines = CardText::wrap($rule, $w - 1.8, CardText::MIN);
+            // a rule is printed whole or not at all
+            if ($y + count($lines) * $step > $max) {
+                break;
+            }
+            $this->text($x, $y, 1.6, '•', CardText::MIN);
+            foreach ($lines as $l) {
+                $y = $this->text($x + 1.8, $y, $w - 1.8, $l, CardText::MIN);
+            }
         }
-        $this->text(3.5, 4.5, $w - 7, 'TERMS OF USE', 5.6, 'font-weight: bold; letter-spacing: 0.6pt;');
-        $this->box(3.5, 7.8, $w - 7, 24, 'font-size: 5.1pt; line-height: 1.3;', $this->terms());
-        $this->text(3.5, 33, $w - 7, 'IN EMERGENCY CONTACT', 4.8, 'color: #444;');
-        $this->text(3.5, 35.3, $w - 7, Str::limit(($this->c['emergency_name'] ?? '').' '.($this->c['emergency_phone'] ?? ''), 40), 6.6, 'font-weight: bold;');
-        $this->text(3.5, 40.5, $w - 7, 'IF FOUND, PLEASE RETURN TO', 4.8, 'color: #444;');
-        $this->box(3.5, 42.8, $w - 7, null, 'font-size: 5.3pt; line-height: 1.25;',
-            '<b>'.e(Str::limit($this->c['institute'], 60)).'</b><br />'.e(Str::limit($this->c['address'], 90)).'<br />'.e($this->c['phone']));
-        $this->qr(($w - 18) / 2, 57, 18);
-        $this->box(10, $h - 8.5, $w - 20, 0.01, 'border-top: 0.25mm solid #000;');
-        $this->text(10, $h - 7.8, $w - 20, 'Authorised signature', 4.8, 'text-align: center;');
+    }
+
+    private function signature(float $x, float $y, float $w): void
+    {
+        $signer = $this->c['signer'];
+        if ($signer && $signer['image']) {
+            [$iw, $ih] = $this->contain($signer['ratio'], $w - 2, 9);
+            $this->img($x + ($w - $iw) / 2, $y - $ih - 0.2, $iw, $ih, $signer['image']);
+        }
+        $this->rule($x, $y, $w, 0.2, null, '#000000');
+        if ($signer) {
+            $y = $this->para($x, $y + 0.4, $w, $signer['name'], 6, CardText::MIN, 1, ['bold' => true, 'align' => 'center']);
+        }
+        $this->para($x, $y + ($signer ? 0 : 0.6), $w, ($signer['title'] ?? '') ?: 'Authorised signature', CardText::MIN, CardText::MIN, 1, ['align' => 'center']);
+    }
+
+    // ---- blocks -------------------------------------------------------------------------------------------------------------
+
+    /** Name, programme and the front fields, centred in the height between $y0 and $y1; the type gets smaller until everything fits. */
+    private function details(float $x, float $y0, float $w, float $y1, string $align = 'left', bool $admission = true, ?string $ink = null, ?float $narrow = null, bool $qr = false): void
+    {
+        $rows = [
+            ['Admission no.', $admission ? $this->c['admission_no'] : null], [$this->c['guardian_label'], $this->field('guardian')], ['Branch', $this->field('branch')],
+        ];
+        $flow = function (float $y, float $k) use ($x, $w, $y1, $align, $ink, $narrow, $qr, &$rows): float {
+            $y = $this->para($x, $y, $w, $this->c['name'], 11.5 * $k, 7, 2, ['bold' => true, 'align' => $align, 'color' => $ink ?? $this->accent]);
+            if ($program = $this->field('program')) {
+                $y = $this->para($x, $y + 0.2, $narrow ?? $w, $program, 7.4 * $k, CardText::MIN, $narrow ? 3 : 2, ['align' => $align, 'color' => $ink ?? '#111111']);
+            }
+            // portrait front without a back: the QR (from y 62) stands beside the fields
+            if ($qr) {
+                $end = $this->rows($rows, $x + 19, 62, $w - 19, 'left', $ink, $k);
+
+                return $y > 61.6 ? $y1 + 1 : $end;
+            }
+
+            return $this->rows($rows, $x, $y + 0.9 * $k, $narrow ?? $w, $align, $ink, $k);
+        };
+        $html = $this->html;
+        // very long texts on a card printed on one side: as a last step the branch is left out, nothing may overlap
+        foreach ([1, 0.94, 0.88, 0.82, 0.76, 0.75] as $k) {
+            $this->html = $html;
+            $rows = $k === 0.75 ? array_slice($rows, 0, 2) : $rows;
+            $end = $flow($y0, $k);
+            if ($end <= $y1) {
+                break;
+            }
+        }
+        if (! $qr && $end < $y1) {
+            $this->html = $html;
+            $flow($y0 + ($y1 - $end) / 2, $k);
+        }
+    }
+
+    /**
+     * Label over value; two short fields share one row, a long value takes the full width. Empty fields are left out.
+     *
+     * @param  list<array{0: string, 1: ?string, 2?: int}>  $rows
+     */
+    private function rows(array $rows, float $x, float $y, float $w, string $align = 'left', ?string $ink = null, float $k = 1): float
+    {
+        $rows = array_values(array_filter($rows, fn ($r) => $r[1] !== null && $r[1] !== ''));
+        $half = ($w - 2) / 2;
+        $short = fn (?array $r) => $r !== null && ! isset($r[2]) && CardText::width($r[1], 6.6, true) <= $half && CardText::width($r[0], CardText::MIN) <= $half;
+        $cell = function (array $r, float $cx, float $cy, float $cw) use ($align, $ink, $k): float {
+            $long = isset($r[2]);
+            $cy = $this->text($cx, $cy, $cw, $r[0], CardText::MIN, ['align' => $align, 'color' => $ink ?? $this->muted()]);
+            $lines = $r[2] ?? (CardText::width($r[1], CardText::MIN, true) > $cw ? 2 : 1);
+
+            return $this->para($cx, $cy - 0.15, $cw, $r[1], ($long ? 6.2 : 7.2) * $k, CardText::MIN, $lines, ['bold' => ! $long, 'align' => $align, 'color' => $ink ?? '#111111']);
+        };
+        for ($i = 0; $i < count($rows); $i++) {
+            if ($short($rows[$i]) && $short($rows[$i + 1] ?? null)) {
+                $end = max($cell($rows[$i], $x, $y, $half), $cell($rows[$i + 1], $x + $half + 2, $y, $half));
+                $i++;
+            } else {
+                $end = $cell($rows[$i], $x, $y, $w);
+            }
+            $y = $end + 0.4 * $k;
+        }
+
+        return $y;
+    }
+
+    /** Logo + institute name honouring position, size and show-name; without a logo the name is always printed. */
+    private function institute(float $x, float $y, float $w, float $h, string $color, bool $tile): void
+    {
+        $pos = $this->s->logo_position;
+        $logo = $this->c['logo'];
+        $name = $this->s->show_name || ! $logo;
+        $stack = $logo && $name && $pos === 'center' && $this->s->orientation === 'portrait';
+        $pad = $tile ? 0.7 : 0;
+        [$lw, $lh] = $logo ? $this->contain($this->c['logo_ratio'], $name && ! $stack ? $w * 0.4 : $w, min((float) $this->s->logo_size, $stack ? $h * 0.55 : $h) - 2 * $pad) : [0, 0];
+        [$bw, $bh] = $logo ? [$lw + 2 * $pad, $lh + 2 * $pad] : [0, 0];
+        $gap = $logo && $name && ! $stack ? 2 : 0;
+        $tw = $stack ? $w : $w - $bw - $gap;
+        [$pt, $lines] = $name ? CardText::fit($this->c['institute'], $tw, $stack ? 7.6 : 9.2, 6, 2, true) : [0, []];
+        $lh1 = $pt * CardText::MM * 1.16;
+        $th = count($lines) * $lh1;
+        $used = $name ? min($tw, max(array_map(fn ($l) => CardText::width($l, $pt, true), $lines))) : 0;
+
+        // left edge of the logo and of the text for each position
+        $group = $bw + $gap + $used;
+        [$lx, $tx, $align] = match (true) {
+            $stack => [$x + ($w - $bw) / 2, $x, 'center'],
+            $pos === 'right' => [$x + $w - $bw, $x, 'right'],
+            $pos === 'center' => [$x + ($w - $group) / 2, $x + ($w - $group) / 2 + $bw + $gap, 'left'],
+            default => [$x, $x + $bw + $gap, 'left'],
+        };
+        if ($pos === 'center' && ! $stack) {
+            $tw = $used + 0.5;
+        }
+        $top = $stack ? $y + ($h - $bh - 0.6 - $th) / 2 : $y + ($h - $bh) / 2;
+        if ($logo) {
+            $tile && $this->round($lx, $top, $bw, $bh, 1, '#ffffff');
+            $this->img($lx + $pad, $top + $pad, $lw, $lh, $logo);
+        }
+        $ty = $stack ? $top + $bh + 0.6 : $y + ($h - $th) / 2;
+        foreach ($lines as $l) {
+            $this->text($tx, $ty, $tw, $l, $pt, ['bold' => true, 'color' => $color, 'align' => $align]);
+            $ty += $lh1;
+        }
+    }
+
+    /** Photo in its frame, or the initials when there is no photo. */
+    private function photo(float $x, float $y, float $w): void
+    {
+        $shape = $this->s->photo_shape;
+        $h = $shape === 'circle' ? $w : $w * 1.25;
+        $m = 0.7;
+        $r = ['circle' => $w / 2, 'rounded' => $w * 0.11, 'rect' => 0][$shape];
+        $line = $this->bw ? '#000000' : $this->brand;
+        $this->round($x - $m, $y - $m, $w + 2 * $m, $h + 2 * $m, $r ? $r + $m : 0, '#ffffff', $line);
+        if ($this->c['photo']) {
+            $this->img($x, $y, $w, $h, $this->c['photo']);
+
+            return;
+        }
+        $this->round($x, $y, $w, $h, $r, $this->tint);
+        $pt = $w * 1.05;
+        $this->text($x, $y + $h / 2 - $pt * CardText::MM * self::LINE / 2, $w, $this->c['initials'], $pt, ['bold' => true, 'align' => 'center', 'color' => $this->accent]);
+    }
+
+    /** The QR is on the back; a card printed on one side carries it on the front. */
+    private function frontQr(float $x, float $y): bool
+    {
+        if ($this->s->back) {
+            return false;
+        }
+        $this->qr($x, $y, 16);
+
+        return true;
+    }
+
+    private function qr(float $x, float $y, float $size): void
+    {
+        $this->rect($x, $y, $size, $size, '#ffffff');
+        $this->img($x, $y, $size, $size, $this->c['qr']);
+    }
+
+    private function validUntil(float $x, float $y, float $w, string $align = 'left', ?string $color = null): void
+    {
+        if ($this->c['valid_until']) {
+            $this->text($x, $y, $w, 'Valid until '.$this->c['valid_until'], 6.6, ['bold' => true, 'align' => $align, 'color' => $color ?? '#111111']);
+        }
+    }
+
+    // ---- primitives ---------------------------------------------------------------------------------------------------------
+
+    /** The value of a field, or null when the institute switched it off. */
+    private function field(string $field, ?string $key = null): ?string
+    {
+        return $this->s->shows($field) ? $this->c[$key ?? $field] : null;
+    }
+
+    private function muted(): string
+    {
+        return $this->bw ? '#000000' : '#55555a';
+    }
+
+    /** One line; returns the y below it. @param array{bold?: bool, color?: string, align?: string, spacing?: float} $o */
+    private function text(float $x, float $y, float $w, string $text, float $pt, array $o = []): float
+    {
+        $urdu = CardText::urdu($text);
+        $line = $pt * CardText::MM * self::LINE;
+        $this->html .= sprintf('<div%s style="position: absolute; left: %.2fmm; top: %.2fmm; width: %.2fmm; white-space: nowrap; font-family: %s; font-size: %.2fpt; line-height: %.2fmm; text-align: %s; color: %s;%s%s">%s</div>',
+            $urdu ? ' dir="rtl"' : '', $this->ox + $x, $this->oy + $y, $w, $urdu ? PdfFactory::FONT_URDU : PdfFactory::FONT_SANS, $urdu ? $pt * 1.3 : $pt, $line,
+            $o['align'] ?? 'left', $o['color'] ?? '#111111', ($o['bold'] ?? false) ? ' font-weight: bold;' : '',
+            isset($o['spacing']) ? sprintf(' letter-spacing: %.1fpt;', $o['spacing']) : '', e($text));
+
+        return $y + $line;
+    }
+
+    /** Text that shrinks from $max to $min and wraps to $lines lines; returns the y below it. */
+    private function para(float $x, float $y, float $w, string $text, float $max, float $min, int $lines, array $o = []): float
+    {
+        [$pt, $out] = CardText::fit($text, $w, $max, $min, $lines, $o['bold'] ?? false);
+        foreach ($out as $l) {
+            $y = $this->text($x, $y, $w, $l, $pt, $o);
+        }
+
+        return $y;
+    }
+
+    private function img(float $x, float $y, float $w, float $h, string $src): void
+    {
+        $this->html .= sprintf('<div style="position: absolute; left: %.2fmm; top: %.2fmm; width: %.2fmm; height: %.2fmm;"><img src="%s" alt="" style="width: %.2fmm; height: %.2fmm;" /></div>',
+            $this->ox + $x, $this->oy + $y, $w, $h, $src, $w, $h);
+    }
+
+    /** Horizontal line, or a vertical one of $h mm. */
+    private function rule(float $x, float $y, ?float $w, float $weight = 0.3, ?float $h = null, ?string $color = null): void
+    {
+        $this->rect($x, $y, $w ?? $weight, $h ?? $weight, $color ?? ($this->bw ? '#000000' : $this->accent));
+    }
+
+    /** A filled rectangle that runs into the bleed on the edges it touches. */
+    private function rect(float $x, float $y, float $w, float $h, string $color): void
+    {
+        $b = $this->bleed;
+        $x0 = $x <= 0 ? $x - $b : $x;
+        $y0 = $y <= 0 ? $y - $b : $y;
+        $x1 = $x + $w >= $this->w - 0.01 ? $x + $w + $b : $x + $w;
+        $y1 = $y + $h >= $this->h - 0.01 ? $y + $h + $b : $y + $h;
+        $this->art .= sprintf('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>', $x0 + $b, $y0 + $b, $x1 - $x0, $y1 - $y0, $color);
+    }
+
+    private function round(float $x, float $y, float $w, float $h, float $r, string $fill, ?string $line = null): void
+    {
+        $this->art .= sprintf('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="%.2f" ry="%.2f" fill="%s"%s/>', $x + $this->bleed, $y + $this->bleed, $w, $h, $r, $r, $fill,
+            $line ? sprintf(' stroke="%s" stroke-width="0.25"', $line) : '');
+    }
+
+    /** A filled path in card mm; points on the card edge are moved into the bleed. */
+    private function shape(string $path, string $color, float $opacity = 1): void
+    {
+        $this->art .= sprintf('<path d="%s" fill="%s"%s/>', $this->path($path), $color, $opacity < 1 ? sprintf(' fill-opacity="%.2f"', $opacity) : '');
+    }
+
+    private function stroke(string $path): void
+    {
+        $this->art .= sprintf('<path d="%s" fill="none" stroke="#000000" stroke-width="0.3"/>', $this->path($path));
+    }
+
+    private function path(string $path): string
+    {
+        $b = $this->bleed;
+
+        return (string) preg_replace_callback('/(-?[\d.]+) (-?[\d.]+)/', function ($m) use ($b) {
+            $at = fn (float $v, float $max) => $v <= 0 ? 0 : ($v >= $max - 0.01 ? $max + 2 * $b : $v + $b);
+
+            return sprintf('%.2f %.2f', $at((float) $m[1], $this->w), $at((float) $m[2], $this->h));
+        }, $path);
+    }
+
+    private function background(): string
+    {
+        $b = $this->bleed;
+        [$w, $h] = [$this->w + 2 * $b, $this->h + 2 * $b];
+        $svg = sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="%1$.2fmm" height="%2$.2fmm" viewBox="0 0 %1$.2f %2$.2f">%3$s</svg>', $w, $h, $this->art);
+
+        return sprintf('<div style="position: absolute; left: %.2fmm; top: %.2fmm; width: %.2fmm; height: %.2fmm;"><img src="data:image/svg+xml;base64,%s" alt="" style="width: %.2fmm; height: %.2fmm;" /></div>',
+            $this->ox - $b, $this->oy - $b, $w, $h, base64_encode($svg), $w, $h);
+    }
+
+    /** Largest size with this width / height ratio inside the box. @return array{0: float, 1: float} */
+    private function contain(float $ratio, float $w, float $h): array
+    {
+        return $ratio > $w / $h ? [$w, $w / $ratio] : [$h * $ratio, $h];
+    }
+
+    /** @return array{0: int, 1: int, 2: int} */
+    private static function rgb(string $hex): array
+    {
+        return array_map('hexdec', str_split(ltrim($hex, '#'), 2));
+    }
+
+    private static function mix(string $a, string $b, float $share): string
+    {
+        return '#'.implode('', array_map(fn ($x, $y) => sprintf('%02x', (int) round($x + ($y - $x) * $share)), self::rgb($a), self::rgb($b)));
+    }
+
+    /** WCAG contrast ratio. */
+    private static function contrast(string $a, string $b): float
+    {
+        $l = fn (string $hex) => array_sum(array_map(fn ($v, $k) => $k * (($v /= 255) <= 0.03928 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4), self::rgb($hex), [0.2126, 0.7152, 0.0722]));
+        [$x, $y] = [$l($a), $l($b)];
+
+        return (max($x, $y) + 0.05) / (min($x, $y) + 0.05);
     }
 }

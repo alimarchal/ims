@@ -56,6 +56,33 @@ test('access changes cannot escalate', function () {
     $this->assertFalse($clerk->fresh()->hasRole('owner'));
 });
 
+test('nobody takes over the account of a person with more administration rights', function () {
+    $i = $this->institute();
+    $manager = $this->staff($i['company'], ['branch_manager'], [$i['branch']]);
+    $clerk = $this->staff($i['company'], ['receptionist'], [$i['branch']]);
+    $owner = $i['owner'];
+    $password = $owner->fresh()->password;
+
+    $this->actingAs($manager)->get('/admin/users/'.$owner->uuid)->assertOk()->assertInertia(fn ($p) => $p->where('can.update', false)->where('can.access', false));
+    $this->actingAs($manager)->post('/admin/users/'.$owner->uuid.'/reset-password')->assertSessionHas('rule.reason', 'user_outranks_you')->assertSessionMissing('temporary_password');
+    $this->actingAs($manager)->put('/admin/users/'.$owner->uuid, ['name' => 'X', 'email' => 'mine@example.test'])->assertSessionHas('rule.reason', 'user_outranks_you');
+    $this->assertSame([$password, $owner->email], [$owner->fresh()->password, $owner->fresh()->email]);
+
+    $this->actingAs($manager)->post('/admin/users/'.$clerk->uuid.'/reset-password')->assertSessionHas('temporary_password');
+    $this->actingAs($manager)->put('/admin/users/'.$manager->uuid, ['name' => 'My new name', 'email' => $manager->email])->assertSessionHas('success');
+});
+
+test('a role the person already has can be kept, and an exception is entered once', function () {
+    $i = $this->institute();
+    $admin = $this->staff($i['company'], ['head_office_admin'], [$i['branch']]);
+    $teacher = $this->staff($i['company'], ['teacher'], [$i['branch']]); // holds teaching.portal, which the admin does not
+    $access = ['roles' => ['teacher'], 'branch_ids' => [$i['branch']->id]];
+
+    $this->actingAs($admin)->put('/admin/users/'.$teacher->uuid.'/access', $access)->assertSessionHasNoErrors()->assertSessionHas('success');
+    $twice = [['permission' => 'audit.view', 'effect' => 'grant'], ['permission' => 'audit.view', 'effect' => 'deny']];
+    $this->actingAs($admin)->put('/admin/users/'.$teacher->uuid.'/access', $access + ['overrides' => $twice])->assertSessionHasErrors('overrides.0.permission');
+});
+
 test('owner manages access and it is audited', function () {
     $i = $this->institute();
     $clerk = $this->staff($i['company'], ['receptionist'], [$i['branch']]);
@@ -89,7 +116,8 @@ test('shared inertia props contract', function () {
         ->has('branch.accessible', 1)
         ->where('branch.can_view_all', true)
         ->where('nav', fn ($nav) => count($nav) <= 7 && collect($nav)->last()['key'] === 'settings'
-            && collect($nav)->last()['items'][0]['key'] === 'users' && collect($nav)->last()['items'][0]['label']['ur'] === 'صارفین')
+            && collect($nav)->last()['items'][0]['key'] === 'settings-hub'
+            && collect(collect($nav)->last()['items'])->firstWhere('key', 'users')['label']['ur'] === 'صارفین')
         ->where('flash.rule', null)
         ->where('locale', 'en')
         ->has('csp_nonce')
@@ -116,7 +144,7 @@ test('owner can open every core page', function () {
         '/admin/roles' => 'Admin/Roles/Index', '/admin/roles/receptionist' => 'Admin/Roles/Show', '/admin/branches' => 'Admin/Branches/Index',
         '/admin/branches/create' => 'Admin/Branches/Form', '/admin/branches/'.$i['branch']->id.'/edit' => 'Admin/Branches/Form',
         '/admin/company' => 'Admin/Company/Edit', '/admin/settings' => 'Admin/Settings/Edit', '/admin/settings?branch_id='.$i['branch']->id => 'Admin/Settings/Edit',
-        '/admin/audit' => 'Admin/Audit/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => config('modules.dashboard') ? 'Dashboard/Index' : 'Admin/Home',
+        '/admin/audit' => 'Admin/Audit/Index', '/admin/setup' => 'Admin/Settings/Index', '/admin/lists' => 'Admin/Lists/Index', '/account/password' => 'Auth/ChangePassword', '/account/two-factor' => 'Auth/TwoFactorSetup', '/dashboard' => config('modules.dashboard') ? 'Dashboard/Index' : 'Admin/Home',
         '/settings/profile' => 'Settings/Profile', '/settings/password' => 'Auth/ChangePassword', '/settings/two-factor' => 'Auth/TwoFactorSetup',
         '/settings/appearance' => 'Settings/Appearance', '/settings/notifications' => 'Settings/Notifications',
     ];

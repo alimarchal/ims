@@ -5,6 +5,7 @@ namespace App\Services\Reports\Teachers;
 use App\Models\User;
 use App\Services\Dashboard\DashboardScope;
 use App\Services\Enrollment\CapacityService;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Reports\ReportContext;
 use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
@@ -39,6 +40,8 @@ final class TeacherReports
 
     /** @var Collection<int, object>|null */
     private ?Collection $rows = null;
+
+    private ?ItemSlots $hours = null;
 
     /** @param array<string, mixed> $filters raw `filter[...]` values */
     public function __construct(private readonly User $user, array $filters)
@@ -100,13 +103,16 @@ final class TeacherReports
             ->whereRaw("daterange(ei.starts_on, ei.ends_on, '[]') && daterange(?::date, ?::date, '[]')", [$this->from->toDateString(), $this->to->toDateString()]);
         $this->narrow($q);
 
-        return $this->rows = $q->orderBy('u.name')->orderBy('ts.starts_at')->orderBy('s.first_name')->limit(self::CAP)->get([
-            'l.teacher_id', 'u.name as teacher', 'l.is_lead', 'l.role', 'ei.id as item_id', 'ei.status', 'ei.starts_on', 'ei.ends_on', 'ei.slot_count',
+        $rows = $q->orderBy('u.name')->orderBy('ts.starts_at')->orderBy('s.first_name')->limit(self::CAP)->get([
+            'l.teacher_id', 'u.name as teacher', 'l.is_lead', 'l.role', 'ei.id as item_id', 'ei.status', 'ei.starts_on', 'ei.ends_on', 'ei.slot_count', 'ei.slot_ids',
             'e.branch_id', 'b.name as branch', 's.id as student_id', 's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"),
             'c.name as course', 'r.id as room_id', 'r.name as room', 'r.capacity', 'ts.id as slot_id', 'ts.label as slot_label',
-            DB::raw("to_char(ts.starts_at, 'HH24:MI') as time_from"),
-            DB::raw("to_char(ts.starts_at + ei.slot_count * (ts.ends_at - ts.starts_at), 'HH24:MI') as time_to"),
         ]);
+        foreach ($rows as $r) {
+            $r->time = $this->hours()->label($r->branch_id, $r);
+        }
+
+        return $this->rows = $rows->filter(fn ($r) => $this->inSlot($r))->values();
     }
 
     private function narrow($q): void
@@ -118,9 +124,19 @@ final class TeacherReports
         if ($r = $c->filter('room')) {
             $q->where('ei.room_id', $r);
         }
-        if ($s = $c->filter('slot')) {
-            $q->where('ei.slot_id', $s);
-        }
+    }
+
+    private function hours(): ItemSlots
+    {
+        return $this->hours ??= app(ItemSlots::class);
+    }
+
+    /** Slot filter: a run counts for every hour it covers, not only its first one. */
+    private function inSlot(object $row): bool
+    {
+        $slot = $this->ctx->filter('slot');
+
+        return $slot === null || in_array($slot, $this->hours()->ids($row->branch_id, $row), true);
     }
 
     private static function running(string $status): bool
@@ -138,7 +154,7 @@ final class TeacherReports
         $out = [];
         foreach ($this->rows()->groupBy('teacher_id') as $tid => $rows) {
             $slots = [];
-            foreach ($rows->groupBy(fn ($r) => $r->time_from ? $r->time_from.'-'.$r->time_to : '—') as $time => $sr) {
+            foreach ($rows->groupBy(fn ($r) => $r->time ?? '—') as $time => $sr) {
                 $students = $sr->unique(fn ($r) => $r->student_id.'|'.$r->item_id)->values();
                 $slots[] = [
                     'time' => $time, 'rooms' => $sr->pluck('room')->filter()->unique()->values()->all(),
@@ -166,22 +182,12 @@ final class TeacherReports
      */
     private function expanded(): Collection
     {
-        $capacity = app(CapacityService::class);
         $out = collect();
         foreach ($this->rows() as $r) {
-            if ($r->slot_id === null) {
-                continue;
-            }
-            try {
-                $ids = $capacity->coveredSlotIds($r->branch_id, $r->slot_id, max(1, (int) $r->slot_count));
-            } catch (\Throwable) {
-                $ids = [$r->slot_id];
-            }
-            foreach ($ids as $id) {
-                $slot = $capacity->branchSlots($r->branch_id)->firstWhere('id', $id);
+            foreach ($this->hours()->of($r->branch_id, $r) as $slot) {
                 $copy = clone $r;
-                $copy->cell_slot = $slot ? substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $slot->ends_at, 0, 5) : $r->time_from.'-'.$r->time_to;
-                $copy->cell_minutes = $slot ? CapacityService::slotMinutes($slot) : 60;
+                $copy->cell_slot = substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $slot->ends_at, 0, 5);
+                $copy->cell_minutes = CapacityService::slotMinutes($slot);
                 $out->push($copy);
             }
         }
@@ -236,7 +242,7 @@ final class TeacherReports
         $c = $this->ctx;
         $q = $c->q('enrollments as e')->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
             ->join('courses as c', 'c.id', '=', 'ei.course_id')->join('students as s', 's.id', '=', 'e.student_id')
-            ->leftJoin('time_slots as ts', 'ts.id', '=', 'ei.slot_id')->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
+            ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
             ->where('ei.company_id', $c->scope()->companyId)->whereIn('ei.status', ['planned', 'running'])->whereIn('e.status', ['active', 'frozen'])
             ->whereNull('s.deleted_at')
             ->whereRaw("daterange(ei.starts_on, ei.ends_on, '[]') && daterange(?::date, ?::date, '[]')", [$this->from->toDateString(), $this->to->toDateString()])
@@ -244,14 +250,15 @@ final class TeacherReports
         if ($r = $c->filter('room')) {
             $q->where('ei.room_id', $r);
         }
-        if ($s = $c->filter('slot')) {
-            $q->where('ei.slot_id', $s);
-        }
 
         return $q->orderBy('ei.starts_on')->orderBy('s.first_name')->limit(2000)->get([
             's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'c.name as course', 'r.name as room',
-            DB::raw("to_char(ts.starts_at, 'HH24:MI') as time"), 'ei.starts_on', 'ei.ends_on', 'ei.status', 'e.id as enrollment_id',
-        ])->map(fn ($r) => (array) $r + ['starts_on' => CarbonImmutable::parse($r->starts_on)->toDateString(), 'ends_on' => CarbonImmutable::parse($r->ends_on)->toDateString()])->all();
+            'ei.slot_id', 'ei.slot_count', 'ei.slot_ids', 'e.branch_id', 'ei.starts_on', 'ei.ends_on', 'ei.status', 'e.id as enrollment_id',
+        ])->filter(fn ($r) => $this->inSlot($r))->map(fn ($r) => [
+            'admission_no' => $r->admission_no, 'student' => $r->student, 'course' => $r->course, 'room' => $r->room, 'time' => $this->hours()->label($r->branch_id, $r),
+            'starts_on' => CarbonImmutable::parse($r->starts_on)->toDateString(), 'ends_on' => CarbonImmutable::parse($r->ends_on)->toDateString(),
+            'status' => $r->status, 'enrollment_id' => $r->enrollment_id,
+        ])->values()->all();
     }
 
     /** Students per room and base slot (live runs) against capacity. @return list<array{room: string, slot: string, students: int, capacity: int, percent: int}> */
@@ -281,7 +288,7 @@ final class TeacherReports
         return [
             'teachers' => $teachers,
             'rooms' => $c->q('rooms as r')->where('is_active', true)->orderBy('name')->get(['id', 'name'])->map(fn ($r) => ['value' => $r->id, 'label' => $r->name])->all(),
-            'slots' => $c->q('time_slots as t')->where('is_active', true)->orderBy('sort')->orderBy('starts_at')->get(['id', 'label', 'starts_at'])
+            'slots' => $c->q('time_slots as t')->where('is_active', true)->orderBy('starts_at')->get(['id', 'label', 'starts_at'])
                 ->map(fn ($s) => ['value' => $s->id, 'label' => $s->label.' ('.substr((string) $s->starts_at, 0, 5).')'])->all(),
             'branches' => $c->scope()->branchId === null && count($c->scope()->branchIds) > 1
                 ? $c->c('branches as b')->whereIn('b.id', $c->scope()->branchIds)->orderBy('b.code')->get(['b.id', 'b.name'])->map(fn ($b) => ['value' => $b->id, 'label' => $b->name])->all()

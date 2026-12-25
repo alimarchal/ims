@@ -5,6 +5,7 @@ namespace App\Services\Payroll;
 use App\Exceptions\RuleViolation;
 use App\Models\Payroll\PayrollAdvance;
 use App\Models\Payroll\PayrollItemWeight;
+use App\Models\Payroll\PayrollLeave;
 use App\Models\Payroll\PayrollProfile;
 use App\Models\Payroll\PayrollRule;
 use App\Models\Payroll\PayrollSecurityEntry;
@@ -68,6 +69,8 @@ final class PayrollStaffService
                 ->where(fn ($w) => ($data['branch_id'] ?? null) ? $w->where('branch_id', $data['branch_id']) : $w->whereNull('branch_id'))
                 ->where(fn ($w) => ($data['course_id'] ?? null) ? $w->where('course_id', $data['course_id']) : $w->whereNull('course_id'))
                 ->where(fn ($w) => ($data['program_id'] ?? null) ? $w->where('program_id', $data['program_id']) : $w->whereNull('program_id'))
+                ->where(fn ($w) => ($data['student_id'] ?? null) ? $w->where('student_id', $data['student_id']) : $w->whereNull('student_id'))
+                ->where(fn ($w) => ($data['enrollment_id'] ?? null) ? $w->where('enrollment_id', $data['enrollment_id']) : $w->whereNull('enrollment_id'))
                 ->where(fn ($w) => ($data['label'] ?? null) ? $w->where('label', $data['label']) : $w->whereNull('label'));
 
             $open = PayrollRule::query()->where($key)->where('effective_from', '<', $from)
@@ -88,13 +91,19 @@ final class PayrollStaffService
         });
     }
 
+    /** Did an approved payroll use this rule? Then its values and start are history. */
+    public static function ruleUsed(string $ruleId): bool
+    {
+        return DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')->join('payroll_runs as r', 'r.id', '=', 'l.run_id')
+            ->where('it.rule_id', $ruleId)->where('r.status', '<>', 'draft')->exists()
+            || DB::table('payroll_share_basis')->where('rule_id', $ruleId)->where('counted', true)->exists();
+    }
+
     /** End a rule on a date (or delete it when it never applied: ends before it starts and no posted payroll used it). */
     public function endRule(PayrollRule $rule, string $on): void
     {
         DB::transaction(function () use ($rule, $on) {
-            $used = DB::table('payroll_run_items as it')->join('payroll_run_lines as l', 'l.id', '=', 'it.line_id')->join('payroll_runs as r', 'r.id', '=', 'l.run_id')
-                ->where('it.rule_id', $rule->id)->where('r.status', '<>', 'draft')->exists()
-                || DB::table('payroll_share_basis')->where('rule_id', $rule->id)->where('counted', true)->exists();
+            $used = self::ruleUsed((string) $rule->id);
             if ($on < $rule->effective_from->toDateString()) {
                 if ($used) {
                     throw new RuleViolation('payroll_rule_used', __('This rule was used by an approved payroll: end it on a later date instead.'));
@@ -113,7 +122,11 @@ final class PayrollStaffService
     public function saveAbsence(PayrollProfile $profile, array $data, ?User $actor): TeacherAbsence
     {
         return $this->tenant->runAs($this->tenant->companyId(), $profile->branch_id, function () use ($profile, $data, $actor) {
-            $this->assertMonthOpen($profile->branch_id, (string) $data['absent_on']);
+            $this->assertOpen($profile->branch_id, $profile->id, (string) $data['absent_on'], (string) $data['absent_on']);
+            $away = PayrollLeave::query()->where('profile_id', $profile->id)->where('starts_on', '<=', $data['absent_on'])->where('ends_on', '>=', $data['absent_on'])->first();
+            if ($away !== null) {
+                throw new RuleViolation('payroll_leave_overlap', __('An absence from :a to :b is entered already. Remove it first.', ['a' => $away->starts_on->format('d-M-Y'), 'b' => $away->ends_on->format('d-M-Y')]));
+            }
             $a = TeacherAbsence::query()->where('profile_id', $profile->id)->where('absent_on', $data['absent_on'])->first() ?? new TeacherAbsence;
             $a->fill(['profile_id' => $profile->id] + $data);
             $a->forceFill(['created_by' => $a->created_by ?? $actor?->id])->save();
@@ -125,7 +138,7 @@ final class PayrollStaffService
 
     public function deleteAbsence(TeacherAbsence $absence): void
     {
-        $this->assertMonthOpen($absence->branch_id, $absence->absent_on->toDateString());
+        $this->assertOpen($absence->branch_id, $absence->profile_id, $absence->absent_on->toDateString(), $absence->absent_on->toDateString());
         $absence->delete();
     }
 
@@ -205,12 +218,47 @@ final class PayrollStaffService
         });
     }
 
-    /** Absences can change only while the month's payroll of the branch is a draft or not made yet. */
-    private function assertMonthOpen(string $branchId, string $date): void
+    /** Days of an approved payroll that pays this person (the branch's, or their own approved alone) can no longer change. */
+    private function assertOpen(string $branchId, string $profileId, string $from, string $to): void
     {
-        $status = DB::table('payroll_runs')->where('branch_id', $branchId)->where('period', CarbonImmutable::parse($date)->startOfMonth()->toDateString())->value('status');
-        if ($status !== null && $status !== 'draft') {
-            throw new RuleViolation('payroll_month_closed', __('The payroll of this month is approved: undo it first to change absences.'));
+        $r = DB::table('payroll_runs')->where('branch_id', $branchId)->where('status', '<>', 'draft')->where('starts_on', '<=', $to)->where('ends_on', '>=', $from)
+            ->where(fn ($q) => $q->whereNull('only_profile_id')->orWhere('only_profile_id', $profileId))->orderByDesc('starts_on')->first(['starts_on', 'ends_on']);
+        if ($r !== null) {
+            throw new RuleViolation('payroll_month_closed', __('The payroll of :m is approved: undo it first to change absences.', ['m' => PayPeriod::title($r->starts_on, $r->ends_on)]));
         }
+    }
+
+    /**
+     * Absence from one day to another. Single days inside it stay on file but are not cut again (PayrollCalculator).
+     *
+     * @param  array{starts_on: string, ends_on: string, pay: string, amount?: ?string, cut_share?: bool, reason?: ?string}  $data
+     */
+    public function saveLeave(PayrollProfile $profile, array $data, ?User $actor): PayrollLeave
+    {
+        return $this->tenant->runAs($this->tenant->companyId(), $profile->branch_id, fn () => DB::transaction(function () use ($profile, $data, $actor) {
+            // the lock of the payroll: an approval cannot slip between the check and the write
+            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$profile->branch_id]);
+            $this->assertOpen($profile->branch_id, $profile->id, $data['starts_on'], $data['ends_on']);
+            $other = PayrollLeave::query()->where('profile_id', $profile->id)->where('starts_on', '<=', $data['ends_on'])->where('ends_on', '>=', $data['starts_on'])->first();
+            if ($other !== null) {
+                throw new RuleViolation('payroll_leave_overlap', __('An absence from :a to :b is entered already. Remove it first.', ['a' => $other->starts_on->format('d-M-Y'), 'b' => $other->ends_on->format('d-M-Y')]));
+            }
+            $l = new PayrollLeave(['profile_id' => $profile->id, 'amount' => $data['pay'] === 'custom' ? $data['amount'] : null,
+                'cut_share' => ($data['cut_share'] ?? false) && in_array($data['pay'], ['unpaid', 'half'], true)] + $data);
+            $l->forceFill(['created_by' => $actor?->id])->save();
+            $this->audit->log('payroll.leave_saved', $profile, ['from' => $data['starts_on'], 'to' => $data['ends_on'], 'pay' => $data['pay'], 'amount' => $l->amount, 'fee_share' => $l->cut_share, 'reason' => $l->reason]);
+
+            return $l;
+        }));
+    }
+
+    public function deleteLeave(PayrollLeave $leave): void
+    {
+        DB::transaction(function () use ($leave) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['payroll:'.$leave->branch_id]);
+            $this->assertOpen($leave->branch_id, $leave->profile_id, $leave->starts_on->toDateString(), $leave->ends_on->toDateString());
+            $this->audit->log('payroll.leave_removed', PayrollProfile::query()->find($leave->profile_id), ['from' => $leave->starts_on->toDateString(), 'to' => $leave->ends_on->toDateString(), 'pay' => $leave->pay]);
+            $leave->delete();
+        });
     }
 }

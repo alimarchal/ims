@@ -17,7 +17,7 @@ Everything is scoped to the signed-in branch(es); another branch's or company's 
 - **New inquiry**: name plus one phone (or e-mail) is enough; optional courses, source, assignee, best time to call, follow-up date. While typing, existing students, inquiries and contacts with the same number or e-mail are shown (it never blocks you).
 - **Pipeline**: new, contacted, appointment, visited, admitted, lost. Lost needs a reason. The tiles on top filter the list. Booking an appointment moves the inquiry to *appointment*.
 - **History**: log calls, WhatsApp chats and notes; setting a follow-up date puts the person on the receptionist's **Today** page.
-- **Start admission** opens the admission wizard. The wizard does not read the prefill yet (see `docs/design/requests/crm-to-students.md`); when the student is saved the inquiry is marked *admitted* automatically (matched by the remembered id or the phone / e-mail).
+- **Start admission** opens the admission wizard. Name, phone, e-mail, source and programmes are filled in; when the student is saved the inquiry is marked *admitted* automatically (matched by the remembered id or the phone / e-mail).
 - **Permission to message** is off by default; tick it only when the person said yes. **Stop messages** opts the person out of every campaign.
 
 ## Appointments (`/crm/appointments`)
@@ -39,6 +39,6 @@ Run a queue worker (`php artisan queue:work`) for imports and campaigns.
 The report shows waiting / sent / failed / skipped per channel with the reason. Every campaign message ends with "Reply STOP to unsubscribe." (Urdu: بند کرنے کے لیے STOP لکھیں۔). A STOP reply opts the number out everywhere once the messaging module forwards it (`docs/design/requests/crm-to-messaging.md`); until then use **Stop messages** on the person. Limit: 5,000 people per campaign.
 
 ## Known gaps
-- Admission prefill and automatic STOP forwarding need small changes in the students / messaging modules (request files above).
+- Automatic STOP forwarding needs a small change in the messaging module (request file above).
 - Dedicated menu icons need `lib/icons.ts` keys (`crm-to-ui.md`); existing icons are used.
 - Imported text is not translated; server messages are English.

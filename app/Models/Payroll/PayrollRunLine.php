@@ -24,7 +24,7 @@ class PayrollRunLine extends Model
 
     protected function casts(): array
     {
-        return ['earnings' => 'decimal:2', 'deductions' => 'decimal:2', 'retention' => 'decimal:2', 'recovery' => 'decimal:2', 'net' => 'decimal:2', 'paid_on' => 'immutable_date', 'payment_entry_id' => 'integer'];
+        return ['earnings' => 'decimal:2', 'deductions' => 'decimal:2', 'retention' => 'decimal:2', 'recovery' => 'decimal:2', 'net' => 'decimal:2', 'by_hand' => 'boolean', 'auto_net' => 'decimal:2', 'hand_auto_net' => 'decimal:2', 'paid_on' => 'immutable_date', 'payment_entry_id' => 'integer'];
     }
 
     public function run(): BelongsTo

@@ -26,12 +26,17 @@ export interface Company {
     name: string;
     short_name: string;
     logo_url: string | null;
+    address?: string | null;
+    phone?: string | null;
 }
 
 export interface BranchRef {
     id: string;
     name: string;
     code: string;
+    /** Only on the current branch (printed letterhead). */
+    address?: string | null;
+    phone?: string | null;
 }
 
 export interface BranchState {

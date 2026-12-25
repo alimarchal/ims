@@ -14,7 +14,8 @@ use Spatie\Activitylog\Models\Activity;
  */
 class AuditLogger
 {
-    private const MASK = ['password', 'password_confirmation', 'current_password', 'token', 'secret', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'api_key'];
+    private const MASK = ['password', 'password_confirmation', 'current_password', 'token', 'secret', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'api_key',
+        'api_secret', 'access_token', 'auth_token', 'recovery_codes', 'otp', 'webhook_secret'];
 
     public function __construct(private readonly CurrentTenant $tenant) {}
 

@@ -36,10 +36,10 @@ export default function StaffVerify({ q, result, searched }: { q: string; result
     };
 
     return (
-        <AppLayout title={t('cert.verify.title')} subtitle={t('cert.verify.subtitle')} narrow>
-            <div className="flex flex-col gap-4">
+        <AppLayout title={t('cert.verify.title')} subtitle={t('cert.verify.subtitle')}>
+            <div className="grid items-start gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]">
                 <Card>
-                    <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <form onSubmit={submit} className="flex flex-col gap-3">
                         <Input label={t('cert.verify.input')} hint={t('cert.verify.inputHint')} fieldClassName="flex-1" leading={<Search className="size-4" aria-hidden />} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} data-autofocus />
                         <div className="flex gap-2">
                             <Button type="submit" variant="primary" disabled={!value.trim()}>{t('cert.verify.check')}</Button>
@@ -47,6 +47,10 @@ export default function StaffVerify({ q, result, searched }: { q: string; result
                         </div>
                     </form>
                 </Card>
+
+                {!searched ? (
+                    <Card><EmptyState icon={BadgeCheck} title={t('cert.verify.idle')} description={t('cert.verify.subtitle')} /></Card>
+                ) : null}
 
                 {searched && result === null ? (
                     <Card><EmptyState icon={CircleX} title={t('cert.verify.notFound')} description={t('cert.verify.notFoundHint')} /></Card>
@@ -71,6 +75,7 @@ export default function StaffVerify({ q, result, searched }: { q: string; result
                             </div>
                         ) : null}
                         <DescriptionList
+                            columns={3}
                             items={[
                                 { label: t('cert.issued.holder'), value: result.holder },
                                 { label: t('cert.verify.father'), value: result.father ?? '-' },

@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Loader2, Search, X } from 'lucide-react';
 import { Field, controlClass, describe } from '@/components/ui/Field';
 import { api } from '@/lib/http';
@@ -72,18 +73,67 @@ function useListbox(loader: AsyncLoader, open: boolean, text: string, minChars: 
     return { options, busy, failed, active, setActive };
 }
 
-function useOutside(ref: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+/** Keep the keyboard-highlighted option inside the scrolled panel. */
+function useFollowActive(panel: RefObject<HTMLElement | null>, id: string, active: number, open: boolean) {
+    useEffect(() => {
+        if (open) panel.current?.querySelector(`[id="${id}-o-${active}"]`)?.scrollIntoView({ block: 'nearest' });
+    }, [panel, id, active, open]);
+}
+
+function useOutside(ref: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
     useEffect(() => {
         if (!open) return;
         const onDown = (e: PointerEvent) => {
-            if (ref.current && !ref.current.contains(e.target as Node)) close();
+            const n = e.target as Node;
+            if (ref.current && !ref.current.contains(n) && !panel.current?.contains(n)) close();
         };
-        document.addEventListener('pointerdown', onDown);
-        return () => document.removeEventListener('pointerdown', onDown);
-    }, [open, close, ref]);
+        document.addEventListener('pointerdown', onDown, true);
+        return () => document.removeEventListener('pointerdown', onDown, true);
+    }, [open, close, ref, panel]);
 }
 
-const panelClass = 'glass anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-72 overflow-auto overscroll-contain rounded-[14px] p-1.5 shadow-[var(--shadow-lg)]';
+const GAP = 6;
+const PANEL_MAX = 288;
+
+/**
+ * The result panel, like ui/SearchSelect: rendered in <body> with fixed positioning so modals, cards and scrolling tables never clip it;
+ * it follows the field while things scroll or the field grows (chips) and flips above it when there is no room below.
+ */
+function FloatingPanel({ anchor, panel, children, ...rest }: { anchor: RefObject<HTMLElement | null>; panel: RefObject<HTMLDivElement | null>; children: ReactNode; id?: string; role?: string; 'aria-label'?: string; 'aria-multiselectable'?: boolean }) {
+    const [box, setBox] = useState<CSSProperties>({ visibility: 'hidden' });
+    useLayoutEffect(() => {
+        const place = () => {
+            const r = anchor.current?.getBoundingClientRect();
+            if (!r) return;
+            const below = window.innerHeight - r.bottom - GAP * 2;
+            const above = r.top - GAP * 2;
+            const up = below < 240 && above > below;
+            const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
+            const rtl = document.documentElement.dir === 'rtl';
+            const left = Math.max(8, Math.min(rtl ? r.right - width : r.left, window.innerWidth - width - 8));
+            setBox({ left, width, maxHeight: Math.min(PANEL_MAX, Math.max(160, up ? above : below)), ...(up ? { bottom: window.innerHeight - r.top + GAP } : { top: r.bottom + GAP }) });
+        };
+        place();
+        const moved = (e: Event) => {
+            if (!(e.target instanceof Node && panel.current?.contains(e.target))) place();
+        };
+        const grown = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+        if (anchor.current) grown?.observe(anchor.current);
+        window.addEventListener('scroll', moved, true);
+        window.addEventListener('resize', place);
+        return () => {
+            grown?.disconnect();
+            window.removeEventListener('scroll', moved, true);
+            window.removeEventListener('resize', place);
+        };
+    }, [anchor, panel]);
+    return createPortal(
+        <div ref={panel} style={box} {...rest} className="no-print glass anim-pop fixed z-[90] overflow-auto overscroll-contain rounded-[14px] p-1.5 shadow-[var(--shadow-lg)]">
+            {children}
+        </div>,
+        document.body,
+    );
+}
 
 function OptionRow({ o, active, selected, id, onPick, onHover }: { o: ComboOption; active: boolean; selected: boolean; id: string; onPick: () => void; onHover: () => void }) {
     return (
@@ -144,10 +194,12 @@ export function Combobox({ label, value, onChange, options, loader, placeholder,
     const [editing, setEditing] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLInputElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
     const source = useMemo(() => loader ?? staticLoader(options ?? []), [loader, options]);
     const min = minChars ?? (loader ? 2 : 0);
     const lb = useListbox(source, open, text, min);
-    useOutside(root, open, () => {
+    useFollowActive(panel, fieldId, lb.active, open);
+    useOutside(root, panel, open, () => {
         setOpen(false);
         setEditing(false);
     });
@@ -180,6 +232,13 @@ export function Combobox({ label, value, onChange, options, loader, placeholder,
             e.stopPropagation();
             setOpen(false);
             setEditing(false);
+        } else if (e.key === 'Tab' && open) {
+            // the panel lives in <body>: hand focus to its footer action by hand, otherwise close it
+            const action = e.shiftKey ? null : panel.current?.querySelector('button');
+            if (action) {
+                e.preventDefault();
+                action.focus();
+            } else setOpen(false);
         }
     };
 
@@ -232,21 +291,20 @@ export function Combobox({ label, value, onChange, options, loader, placeholder,
                     {!loader ? <ChevronDown className="me-1 size-4 text-ink-3" aria-hidden /> : null}
                 </span>
                 {open ? (
-                    lb.options.length > 0 ? (
-                        <ul id={listId} role="listbox" aria-label={label} className={panelClass}>
-                            {lb.options.map((o, i) => (
-                                <OptionRow key={o.value} o={o} id={`${fieldId}-o-${i}`} active={i === lb.active} selected={o.value === value?.value} onPick={() => choose(o)} onHover={() => lb.setActive(i)} />
-                            ))}
-                            {footerAction ? <FooterAction action={footerAction} onDone={() => setOpen(false)} /> : null}
-                        </ul>
-                    ) : (
-                        <div id={listId} role="status" className={panelClass}>
-                            <p className="px-3 py-2.5 text-[13px] text-ink-3">
+                    <FloatingPanel anchor={root} panel={panel}>
+                        {lb.options.length > 0 ? (
+                            <ul id={listId} role="listbox" aria-label={label}>
+                                {lb.options.map((o, i) => (
+                                    <OptionRow key={o.value} o={o} id={`${fieldId}-o-${i}`} active={i === lb.active} selected={o.value === value?.value} onPick={() => choose(o)} onHover={() => lb.setActive(i)} />
+                                ))}
+                            </ul>
+                        ) : (
+                            <p id={listId} role="status" className="px-3 py-2.5 text-[13px] text-ink-3">
                                 {tooShort ? t('combo.minChars', { n: min }) : lb.failed ? t('common.loadError') : lb.busy ? t('common.loading') : t('combo.none')}
                             </p>
-                            {footerAction ? <FooterAction action={footerAction} onDone={() => setOpen(false)} /> : null}
-                        </div>
-                    )
+                        )}
+                        {footerAction ? <FooterAction action={footerAction} onDone={() => setOpen(false)} /> : null}
+                    </FloatingPanel>
                 ) : null}
             </div>
         </Field>
@@ -300,9 +358,11 @@ export function MultiSelect({ label, value, onChange, options, placeholder, hint
     const [text, setText] = useState('');
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
     const source = useMemo(() => staticLoader(options), [options]);
     const lb = useListbox(source, open, text, 0);
-    useOutside(root, open, () => setOpen(false));
+    useFollowActive(panel, fieldId, lb.active, open);
+    useOutside(root, panel, open, () => setOpen(false));
     const chosen = new Set(value);
     const byValue = new Map(options.map((o) => [o.value, o]));
     const full = max !== undefined && value.length >= max;
@@ -328,6 +388,8 @@ export function MultiSelect({ label, value, onChange, options, placeholder, hint
             onChange(value.slice(0, -1));
         } else if (e.key === 'Escape' && open) {
             e.stopPropagation();
+            setOpen(false);
+        } else if (e.key === 'Tab') {
             setOpen(false);
         }
     };
@@ -377,7 +439,7 @@ export function MultiSelect({ label, value, onChange, options, placeholder, hint
                     />
                 </div>
                 {open ? (
-                    <div className={panelClass}>
+                    <FloatingPanel anchor={root} panel={panel}>
                         {(bulk ?? options.length > 5) ? (
                             <div className="mb-1 flex items-center justify-between gap-2 border-b border-line px-2 pb-1.5">
                                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(options.filter((o) => !o.disabled).map((o) => o.value).slice(0, max))} className="rounded-md px-1.5 py-1 text-[12px] font-semibold text-accent hover:bg-hover">
@@ -407,7 +469,7 @@ export function MultiSelect({ label, value, onChange, options, placeholder, hint
                                 {t('combo.none')}
                             </p>
                         )}
-                    </div>
+                    </FloatingPanel>
                 ) : null}
             </div>
         </Field>

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useToast, type ToastTone } from '@/components/ui';
 import { pickText } from '@/components/notifications/parts';
 import { cue } from '@/lib/feedback';
 import { t } from '@/lib/i18n';
 import { startNotifications, type AppNotification } from '@/lib/notifications';
 import { hookAudioUnlock, sound } from '@/lib/sound';
+import type { SharedProps } from '@/types/core';
 
 const TONE: Record<AppNotification['level'], ToastTone> = { success: 'success', error: 'error', warning: 'warning', info: 'info', urgent: 'success' };
 
@@ -17,10 +18,11 @@ const TONE: Record<AppNotification['level'], ToastTone> = { success: 'success', 
  */
 export function FeedbackRuntime() {
     const toast = useToast();
+    const user = usePage<SharedProps>().props.auth.user?.uuid ?? null;
 
     useEffect(() => {
         hookAudioUnlock();
-        const stop = startNotifications((n) => {
+        const stop = startNotifications(user, (n) => {
             sound.play(n.level, 'live');
             const body = pickText(n.body);
             toast.show(`${pickText(n.title)}${body ? `: ${body}` : ''}`, TONE[n.level], {
@@ -46,7 +48,7 @@ export function FeedbackRuntime() {
             window.removeEventListener('online', onOnline);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [user]);
 
     return null;
 }

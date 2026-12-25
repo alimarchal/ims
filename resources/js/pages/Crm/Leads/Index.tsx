@@ -48,7 +48,7 @@ export default function LeadsIndex({ leads, counts, options, today, can, branch_
                 : <span className="text-ink-3">-</span>,
             value: (l) => l.next_follow_up_on ?? '',
         },
-        { key: 'created', header: t('crm.col.added'), card: 'hidden', show: 'xl', sortKey: 'created_at', cell: (l) => <span className="text-[13px] text-ink-3" title={formatDate(l.created_at, true)}>{relativeTime(l.created_at)}</span>, value: (l) => l.created_at },
+        { key: 'created', header: t('crm.col.added'), card: 'hidden', show: 'xl', sortKey: 'created_at', cell: (l) => <span className="text-[13px] text-ink-3" title={formatDate(l.created_at, true)} data-print={formatDate(l.created_at, true)}>{relativeTime(l.created_at)}</span>, value: (l) => l.created_at },
     ];
 
     const filters: FilterDef[] = useMemo(() => [
@@ -72,7 +72,6 @@ export default function LeadsIndex({ leads, counts, options, today, can, branch_
         <AppLayout
             title={t('crm.leads.title')}
             subtitle={t('crm.leads.subtitle')}
-            wide
             actions={(
                 <div className="flex gap-2">
                     <LinkButton href="/crm/today" variant="secondary" icon={<ListTodo className="size-4" />}>{t('crm.today.title')}</LinkButton>
@@ -88,7 +87,7 @@ export default function LeadsIndex({ leads, counts, options, today, can, branch_
 
             <DataList
                 id="crm-leads" title={t('crm.leads.title')} list={list} rows={leads.data} meta={leads.meta} rowKey={(l) => l.id} rowHref={(l) => `/crm/leads/${l.id}`}
-                searchKey="q" searchPlaceholder={t('crm.lead.search')} filters={filters} columns={columns} rowActions={actions}
+                searchKey="q" quickKey="status" searchPlaceholder={t('crm.lead.search')} filters={filters} columns={columns} rowActions={actions}
                 emptyTitle={t('crm.leads.empty')} emptyDescription={t('crm.leads.emptyHint')}
                 emptyAction={can.manage ? <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t('crm.lead.add')}</Button> : undefined}
             />

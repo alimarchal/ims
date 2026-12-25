@@ -6,9 +6,11 @@ use App\Enums\InvoiceStatus;
 use App\Models\Academic\Enrollment;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Scopes\BranchScope;
 use App\Models\Student\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +29,9 @@ class Invoice extends Model
 
     protected $table = 'invoices';
 
+    /** What is still to be paid, for plain SQL: the column itself keeps the old amount of a cancelled invoice. */
+    public const string OWED = "(CASE WHEN status = 'void' THEN 0 ELSE balance END)";
+
     /** Mass-assignable whitelist. company_id/branch_id come from the tenant traits; actor columns, caches and status are set by services. */
     protected $fillable = [
         'student_id',
@@ -40,20 +45,28 @@ class Invoice extends Model
         return [
             'issue_date' => 'immutable_date',
             'due_date' => 'immutable_date',
+            'due_anchor' => 'immutable_date',
+            'due_offset' => 'integer',
+            'due_late_since' => 'immutable_date',
             'status' => InvoiceStatus::class,
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
             'fine_total' => 'decimal:2',
             'total' => 'decimal:2',
             'paid_amount' => 'decimal:2',
-            'balance' => 'decimal:2',
             'voided_at' => 'immutable_datetime',
         ];
     }
 
+    /** Nothing is owed on a cancelled invoice. */
+    protected function balance(): Attribute
+    {
+        return Attribute::get(fn ($v, array $a) => ($a['status'] ?? null) === InvoiceStatus::Void->value ? '0.00' : $v);
+    }
+
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withoutGlobalScope(BranchScope::class)->withTrashed(); // the student may have moved to another branch since
     }
 
     public function enrollment(): BelongsTo

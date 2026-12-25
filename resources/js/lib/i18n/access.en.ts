@@ -22,7 +22,7 @@ const en = {
     'access.shortcuts.sidebar': 'Collapse or expand the sidebar',
     'access.shortcuts.close': 'Close a window or menu',
 
-    'access.settings.title': 'Settings',
+    'access.settings.title': 'My settings',
     'access.settings.subtitle': 'Your profile and account settings',
     'access.settings.nav': 'Settings sections',
     'access.settings.profile': 'Profile',

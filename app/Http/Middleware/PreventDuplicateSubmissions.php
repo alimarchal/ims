@@ -17,12 +17,19 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * - Concurrent duplicates are serialized by a cache lock: the second waits for the first, then replays its result.
  * - An explicit `X-Idempotency-Key` header (any client may send one) replaces the body fingerprint and lives longer.
- * - Only successful outcomes are remembered: validation errors and refused business rules can be fixed and sent again.
+ * - Saving something else in between ends the memory: off, on, off again (or discard, then upload the same file) is no accident.
+ *   Not where money is written (MONEY): there the same request within the window is always a repeat.
+ * - Only successful outcomes are remembered: validation errors and refused business rules can be fixed and sent again, and so can a
+ *   bulk action that reports `failed` > 0 (its service skips what is already done).
  * Business code keeps its own guards (row locks, status checks, unique keys); this layer only stops accidental repeats.
  */
 class PreventDuplicateSubmissions
 {
-    private const EXCLUDED = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password', 'locale', 'notifications/*'];
+    private const EXCLUDED = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password', 'locale', 'notifications/*',
+        '*/preview']; // read-only previews must always show the present state
+
+    private const MONEY = ['payments', 'payments/*/refund', '*apply-credit/*', 'enrollments', 'accounting/money-in', 'accounting/money-out',
+        'accounting/transfers', 'accounting/journals', 'payroll/*/pay', 'payroll/*/pay-all', 'payroll/*advances', 'payroll/*/security-refund'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -38,27 +45,36 @@ class PreventDuplicateSubmissions
         $key = 'submit:'.$user->getAuthIdentifier().':'.($explicit !== null ? 'k:'.$explicit : hash('sha256', $this->fingerprint($request)));
         $ttl = $explicit !== null ? 3600 : $window;
 
-        if (($hit = Cache::get($key)) !== null) {
-            return $this->replay($hit);
+        $last = 'submit-last:'.$user->getAuthIdentifier();
+        $always = $explicit !== null || $request->is(...self::MONEY);
+        $hit = fn (bool $waited = false) => $waited || $always || Cache::get($last) === $key ? Cache::get($key) : null;
+
+        if (($found = $hit()) !== null) {
+            return $this->replay($found);
         }
 
         $lock = Cache::lock($key.':lock', 60);
 
         try {
-            $lock->block(30);
+            if ($waited = ! $lock->get()) {
+                $lock->block(30);
+            }
         } catch (LockTimeoutException) {
             return $next($request);
         }
 
         try {
-            if (($hit = Cache::get($key)) !== null) {
-                return $this->replay($hit);
+            if (($found = $hit($waited)) !== null) {
+                return $this->replay($found);
             }
 
             $response = $next($request);
 
-            if ($this->succeeded($request, $response) && ($stored = $this->store($response)) !== null) {
-                Cache::put($key, $stored, $ttl);
+            if ($this->succeeded($request, $response)) {
+                Cache::put($last, $key, $ttl);
+                if (($stored = $this->store($response)) !== null) {
+                    Cache::put($key, $stored, $ttl);
+                }
             }
 
             return $response;
@@ -77,6 +93,9 @@ class PreventDuplicateSubmissions
     private function succeeded(Request $request, Response $response): bool
     {
         if ($response->getStatusCode() >= 400) {
+            return false;
+        }
+        if ($response instanceof JsonResponse && (int) (((array) $response->getData(true))['failed'] ?? 0) > 0) {
             return false;
         }
         $session = $request->hasSession() ? $request->session() : null;

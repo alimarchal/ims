@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { Modal } from '@/components/ui';
 import { NavMain } from '@/components/shell/NavMain';
@@ -12,8 +12,9 @@ import type { AuthUser, BranchState, Company, NavGroup } from '@/types/core';
 /** Institute logo (same-origin URL) or a neutral icon tile. */
 export function BrandMark({ company, size = 'md' }: { company: Company | null; size?: 'md' | 'lg' }) {
     const box = size === 'lg' ? 'size-11 rounded-[13px]' : 'size-9 rounded-[10px]';
-    return company?.logo_url ? (
-        <img src={company.logo_url} alt="" className={cn(box, 'shrink-0 bg-white object-contain')} />
+    const [missing, setMissing] = useState<string | null>(null); // the file is gone: the tile instead of a broken picture
+    return company?.logo_url && company.logo_url !== missing ? (
+        <img src={company.logo_url} alt="" onError={() => setMissing(company.logo_url)} className={cn(box, 'shrink-0 bg-white object-contain')} />
     ) : (
         <span className={cn(box, 'grid shrink-0 place-items-center bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_2px_8px_rgb(10_132_255/0.35)]')}>
             <GraduationCap className={size === 'lg' ? 'size-6' : 'size-5'} aria-hidden />

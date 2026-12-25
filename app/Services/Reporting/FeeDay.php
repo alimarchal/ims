@@ -10,23 +10,24 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\DocumentSharer;
 use App\Services\Dashboard\DashboardScope;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Messaging\Messenger;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reports\ReportContext;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use setasign\Fpdi\PdfParser\StreamReader;
 
 /**
  * The fee desk of ONE day: every invoice due that day and every receipt taken that day, with the student's class hour, teacher and
  * room (the course run named on the invoice, else the run of the student's enrolment that covers the day). Filters: hour, teacher,
- * room, kind (due / paid). "Print all" merges the documents into one PDF ordered by hour (A4 black & white, or 80 mm thermal for
- * receipts); "Send" queues each document's signed download link through the Messenger, which honours every contact's opt-in.
+ * room, kind (due / paid). "Print all" merges the documents into one PDF ordered by hour (A4 black & white, or one
+ * 80 mm slip per document); "Send" queues each document's signed download link through the Messenger, which honours every contact's opt-in.
  */
 final class FeeDay
 {
-    public const MAX_PRINT = 300;
+    public const MAX_PRINT = 600;
 
     public readonly CarbonImmutable $date;
 
@@ -85,7 +86,7 @@ final class FeeDay
         $c = $this->ctx;
         $kind = $c->filter('kind');
 
-        $runOfDay = "SELECT ei.room_id, ei.slot_id, ei.teacher_id, e2.teacher_id AS e_teacher FROM enrollment_items ei JOIN enrollments e2 ON e2.id = ei.enrollment_id
+        $runOfDay = "SELECT ei.room_id, ei.slot_id, ei.slot_ids, ei.teacher_id, e2.teacher_id AS e_teacher FROM enrollment_items ei JOIN enrollments e2 ON e2.id = ei.enrollment_id
             WHERE ei.company_id = %1\$s.company_id AND %2\$s AND ei.status IN ('planned', 'running', 'done')
             ORDER BY %3\$s (?::date BETWEEN ei.starts_on AND ei.ends_on) DESC, CASE ei.status WHEN 'running' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, ei.starts_on LIMIT 1";
 
@@ -98,7 +99,7 @@ final class FeeDay
                 ->addBinding($d, 'join')
                 ->whereIn('i.status', ['issued', 'partial', 'paid'])->whereNull('i.voided_at')->where('i.due_date', $d)
                 ->get(['i.id', 'i.number', 'i.total as amount', 'i.balance', 'i.status', 'i.student_id', 'i.branch_id', 's.admission_no',
-                    DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
+                    DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', 'it.slot_ids', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
                 ->map(fn ($r) => (array) $r + ['type' => 'invoice']);
         }
 
@@ -110,32 +111,40 @@ final class FeeDay
                 ->addBinding($d, 'join')
                 ->where('p.status', 'posted')->where('p.received_on', $d)
                 ->get(['p.id', 'p.number', 'p.amount', DB::raw('0 as balance'), 'p.status', 'p.student_id', 'p.branch_id', 'p.method', 's.admission_no',
-                    DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
+                    DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"), 'it.room_id', 'it.slot_id', 'it.slot_ids', DB::raw('coalesce(it.teacher_id, it.e_teacher) as teacher_id')])
                 ->map(fn ($r) => (array) $r + ['type' => 'receipt']);
         }
 
         $all = $invoices->concat($receipts);
-        $slots = DB::table('time_slots')->whereIn('id', $all->pluck('slot_id')->filter()->unique()->values())->get(['id', 'starts_at', 'ends_at', 'label'])->keyBy('id');
+        $held = fn (array $r): array => ItemSlots::decode($r['slot_ids']) ?? array_filter([$r['slot_id']]); // every hour of the run
+        $slots = DB::table('time_slots')->whereIn('id', $all->flatMap($held)->unique()->values())->get(['id', 'starts_at', 'ends_at', 'label'])->keyBy('id');
         $rooms = DB::table('rooms')->whereIn('id', $all->pluck('room_id')->filter()->unique()->values())->pluck('name', 'id');
         $teachers = DB::table('users')->whereIn('id', $all->pluck('teacher_id')->filter()->unique()->values())->pluck('name', 'id');
-        $phones = DB::table('contact_points')->whereIn('student_id', $all->pluck('student_id')->unique()->values())->where('kind', 'mobile')->where('is_active', true)
-            ->orderByDesc('is_primary')->get(['student_id', 'value'])->groupBy('student_id')->map(fn ($g) => $g->first()->value);
+        $phones = StudentAccess::phones($all->pluck('student_id')->unique());
 
-        $rows = $all->map(function (array $r) use ($slots, $rooms, $teachers, $phones) {
-            $slot = $r['slot_id'] ? $slots[$r['slot_id']] ?? null : null;
+        $rows = $all->map(function (array $r) use ($slots, $rooms, $teachers, $phones, $held) {
+            $hours = [];
+            foreach ($held($r) as $id) {
+                if (isset($slots[$id])) {
+                    $from = substr((string) $slots[$id]->starts_at, 0, 5);
+                    $hours[$from] = $from.'-'.substr((string) $slots[$id]->ends_at, 0, 5);
+                }
+            }
 
             return [
                 'type' => $r['type'], 'id' => $r['id'], 'number' => $r['number'], 'amount' => number_format((float) $r['amount'], 2, '.', ''),
                 'balance' => number_format((float) $r['balance'], 2, '.', ''), 'status' => $r['status'], 'method' => $r['method'] ?? null,
                 'student_id' => $r['student_id'], 'admission_no' => $r['admission_no'], 'student' => $r['student'], 'phone' => $phones[$r['student_id']] ?? null,
-                'hour' => $slot ? substr((string) $slot->starts_at, 0, 5) : null, 'hour_label' => $slot ? substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $slot->ends_at, 0, 5) : null,
+                'hour' => array_key_first($hours), 'hour_label' => $hours === [] ? null : reset($hours), 'hours' => $hours,
                 'room_id' => $r['room_id'], 'room' => $r['room_id'] ? ($rooms[$r['room_id']] ?? null) : null,
                 'teacher_id' => $r['teacher_id'] !== null ? (int) $r['teacher_id'] : null, 'teacher' => $r['teacher_id'] ? ($teachers[$r['teacher_id']] ?? null) : null,
             ];
         });
 
         if ($h = $c->filter('hour')) {
-            $rows = $rows->filter(fn ($r) => $h === 'none' ? $r['hour'] === null : $r['hour'] === $h);
+            // a document is one row under the first class hour; asked for another hour of the class, it is shown under that one
+            $rows = $h === 'none' ? $rows->filter(fn ($r) => $r['hour'] === null)
+                : $rows->filter(fn ($r) => isset($r['hours'][$h]))->map(fn ($r) => ['hour' => $h, 'hour_label' => $r['hours'][$h]] + $r);
         }
         if ($t = $c->filter('teacher')) {
             $rows = $rows->filter(fn ($r) => $r['teacher_id'] === (int) $t);
@@ -177,7 +186,7 @@ final class FeeDay
         $c = $this->ctx;
 
         return [
-            'hours' => $all->filter(fn ($r) => $r['hour'] !== null)->unique('hour')->sortBy('hour')->map(fn ($r) => ['value' => $r['hour'], 'label' => $r['hour_label']])->values()->all(),
+            'hours' => $all->reduce(fn (Collection $c, $r) => $c->union($r['hours']), collect())->sortKeys()->map(fn ($label, $h) => ['value' => $h, 'label' => $label])->values()->all(),
             'teachers' => $all->filter(fn ($r) => $r['teacher_id'] !== null)->unique('teacher_id')->sortBy('teacher')->map(fn ($r) => ['value' => (string) $r['teacher_id'], 'label' => (string) $r['teacher']])->values()->all(),
             'rooms' => $all->filter(fn ($r) => $r['room_id'] !== null)->unique('room_id')->sortBy('room')->map(fn ($r) => ['value' => $r['room_id'], 'label' => (string) $r['room']])->values()->all(),
             'branches' => $c->scope()->branchId === null && count($c->scope()->branchIds) > 1
@@ -190,36 +199,43 @@ final class FeeDay
      * One PDF with every document of the (filtered) day, in hour order.
      *
      * @param  'all'|'invoices'|'receipts'  $docs
-     * @param  'a4'|'thermal'  $format  thermal = 80 mm receipts (invoices stay A4)
+     * @param  'a4'|'thermal'  $format  thermal = one 80 mm slip per document, invoices as well as receipts
      * @param  list<string>|null  $ids  only these documents (the user's tick boxes)
      */
     public function printAll(string $docs = 'all', string $format = 'a4', ?array $ids = null): string
     {
+        $this->printable($docs, $ids);
         $rows = $this->selected($docs, $ids);
-        abort_if($rows->isEmpty(), 422, __('Nothing to print for this day and filter.'));
-        abort_if($rows->count() > self::MAX_PRINT, 422, __('Too many documents (:n). Narrow the filter (hour, teacher, class) and print in parts.', ['n' => $rows->count()]));
 
-        $billing = app(BillingDocuments::class);
-        $invoices = Invoice::query()->whereIn('id', $rows->where('type', 'invoice')->pluck('id'))->get()->keyBy('id');
-        $payments = Payment::query()->whereIn('id', $rows->where('type', 'receipt')->pluck('id'))->get()->keyBy('id');
-
-        $merged = app(PdfFactory::class)->make(PdfFactory::A4, ['PDFA' => false]);
-        $merged->SetTitle('Fee documents '.$this->date->format('d-M-Y'));
-        foreach ($rows as $r) {
-            $bytes = $r['type'] === 'invoice'
-                ? $billing->invoice($invoices[$r['id']], true)
-                : $billing->receipt($payments[$r['id']], $format === 'thermal' ? PdfFactory::RECEIPT_80MM : PdfFactory::A4, true);
-            $pages = $merged->setSourceFile(StreamReader::createByString($bytes));
-            for ($p = 1; $p <= $pages; $p++) {
-                $tpl = $merged->importPage($p);
-                $size = $merged->getTemplateSize($tpl);
-                $merged->AddPageByArray(['orientation' => $size['width'] > $size['height'] ? 'L' : 'P', 'sheet-size' => [$size['width'], $size['height']]]);
-                $merged->useTemplate($tpl);
-            }
+        // a full day (hundreds of documents) is one job: give it time and memory instead of failing half way
+        if (! app()->runningUnitTests()) {
+            set_time_limit(300);
         }
+        if (($m = ini_get('memory_limit')) !== '-1' && ini_parse_quantity($m) < 512 * 1024 * 1024) {
+            ini_set('memory_limit', '512M');
+        }
+
+        $invoices = Invoice::query()->with(['lines.feeType:id,name,kind', 'lines.enrollmentDiscount.scheme:id,name', 'student:id,admission_no,first_name,last_name,branch_id',
+            'enrollment.program:id,code,name', 'allocations.payment:id,number,received_on,method,status'])
+            ->whereIn('id', $rows->where('type', 'invoice')->pluck('id'))->get()->keyBy('id');
+        $payments = Payment::query()->with(['student:id,admission_no,first_name,last_name,branch_id', 'receiver:id,name',
+            'allocations.invoice:id,number,due_date,total,balance,status,discount_total', 'allocations.invoice.lines:id,invoice_id,description,sort'])
+            ->whereIn('id', $rows->where('type', 'receipt')->pluck('id'))->get()->keyBy('id');
+        $documents = $rows->map(fn ($r) => $r['type'] === 'invoice' ? $invoices->get($r['id']) : $payments->get($r['id']))->filter()->values();
+        $bytes = app(BillingDocuments::class)->batch($documents, $format === 'thermal' ? PdfFactory::RECEIPT_80MM : PdfFactory::A4, 'Fee documents '.$this->date->format('d-M-Y'));
         app(AuditLogger::class)->log('report.printed', null, ['report' => 'fee_day', 'filters' => $this->applied(), 'documents' => $rows->count(), 'format' => $format]);
 
-        return $merged->Output('', 'S');
+        return $bytes;
+    }
+
+    /** How many documents a print would hold; 422 with the reason when it cannot be printed. @param list<string>|null $ids */
+    public function printable(string $docs, ?array $ids): int
+    {
+        $n = $this->selected($docs, $ids)->count();
+        abort_if($n === 0, 422, __('Nothing to print for this day and filter.'));
+        abort_if($n > self::MAX_PRINT, 422, __('Too many documents (:n). Narrow the filter (hour, teacher, class) and print in parts.', ['n' => $n]));
+
+        return $n;
     }
 
     /**
@@ -255,7 +271,9 @@ final class FeeDay
         $skipped = 0;
         foreach ($rows as $r) {
             $student = $students[$r['student_id']] ?? null;
-            if ($student === null) {
+            if ($student === null) { // moved to another branch: their contacts are not ours to use
+                $skipped++;
+
                 continue;
             }
             $link = $sharer->signedUrl($r['type'], $r['id']);
@@ -301,6 +319,7 @@ final class FeeDay
         }
         $flag = in_array($channel, ['sms', 'whatsapp', 'email'], true) ? $channel.'_opt_in' : 'sms_opt_in';
         $kind = $channel === 'email' ? 'email' : 'mobile';
+        $studentIds = Student::query()->whereIn('id', $studentIds)->pluck('id')->all(); // not those who moved to another branch
         $own = DB::table('contact_points')->whereIn('student_id', $studentIds)->where('kind', $kind)->where('is_active', true)->where($flag, true)->pluck('student_id');
         $guard = DB::table('student_guardians as sg')->join('contact_points as cp', 'cp.guardian_id', '=', 'sg.guardian_id')
             ->whereIn('sg.student_id', $studentIds)->where('cp.kind', $kind)->where('cp.is_active', true)->where("cp.$flag", true)->pluck('sg.student_id');

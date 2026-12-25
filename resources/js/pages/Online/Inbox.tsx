@@ -36,7 +36,7 @@ export default function Inbox({ tab, registrations, bookings, counts, options, c
         { key: 'program', header: t('online.col.program'), card: 'meta', show: 'lg', cell: (r) => <span className="text-[13px] text-ink-2">{r.program ?? '-'}</span>, value: (r) => r.program ?? '' },
         { key: 'source', header: t('online.col.source'), card: 'meta', show: 'xl', cell: (r) => <span className="text-[13px] text-ink-2">{r.source ?? '-'}{r.coupon ? <span className="ms-1.5 ltr-iso font-mono text-[12px] text-accent">{r.coupon}</span> : null}</span>, value: (r) => r.source ?? '' },
         { key: 'reference', header: t('online.col.reference'), card: 'meta', show: 'lg', cell: (r) => <span className="ltr-iso font-mono text-[13px] text-ink-2">{r.reference}</span>, value: (r) => r.reference },
-        { key: 'received', header: t('online.col.received'), card: 'meta', sortKey: 'created_at', cell: (r) => <span className="text-[13px] text-ink-3" title={formatDate(r.received, true)}>{relativeTime(r.received)}</span>, value: (r) => r.received },
+        { key: 'received', header: t('online.col.received'), card: 'meta', sortKey: 'created_at', cell: (r) => <span className="text-[13px] text-ink-3" title={formatDate(r.received, true)} data-print={formatDate(r.received, true)}>{relativeTime(r.received)}</span>, value: (r) => r.received },
     ];
 
     const bookColumns: DataListColumn<Booking>[] = [
@@ -58,14 +58,16 @@ export default function Inbox({ tab, registrations, bookings, counts, options, c
     ], [t, options]);
 
     const bookFilters: FilterDef[] = useMemo(() => [
+        { key: 'status', label: t('online.col.status'), type: 'multiselect', options: ['scheduled', 'done', 'no_show', 'cancelled'].map((s) => ({ value: s, label: t(`online.state.${s}` as MessageKey) })) },
         { key: 'purpose', label: t('online.col.purpose'), type: 'select', options: ['counselling', 'demo_class', 'admission', 'test'].map((p) => ({ value: p, label: t(`online.purpose.${p}` as MessageKey) })) },
-    ], [t]);
+        { key: 'link_id', label: t('online.col.link'), type: 'select', options: options.links },
+        { key: 'created', label: t('online.col.created'), type: 'dateRange', fromKey: 'created_from', toKey: 'created_to' },
+    ], [t, options]);
 
     return (
         <AppLayout
             title={t('online.inbox.title')}
             subtitle={t('online.inbox.subtitle')}
-            wide
             actions={can.settings ? (
                 <div className="flex gap-2">
                     <LinkButton href="/online/links" variant="secondary" icon={<Link2 className="size-4" />}>{t('online.inbox.links')}</LinkButton>
@@ -86,14 +88,14 @@ export default function Inbox({ tab, registrations, bookings, counts, options, c
                         ))}
                     </div>
                     <DataList id="online-registrations" title={t('online.inbox.registrations')} list={list} rows={registrations.data} meta={registrations.meta} rowKey={(r) => r.id}
-                        rowHref={(r) => `/online/${r.id}`} searchKey="q" searchPlaceholder={t('online.inbox.search')} filters={regFilters} columns={regColumns}
+                        rowHref={(r) => `/online/${r.id}`} searchKey="q" quickKey="status" searchPlaceholder={t('online.inbox.search')} filters={regFilters} columns={regColumns}
                         emptyTitle={t('online.inbox.empty')} emptyDescription={t('online.inbox.emptyHint')} />
                 </>
             ) : null}
 
             {tab === 'bookings' && bookings ? (
                 <DataList id="online-bookings" title={t('online.inbox.bookings')} list={list} rows={bookings.data} meta={bookings.meta} rowKey={(b) => b.id}
-                    rowHref={(b) => `/crm/appointments${b.starts_at ? `?date=${b.starts_at.slice(0, 10)}` : ''}`} searchKey="q" searchPlaceholder={t('online.inbox.search')} filters={bookFilters} columns={bookColumns}
+                    rowHref={(b) => `/crm/appointments${b.starts_at ? `?date=${b.starts_at.slice(0, 10)}` : ''}`} searchKey="q" quickKey="status" searchPlaceholder={t('online.inbox.search')} filters={bookFilters} columns={bookColumns}
                     emptyTitle={t('online.inbox.bookingsEmpty')} />
             ) : null}
         </AppLayout>

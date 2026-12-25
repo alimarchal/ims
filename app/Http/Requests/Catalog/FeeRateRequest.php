@@ -14,11 +14,11 @@ class FeeRateRequest extends CatalogRequest
         }
 
         return [
-            'fee_type_id' => ['required', 'uuid', $this->existsInCompany('fee_types')],
+            'fee_type_id' => ['required', 'uuid', $this->activeInCompany('fee_types')],
             'target' => ['required', Rule::in(['global', 'course', 'program'])],
-            'course_id' => ['exclude_unless:target,course', 'required', 'uuid', $this->existsInCompany('courses')],
-            'program_id' => ['exclude_unless:target,program', 'required', 'uuid', $this->existsInCompany('programs')],
-            'pace_plan_id' => ['nullable', 'uuid', $this->existsInCompany('pace_plans')],
+            'course_id' => ['exclude_unless:target,course', 'required', 'uuid', $this->activeInCompany('courses')],
+            'program_id' => ['exclude_unless:target,program', 'required', 'uuid', $this->activeInCompany('programs')],
+            'pace_plan_id' => ['nullable', 'uuid', $this->activeInCompany('pace_plans')],
             'branch_id' => ['nullable', 'uuid', $this->existsInCompany('branches')],
             'amount' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'effective_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'],

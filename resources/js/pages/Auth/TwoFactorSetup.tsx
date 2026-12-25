@@ -7,13 +7,15 @@ import { useT } from '@/lib/i18n';
 
 interface Props {
     enabled: boolean;
+    /** The institute requires it: no other page opens until it is set up. */
+    required: boolean;
     pending: boolean;
     secret: string | null;
     qr_svg: string | null;
     recovery_codes: string[] | null;
 }
 
-export default function TwoFactorSetup({ enabled, pending, secret, qr_svg, recovery_codes }: Props) {
+export default function TwoFactorSetup({ enabled, required, pending, secret, qr_svg, recovery_codes }: Props) {
     const { t } = useT();
     const confirm = useForm({ code: '' });
     const disable = useForm({ password: '' });
@@ -21,7 +23,7 @@ export default function TwoFactorSetup({ enabled, pending, secret, qr_svg, recov
     return (
         <SettingsLayout>
             <Card>
-                <CardHeader icon={<ShieldCheck className="size-5" aria-hidden />} title={t('core.twofaSetup.title')} description={enabled ? t('core.twofaSetup.on') : t('core.twofaSetup.off')} actions={enabled ? <Badge tone="success">{t('core.common.active')}</Badge> : null} />
+                <CardHeader icon={<ShieldCheck className="size-5" aria-hidden />} title={t('core.twofaSetup.title')} description={enabled ? t('core.twofaSetup.on') : required ? t('core.twofaSetup.required') : t('core.twofaSetup.off')} actions={enabled ? <Badge tone="success">{t('core.common.active')}</Badge> : null} />
 
                 {recovery_codes?.length ? (
                     <div className="mb-4 rounded-xl bg-surface-2 p-4">

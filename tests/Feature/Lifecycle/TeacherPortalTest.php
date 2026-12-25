@@ -2,14 +2,18 @@
 
 namespace Tests\Feature\Lifecycle;
 
+use App\Events\Calendar\CalendarChanged;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\EnrollmentItemTeacher;
 use App\Models\User;
 use App\Services\Enrollment\ScheduleGenerator;
+use App\Support\Access\NavBuilder;
 use App\Support\Rbac\DefaultRoles;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(TeacherPortalHelpers::class);
 
@@ -24,7 +28,7 @@ beforeEach(function () {
 });
 
 test('a teacher lands on My classes and sees only own classes and students', function () {
-    expect(\App\Support\Access\NavBuilder::landing($this->t1))->toBe('/teaching');
+    expect(NavBuilder::landing($this->t1))->toBe('/teaching');
     $p = $this->actingAs($this->t1)->get('/teaching')->assertOk()->viewData('page')['props'];
     expect($p['classes'])->toHaveCount(2) // course 1 running + course 2 planned, same room and slot
         ->and(collect($p['classes'])->pluck('course')->all())->toContain('Test One')
@@ -37,6 +41,14 @@ test('a teacher lands on My classes and sees only own classes and students', fun
     $roster = $this->actingAs($this->t1)->get("/teaching/classes/{$c['course_id']}?$q")->assertOk()->viewData('page')['props']['students'];
     expect(array_column($roster, 'student'))->toBe(['Ali Khan'])
         ->and($roster[0]['fees'])->toBeNull();
+
+    // late counts as attended: one late day, one absent day = 50 %
+    foreach (['late', 'absent'] as $n => $status) {
+        DB::table('attendance')->insert(['id' => (string) Str::uuid7(), 'company_id' => $this->company->id, 'enrollment_item_id' => $roster[0]['item_id'],
+            'date' => now()->subDays($n)->toDateString(), 'status' => $status, 'marked_by' => $this->t1->id, 'created_at' => now(), 'updated_at' => now()]);
+    }
+    $roster = $this->actingAs($this->t1)->get("/teaching/classes/{$c['course_id']}?$q")->viewData('page')['props']['students'];
+    expect($roster[0]['attendance_percent'])->toBe(50);
 
     // t2 teaches the same course in another slot: Ali's class is a 404 for t2, Bilal never shows for t1
     $this->actingAs($this->t2)->get("/teaching/classes/{$c['course_id']}?$q")->assertNotFound();
@@ -95,22 +107,22 @@ test('daily pending reminder and class-starting-soon are sent once', function ()
     expect($this->notes($this->t1, 'pending:'))->toBe(1)->and($this->notes($this->t2, 'pending:'))->toBe(1);
 
     $start = substr((string) $this->slots[0]->starts_at, 0, 5);
-    $at = \Carbon\CarbonImmutable::parse("2027-03-01 $start")->subMinutes(10)->format('Y-m-d H:i');
+    $at = CarbonImmutable::parse("2027-03-01 $start")->subMinutes(10)->format('Y-m-d H:i');
     Artisan::call('ims:teachers:class-soon', ['--at' => $at]);
     Artisan::call('ims:teachers:class-soon', ['--at' => $at]);
     expect($this->notes($this->t1, 'soon:'))->toBe(1)->and($this->notes($this->t2, 'soon:'))->toBe(0);
 
     // on a holiday nothing is sent
     $sunday = '2027-03-07 '.$start;
-    Artisan::call('ims:teachers:class-soon', ['--at' => \Carbon\CarbonImmutable::parse($sunday)->subMinutes(10)->format('Y-m-d H:i')]);
+    Artisan::call('ims:teachers:class-soon', ['--at' => CarbonImmutable::parse($sunday)->subMinutes(10)->format('Y-m-d H:i')]);
     expect($this->notes($this->t1, 'soon:'))->toBe(1);
 });
 
 test('a holiday change from a date warns the teachers with classes after it', function () {
-    event(new \App\Events\Calendar\CalendarChanged('2027-03-03', $this->company->id, $this->branchA->id));
+    event(new CalendarChanged('2027-03-03', $this->company->id, $this->branchA->id));
     expect($this->notes($this->t1, 'calendar:'))->toBe(1)->and($this->notes($this->t2, 'calendar:'))->toBe(1);
     // nothing for a date after every run
-    event(new \App\Events\Calendar\CalendarChanged('2027-06-01', $this->company->id, $this->branchA->id));
+    event(new CalendarChanged('2027-06-01', $this->company->id, $this->branchA->id));
     expect($this->notes($this->t1, 'calendar:2027-06-01'))->toBe(0);
 });
 

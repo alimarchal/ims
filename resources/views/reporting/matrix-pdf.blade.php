@@ -5,12 +5,8 @@
 @endphp
 <html>
 <head>
+@include('print.style', ['font' => $layout['font']])
 <style>
-    @page { margin: 10mm 9mm 12mm 9mm; footer: html_foot; }
-    body { font-family: {{ $fonts['sans'] }}; font-size: {{ $layout['font'] }}pt; color: #000; }
-    .inst { font-size: 12.5pt; font-weight: bold; }
-    .muted { color: #333; font-size: {{ max(6.5, $layout['font'] - 1) }}pt; }
-    .title { font-size: 11pt; font-weight: bold; }
     .kpi td { border: 0.5pt solid #000; padding: 2pt 5pt; font-size: {{ $layout['font'] }}pt; }
     .kpi b { font-size: {{ $layout['font'] + 2 }}pt; }
     table.m { width: 100%; border-collapse: collapse; margin-top: 5pt; }
@@ -24,31 +20,13 @@
     .small { font-size: {{ max(5.5, $layout['font'] - 2) }}pt; color: #222; }
     tr.total td { font-weight: bold; border-top: 1pt solid #000; }
     td.tot { font-weight: bold; border-left: 1pt solid #000; }
-    h2 { font-size: 9.5pt; margin: 9pt 0 3pt; }
     .names td { border: none; padding: 1pt 4pt; vertical-align: top; font-size: 7pt; }
 </style>
 </head>
 <body>
-<htmlpagefooter name="foot">
-    <table width="100%" class="muted"><tr>
-        <td>{{ $company?->name }} · {{ $title }} · {{ $date->format('D d-M-Y') }} · printed {{ now()->format('d-M-Y H:i') }} by {{ $printedBy }}</td>
-        <td style="text-align: right">@if ($cap)Shaded = full · big number = free places · small = used/total · @endif Page {PAGENO} of {nbpg}</td>
-    </tr></table>
-</htmlpagefooter>
-
-<table width="100%"><tr>
-    <td style="vertical-align: bottom">
-        <div class="inst">{{ $company?->name }}</div>
-        <div class="muted">{{ $branch ? $branch->name.($branch->address ? ' · '.$branch->address : '') : 'All branches' }}</div>
-        <div class="title">{{ $title }}</div>
-    </td>
-    <td style="text-align: right; vertical-align: bottom" class="muted">
-        <b style="font-size: 10pt; color: #000">{{ $date->format('l, d-M-Y') }}</b>
-        @if ($teacher)<br>Teacher: <b>{{ $teacher }}</b>@endif
-        @if ($filters)<br>{{ $filters }}@endif
-        @if ($data['off_day'])<br><b>Off day: {{ $data['off_day'] }}</b>@endif
-    </td>
-</tr></table>
+@include('print.footer', ['title' => $title.' '.$date->format('d-M-Y')])
+@include('print.letterhead', ['title' => $title, 'period' => $date->format('l, d-M-Y'), 'currency' => false,
+    'details' => array_values(array_filter([$teacher ? 'Teacher: '.$teacher : null, $filters ?: null, $data['off_day'] ? 'Off day: '.$data['off_day'] : null]))])
 
 <table class="kpi" style="border-collapse: collapse; margin-top: 4pt"><tr>
     <td>Students <b>{{ $s['students'] }}</b></td>
@@ -93,6 +71,8 @@
     </tr>
     </tbody>
 </table>
+
+@if ($cap)<p class="small">Shaded = full. Large figure = free places. Small figure = students / seats.</p>@endif
 
 @if ($names)
     <h2>Students by hour</h2>

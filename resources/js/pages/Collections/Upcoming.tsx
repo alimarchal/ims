@@ -112,7 +112,7 @@ export default function Upcoming({ today, days, date, all_branches, filters, str
                 </aside>
             </div>
             <RemindModal rows={remind ?? []} open={remind !== null} onClose={() => setRemind(null)} />
-            <PromiseModal row={promise} open={promise !== null} onClose={() => setPromise(null)} />
+            <PromiseModal key={promise?.student_id} row={promise} open={promise !== null} onClose={() => setPromise(null)} />
             <p className="sr-only">{today}</p>
         </AppLayout>
     );

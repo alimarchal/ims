@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BranchSwitchController;
 use App\Http\Controllers\Admin\CompanyController;
+use App\Http\Controllers\Admin\FormListController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
@@ -41,5 +42,21 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/settings', [SettingsController::class, 'edit'])->middleware('permission:settings.manage')->name('settings.edit');
     Route::put('/settings', [SettingsController::class, 'update'])->middleware('permission:settings.manage')->name('settings.update');
 
-    Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view')->name('audit.index');
+    // Settings hub: anyone who may open at least one of the areas listed there (each area checks its own permission)
+    Route::get('/setup', [SettingsController::class, 'index'])
+        ->middleware('permission:settings.manage|company.manage|users.view|roles.view|teaching.manage|certificates.settings|online.settings|messages.settings|audit.view')
+        ->name('settings.index');
+
+    Route::middleware('permission:settings.manage')->prefix('lists')->name('lists.')->group(function () {
+        Route::get('/', [FormListController::class, 'index'])->name('index');
+        Route::post('/{list}', [FormListController::class, 'store'])->where('list', '[a-z_]+')->name('store');
+        Route::put('/{list}/order', [FormListController::class, 'order'])->where('list', '[a-z_]+')->name('order');
+        Route::put('/{list}/{value}', [FormListController::class, 'update'])->where('list', '[a-z_]+')->whereUuid('value')->name('update');
+        Route::put('/{list}/{value}/status', [FormListController::class, 'status'])->where('list', '[a-z_]+')->whereUuid('value')->name('status');
+    });
+
+    Route::middleware('permission:audit.view')->group(function () {
+        Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
+        Route::get('/audit/export', [AuditController::class, 'export'])->middleware('throttle:10,1')->name('audit.export');
+    });
 });

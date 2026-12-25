@@ -83,6 +83,18 @@ class FeeRate extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** Rates whose fee type, course, programme and pace plan are all still in use (deactivated master data keeps its old rates as history). */
+    public function scopeForActiveItems(Builder $query): Builder
+    {
+        $on = fn (string $model) => $model::query()->where('is_active', true)->select('id');
+        $orNull = fn (string $column, string $model) => fn (Builder $q) => $q->whereNull($column)->orWhereIn($column, $on($model));
+
+        return $query->whereIn('fee_type_id', $on(FeeType::class))
+            ->where($orNull('course_id', Course::class))
+            ->where($orNull('program_id', Program::class))
+            ->where($orNull('pace_plan_id', PacePlan::class));
+    }
+
     /** Rows in force on a date. */
     public function scopeEffectiveOn(Builder $query, string $date): Builder
     {

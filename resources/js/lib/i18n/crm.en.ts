@@ -339,6 +339,11 @@ const en = {
     'crm.report.message': 'Message',
     'crm.report.problems': 'Problems',
     'crm.report.problemsHint': 'Messages that failed or were skipped.',
+    'crm.campaigns.search': 'Search campaigns',
+    'crm.campaigns.status': 'Status',
+    'crm.campaigns.channel': 'Channel',
+    'crm.campaigns.created': 'Created',
+    'crm.appt.search': 'Search by name or mobile',
 } as const;
 
 export default en;

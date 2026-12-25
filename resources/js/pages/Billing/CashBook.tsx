@@ -3,7 +3,8 @@ import { Link, router } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
 import { DateInput, MoneyInput } from '@/components/form';
 import { Badge, Button, Card, EmptyState, Modal, StatusPill, Textarea } from '@/components/ui';
-import { Money, PrintMenu, SimpleTable, Totals } from '@/components/billing/parts';
+import { Money, SimpleTable, Totals } from '@/components/billing/parts';
+import { PrintMenu } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -12,7 +13,7 @@ interface Day {
     date: string;
     methods: { method: string; label: string; count: number; received: string; refunded: string; net: string }[];
     cashiers: { user: string; count: number; total: string }[];
-    payments: { id: string; number: string; student: string | null; admission_no: string | null; method: string; amount: string; status: string; reference: string | null; cashier: string | null; time: string | null }[];
+    payments: { id: string; number: string; student: string | null; admission_no: string | null; method: string; method_label: string; amount: string; status: string; reference: string | null; cashier: string | null; time: string | null }[];
     refunds: { id: string; number: string; receipt: string | null; method: string; amount: string; status: string; reason: string; by: string | null }[];
     totals: { received: string; refunded: string; net: string; expected_cash: string; receipts: number; voided: number };
     closing: { counted_cash: string; expected_cash: string; difference: string; note: string | null; closed_by: string | null; closed_at: string | null } | null;
@@ -80,7 +81,7 @@ export default function CashBook({ date, today, branch_ready, day, can }: Props)
                                     <td><Link href={`/payments/${p.id}`} className="ltr-iso font-medium text-accent hover:underline">{p.number}</Link></td>
                                     <td className="tabular-nums">{p.time}</td>
                                     <td>{p.student}<span className="ltr-iso block text-[12px] text-ink-3">{p.admission_no}</span></td>
-                                    <td className="capitalize">{p.method}{p.reference ? <span className="block text-[12px] text-ink-3">{p.reference}</span> : null}</td>
+                                    <td>{p.method_label}{p.reference ? <span className="block text-[12px] text-ink-3">{p.reference}</span> : null}</td>
                                     <td>{p.cashier}</td>
                                     <td><StatusPill status={p.status} /></td>
                                     <td className="text-end"><Money value={p.amount} /></td>
@@ -98,7 +99,7 @@ export default function CashBook({ date, today, branch_ready, day, can }: Props)
                     </Card>
                 ) : null}
             </div>
-            {can.close && !day.closing ? <CloseModal open={closeOpen} onClose={() => setCloseOpen(false)} date={date} expected={day.totals.expected_cash} /> : null}
+            {can.close && !day.closing && closeOpen ? <CloseModal open onClose={() => setCloseOpen(false)} date={date} expected={day.totals.expected_cash} /> : null}
         </AppLayout>
     );
 }

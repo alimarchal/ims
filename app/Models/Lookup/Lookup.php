@@ -27,6 +27,7 @@ class Lookup extends Model
         'label_ur',
         'sort',
         'is_active',
+        'is_required',
     ];
 
     protected function casts(): array
@@ -35,6 +36,8 @@ class Lookup extends Model
             'type' => LookupType::class,
             'sort' => 'integer',
             'is_active' => 'boolean',
+            'is_system' => 'boolean',
+            'is_required' => 'boolean',
         ];
     }
 

@@ -3,15 +3,14 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Models\Reporting\SavedReport;
 use App\Services\Audit\AuditLogger;
 use App\Services\Dashboard\DashboardScope;
+use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\Builder\ReportBuilder;
 use App\Services\Reporting\Builder\Sources;
-use App\Services\Reporting\PrintLayout;
 use App\Services\Reports\ReportRunner;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -28,16 +27,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Overview > Custom reports: list, design (live preview), run, PDF / CSV. The viewer's branch scope always applies. */
 class BuilderController extends Controller
 {
-    private const PDF_ROWS = 5000;
-
     private const CSV_ROWS = 50000;
 
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $f = $request->validate(['filter' => ['nullable', 'array'], 'filter.q' => ['nullable', 'string', 'max:100'], 'filter.source' => ['nullable', 'string', 'max:200'], 'filter.owner' => ['nullable', 'string', 'max:10']])['filter'] ?? [];
+        $sources = array_intersect(explode(',', (string) ($f['source'] ?? '')), Sources::KEYS);
 
         return Inertia::render('Reporting/Builder/Index', [
-            'reports' => SavedReport::query()->visibleTo($user, $this->branches())->with('author:id,name')->orderBy('name')->get()
+            'applied' => (object) array_filter($f, fn ($v) => $v !== null && $v !== ''),
+            'sources' => array_map(fn ($s) => ['value' => $s, 'label' => Sources::label($s)], Sources::KEYS),
+            'reports' => SavedReport::query()->visibleTo($user, $this->branches())
+                ->when(trim((string) ($f['q'] ?? '')) !== '', fn ($w) => $w->where('name', 'ilike', '%'.addcslashes(trim((string) $f['q']), '%_\\').'%'))
+                ->when($sources !== [], fn ($w) => $w->whereIn('source', $sources))
+                ->when(($f['owner'] ?? '') === 'mine', fn ($w) => $w->where('created_by', $user->id))
+                ->when(($f['owner'] ?? '') === 'shared', fn ($w) => $w->where('shared', true))
+                ->with('author:id,name')->orderBy('name')->get()
                 ->map(fn (SavedReport $r) => ['id' => $r->id, 'name' => $r->name, 'source' => $r->source, 'source_label' => Sources::label($r->source),
                     'shared' => $r->shared, 'author' => $r->author?->name, 'mine' => (int) $r->created_by === (int) $user->id,
                     'editable' => $user->can('reports.builder_manage') && $r->editableBy($user), 'updated_at' => $r->updated_at?->toIso8601String()]),
@@ -111,22 +117,20 @@ class BuilderController extends Controller
         ]);
     }
 
-    public function pdf(Request $request, SavedReport $saved, PdfFactory $pdf): HttpResponse
+    public function pdf(Request $request, SavedReport $saved, ListDocument $list): HttpResponse
     {
         abort_unless($request->user()->can('reports.export'), 403);
         $saved = $this->visible($request, $saved);
         $b = $this->builder($request, $saved);
         $cols = $b->columns();
-        $rows = $b->query()->limit(self::PDF_ROWS)->get()->map(fn ($r) => (array) $r)->all();
-        $layout = PrintLayout::forColumns(count($cols), (string) $request->query('orient', 'auto'));
+        $rows = $b->query()->limit(ListDocument::MAX_ROWS + 1)->get()->map(fn ($r) => (array) $r)->all();
         $loc = app()->getLocale() === 'ur' ? 'ur' : 'en';
+        $columns = array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols);
 
-        $bytes = $pdf->fromView('reporting.table-pdf', [
-            'title' => $saved->name, 'columns' => array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols),
-            'rows' => $rows, 'totals' => $b->totals(), 'company' => Company::query()->find(app(CurrentTenant::class)->companyId()), 'printedBy' => $request->user()->name,
-            'period' => null, 'truncated' => count($rows) >= self::PDF_ROWS, 'layout' => $layout, 'filters' => $this->filterLine($b->def),
-            'branch' => ($bid = app(CurrentTenant::class)->branchId()) ? Branch::query()->find($bid) : null, 'subtitle' => Sources::label($saved->source)[$loc],
-        ], $layout['format'], true, $saved->name);
+        $bytes = $list->render([
+            'title' => $saved->name, 'lang' => $loc, 'signs' => true, 'details' => array_values(array_filter([Sources::label($saved->source)[$loc], $this->filterLine($b->def)])),
+            'currency' => collect($cols)->contains(fn ($c) => $c['type'] === 'money'), 'sections' => [ListDocument::section($columns, $rows, $b->totals(), __('Total'))],
+        ], Letterhead::data(app(CurrentTenant::class)->branchId()), (string) $request->query('format'), (string) $request->query('orient', 'auto'), $request->boolean('bw'));
         app(AuditLogger::class)->log('report.printed', $saved, ['report' => 'builder', 'name' => $saved->name]);
 
         return PdfFactory::inline($bytes, Str::slug($saved->name).'.pdf');

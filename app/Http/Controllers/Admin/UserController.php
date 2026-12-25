@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\RuleViolation;
 use App\Models\Branch;
+use App\Models\Platform\Setting;
 use App\Models\User;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Audit\AuditLogger;
+use App\Services\Audit\AuditTrail;
 use App\Support\Rbac\PermissionCatalog;
 use App\Support\Rbac\RoleManager;
 use App\Support\Validation\Fields;
 use App\Support\Validation\Normalize;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,10 +40,13 @@ class UserController extends AdminController
     {
         $users = QueryBuilder::for($this->visibleUsers($request))
             ->allowedFilters([
-                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('users.name', 'ilike', '%'.$v.'%')->orWhere('users.email', 'ilike', '%'.$v.'%')->orWhere('users.phone', 'ilike', '%'.$v.'%'))),
+                // a comma in the text arrives as an array (Spatie splits filter values)
+                AllowedFilter::callback('q', fn ($q, $v) => ($v = implode(',', (array) $v)) === '' ? $q : $q->where(fn ($w) => $w->where('users.name', 'ilike', '%'.$v.'%')->orWhere('users.email', 'ilike', '%'.$v.'%')->orWhere('users.phone', 'ilike', '%'.$v.'%'))),
                 AllowedFilter::callback('role', fn ($q, $v) => $q->whereHas('roles', fn ($r) => $r->whereIn('name', (array) $v))),
                 AllowedFilter::callback('branch', fn ($q, $v) => $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', array_filter((array) $v, fn ($id) => Str::isUuid($id))))),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->where('users.is_active', $v === 'active')),
+                AllowedFilter::callback('login_from', fn ($q, $v) => $this->loginDay($q, '>=', $v)),
+                AllowedFilter::callback('login_to', fn ($q, $v) => $this->loginDay($q, '<=', $v)),
             ])
             ->allowedSorts(['name', 'email', 'last_login_at', 'created_at'])
             ->defaultSort('name')
@@ -54,8 +60,6 @@ class UserController extends AdminController
                 'meta' => ['current_page' => $users->currentPage(), 'last_page' => $users->lastPage(), 'per_page' => $users->perPage(),
                     'total' => $users->total(), 'from' => $users->firstItem(), 'to' => $users->lastItem()],
             ],
-            'filters' => (object) $request->query('filter', []),
-            'sort' => $request->query('sort', 'name'),
             'options' => $this->options($request),
             'can' => [
                 'create' => $request->user()->can('users.create'),
@@ -65,9 +69,18 @@ class UserController extends AdminController
         ]);
     }
 
+    /** Last sign-in compared as a calendar day of the institute. */
+    private function loginDay($query, string $operator, mixed $day): void
+    {
+        if (is_string($day) && preg_match('/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', $day)) {
+            $start = CarbonImmutable::parse($day, app(AuditTrail::class)->timezone())->startOfDay();
+            $operator === '>=' ? $query->where('users.last_login_at', '>=', $start->setTimezone(config('app.timezone'))) : $query->where('users.last_login_at', '<', $start->addDay()->setTimezone(config('app.timezone')));
+        }
+    }
+
     public function create(Request $request): Response
     {
-        return Inertia::render('Admin/Users/Form', ['user' => null, 'options' => $this->options($request)]);
+        return Inertia::render('Admin/Users/Form', ['user' => null, 'default_locale' => Setting::lookup('locale.default_language', 'en'), 'options' => $this->options($request)]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -96,7 +109,7 @@ class UserController extends AdminController
                 'name' => $data['name'],
                 'email' => strtolower($data['email']),
                 'phone' => $data['phone'] ?? null,
-                'locale' => $data['locale'] ?? 'en',
+                'locale' => $data['locale'] ?? Setting::lookup('locale.default_language', 'en'),
                 'account_type' => $data['account_type'] ?? 'staff',
                 'password' => Hash::make($temporary),
                 'company_id' => $this->companyId(),
@@ -133,14 +146,18 @@ class UserController extends AdminController
                 'effective_permissions' => app(EffectivePermissions::class)->names($model),
                 'explain' => $this->explain($model),
             ],
-            'options' => $this->options($request),
+            'options' => $this->options($request, $model),
+            'can' => [
+                'update' => $request->user()->can('users.update') && ! $this->outranks($request, $model),
+                'access' => $request->user()->can('users.manage_access') && ! $this->outranks($request, $model),
+            ],
             'temporary_password' => session('temporary_password'),
         ]);
     }
 
     public function update(Request $request, string $user): RedirectResponse
     {
-        $model = $this->findUser($request, $user);
+        $model = $this->editableUser($request, $user);
         Normalize::request($request, self::NORMALIZE);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
@@ -167,7 +184,7 @@ class UserController extends AdminController
 
     public function resetPassword(Request $request, string $user): RedirectResponse
     {
-        $model = $this->findUser($request, $user);
+        $model = $this->editableUser($request, $user);
         $temporary = Str::password(12, symbols: false);
         $model->forceFill(['password' => Hash::make($temporary), 'password_changed_at' => null, 'remember_token' => Str::random(60)])->save();
         app(AuditLogger::class)->log('user.password_reset', $model);
@@ -179,20 +196,20 @@ class UserController extends AdminController
     public function updateAccess(Request $request, string $user): RedirectResponse
     {
         $actor = $request->user();
-        $model = $this->findUser($request, $user);
+        $model = $this->editableUser($request, $user);
         $mine = app(EffectivePermissions::class)->names($actor);
 
         $data = $request->validate([
             'roles' => ['required', 'array', 'min:1'],
-            'roles.*' => ['string', Rule::in($this->assignableRoles($actor))],
+            'roles.*' => ['string', Rule::in($this->rolesFor($actor, $model))],
             'branch_ids' => ['required', 'array', 'min:1'],
             'branch_ids.*' => ['uuid', Rule::in($this->tenant()->accessibleBranchIds($actor))],
             'default_branch_id' => ['nullable', 'uuid'],
             'overrides' => ['array'],
-            'overrides.*.permission' => ['required', 'string', Rule::in(PermissionCatalog::names())],
+            'overrides.*.permission' => ['required', 'string', 'distinct', Rule::in(PermissionCatalog::names())],
             'overrides.*.effect' => ['required', 'in:grant,deny'],
             'overrides.*.reason' => ['nullable', 'string', 'max:255'],
-        ]);
+        ], ['overrides.*.permission.distinct' => __('This permission is in the list twice.')]);
 
         foreach ($data['overrides'] ?? [] as $o) {
             if ($o['effect'] === 'grant' && ! in_array($o['permission'], $mine, true)) {
@@ -234,12 +251,39 @@ class UserController extends AdminController
         return back(303)->with('success', __('Access saved.'));
     }
 
+    /** Roles the actor may hand out, plus the ones this user already has: keeping a role is not giving it. @return list<string> */
+    private function rolesFor(User $actor, ?User $user): array
+    {
+        return array_values(array_unique([...$this->assignableRoles($actor), ...($user?->getRoleNames()->all() ?? [])]));
+    }
+
     /** Resolve a user of the current institute by uuid; outside the actor's company or branches = 404. */
     private function findUser(Request $request, string $uuid): User
     {
         abort_unless(Str::isUuid($uuid), 404);
 
         return $this->visibleUsers($request)->where('users.uuid', $uuid)->firstOrFail();
+    }
+
+    /** findUser() for changes: nobody edits, disables or resets the password of a person who may administer more than they may. */
+    private function editableUser(Request $request, string $uuid): User
+    {
+        $model = $this->findUser($request, $uuid);
+
+        if ($this->outranks($request, $model)) {
+            throw new RuleViolation('user_outranks_you', __('This person has more administration rights than you. Ask the owner to change this account.'));
+        }
+
+        return $model;
+    }
+
+    /** Has $user administration permissions (users, roles, branches, settings ...) the signed-in person does not have? */
+    private function outranks(Request $request, User $user): bool
+    {
+        $admin = array_keys(array_filter(PermissionCatalog::permissions(), fn ($p) => $p['module'] === 'core'));
+        $names = fn (User $u) => array_intersect(app(EffectivePermissions::class)->names($u), $admin);
+
+        return ! $user->is($request->user()) && array_diff($names($user), $names($request->user())) !== [];
     }
 
     private function visibleUsers(Request $request)
@@ -305,13 +349,13 @@ class UserController extends AdminController
         ];
     }
 
-    private function options(Request $request): array
+    private function options(Request $request, ?User $user = null): array
     {
         $actor = $request->user();
         $ids = $this->tenant()->accessibleBranchIds($actor);
 
         return [
-            'roles' => RoleManager::visibleQuery($this->tenant()->companyId())->whereIn('name', $this->assignableRoles($actor))->get()
+            'roles' => RoleManager::visibleQuery($this->tenant()->companyId())->whereIn('name', $this->rolesFor($actor, $user))->get()
                 ->map(fn (Role $r) => ['value' => $r->name, 'label' => RoleManager::label($r), 'description' => $r->getAttribute('description')])->values(),
             'modules' => collect(PermissionCatalog::modules())->map(fn ($m, $k) => (array) ($m['label'] ?? ['en' => ucfirst($k), 'ur' => ucfirst($k)])),
             'role_labels' => RoleManager::visibleQuery($this->tenant()->companyId())->get()->mapWithKeys(fn (Role $r) => [$r->name => RoleManager::label($r)]),

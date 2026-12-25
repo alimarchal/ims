@@ -3,19 +3,22 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Enums\InvoiceStatus;
+use App\Models\Academic\Enrollment;
 use App\Models\Billing\Invoice;
 use App\Models\Fee\FeeType;
-use App\Models\Student\Student;
 use App\Services\Billing\BillingDocuments;
 use App\Services\Billing\InvoiceService;
 use App\Services\Pdf\PdfFactory;
+use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -25,34 +28,43 @@ class InvoiceController extends BillingController
     public function index(Request $request): Response
     {
         $today = CarbonImmutable::today()->toDateString();
-        $split = fn ($v) => is_string($v) ? explode(',', $v) : (array) $v;
 
-        $rows = QueryBuilder::for(Invoice::query()->with(['student:id,admission_no,first_name,last_name']))
+        $rows = QueryBuilder::for(Invoice::query()->with(['student:id,admission_no,first_name,last_name', 'enrollment:id,program_id', 'enrollment.program:id,code,name', 'branch:id,code']))
             ->allowedFilters([
                 AllowedFilter::callback('q', function ($q, $v) {
                     $v = trim((string) $v);
                     $q->where(fn ($w) => $w->where('number', 'ilike', addcslashes($v, '%_\\').'%')
-                        ->orWhereIn('student_id', Student::query()->select('id')->search($v)));
+                        ->orWhereIn('student_id', StudentAccess::ofDocuments()->select('id')->search($v)));
                 }),
-                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect($split($v), InvoiceStatus::values()))),
-                AllowedFilter::callback('overdue', fn ($q, $v) => $v ? $q->overdue($today) : $q),
-                AllowedFilter::callback('due_from', fn ($q, $v) => $q->where('due_date', '>=', $v)),
-                AllowedFilter::callback('due_to', fn ($q, $v) => $q->where('due_date', '<=', $v)),
+                AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect(self::many($v), InvoiceStatus::values()))),
+                AllowedFilter::callback('overdue', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->overdue($today) : $q),
+                AllowedFilter::callback('discounted', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('discount_total', '>', 0) : $q),
+                AllowedFilter::callback('program', fn ($q, $v) => $q->whereIn('enrollment_id', Enrollment::query()->select('id')->whereIn('program_id', self::uuids($v)))),
+                AllowedFilter::callback('branch', fn ($q, $v) => $q->whereIn('branch_id', self::uuids($v))),
+                self::dateFilter('due_from', 'due_date', '>='),
+                self::dateFilter('due_to', 'due_date', '<='),
+                self::dateFilter('issue_from', 'issue_date', '>='),
+                self::dateFilter('issue_to', 'issue_date', '<='),
+                self::amountFilter('balance_min', DB::raw(Invoice::OWED), '>='),
+                self::amountFilter('balance_max', DB::raw(Invoice::OWED), '<='),
                 AllowedFilter::callback('student', fn ($q, $v) => Str::isUuid((string) $v) ? $q->where('student_id', $v) : $q),
             ])
-            ->allowedSorts(['due_date', 'issue_date', 'total', 'balance', 'number'])
+            ->allowedSorts(['due_date', 'issue_date', 'total', 'number',
+                AllowedSort::callback('balance', fn ($q, bool $desc) => $q->orderByRaw(Invoice::OWED.($desc ? ' DESC' : ' ASC')))])
             ->defaultSort('-due_date')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Billing/Invoices/Index', [
-            'invoices' => $this->page($rows, fn (Invoice $i) => $this->row($i, $today)),
+            'invoices' => $this->page($rows, fn (Invoice $i) => $this->row($i, $today) + ['program' => $i->enrollment?->program?->name, 'branch' => $i->branch?->code, 'discount' => (string) $i->discount_total]),
+            'programs' => $this->programOptions(),
+            'branches' => $this->branchOptions(),
         ]);
     }
 
     public function show(Request $request, Invoice $invoice): Response
     {
         $invoice->load(['student:id,admission_no,first_name,last_name', 'enrollment:id,program_id', 'enrollment.program:id,name',
-            'lines.feeType:id,name,kind', 'allocations.payment:id,number,received_on,method,status', 'creator:id,name', 'voider:id,name']);
+            'lines.feeType:id,name,kind', 'lines.enrollmentDiscount.scheme:id,name', 'allocations.payment:id,number,received_on,method,status', 'creator:id,name', 'voider:id,name']);
         $user = $request->user();
         $editable = $invoice->status === InvoiceStatus::Scheduled;
 
@@ -64,9 +76,11 @@ class InvoiceController extends BillingController
                 'created_by' => $invoice->creator?->name,
                 'lines' => $invoice->lines->map(fn ($l) => ['id' => $l->id, 'fee_type_id' => $l->fee_type_id, 'fee_type' => $l->feeType?->name,
                     'kind' => $l->feeType?->kind->value, 'description' => $l->description, 'qty' => $l->qty, 'unit_amount' => (string) $l->unit_amount,
-                    'discount_amount' => (string) $l->discount_amount, 'amount' => (string) $l->amount])->all(),
+                    'discount_amount' => (string) $l->discount_amount, 'amount' => (string) $l->amount,
+                    'discount' => $l->enrollmentDiscount ? ['manual' => $l->enrollmentDiscount->isManual(), 'name' => $l->enrollmentDiscount->scheme?->name,
+                        'type' => $l->enrollmentDiscount->type->value, 'value' => (string) $l->enrollmentDiscount->value] : null])->all(),
                 'payments' => $invoice->allocations->map(fn ($a) => ['id' => $a->payment_id, 'number' => $a->payment?->number,
-                    'date' => $a->payment?->received_on->toDateString(), 'method' => $a->payment?->method->value, 'status' => $a->payment?->status->value,
+                    'date' => $a->payment?->received_on->toDateString(), 'method' => $a->payment?->method->label(), 'status' => $a->payment?->status->value,
                     'amount' => (string) $a->amount])->all(),
             ],
             'fee_types' => $editable ? FeeType::query()->where('is_active', true)->where('kind', '<>', 'fine')->orderBy('sort')->get(['id', 'name'])
@@ -115,7 +129,7 @@ class InvoiceController extends BillingController
 
     public function pdf(Request $request, Invoice $invoice, BillingDocuments $docs): HttpResponse
     {
-        return PdfFactory::inline($docs->invoice($invoice, $request->boolean('bw')), 'invoice-'.($invoice->number ?? $invoice->id).'.pdf');
+        return PdfFactory::inline($docs->invoice($invoice, $request->boolean('bw'), PdfFactory::paper($request->query('format'))), 'invoice-'.($invoice->number ?? $invoice->id).'.pdf');
     }
 
     /** @return array<string, mixed> */

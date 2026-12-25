@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Certificates;
 use App\Http\Requests\Certificates\PreviewCertificatePrintRequest;
 use App\Http\Requests\Certificates\SaveCertificateSettingsRequest;
 use App\Models\Academic\Program;
+use App\Models\Company;
 use App\Models\Platform\Setting;
 use App\Services\Audit\AuditLogger;
 use App\Services\Certificates\AssetPrep;
@@ -14,6 +15,7 @@ use App\Services\Certificates\CertificateRenderer;
 use App\Services\Certificates\CertificateSettings;
 use App\Services\Certificates\CertificateTemplates;
 use App\Services\Certificates\ExtraFields;
+use App\Support\Validation\Pk;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -223,12 +225,35 @@ class SettingsController extends CertificatesController
             ['name' => 'Graphic Designing', 'hours' => '52', 'obtained' => '76', 'max' => '100', 'percent' => '76.0', 'grade' => 'B', 'result' => 'Pass'],
         ]);
 
+        foreach ($this->ownInstitute($d) as $property => $value) {
+            $data = $data->with($property, $value);
+        }
+
         $pdf = (new CertificateRenderer)->pdf($data, $key, (bool) $request->boolean('bw'));
-        $png = CertificatePreview::pdfToPng($pdf, 70);
+        $png = CertificatePreview::pdfToPng($pdf, 110);
 
         abort_if($png === null, 501, __('PNG preview needs pdftoppm on the server.'));
 
         return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** The institute, logo, seal and signers of the preview: unsaved names and texts, saved images. @param array<string, mixed> $d @return array<string, mixed> */
+    private function ownInstitute(array $d): array
+    {
+        $s = new CertificateSettings;
+        $company = Company::query()->findOrFail($this->tenant()->companyId());
+        $saved = $s->signers();
+        $signers = isset($d['signers'])
+            ? collect($d['signers'])->map(fn ($x, $i) => ['name' => trim((string) ($x['name'] ?? '')), 'title' => trim((string) ($x['title'] ?? '')), 'image' => $saved[$i]['image'] ?? null])->where('name', '!=', '')->values()->all()
+            : $saved;
+
+        return [
+            'instituteName' => $company->legal_name ?: $company->name, 'instituteNameUr' => null, 'branchName' => null,
+            'address' => trim(implode(', ', array_filter([$company->address, $company->city]))) ?: null, 'phones' => array_values(array_filter([Pk::displayPhone($company->phone)])),
+            'logoPath' => CertificateSettings::resolve($s->logoRef()), 'sealPath' => CertificateSettings::resolve($s->sealRef()),
+            'registrationText' => trim((string) (array_key_exists('registration_text', $d) ? $d['registration_text'] : $s->registrationText())) ?: null,
+            'signers' => array_map(fn ($x) => ['image' => CertificateSettings::resolve($x['image'])] + $x, $signers),
+        ];
     }
 
     /** Branding images are served through this authenticated route (private disk). The file name is a generated uuid: no path input. */

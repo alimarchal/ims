@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
-import { Filter, Plus, Search, TrendingUp } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Input, Pagination, Popover, Select, useDialog, type Tone } from '@/components/ui';
+import { Plus, TrendingUp } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input, Pagination, Select, useDialog, type Tone } from '@/components/ui';
 import { DateInput, MoneyInput } from '@/components/form';
-import { FormModal, Money, nm } from '@/components/catalog/parts';
+import { useInertiaList, type FilterDef } from '@/components/datalist';
+import { FormModal, Money, nm, statusFilter } from '@/components/catalog/parts';
+import { Toolbar } from '@/components/catalog/Toolbar';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 import type { PageMeta } from '@/types/core';
 
 interface Rate { id: string; amount: string; effective_from: string; effective_to: string | null; reason: string | null; revision_id: string | null; used: boolean; status: 'past' | 'current' | 'scheduled' }
 interface Group {
     key: string;
+    is_active: boolean;
     fee_type: { id: string; name: string; name_ur: string | null; kind: string };
     target: { type: 'course' | 'program' | 'global'; id: string | null; name: string | null };
     pace: { id: string; name: string } | null;
@@ -29,20 +33,25 @@ const tone: Record<Rate['status'], Tone> = { past: 'neutral', current: 'success'
 const dot: Record<Rate['status'], string> = { past: 'bg-ink-3', current: 'bg-success-solid', scheduled: 'bg-accent-solid' };
 const BLANK = { fee_type_id: '', target: 'global', course_id: '', program_id: '', pace_plan_id: '', branch_id: '', amount: '', effective_from: '', effective_to: '', reason: '' };
 
-export default function FeeRates({ groups, meta, filters, options, today, can }: Props) {
+export default function FeeRates({ groups, meta, options, today, can }: Props) {
     const { t, isRtl } = useT();
     const dialog = useDialog();
     const [adding, setAdding] = useState(false);
     const [correct, setCorrect] = useState<Rate | null>(null);
-    const [q, setQ] = useState(filters.q ?? '');
+    const list = useInertiaList({ only: ['groups', 'meta', 'filters'] });
     const form = useForm(BLANK);
     const fix = useForm({ amount: '', reason: '' });
 
-    const go = (next: Record<string, string>, page = 1) => {
-        const f = Object.fromEntries(Object.entries({ ...filters, ...next }).filter(([, v]) => v));
-        router.get('/fees/rates', { ...(Object.keys(f).length ? { filter: f } : {}), ...(page > 1 ? { page } : {}) }, { preserveState: true, preserveScroll: true, replace: true });
-    };
-    const nFilters = ['fee_type', 'target'].filter((k) => filters[k]).length;
+    const targets = [{ value: 'global', label: t('catalog.rate.global') }, { value: 'course', label: t('catalog.rate.course') }, { value: 'program', label: t('catalog.rate.program') }];
+    const filterDefs: FilterDef[] = [
+        { key: 'q', label: t('catalog.search'), type: 'text' },
+        { key: 'fee_type', label: t('catalog.rate.feeType'), type: 'select', options: options.fee_types.map((f) => ({ value: f.id, label: f.name })) },
+        { key: 'target', label: t('catalog.rate.appliesTo'), type: 'select', options: targets },
+        { key: 'pace', label: t('catalog.rate.pace'), type: 'select', options: [{ value: 'any', label: t('catalog.rate.anyPace') }, ...options.paces.map((f) => ({ value: f.id, label: f.name }))] },
+        { key: 'branch', label: t('catalog.rate.branch'), type: 'select', options: [{ value: 'all', label: t('catalog.cal.allBranches') }, ...options.branches.map((f) => ({ value: f.id, label: f.name }))] },
+        statusFilter(),
+        { key: 'scheduled', label: t('catalog.rate.onlyScheduled'), type: 'boolean' },
+    ];
 
     const openNew = (g?: Group) => {
         form.clearErrors();
@@ -67,33 +76,29 @@ export default function FeeRates({ groups, meta, filters, options, today, can }:
 
     return (
         <AppLayout
-            title={t('catalog.rates')} subtitle={t('catalog.rates.hint')} wide
+            title={t('catalog.rates')} subtitle={t('catalog.rates.hint')}
             actions={
                 <>
+                    <PagePrint title={t('catalog.rates')} filters={filterDefs} values={list.query.filters} disabled={groups.length === 0} sections={async () => {
+                        const all = (await list.fetchAll?.(groups, meta, 3000)) ?? groups;
+                        return [section(all.flatMap((g) => g.rates.map((r) => ({ g, r }))), [
+                            { header: t('catalog.rate.feeType'), text: ({ g }) => nm(g.fee_type, isRtl) }, { header: t('catalog.rate.appliesTo'), text: ({ g }) => targetName(g) }, { header: t('catalog.rate.pace'), text: ({ g }) => g.pace?.name },
+                            { header: t('catalog.rate.branch'), text: ({ g }) => g.branch?.name ?? t('catalog.cal.allBranches') }, { header: t('catalog.status'), text: ({ r }) => t(`catalog.rate.${r.status}`) },
+                            { header: t('catalog.rate.from'), text: ({ r }) => formatDate(r.effective_from) }, { header: t('catalog.slot.to'), text: ({ r }) => (r.effective_to ? formatDate(r.effective_to) : '') },
+                            { header: t('catalog.rate.amount'), end: true, text: ({ r }) => formatMoney(r.amount) },
+                        ])];
+                    }} />
                     {can.revise ? <Link href="/fees/revisions/new" className="inline-flex"><Button icon={<TrendingUp className="size-4" aria-hidden />} data-testid="revise-fees">{t('catalog.rev.start')}</Button></Link> : null}
                     {can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openNew()} data-testid="new-rate">{t('catalog.rate.new')}</Button> : null}
                 </>
             }
         >
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-                <form className="min-w-0 flex-1 basis-56" onSubmit={(e) => { e.preventDefault(); go({ q }); }} role="search">
-                    <Input label={t('catalog.search')} hideLabel leading={<Search className="size-4" aria-hidden />} placeholder={t('catalog.rate.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => q !== (filters.q ?? '') && go({ q })} />
-                </form>
-                <Popover label={t('catalog.filters')} align="end" trigger={(p) => <Button {...p} icon={<Filter className="size-4" aria-hidden />}>{t('catalog.filters')}{nFilters ? ` (${nFilters})` : ''}</Button>}>
-                    {({ close }) => (
-                        <div className="flex w-72 flex-col gap-3 p-3">
-                            <Select label={t('catalog.rate.feeType')} placeholder={t('catalog.all')} value={filters.fee_type ?? ''} options={options.fee_types.map((f) => ({ value: f.id, label: f.name }))} onChange={(e) => { go({ fee_type: e.target.value }); close(); }} />
-                            <Select label={t('catalog.rate.appliesTo')} placeholder={t('catalog.all')} value={filters.target ?? ''} options={[{ value: 'global', label: t('catalog.rate.global') }, { value: 'course', label: t('catalog.rate.course') }, { value: 'program', label: t('catalog.rate.program') }]} onChange={(e) => { go({ target: e.target.value }); close(); }} />
-                            {nFilters ? <Button variant="ghost" onClick={() => { router.get('/fees/rates'); close(); }}>{t('catalog.clearFilters')}</Button> : null}
-                        </div>
-                    )}
-                </Popover>
-            </div>
+            <Toolbar id="fee-rates" filters={filterDefs} value={list.query.filters} onChange={list.setFilters} searchKey="q" searchPlaceholder={t('catalog.rate.searchHint')} />
 
             {groups.length === 0 ? (
                 <Card><EmptyState title={t('catalog.rate.empty')} description={t('catalog.rate.emptyHint')} action={can.manage ? <Button variant="primary" onClick={() => openNew()}>{t('catalog.rate.new')}</Button> : null} /></Card>
             ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                     {groups.map((g) => (
                         <Card key={g.key} className="!p-4 sm:!p-5" data-testid="rate-card">
                             <div className="mb-3 flex items-start gap-3">
@@ -103,10 +108,11 @@ export default function FeeRates({ groups, meta, filters, options, today, can }:
                                         <Badge>{t(`catalog.feeKind.${g.fee_type.kind}` as MessageKey)}</Badge>
                                         {g.pace ? <Badge tone="info">{g.pace.name}</Badge> : null}
                                         {g.branch ? <Badge tone="accent">{g.branch.name}</Badge> : <Badge>{t('catalog.cal.allBranches')}</Badge>}
+                                        {g.is_active ? null : <Badge>{t('catalog.inactive')}</Badge>}
                                         {monthsAhead(g) ? <Badge tone="warning">{t('catalog.rate.hasScheduled')}</Badge> : null}
                                     </div>
                                 </div>
-                                {can.manage ? <Button size="sm" variant="tinted" icon={<Plus className="size-3.5" aria-hidden />} onClick={() => openNew(g)}>{t('catalog.rate.change')}</Button> : null}
+                                {can.manage && g.is_active ? <Button size="sm" variant="tinted" icon={<Plus className="size-3.5" aria-hidden />} onClick={() => openNew(g)}>{t('catalog.rate.change')}</Button> : null}
                             </div>
                             <ol className="relative ms-2 border-s-2 border-line ps-5">
                                 {[...g.rates].reverse().map((r) => (
@@ -134,11 +140,11 @@ export default function FeeRates({ groups, meta, filters, options, today, can }:
                     ))}
                 </div>
             )}
-            {meta.last_page > 1 ? <Card flush className="mt-4"><Pagination meta={meta} onPage={(p) => go({}, p)} /></Card> : null}
+            {meta.last_page > 1 ? <Card flush className="mt-4"><Pagination meta={meta} onPage={list.setPage} /></Card> : null}
 
             <FormModal open={adding} onClose={() => setAdding(false)} title={t('catalog.rate.new')} description={t('catalog.rate.newHint')} onSubmit={saveNew} busy={form.processing} size="md">
                 <Select label={t('catalog.rate.feeType')} required value={form.data.fee_type_id} error={form.errors.fee_type_id} options={options.fee_types.map((f) => ({ value: f.id, label: f.name }))} onChange={(e) => form.setData('fee_type_id', e.target.value)} />
-                <Select label={t('catalog.rate.appliesTo')} required value={form.data.target} options={[{ value: 'global', label: t('catalog.rate.global') }, { value: 'course', label: t('catalog.rate.course') }, { value: 'program', label: t('catalog.rate.program') }]} onChange={(e) => form.setData('target', e.target.value)} />
+                <Select label={t('catalog.rate.appliesTo')} required value={form.data.target} options={targets} onChange={(e) => form.setData('target', e.target.value)} />
                 {form.data.target === 'course' ? <Select label={t('catalog.rate.course')} required placeholder={t('catalog.choose')} value={form.data.course_id} error={form.errors.course_id} options={options.courses.map((c) => ({ value: c.id, label: c.name }))} onChange={(e) => form.setData('course_id', e.target.value)} /> : null}
                 {form.data.target === 'program' ? <Select label={t('catalog.rate.program')} required placeholder={t('catalog.choose')} value={form.data.program_id} error={form.errors.program_id} options={options.programs.map((c) => ({ value: c.id, label: c.name }))} onChange={(e) => form.setData('program_id', e.target.value)} /> : null}
                 <div className="grid grid-cols-2 gap-3">

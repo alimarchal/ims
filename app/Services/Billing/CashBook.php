@@ -68,7 +68,7 @@ class CashBook
             'cashiers' => array_values($byCashier),
             'payments' => $payments->map(fn (Payment $p) => [
                 'id' => $p->id, 'number' => $p->number, 'student' => $p->student?->full_name, 'admission_no' => $p->student?->admission_no,
-                'method' => $p->method->value, 'amount' => (string) $p->amount, 'status' => $p->status->value, 'reference' => $p->reference,
+                'method' => $p->method->value, 'method_label' => $p->method->label(), 'amount' => (string) $p->amount, 'status' => $p->status->value, 'reference' => $p->reference,
                 'cashier' => $p->receiver?->name, 'time' => $p->created_at?->format('H:i'),
             ])->all(),
             'refunds' => $refunds->map(fn (Refund $r) => [

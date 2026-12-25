@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Bell, KeyRound, Palette, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
+import { SideHelp } from '@/components/settings/SettingsGroup';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -15,9 +16,9 @@ const ITEMS: Array<{ href: string; label: MessageKey; icon: LucideIcon; also?: s
 
 /**
  * "My settings" (starter kit `layouts/settings/layout.tsx`): a sub-navigation beside the section (pills that scroll sideways on
- * phones), inside the normal app shell. `hideNav` for the forced first-sign-in password change.
+ * phones), inside the normal app shell, with a help column at the end on wide screens (`aside` replaces it). `hideNav` for the forced first-sign-in password change.
  */
-export default function SettingsLayout({ children, hideNav }: { children: ReactNode; hideNav?: boolean }) {
+export default function SettingsLayout({ children, hideNav, aside }: { children: ReactNode; hideNav?: boolean; aside?: ReactNode }) {
     const { url } = usePage();
     const { t } = useT();
     const path = url.split('?')[0] ?? '';
@@ -35,7 +36,7 @@ export default function SettingsLayout({ children, hideNav }: { children: ReactN
 
     return (
         <AppLayout title={t('access.settings.title')} subtitle={t('access.settings.subtitle')} crumbs={[{ label: t('access.settings.title'), href: '/settings/profile' }]}>
-            <div className="flex flex-col gap-6 lg:flex-row lg:gap-12">
+            <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
                 {hideNav ? null : (
                     <aside className="lg:w-52 lg:shrink-0">
                         <nav ref={navRef} aria-label={t('access.settings.nav')} className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0" data-testid="settings-nav">
@@ -59,8 +60,14 @@ export default function SettingsLayout({ children, hideNav }: { children: ReactN
                         </nav>
                     </aside>
                 )}
-                <div className="min-w-0 flex-1 lg:max-w-2xl">
-                    <section className="flex flex-col gap-8">{children}</section>
+                <div className="grid min-w-0 flex-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+                    <section className="flex min-w-0 flex-col gap-6">{children}</section>
+                    {aside ?? (
+                        <SideHelp title={t('admin.goodToKnow')}>
+                            <p>{t('admin.personal.help1')}</p>
+                            <p>{t('admin.personal.help2')}</p>
+                        </SideHelp>
+                    )}
                 </div>
             </div>
         </AppLayout>

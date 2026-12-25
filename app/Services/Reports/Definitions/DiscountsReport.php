@@ -55,7 +55,7 @@ class DiscountsReport extends Report
 
     public function filters(ReportContext $c): array
     {
-        $schemes = $c->c('discount_schemes as ds')->orderBy('ds.name')->get(['ds.id', 'ds.name'])->map(fn ($s) => ['value' => $s->id, 'label' => $s->name])->all();
+        $schemes = [['value' => 'manual', 'label' => __('Manual discount')], ...$c->c('discount_schemes as ds')->orderBy('ds.name')->get(['ds.id', 'ds.name'])->map(fn ($s) => ['value' => $s->id, 'label' => $s->name])->all()];
 
         return [
             ['key' => 'period', 'type' => 'dateRange', 'label' => ['en' => 'Invoice date', 'ur' => 'تاریخ'], 'fromKey' => 'from', 'toKey' => 'to'],
@@ -74,14 +74,14 @@ class DiscountsReport extends Report
             ->whereBetween('i.issue_date', [$from->toDateString(), $to->toDateString()]);
 
         if ($s = $c->filter('scheme')) {
-            $q->where('ed.discount_scheme_id', $s);
+            $s === 'manual' ? $q->whereNull('ed.discount_scheme_id') : $q->where('ed.discount_scheme_id', $s);
         }
         if ($term = $c->filter('q')) {
             $q->where(fn ($w) => $w->whereRaw("lower(st.first_name || ' ' || coalesce(st.last_name, '')) like ?", [ReportContext::like($term)])
                 ->orWhereRaw('lower(i.number) like ?', [ReportContext::like($term, true)]));
         }
 
-        return $q->selectRaw("il.id::text as row_key, i.issue_date as date, i.number, st.first_name || ' ' || coalesce(st.last_name, '') as student, coalesce(ds.name, 'Manual') as scheme, il.description,
+        return $q->selectRaw("il.id::text as row_key, i.issue_date as date, i.number, st.first_name || ' ' || coalesce(st.last_name, '') as student, coalesce(ds.name, 'Manual discount') as scheme, il.description,
             il.qty * il.unit_amount as gross, il.discount_amount as discount");
     }
 }

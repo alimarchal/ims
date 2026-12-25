@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Students;
 
+use App\Services\Students\StudentFiles;
 use App\Services\Students\StudentRules;
 use Illuminate\Validation\Rule;
 
@@ -21,6 +22,10 @@ class AdmitStudentRequest extends StudentFormRequest
             'photo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'cnic_front' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
             'cnic_back' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
+            // any other document type of the institute's list (Settings > Form lists)
+            'documents' => ['sometimes', 'array', 'max:10'],
+            'documents.*.kind' => ['required', 'string', Rule::notIn(StudentFiles::SINGLE), StudentRules::documentType()],
+            'documents.*.file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
         ];
     }
 }

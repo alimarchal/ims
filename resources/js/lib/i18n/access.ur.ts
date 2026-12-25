@@ -22,7 +22,7 @@ const ur: Dict<typeof en> = {
     'access.shortcuts.sidebar': 'سائیڈ بار چھوٹا یا بڑا کریں',
     'access.shortcuts.close': 'ونڈو یا مینو بند کریں',
 
-    'access.settings.title': 'ترتیبات',
+    'access.settings.title': 'میری ترتیبات',
     'access.settings.subtitle': 'آپ کی پروفائل اور اکاؤنٹ کی ترتیبات',
     'access.settings.nav': 'ترتیبات کے حصے',
     'access.settings.profile': 'پروفائل',

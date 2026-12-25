@@ -2,6 +2,7 @@
 
 namespace App\Services\Students;
 
+use App\Enums\LookupType;
 use App\Enums\StudentDocumentKind;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\Program;
@@ -74,7 +75,8 @@ final class StudentPresenter
     public static function detail(Student $s, ?User $user): array
     {
         $canDocs = $user?->can('students.documents') ?? false;
-        $photo = $s->documents->first(fn (StudentDocument $d) => $d->kind === StudentDocumentKind::Photo);
+        $types = $s->documents->isEmpty() ? collect() : Lookup::query()->ofType(LookupType::DocumentType)->get(['code', 'label_en', 'label_ur'])->keyBy('code');
+        $photo = $s->documents->first(fn (StudentDocument $d) => $d->kind === StudentDocumentKind::Photo->value);
 
         return [
             'uuid' => $s->id,
@@ -115,9 +117,10 @@ final class StudentPresenter
                 'contacts' => $sg->guardian->contactPoints->map(fn (ContactPoint $c) => self::contact($c))->values()->all(),
             ])->values()->all(),
             'documents' => $s->documents
-                ->filter(fn (StudentDocument $d) => $canDocs || $d->kind === StudentDocumentKind::Photo)
+                ->filter(fn (StudentDocument $d) => $canDocs || $d->kind === StudentDocumentKind::Photo->value)
                 ->map(fn (StudentDocument $d) => [
-                    'id' => $d->id, 'kind' => $d->kind->value, 'mime' => $d->mime, 'size' => $d->size_bytes,
+                    'id' => $d->id, 'kind' => $d->kind, 'label' => ['en' => $types->get($d->kind)?->label_en ?? $d->kind, 'ur' => $types->get($d->kind)?->label_ur ?: ($types->get($d->kind)?->label_en ?? $d->kind)],
+                    'mime' => $d->mime, 'size' => $d->size_bytes,
                     'created_at' => $d->created_at?->toIso8601String(), 'url' => self::documentUrl($s, $d),
                 ])->values()->all(),
         ];
@@ -166,31 +169,44 @@ final class StudentPresenter
     }
 
     /** Lookup lists for forms and filters. */
-    public static function options(bool $withPrograms = false): array
+    public static function options(bool $withPrograms = false, array $keepProgramIds = [], array $keepIds = []): array
     {
         $tenant = app(CurrentTenant::class);
         $accessible = $tenant->accessibleBranchIds();
-        $lookups = Lookup::query()->active()->ordered()->get(['id', 'type', 'code', 'label_en', 'label_ur'])->groupBy(fn ($l) => $l->type->value ?? $l->type);
+        // $keepIds = values a record already has: a switched-off one must still show (and save) on its edit form
+        $offered = fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keepIds);
+        $lookups = Lookup::query()->where($offered)->ordered()->get(['id', 'type', 'code', 'label_en', 'label_ur', 'is_required'])->groupBy(fn ($l) => $l->type->value ?? $l->type);
         $map = fn ($rows) => collect($rows)->map(fn ($l) => ['value' => $l->id, 'en' => $l->label_en, 'ur' => $l->label_ur ?: $l->label_en, 'code' => $l->code])->values()->all();
 
         return [
             'statuses' => StudentStatus::query()->active()->ordered()->get(['id', 'code', 'label_en', 'label_ur'])
                 ->map(fn ($s) => ['value' => $s->id, 'code' => $s->code, 'en' => $s->label_en, 'ur' => $s->label_ur ?: $s->label_en])->all(),
-            'districts' => District::query()->active()->ordered()->get(['id', 'name', 'name_ur'])
+            'districts' => District::query()->where($offered)->ordered()->get(['id', 'name', 'name_ur'])
                 ->map(fn ($d) => ['value' => $d->id, 'en' => $d->name, 'ur' => $d->name_ur ?: $d->name])->all(),
-            'qualifications' => Qualification::query()->active()->ordered()->get(['id', 'name', 'name_ur'])
+            'qualifications' => Qualification::query()->where($offered)->ordered()->get(['id', 'name', 'name_ur'])
                 ->map(fn ($d) => ['value' => $d->id, 'en' => $d->name, 'ur' => $d->name_ur ?: $d->name])->all(),
-            'blood_groups' => BloodGroup::query()->ordered()->get(['id', 'code'])->map(fn ($b) => ['value' => $b->id, 'en' => $b->code, 'ur' => $b->code])->all(),
-            'networks' => PhoneNetwork::query()->active()->ordered()->get(['id', 'code', 'name'])->map(fn ($n) => ['value' => $n->id, 'code' => $n->code, 'en' => $n->name, 'ur' => $n->name])->all(),
+            'blood_groups' => BloodGroup::query()->where($offered)->ordered()->get(['id', 'code'])->map(fn ($b) => ['value' => $b->id, 'en' => $b->code, 'ur' => $b->code])->all(),
+            'networks' => PhoneNetwork::query()->where($offered)->ordered()->get(['id', 'code', 'name', 'name_ur'])->map(fn ($n) => ['value' => $n->id, 'code' => $n->code, 'en' => $n->name, 'ur' => $n->name_ur ?: $n->name])->all(),
             'referral_sources' => $map($lookups->get('referral_source', [])),
             'admission_types' => $map($lookups->get('admission_type', [])),
             'computer_knowledge' => $map($lookups->get('computer_knowledge', [])),
             'certification_required' => $map($lookups->get('certification_required', [])),
+            'document_types' => collect($lookups->get('document_type', []))->map(fn ($l) => ['value' => $l->code, 'en' => $l->label_en, 'ur' => $l->label_ur ?: $l->label_en, 'required' => $l->is_required])->values()->all(),
             'branches' => $tenant->withoutTenancy(fn () => Branch::query()->whereIn('id', $accessible)->orderByDesc('is_main')->orderBy('name')->get(['id', 'name', 'code']))
                 ->map(fn ($b) => ['value' => $b->id, 'en' => $b->name, 'ur' => $b->name, 'code' => $b->code])->all(),
-            'programs' => $withPrograms ? Program::query()->orderBy('name')->get(['id', 'code', 'name'])
+            'programs' => $withPrograms ? Program::query()
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $keepProgramIds))->orderBy('name')->get(['id', 'code', 'name'])
                 ->map(fn ($p) => ['value' => $p->id, 'en' => $p->name, 'ur' => $p->name, 'code' => $p->code])->all() : [],
         ];
+    }
+
+    /** Form list values the student (and the contacts) use now, for options(). @return list<string> */
+    public static function usedValues(Student $s): array
+    {
+        $networks = $s->contactPoints->concat($s->studentGuardians->flatMap(fn ($g) => $g->guardian?->contactPoints ?? []))->pluck('phone_network_id');
+
+        return $networks->merge($s->only(['district_id', 'qualification_id', 'blood_group_id', 'referral_source_id', 'admission_type_id', 'computer_knowledge_id', 'certification_required_id']))
+            ->filter()->unique()->values()->all();
     }
 
     /** Small guardian lookup for "same family" reuse (siblings). */

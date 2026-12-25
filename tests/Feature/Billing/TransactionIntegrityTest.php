@@ -112,12 +112,28 @@ test('a double submitted enrolment or receipt creates one document and replays t
     $this->actingAs($clerk)->postJson('/payments', $pay)->assertSuccessful()->assertHeader('X-Idempotent-Replay', '1');
     expect($this->as($this->branchA, fn () => Payment::query()->count()))->toBe(2);
 
+    // something else saved in between (other student, other page) does not make the repeat a new receipt
+    $this->actingAs($clerk)->postJson('/payments', ['student_id' => $this->student(null, 'Bilal')->id] + $pay)->assertSuccessful();
+    $this->actingAs($clerk)->postJson('/payments', $pay)->assertHeader('X-Idempotent-Replay', '1');
+    expect($this->as($this->branchA, fn () => Payment::query()->count()))->toBe(3);
+
     // a different amount is a different receipt; an explicit idempotency key also dedupes across bodies' retries
     $this->actingAs($clerk)->postJson('/payments', ['amount' => 101] + $pay)->assertSuccessful()->assertHeaderMissing('X-Idempotent-Replay');
     $key = ['X-Idempotency-Key' => 'pay-'.str_repeat('a', 20)];
     $this->actingAs($clerk)->withHeaders($key)->postJson('/payments', ['amount' => 102] + $pay)->assertSuccessful();
     $this->actingAs($clerk)->withHeaders($key)->postJson('/payments', ['amount' => 102] + $pay)->assertHeader('X-Idempotent-Replay', '1');
-    expect($this->as($this->branchA, fn () => Payment::query()->count()))->toBe(4);
+    expect($this->as($this->branchA, fn () => Payment::query()->count()))->toBe(5);
+});
+
+test('"pay first" pays the first invoice that is not free', function () {
+    DefaultRoles::sync();
+    $s = $this->student();
+    $body = $this->input(['student_id' => $s->id, 'coupon_code' => 'WELCOME2027', 'payment' => ['amount' => 1000, 'method' => 'cash', 'scope' => 'first']]);
+    $id = $this->actingAs($this->cashier())->postJson('/enrollments', $body)->assertCreated()->json('enrollment_id');
+
+    $rows = DB::table('invoices')->where('enrollment_id', $id)->orderBy('due_date')->orderBy('issue_date')->orderBy('id')->get(['total', 'paid_amount'])
+        ->map(fn ($r) => [(float) $r->total, (float) $r->paid_amount])->all();
+    expect($rows[0])->toBe([0.0, 0.0])->and($rows[1])->toBe([1000.0, 1000.0]);
 });
 
 test('a refused or invalid submit is not remembered and can be corrected and sent again', function () {

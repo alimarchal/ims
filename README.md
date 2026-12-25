@@ -19,28 +19,32 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 
 | | |
 |---|---|
-| ![Owner dashboard](docs/screenshots/guide/02-dashboard-owner.png)<br>**Dashboard**: students, collections, overdue and trends for one branch or all | ![Today desk](docs/screenshots/guide/51-today-desk.png)<br>**Today desk**: who owes what today, call / WhatsApp / remind / promise / collect |
-| ![Enrolment seat](docs/screenshots/guide/41-enrol-seat.png)<br>**Enrolment**: pace, start date and a free seat counted over the whole course | ![Schedule](docs/screenshots/guide/43-enrol-schedule.png)<br>**One course at a time**: course and fee schedules generated automatically |
-| ![Timetable matrix](docs/screenshots/guide/60-matrix-teachers.png)<br>**Timetable & capacity**: teachers × hours, printable on A4 | ![Daily fee print](docs/screenshots/guide/52-fee-day.png)<br>**Daily fee print**: every invoice and receipt of the day by class hour |
-| ![Public registration](docs/screenshots/guide/83-public-register-filled.png)<br>**Online registration** from Facebook/WhatsApp campaign links, pending until approved | ![Certificates](docs/screenshots/guide/93-cert-design.png)<br>**Certificates**: 12 designs, English/Urdu/bilingual, QR verification |
-| ![Accounting](docs/screenshots/guide/a1-accounting.png)<br>**Accounting**: money in/out, cash ⇄ bank, books updated automatically | ![Report builder](docs/screenshots/guide/65-builder.png)<br>**Report builder**: any data, conditions, grouping and totals |
-| ![Urdu](docs/screenshots/guide/05-dashboard-urdu.png)<br>**Urdu, right-to-left**, everywhere | ![Phone](docs/screenshots/guide/06-phone-dashboard.png)<br>**Phone and tablet** layouts |
+| ![Owner dashboard](docs/screenshots/guide-en/02-dashboard-owner.png)<br>**Dashboard**: students, collections, overdue and trends for one branch or all | ![Today desk](docs/screenshots/guide-en/51-today-desk.png)<br>**Today desk**: who owes what today, call / WhatsApp / remind / promise / collect |
+| ![Enrolment seat](docs/screenshots/guide-en/41-enrol-seat.png)<br>**Enrolment**: pace, start date and a free seat counted over the whole course | ![Schedule](docs/screenshots/guide-en/43-enrol-schedule.png)<br>**One course at a time**: course and fee schedules generated automatically |
+| ![Timetable matrix](docs/screenshots/guide-en/60-matrix-teachers.png)<br>**Timetable & capacity**: teachers × hours, printable on A4 | ![Daily fee print](docs/screenshots/guide-en/52-fee-day.png)<br>**Daily fee print**: every invoice and receipt of the day by class hour |
+| ![Public registration](docs/screenshots/guide-en/83-public-register-filled.png)<br>**Online registration** from Facebook/WhatsApp campaign links, pending until approved | ![Certificates](docs/screenshots/guide-en/93-cert-design.png)<br>**Certificates**: 12 designs, English/Urdu/bilingual, QR verification |
+| ![Accounting](docs/screenshots/guide-en/a1-accounting.png)<br>**Accounting**: money in/out, cash ⇄ bank, books updated automatically | ![Report builder](docs/screenshots/guide-en/65-builder.png)<br>**Report builder**: any data, conditions, grouping and totals |
+| ![Urdu](docs/screenshots/guide-en/05-dashboard-urdu.png)<br>**Urdu, right-to-left**, everywhere | ![Phone](docs/screenshots/guide-en/06-phone-dashboard.png)<br>**Phone and tablet** layouts |
 
 ## What it does
 
 **Front desk**
 - Five-step admission with masked CNIC (`00000-0000000-0`) and mobile (`0300-1234567`) fields, network detection, duplicate checks, guardians, documents and a live camera photo.
+- Kinds of student documents (domicile, result card ...) are added in Settings > Form lists and show at once in admission, edit and the Documents tab.
 - Student profile with fees, enrolments, documents, notes and history; profile PDF, ID cards (CR80, A4 sheets with crop marks), transfer between branches.
+- Change status (freeze, inactive, re-join, drop, complete) for one student or many selected ones, with a preview; a frozen or inactive student's hours are free at once, and re-joining offers another hour or room when the old one is full.
 - Global search for students, invoices, receipts and certificates; command palette (`Ctrl K`).
 
 **Courses, seats and schedules**
 - Courses, programmes (certificates/diplomas made of courses), pace plans (1, 2, 3, 4 hours a day), rooms and labs with seat counts, daily time slots, Pakistan holiday calendar.
 - Default rule **one course at a time**: a 3-course certificate runs Word → Excel → PowerPoint in the same slot; regular ~1 month per course, fast track ~15 days, crash ~7 days. Other modes can be selected per programme.
+- Enrolment asks for exactly as many hours as the pace has (2 hours a day = 2 hours booked), together or apart, and books a seat in each.
 - Seats are reserved for the whole course period, so a lab can never be overbooked.
 
 **Fees and collections**
 - Fee schedule generated at enrolment; invoices issued on their due date; late fees by rule; price history with branch overrides and price lock.
 - Bulk fee revision with preview and undo; discounts, scholarships, approval-required concessions, coupon codes, offers and printable coupon cards.
+- Manual discount at enrolment (an amount or a percentage of the whole fee), switched on or off in Settings; a picture or PDF can be attached to bank transfers and cheques.
 - Collect fee (oldest first or chosen lines, advance credit), thermal 80 mm and A4 receipts, void with reason, day book and day closing by cashier.
 - Today desk grouped by teacher, class, hour or programme; promise-to-pay; collection sheet PDF; defaulters with ageing.
 - Daily fee print: all of a day's invoices/receipts by class hour, printed at once or sent to every student.
@@ -58,7 +62,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 **Accounts and payroll**
 - Double-entry books per branch through [alimarchal/laravel-chart-of-accounts](https://github.com/alimarchal/laravel-chart-of-accounts): every fee, receipt and expense posts itself.
 - Money in/out, cash ⇄ bank, journal vouchers, trial balance, income statement, balance sheet, cash and bank books, general ledger, receivables ageing, month closing.
-- Payroll: fixed, per-class or fee-share pay, absences, English/Urdu payslips, "My payslips" for staff.
+- Payroll: fixed, per-class, per-hour, per-student or fee-share pay (all students or chosen ones), security deposit, advances, absences over a range of days, own pay period (e.g. 5th to 4th), payslips by hand, approval of one person or all; English/Urdu payslips, "My payslips" for staff.
 
 **Reports**
 - Timetable & capacity matrices (teachers × hours, teacher free capacity, classes/labs, courses) printable on A4 portrait or landscape.
@@ -66,7 +70,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 - Report builder: choose a dataset, columns, conditions, grouping and totals; save and share.
 
 **Administration**
-- Multi-institute, multi-branch tenancy; 9 default roles and 102 permissions with per-role editing; audit log; notifications with sounds; light/dark; English/Urdu with optional Urdu digits.
+- Multi-institute, multi-branch tenancy; 9 default roles and 108 permissions with per-role editing; audit log with filters; searchable settings page and form lists (districts, qualifications, admission types, documents ...); notifications with sounds; light/dark; English/Urdu with optional Urdu digits.
 
 ## Tech stack
 
@@ -77,7 +81,7 @@ Captured from the running application on the synthetic DEMO institute. Red numbe
 | PDFs | mPDF (Urdu Nastaliq), dompdf |
 | Auth and access | Laravel session auth, optional two-step verification, spatie/laravel-permission |
 | Accounting | alimarchal/laravel-chart-of-accounts |
-| Tests | Pest 4 (500+ tests) |
+| Tests | Pest 4 (800+ tests) |
 
 ## Requirements
 
@@ -127,6 +131,17 @@ php artisan queue:work --sleep=2 --tries=3 --max-time=3600   # run under systemd
 
 Point the web server's document root at `public/`, set `APP_URL` to the address users open (it is printed in QR codes and campaign links), and use HTTPS in production.
 
+## Start with an empty institute (real use)
+
+```bash
+php artisan migrate:fresh --seed --empty     # WIPES the database, then sets up a real, empty institute
+php artisan ims:fresh --empty --company="My Institute" --owner-email=me@example.pk   # the same, with options
+```
+
+`--empty` loads all master data (roles, form lists, holidays, courses, programmes, fee types and rates, rooms, slots, discount schemes, message
+templates, accounting books) and one owner login, but no students, staff, documents or money. The owner's password is printed once unless you
+set one. Details: [docs/installation.md](docs/installation.md#7-empty-setup-or-demo-data).
+
 ## Demo data
 
 ```bash
@@ -148,8 +163,9 @@ php artisan ims:accounting:backfill --demo-users   # posts demo vouchers, adds a
 
 - [Installation and troubleshooting](docs/installation.md) · [Operations: deploy, workers, backups, health](docs/operations.md) · [Database](docs/database.md)
 - Module guides (English): [docs/guides](docs/guides) — students, billing, today desk, catalog, CRM, messaging, promotions, public pages, accounting, payroll, certificates, reports
-- **English user guide** (illustrated, print-ready A4, 90 pages): [Markdown](docs/guides/user-guide-en.md) · [HTML](docs/guides/user-guide-en.html) · [PDF](docs/guides/user-guide-en.pdf)
+- **English user guide** (illustrated, print-ready A4): [Markdown](docs/guides/user-guide-en.md) · [HTML](docs/guides/user-guide-en.html) · [PDF](docs/guides/user-guide-en.pdf)
 - **Urdu user guide** with annotated screenshots: [Markdown](docs/guides/urdu/user-guide.md) · [HTML](docs/guides/urdu/user-guide.html) · [PDF](docs/guides/urdu/user-guide.pdf)
+- **Client manuals** (using the software only, no installation): [English](docs/guides/client/IMS-User-Manual-English.pdf) · [Urdu](docs/guides/client/IMS-User-Manual-Urdu.pdf). The same text is the help inside the app (`?` on any page).
 - Pitch material (Urdu): [short proposal](docs/pitch/proposal-short.md) · [detailed proposal](docs/pitch/proposal-long.md) · [presentation (HTML)](docs/pitch/presentation.html) · [presentation (PowerPoint)](docs/pitch/presentation.pptx)
 - Marketplace listing material: [docs/envato](docs/envato)
 

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Services\Pdf\Figure;
+use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
-use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,14 +46,30 @@ class VoucherController extends AccountingController
         ]);
     }
 
-    public function pdf(Request $request, string $voucher, PdfFactory $pdf): HttpResponse
+    public function pdf(Request $request, string $voucher, PdfFactory $pdf, ListDocument $list): HttpResponse
     {
         $scope = $this->objectScope($request);
         $data = $this->books->voucher($scope, $voucher);
-        $company = DB::table('companies')->where('id', app(CurrentTenant::class)->companyId())->first(['name', 'address', 'city', 'phone', 'email']);
-        $bytes = $pdf->fromView('accounting.pdf.voucher', ['v' => $data, 'company' => $company, 'printed_at' => now()->format('d-M-Y H:i')], PdfFactory::A4, $request->boolean('bw', true), 'Voucher '.$voucher);
+        $letterhead = Letterhead::data($data['branch_id'] ?? null);
+        $bytes = PdfFactory::paper($request->query('format')) === PdfFactory::RECEIPT_80MM ? $list->render($this->slip($data), $letterhead, PdfFactory::RECEIPT_80MM)
+            : $pdf->fromView('accounting.pdf.voucher', ['v' => $data] + $letterhead, PdfFactory::A4, $request->boolean('bw', true), 'Voucher '.$voucher);
 
         return PdfFactory::inline($bytes, 'voucher-'.$voucher.'.pdf');
+    }
+
+    /** @param array<string, mixed> $v @return array<string, mixed> */
+    private function slip(array $v): array
+    {
+        $rs = ['type' => 'money', 'decimals' => 2];
+
+        return [
+            'title' => $v['type_name'] ?: $v['type'], 'period' => $v['number'], 'signs' => ['Prepared by', 'Received by'],
+            'details' => array_filter([$v['reversed_by'] ? 'REVERSED BY '.$v['reversed_by'] : null]),
+            'pairs' => [['Date', Carbon::parse($v['date'])->format('d-M-Y')], ['Being', $v['description']], ['Reference', $v['reference']], ['Reverses', $v['reverses']], ['Amount Rs', Figure::money($v['amount'])]],
+            'note' => 'Amount in words: '.$v['amount_words'],
+            'sections' => [ListDocument::section([['key' => 'account', 'text' => 'Account'], ['key' => 'code', 'text' => 'Code'], ['key' => 'description', 'text' => 'Narration'], ['key' => 'side', 'text' => 'Side'], ['key' => 'amount', 'text' => 'Rs'] + $rs],
+                array_map(fn ($l) => (array) $l + ['side' => (float) $l['debit'] ? 'Debit' : 'Credit', 'amount' => (float) $l['debit'] ? $l['debit'] : $l['credit']], $v['lines']))],
+        ];
     }
 
     public function reverse(Request $request, string $voucher): RedirectResponse
@@ -62,11 +80,11 @@ class VoucherController extends AccountingController
         return to_route('accounting.vouchers.show', $number)->with('success', __('Voucher :v reversed by :n.', ['v' => $voucher, 'n' => $number]));
     }
 
-    public function attachment(Request $request, string $voucher, int $attachment): HttpResponse
+    public function attachment(Request $request, string $voucher, int $file): HttpResponse
     {
-        $file = $this->books->attachment($this->objectScope($request), $voucher, $attachment);
-        abort_unless(Storage::disk($file['disk'])->exists($file['path']), 404);
+        $doc = $this->books->attachment($this->objectScope($request), $voucher, $file);
+        abort_unless(Storage::disk($doc['disk'])->exists($doc['path']), 404);
 
-        return Storage::disk($file['disk'])->response($file['path'], $file['name'], ['Content-Type' => $file['mime'] ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk($doc['disk'])->response($doc['path'], $doc['name'], ['Content-Type' => $doc['mime'] ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

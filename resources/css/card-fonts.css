@@ -1,0 +1,5 @@
+/* The print fonts of the student card, only for its live preview: same names and files as PdfFactory. */
+@font-face { font-family: imssans; src: url('../fonts/certificates/NotoSans-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: imssans; src: url('../fonts/certificates/NotoSans-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: urdu; src: url('../fonts/certificates/lateef-regular.ttf'); font-weight: 400; }
+@font-face { font-family: urdu; src: url('../fonts/certificates/lateef-bold.ttf'); font-weight: 700; }

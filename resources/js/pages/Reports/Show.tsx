@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { Download, Printer } from 'lucide-react';
+import { Download } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { Card, buttonClass } from '@/components/ui';
 import { DataList, serverViewStore, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import AppLayout from '@/layouts/AppLayout';
@@ -55,7 +56,8 @@ export default function ReportShow({ report, rows, meta, totals, applied }: Prop
                     case 'dateRange': return { key: f.key, label, type: 'dateRange', fromKey: f.fromKey ?? 'from', toKey: f.toKey ?? 'to' };
                     case 'select': return { key: f.key, label, type: 'select', options: f.options ?? [] };
                     case 'multiselect': return { key: f.key, label, type: 'multiselect', options: f.options ?? [] };
-                    default: return { key: f.key, label, type: 'text', placeholder: f.key === 'as_of' ? 'YYYY-MM-DD' : undefined };
+                    case 'date': return { key: f.key, label, type: 'date' };
+                    default: return { key: f.key, label, type: 'text' };
                 }
             }),
         [report.filters, pick],
@@ -76,11 +78,7 @@ export default function ReportShow({ report, rows, meta, totals, applied }: Prop
                         <Download className="size-4" aria-hidden />
                         {t('reports.exportCsv')}
                     </a>
-                    {/* A4 PDF, portrait or landscape chosen from the column count (reporting module) */}
-                    <a href={`/reporting/reports/${report.key}/pdf${list.queryString ? `?${list.queryString}` : ''}`} target="_blank" rel="noreferrer" className={buttonClass('secondary')} data-testid="export-pdf">
-                        <Printer className="size-4" aria-hidden />
-                        {t('reporting.print')}
-                    </a>
+                    <PrintMenu url={`/reporting/reports/${report.key}/pdf${list.queryString ? `?${list.queryString}` : ''}`} title={title} orient />
                 </div>
             ) : undefined}
         >
@@ -96,11 +94,12 @@ export default function ReportShow({ report, rows, meta, totals, applied }: Prop
                 searchKey={hasSearch ? 'q' : undefined}
                 viewStore={store}
                 simple={!report.can_export}
+                noPrint
                 emptyTitle={t('reports.empty')}
                 exports={report.can_export ? [{ label: t('reports.exportCsvAll'), onClick: (qs) => { window.location.href = `/reports/${report.key}/export${qs ? `?${qs}` : ''}`; } }] : []}
             />
             {totalCols.length > 0 || meta.total > 0 ? (
-                <Card className="print-scope mt-4" data-testid="report-totals">
+                <Card className="mt-4" data-testid="report-totals">
                     <dl className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
                         <div>
                             <dt className="text-[12px] font-medium text-ink-3">{t('reports.rows')}</dt>

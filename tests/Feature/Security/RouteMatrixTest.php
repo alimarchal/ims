@@ -48,7 +48,7 @@ test('every private route declares a permission and binds by uuid', function () 
     $this->assertSame([], $missing, "routes without permission middleware:\n".implode("\n", $missing));
 
     $uuidParams = ['student', 'invoice', 'payment', 'enrollment', 'program', 'course', 'room', 'slot', 'holiday', 'scheme', 'rate', 'feeType',
-        'revision', 'item', 'rule', 'template', 'message', 'issue', 'document', 'note', 'notification', 'branch', 'user', 'pacePlan'];
+        'revision', 'item', 'rule', 'template', 'message', 'issue', 'document', 'note', 'notification', 'branch', 'user', 'pacePlan', 'attachment'];
     $loose = [];
     foreach ($this->appRoutes() as $route) {
         foreach (array_intersect($route->parameterNames(), $uuidParams) as $name) {
@@ -185,6 +185,8 @@ trait RouteMatrixTestHelpers
     /** Routes that only need a signed-in user (own account, own notifications, branch switch, the role-aware dashboard). */
     private const SIGNED_IN_ONLY = [
         'account/', 'notifications', 'settings', 'profile', 'branch/switch', 'logout', 'dashboard',
+        'help/', // the user guide, the same for everybody
+        'print/list', // puts a table the user already has on paper, reads no records
     ];
 
     /**
@@ -217,7 +219,7 @@ trait RouteMatrixTestHelpers
     private function snapshot(): array
     {
         $out = [];
-        foreach (['students', 'student_notes', 'student_documents', 'contact_points', 'student_guardians', 'student_transfers', 'invoices', 'payments',
+        foreach (['students', 'student_notes', 'student_documents', 'contact_points', 'student_guardians', 'student_transfers', 'invoices', 'payments', 'payment_attachments',
             'refunds', 'enrollments', 'enrollment_items', 'enrollment_marks', 'attendance', 'certificate_issues', 'message_outbox', 'courses', 'programs',
             'rooms', 'time_slots', 'holidays', 'fee_rates', 'fee_types', 'discount_schemes', 'users', 'branches', 'accounting_journal_entries'] as $t) {
             $out[$t] = md5(json_encode(DB::table($t)->orderBy('id')->get()->map(fn ($r) => collect((array) $r)->except(['updated_at', 'last_login_at', 'remember_token', 'accounting_branch_id'])->all())->all()));

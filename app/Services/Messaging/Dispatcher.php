@@ -166,12 +166,12 @@ final class Dispatcher
         $local = $now->setTimezone($tz);
         $candidate = $local->setTimeFromTimeString($end);
 
-        return ($candidate->lte($local) ? $candidate->addDay() : $candidate)->setTimezone('UTC');
+        return ($candidate->lte($local) ? $candidate->addDay() : $candidate)->setTimezone(config('app.timezone'));
     }
 
     private function sentTodayCount(string $company): int
     {
         return $this->sentToday[$company] ??= MessageOutbox::withoutGlobalScopes()->where('company_id', $company)->where('status', 'sent')
-            ->where('sent_at', '>=', CarbonImmutable::now(MessagingSettings::timezone($company))->startOfDay()->setTimezone('UTC'))->count();
+            ->where('sent_at', '>=', CarbonImmutable::now(MessagingSettings::timezone($company))->startOfDay()->setTimezone(config('app.timezone')))->count();
     }
 }

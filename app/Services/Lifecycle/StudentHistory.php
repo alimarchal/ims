@@ -207,7 +207,7 @@ final class StudentHistory
             $today = CarbonImmutable::today()->toDateString();
             $rows = DB::table('invoices as i')->leftJoin('enrollments as e', 'e.id', '=', 'i.enrollment_id')->leftJoin('programs as p', 'p.id', '=', 'e.program_id')
                 ->where('i.company_id', $s->company_id)->where('i.student_id', $s->id)->where('i.status', '<>', 'void')
-                ->orderBy('i.due_date')->limit(200)
+                ->orderBy('i.due_date')->orderBy('i.id')->limit(200)
                 ->get(['i.id', 'i.number', 'i.status', 'i.issue_date', 'i.due_date', 'i.total', 'i.paid_amount', 'i.balance', 'i.held_at', 'p.name as program']);
             $dues = [
                 'rows' => $rows->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'status' => $r->status, 'issue_date' => $r->issue_date, 'due_date' => $r->due_date,

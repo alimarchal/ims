@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Events\Lifecycle\EnrollmentLifecycleChanged;
 use App\Models\Academic\Enrollment;
 use App\Models\Academic\EnrollmentItem;
 use App\Models\Academic\EnrollmentItemTeacher;
@@ -9,8 +10,11 @@ use App\Models\Student\Student;
 use App\Models\Student\StudentStatusHistory;
 use App\Services\Lifecycle\LifecycleRecorder;
 use App\Services\Teaching\TeacherNotifier;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 /**
  * Student lifecycle hooks on models owned by other modules (no change to their code paths):
@@ -57,6 +61,9 @@ class LifecycleServiceProvider extends ServiceProvider
                 $r->syncStudent($e->student_id, null);
             }
         });
+
+        // freed or re-booked seats show on the cached dashboards at once
+        Event::listen(EnrollmentLifecycleChanged::class, fn (EnrollmentLifecycleChanged $e) => Cache::put('dash:seats:'.$e->companyId, Str::random(8), 3600));
 
         $notify = function (string $companyId, string $itemId, ?int $teacherId): void {
             if ($teacherId === null) {

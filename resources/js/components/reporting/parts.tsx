@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Download, FileText, Printer, SlidersHorizontal } from 'lucide-react';
-import { Button, MenuItem, MenuLabel, MenuSeparator, Modal, Popover, buttonClass } from '@/components/ui';
-import { PdfPreview } from '@/components/print';
+import type { ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { buttonClass } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
@@ -39,60 +38,13 @@ export function DayStepper({ value, onChange, today }: { value: string; onChange
     );
 }
 
-/** "Filters" button with a count badge; the fields live in a side sheet (hidden by default, per the UI rules). */
-export function FilterSheet({ count, children, onApply, onReset }: { count: number; children: ReactNode; onApply: () => void; onReset: () => void }) {
-    const { t } = useT();
-    const [open, setOpen] = useState(false);
+/** CSV of the same table, beside the print button. */
+export function CsvLink({ href }: { href: string }) {
     return (
-        <>
-            <Button variant="secondary" onClick={() => setOpen(true)} icon={<SlidersHorizontal className="size-4" aria-hidden />} data-testid="filters-open">
-                {t('reporting.filters')}
-                {count > 0 ? <span className="ms-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent-solid px-1.5 text-[11px] font-semibold text-white">{count}</span> : null}
-            </Button>
-            <Modal open={open} onClose={() => setOpen(false)} title={t('reporting.filters')} placement="end" size="sm"
-                footer={<>
-                    <Button variant="ghost" onClick={() => { onReset(); setOpen(false); }}>{t('reporting.reset')}</Button>
-                    <Button variant="primary" onClick={() => { onApply(); setOpen(false); }} data-testid="filters-apply">{t('reporting.apply')}</Button>
-                </>}>
-                <div className="grid gap-4">{children}</div>
-            </Modal>
-        </>
-    );
-}
-
-/** Print menu: A4 auto / portrait / landscape (+ optional extras) opening an in-app PDF preview; CSV beside it. */
-export function PrintMenu({ pdfBase, csvHref, extras = [], title }: { pdfBase: string; csvHref?: string | null; extras?: { label: string; params: string }[]; title: string }) {
-    const { t } = useT();
-    const [src, setSrc] = useState<string | null>(null);
-    const sep = pdfBase.includes('?') ? '&' : '?';
-    const open = (params: string) => setSrc(`${pdfBase}${params ? sep + params : ''}`);
-    return (
-        <div className="flex gap-2">
-            <Popover label={t('reporting.print')} role="menu" align="end" trigger={(p) => (
-                <button {...p} type="button" className={buttonClass('primary')} data-testid="print-menu">
-                    <Printer className="size-4" aria-hidden />
-                    {t('reporting.print')}
-                </button>
-            )}>
-                {({ close }) => (
-                    <>
-                        <MenuLabel>{t('reporting.printA4')}</MenuLabel>
-                        <MenuItem icon={<FileText className="size-4" aria-hidden />} onClick={() => { open('orient=auto'); close(); }}>{t('reporting.orient.auto')}</MenuItem>
-                        <MenuItem onClick={() => { open('orient=portrait'); close(); }}>{t('reporting.orient.portrait')}</MenuItem>
-                        <MenuItem onClick={() => { open('orient=landscape'); close(); }}>{t('reporting.orient.landscape')}</MenuItem>
-                        {extras.length ? <MenuSeparator /> : null}
-                        {extras.map((x) => <MenuItem key={x.params} onClick={() => { open(x.params); close(); }}>{x.label}</MenuItem>)}
-                    </>
-                )}
-            </Popover>
-            {csvHref ? (
-                <a href={csvHref} className={buttonClass('secondary')} data-testid="csv">
-                    <Download className="size-4" aria-hidden />
-                    <span className="max-sm:sr-only">CSV</span>
-                </a>
-            ) : null}
-            <PdfPreview open={src !== null} onClose={() => setSrc(null)} title={title} src={src} />
-        </div>
+        <a href={href} className={buttonClass('secondary')} data-testid="csv">
+            <Download className="size-4" aria-hidden />
+            <span className="max-sm:sr-only">CSV</span>
+        </a>
     );
 }
 

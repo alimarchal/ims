@@ -16,7 +16,7 @@ export function BottomTabs({ nav, onMore }: { nav: ReadonlyArray<NavGroup>; onMo
     const tab = 'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[10.5px] font-medium transition';
     return (
         <nav aria-label={t('shell.tabs')} className="glass no-print pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line md:hidden" data-testid="bottom-tabs">
-            <ul className="mx-auto flex h-14 max-w-lg items-stretch">
+            <ul className="mx-auto flex h-14 rtl:h-[66px] max-w-lg items-stretch">
                 {items.map((item) => {
                     const Icon = iconFor(item.icon);
                     const on = current?.key === item.key;
@@ -27,7 +27,7 @@ export function BottomTabs({ nav, onMore }: { nav: ReadonlyArray<NavGroup>; onMo
                                     <Icon className="size-6" strokeWidth={on ? 2.2 : 1.8} aria-hidden />
                                     {item.badge ? <span className="absolute -end-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-[10px] leading-none font-semibold text-white">{item.badge}</span> : null}
                                 </span>
-                                <span className="max-w-full truncate px-1">{pick(item.label)}</span>
+                                <span className="max-w-full truncate px-1 rtl:pb-1.5">{pick(item.label)}</span>
                             </Link>
                         </li>
                     );

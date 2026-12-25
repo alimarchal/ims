@@ -104,7 +104,7 @@ class GlobalSearchController extends Controller
     {
         return DB::table('invoices as i')->forCompany()->forBranch()->join('students as st', 'st.id', '=', 'i.student_id')
             ->whereNotNull('i.number')->whereRaw('lower(i.number) like ?', [ReportContext::like($q, true)])
-            ->selectRaw("i.id, i.number, i.status, i.total, i.balance, st.first_name || ' ' || coalesce(st.last_name, '') as student")
+            ->selectRaw("i.id, i.number, i.status, i.total, case when i.status = 'void' then 0 else i.balance end as balance, st.first_name || ' ' || coalesce(st.last_name, '') as student")
             ->orderBy('i.number')->limit($limit)->get()
             ->map(fn ($r) => ['id' => $r->id, 'title' => $r->number, 'subtitle' => trim($r->student).' · '.$r->status.' · Rs '.number_format((float) $r->balance).' / '.number_format((float) $r->total),
                 'href' => $this->url('invoices.show', '/invoices/{id}', $r->id)])->all();

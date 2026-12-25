@@ -99,7 +99,7 @@ export default function MessagesIndex({ messages, counts, templates, whatsapp_mo
                 {m.read_at ? <span className="text-[11px] text-success">{t('messaging.read')}</span> : m.delivered_at ? <span className="text-[11px] text-ink-3">{t('messaging.delivered')}</span> : null}
             </div>
         ), value: (m) => m.status },
-        { key: 'when', header: t('messaging.col.when'), card: 'meta', sortKey: 'created_at', cell: (m) => <span className="text-[13px] text-ink-2" title={formatDate(m.created_at, true)}>{m.created_at ? relativeTime(m.created_at) : ''}</span>, value: (m) => m.created_at ?? '' },
+        { key: 'when', header: t('messaging.col.when'), card: 'meta', sortKey: 'created_at', cell: (m) => <span className="text-[13px] text-ink-2" title={formatDate(m.created_at, true)} data-print={formatDate(m.created_at, true)}>{m.created_at ? relativeTime(m.created_at) : ''}</span>, value: (m) => m.created_at ?? '' },
     ];
 
     const filters: FilterDef[] = useMemo(() => [
@@ -116,7 +116,6 @@ export default function MessagesIndex({ messages, counts, templates, whatsapp_mo
         <AppLayout
             title={t('messaging.title')}
             subtitle={t('messaging.subtitle')}
-            wide
             actions={has('messages.send') ? <LinkButton href="/messages/compose" variant="primary" icon={<Plus className="size-4" />}>{t('messaging.new')}</LinkButton> : undefined}
         >
             <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -149,7 +148,7 @@ export default function MessagesIndex({ messages, counts, templates, whatsapp_mo
                 meta={messages.meta}
                 rowKey={(m) => m.id}
                 onRowClick={(m) => setOpen(m)}
-                searchKey="q"
+                searchKey="q" quickKey="status"
                 searchPlaceholder={t('messaging.search')}
                 filters={filters}
                 columns={columns}

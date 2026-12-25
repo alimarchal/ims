@@ -7,8 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Collections\PromiseRequest;
 use App\Models\Billing\Invoice;
 use App\Models\Collections\FeePromise;
-use App\Models\Student\Student;
+use App\Services\Students\StudentAccess;
 use App\Support\Flash;
+use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class PromiseController extends Controller
     public function store(PromiseRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $student = Student::query()->findOrFail($data['student_id']); // branch/company scoped: another branch = 404
+        $student = StudentAccess::billed($data['student_id']); // another branch's student without invoices here = 404
 
         if (! empty($data['invoice_id'])) {
             $invoice = Invoice::query()->where('student_id', $student->id)->findOrFail($data['invoice_id']);
@@ -35,7 +36,7 @@ class PromiseController extends Controller
 
             $promise = new FeePromise(['student_id' => $student->id, 'invoice_id' => $data['invoice_id'] ?? null,
                 'promised_date' => $data['promised_date'], 'note' => $data['note'] ?? null]);
-            $promise->forceFill(['branch_id' => $student->branch_id, 'status' => 'open', 'created_by' => $request->user()->id])->save();
+            $promise->forceFill(['branch_id' => app(CurrentTenant::class)->branchId() ?? $student->branch_id, 'status' => 'open', 'created_by' => $request->user()->id])->save();
         });
 
         return Flash::back('success', __('Saved: :name will pay on :date.', ['name' => $student->full_name, 'date' => CarbonImmutable::parse($data['promised_date'])->format('d-M-Y')]));

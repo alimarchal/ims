@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Button, Card, CardHeader, Checkbox, IconButton, Input, SegmentedControl, Select, Switch } from '@/components/ui';
 import { FileDrop } from '@/components/form';
-import { httpBlob } from '@/lib/http';
-import { LANGUAGES, type Language, type Option } from '@/components/certificates/types';
+import { type Language, type Option } from '@/components/certificates/types';
 import { useT } from '@/lib/i18n';
 
 export interface ExtraField {
@@ -53,6 +51,17 @@ type Result = PrintData['result_mode'];
 
 const PUBLIC_FIELDS = ['program', 'issue_date', 'branch', 'serial', 'grade', 'institute'] as const;
 
+/** The standard look of the certificate (same values as CertificateSettings on the server). */
+const PRINT_DEFAULTS = {
+    photo_default: false, photo_shape: 'rect', photo_scale: 1, result_mode: 'grade', qr_on: true, verify_line: true, security_border: true, watermark: '',
+} as const satisfies Partial<PrintData>;
+
+/** The next number in the chosen pattern, for example DEMO-26-000042. */
+function exampleSerial(format: string, digits: number): string {
+    const y = String(new Date().getFullYear());
+    return (format.includes('{n}') ? format : '{prefix}{n}').replace('{prefix}', `ABC-${y.slice(2)}-`).replace('{yyyy}', y).replace('{yy}', y.slice(2)).replace('{n}', '42'.padStart(Math.min(9, Math.max(3, digits || 6)), '0'));
+}
+
 interface Props {
     data: PrintData;
     setData: <K extends keyof PrintData>(key: K, value: PrintData[K]) => void;
@@ -63,49 +72,13 @@ interface Props {
     sealUrl: string | null;
 }
 
-/** "Fields and print" tab: extra fields, photo, verification line, security options, result printing and a live preview. */
+/** "Fields and print" tab: extra fields, photo, results, verification line, security options, numbering. */
 export default function PrintTab({ data, setData, errors, catalog, templates, programs, sealUrl }: Props) {
-    const { t } = useT();
-    const [tpl, setTpl] = useState(data.default_template);
-    const [lang, setLang] = useState<Language>('en');
-    const [bw, setBw] = useState(false);
-    const [img, setImg] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [failed, setFailed] = useState(false);
-    const prev = useRef<string | null>(null);
-
-    const payload = {
-        template: tpl, language: lang, bw,
-        extra_fields: data.extra_fields,
-        photo_default: data.photo_default, photo_shape: data.photo_shape, photo_scale: data.photo_scale,
-        qr_on: data.qr_on, verify_line: data.verify_line, security_border: data.security_border, watermark: data.watermark, result_mode: data.result_mode,
-    };
-    const key = JSON.stringify(payload);
-
-    useEffect(() => {
-        const ctl = new AbortController();
-        const id = window.setTimeout(() => {
-            setBusy(true);
-            httpBlob('POST', '/certificates/settings/preview', { body: payload, signal: ctl.signal })
-                .then(({ blob }) => {
-                    const url = URL.createObjectURL(blob);
-                    if (prev.current) URL.revokeObjectURL(prev.current);
-                    prev.current = url;
-                    setImg(url);
-                    setFailed(false);
-                })
-                .catch((e) => {
-                    if (!(e instanceof DOMException)) setFailed(true);
-                })
-                .finally(() => setBusy(false));
-        }, 450);
-        return () => {
-            window.clearTimeout(id);
-            ctl.abort();
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [key]);
-
+    const { t, locale } = useT();
+    const name = (c?: CatalogItem) => (locale === 'ur' ? c?.label_ur : c?.label_en) ?? '';
+    const own = programs.filter((p) => (data.program_photo[p.id] ?? p.photo) !== 'inherit' || (data.program_result_mode[p.id] ?? p.result_mode) !== 'inherit').length;
+    const reset = () => (Object.keys(PRINT_DEFAULTS) as (keyof typeof PRINT_DEFAULTS)[]).forEach((k) => setData(k, PRINT_DEFAULTS[k]));
+    const example = exampleSerial(data.serial_format, Number(data.serial_padding));
     const set = (i: number, patch: Partial<ExtraField>) => setData('extra_fields', data.extra_fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
     const move = (i: number, d: -1 | 1) => {
         const a = [...data.extra_fields];
@@ -134,15 +107,14 @@ export default function PrintTab({ data, setData, errors, catalog, templates, pr
     ];
 
     return (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-            <div className="flex flex-col gap-5">
+            <div className="flex min-w-0 flex-col gap-5">
                 <Card className="flex flex-col gap-3">
                     <CardHeader title={t('cert.print.extras')} description={t('cert.print.extrasHint')} />
                     {data.extra_fields.length === 0 ? <p className="text-[13px] text-ink-3">{t('cert.print.extrasNone')}</p> : null}
                     {data.extra_fields.map((f, i) => (
                         <div key={i} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3.5">
                             <div className="flex items-center justify-between gap-2">
-                                <p className="text-[13px] font-semibold text-ink">{catalog.find((c) => c.source === f.source)?.label_en}</p>
+                                <p className="text-[13px] font-semibold text-ink">{name(catalog.find((c) => c.source === f.source))}</p>
                                 <div className="flex items-center gap-1">
                                     <Switch checked={f.show} onChange={(v) => set(i, { show: v })} label={t('cert.print.show')} />
                                     <IconButton label={t('cert.print.up')} variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} icon={<ArrowUp className="size-4" aria-hidden />} />
@@ -166,7 +138,7 @@ export default function PrintTab({ data, setData, errors, catalog, templates, pr
                     ))}
                     {data.extra_fields.length < 8 ? (
                         <div className="flex flex-wrap items-end gap-2">
-                            <Select label={t('cert.print.addField')} value="" options={[{ value: '', label: t('cert.print.pick') }, ...catalog.map((c) => ({ value: c.source, label: c.label_en }))]} onChange={(e) => e.target.value && add(e.target.value)} />
+                            <Select label={t('cert.print.addField')} value="" options={[{ value: '', label: t('cert.print.pick') }, ...catalog.map((c) => ({ value: c.source, label: name(c) }))]} onChange={(e) => e.target.value && add(e.target.value)} />
                             <Button type="button" size="sm" variant="tinted" icon={<Plus className="size-4" aria-hidden />} onClick={() => add('custom')}>{t('cert.print.addCustom')}</Button>
                         </div>
                     ) : null}
@@ -175,25 +147,36 @@ export default function PrintTab({ data, setData, errors, catalog, templates, pr
                 <Card className="flex flex-col gap-4">
                     <CardHeader title={t('cert.print.photo')} description={t('cert.print.photoHint')} />
                     <Switch checked={data.photo_default} onChange={(v) => setData('photo_default', v)} label={t('cert.print.photoDefault')} description={t('cert.print.photoDefaultHint')} />
-                    <SegmentedControl<'rect' | 'circle'> label={t('cert.print.shape')} value={data.photo_shape} onChange={(v) => setData('photo_shape', v)} options={[{ value: 'rect', label: t('cert.print.rect') }, { value: 'circle', label: t('cert.print.circle') }]} />
-                    <SegmentedControl<string> label={t('cert.print.size')} value={String(data.photo_scale)} onChange={(v) => setData('photo_scale', Number(v))} options={[{ value: '0.85', label: t('cert.print.small') }, { value: '1', label: t('cert.print.medium') }, { value: '1.2', label: t('cert.print.large') }]} />
-                    {programs.length ? (
-                        <div className="flex flex-col gap-2">
-                            <p className="text-[13px] font-medium text-ink-2">{t('cert.print.perProgram')}</p>
-                            {programs.map((p) => (
-                                <div key={p.id} className="grid items-end gap-2 sm:grid-cols-[1fr_140px_150px]">
-                                    <p className="truncate text-[13px] text-ink">{p.name}</p>
-                                    <Select label={t('cert.print.photo')} value={data.program_photo[p.id] ?? p.photo} options={[{ value: 'inherit', label: t('cert.print.inherit') }, { value: 'on', label: t('cert.print.on') }, { value: 'off', label: t('cert.print.off') }]} onChange={(e) => setData('program_photo', { ...data.program_photo, [p.id]: e.target.value })} />
-                                    <Select label={t('cert.print.results')} value={data.program_result_mode[p.id] ?? p.result_mode} options={[{ value: 'inherit', label: t('cert.print.inherit') }, ...resultOptions]} onChange={(e) => setData('program_result_mode', { ...data.program_result_mode, [p.id]: e.target.value })} />
-                                </div>
-                            ))}
-                        </div>
-                    ) : null}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1.5"><p className="text-[13px] font-medium text-ink-2">{t('cert.print.shape')}</p>
+                    <SegmentedControl<'rect' | 'circle'> label={t('cert.print.shape')} value={data.photo_shape} onChange={(v) => setData('photo_shape', v)} options={[{ value: 'rect', label: t('cert.print.rect') }, { value: 'circle', label: t('cert.print.circle') }]} /></div>
+                    <div className="flex flex-col gap-1.5"><p className="text-[13px] font-medium text-ink-2">{t('cert.print.size')}</p>
+                    <SegmentedControl<string> label={t('cert.print.size')} value={String(data.photo_scale)} onChange={(v) => setData('photo_scale', Number(v))} options={[{ value: '0.85', label: t('cert.print.small') }, { value: '1', label: t('cert.print.medium') }, { value: '1.2', label: t('cert.print.large') }]} /></div>
+                    </div>
                 </Card>
 
                 <Card className="flex flex-col gap-4">
                     <CardHeader title={t('cert.print.results')} description={t('cert.print.resultsHint')} />
                     <SegmentedControl<Result> label={t('cert.print.results')} value={data.result_mode} onChange={(v) => setData('result_mode', v)} options={resultOptions} />
+                    {programs.length ? (
+                        <details className="group">
+                            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[14px] font-medium text-ink">
+                                <ChevronDown className="size-4 text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
+                                {t('cert.print.perProgram')}
+                                <span className="text-[13px] font-normal text-ink-3">{own ? t('cert.print.perProgramSome', { n: own }) : t('cert.print.perProgramNone')}</span>
+                            </summary>
+                            <div className="mt-2 hidden grid-cols-[1fr_9rem_10rem] gap-3 pb-1 text-[12px] text-ink-3 sm:grid"><span /><span>{t('cert.print.photo')}</span><span>{t('cert.print.results')}</span></div>
+                            <ul className="divide-y divide-line">
+                                {programs.map((p) => (
+                                    <li key={p.id} className="grid grid-cols-2 items-center gap-x-3 gap-y-2 py-2 sm:grid-cols-[1fr_9rem_10rem]">
+                                        <p className="col-span-2 min-w-0 text-[14px] text-ink sm:col-span-1">{p.name}</p>
+                                        <Select hideLabel label={`${t('cert.print.photo')}: ${p.name}`} value={data.program_photo[p.id] ?? p.photo} options={[{ value: 'inherit', label: t('cert.print.inherit') }, { value: 'on', label: t('cert.print.on') }, { value: 'off', label: t('cert.print.off') }]} onChange={(e) => setData('program_photo', { ...data.program_photo, [p.id]: e.target.value })} />
+                                        <Select hideLabel label={`${t('cert.print.results')}: ${p.name}`} value={data.program_result_mode[p.id] ?? p.result_mode} options={[{ value: 'inherit', label: t('cert.print.inherit') }, ...resultOptions]} onChange={(e) => setData('program_result_mode', { ...data.program_result_mode, [p.id]: e.target.value })} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
+                    ) : null}
                 </Card>
 
                 <Card className="flex flex-col gap-4">
@@ -212,9 +195,21 @@ export default function PrintTab({ data, setData, errors, catalog, templates, pr
                 </Card>
 
                 <Card className="flex flex-col gap-4">
+                    <CardHeader title={t('cert.print.serial')} description={t('cert.print.serialAbout')} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <Input label={t('cert.print.serialFormat')} dir="ltr"  value={data.serial_format} onChange={(e) => setData('serial_format', e.target.value)} error={errors.serial_format} />
+                        <Input label={t('cert.print.serialPad')} dir="ltr" inputMode="numeric" fieldClassName="max-w-32" value={data.serial_padding} onChange={(e) => setData('serial_padding', e.target.value.replace(/\D/g, ''))} error={errors.serial_padding} />
+                    </div>
+                    <p className="text-[13px] text-ink-2">{t('cert.print.serialExample')} <span dir="ltr" className="font-semibold tabular-nums text-ink">{example}</span></p>
+                </Card>
+
+                <Card className="flex flex-col gap-4">
                     <CardHeader title={t('doc.title')} description={t('doc.hint')} />
                     <Input label={t('cert.print.docFooter')} maxLength={160} value={data.document_footer} onChange={(e) => setData('document_footer', e.target.value)} error={errors.document_footer} />
-                    <Input label={t('cert.print.docAccent')} dir="ltr" placeholder="#1f3a5f" fieldClassName="max-w-40" value={data.document_accent} onChange={(e) => setData('document_accent', e.target.value)} error={errors.document_accent} />
+                    <div className="flex items-end gap-2">
+                        <input type="color" aria-label={t('cert.print.docAccent')} value={/^#[0-9a-f]{6}$/i.test(data.document_accent) ? data.document_accent : '#1f3a5f'} onChange={(e) => setData('document_accent', e.target.value)} className="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />
+                        <Input label={t('cert.print.docAccent')} dir="ltr" placeholder="#1f3a5f" maxLength={7} fieldClassName="flex-1" value={data.document_accent} onChange={(e) => setData('document_accent', e.target.value)} error={errors.document_accent} />
+                    </div>
                 </Card>
 
                 <Card className="flex flex-col gap-4">
@@ -225,25 +220,8 @@ export default function PrintTab({ data, setData, errors, catalog, templates, pr
                         ))}
                     </div>
                     <Switch checked={data.verified_copy} onChange={(v) => setData('verified_copy', v)} label={t('cert.print.copy')} description={t('cert.print.copyHint')} />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <Input label={t('cert.print.serialFormat')} dir="ltr" hint={t('cert.print.serialHint') + ' {prefix} {yy} {yyyy} {n}'} value={data.serial_format} onChange={(e) => setData('serial_format', e.target.value)} error={errors.serial_format} />
-                        <Input label={t('cert.print.serialPad')} dir="ltr" inputMode="numeric" fieldClassName="max-w-32" value={data.serial_padding} onChange={(e) => setData('serial_padding', e.target.value.replace(/\D/g, ''))} error={errors.serial_padding} />
-                    </div>
                 </Card>
+                <div><Button type="button" variant="ghost" icon={<RotateCcw className="size-4" aria-hidden />} onClick={reset} data-testid="cert-print-reset">{t('cert.print.reset')}</Button><p className="ps-4 text-[12px] text-ink-3">{t('cert.print.resetHint')}</p></div>
             </div>
-
-            <aside className="lg:sticky lg:top-4 lg:self-start">
-                <Card className="flex flex-col gap-3">
-                    <CardHeader title={t('cert.print.preview')} description={t('cert.print.previewHint')} />
-                    <Select label={t('cert.issue.design')} value={tpl} options={templates} onChange={(e) => setTpl(e.target.value)} />
-                    <SegmentedControl<Language> label={t('cert.issue.language')} value={lang} onChange={setLang} options={LANGUAGES.map((l) => ({ value: l, label: t(`cert.lang.${l}` as 'cert.lang.en') }))} />
-                    <Switch checked={bw} onChange={setBw} label={t('cert.issue.bw')} />
-                    <div className="relative min-h-40 overflow-hidden rounded-xl border border-line bg-surface-2">
-                        {img ? <img src={img} alt={t('cert.print.preview')} className={`w-full ${busy ? 'opacity-60' : ''}`} /> : null}
-                        {failed ? <p className="p-4 text-[13px] text-danger">{t('cert.print.previewFail')}</p> : null}
-                    </div>
-                </Card>
-            </aside>
-        </div>
     );
 }

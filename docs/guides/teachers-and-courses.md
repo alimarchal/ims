@@ -70,13 +70,9 @@ How fixed lengths are counted (`WorkingCalendar`, `Course::runEnd()`):
 ## Holidays and the schedule
 
 * A new schedule never puts a class or a due date on an off day: dates move to the next working day.
-* When a holiday is added or removed later, `CalendarChanged` reaches `ScheduleRebuilder`:
-  * Runs that have not started move, and the following runs of the same enrolment shift with them.
-  * Unpaid invoices of the runs that moved move with them.
-  * Runs already in progress and paid invoices stay where they are.
-  * Seat capacity is checked again.
-  * Holidays of one branch only affect that branch.
-* The activity log records `calendar.schedules_shifted`, with how many enrolments and runs moved and the reason.
+* When a holiday is added, moved, switched off or removed later, or the weekly off days change, `CalendarChanged` reaches
+  `CalendarReschedule`: every open enrolment is worked out again. The rules are in [billing.md](billing.md#closed-days-and-the-fee-schedule).
+* The activity log records `calendar.schedules_shifted` or `calendar.schedules_returned`, with the numbers and the reason.
 * The enrolment screen shows *Moved due to holiday: <name>* next to each run that moved.
 
 ## Teacher reports (Overview > Teacher reports)
@@ -114,6 +110,6 @@ Choose a date range. *More filters* adds teacher, room, time slot and branch.
 | Student clash | `App\Services\Enrollment\StudentTimetable` |
 | Teacher links | `App\Services\Enrollment\TeacherLinks`, view `enrollment_item_teacher_links` |
 | Course designer | `App\Services\Catalog\CourseDesigner` |
-| Holiday shifts | `App\Listeners\ShiftSchedulesOnCalendarChange`, `ScheduleRebuilder` |
+| Holiday shifts | `App\Listeners\Billing\ShiftSchedulesOnCalendarChange`, `CalendarReschedule` |
 | Reports | `App\Services\Reports\Teachers\TeacherReports`, `TeacherReportsController`, `routes/teacher_reports.php`, `config/modules/teacher_reports.php`, `resources/views/reports/teachers/pdf.blade.php` |
 | Tests | `tests/Feature/Billing/AcademicFlexibilityTest.php`, `TeacherReportsTest.php`, `tests/Feature/Catalog/CourseDesignTest.php` |

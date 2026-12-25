@@ -15,17 +15,16 @@ use App\Services\Billing\DbRules;
 use App\Services\Calendar\WorkingCalendar;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Moves the not-started part of a schedule. Only PLANNED course runs move (running runs only get a later end when a new
- * holiday falls inside them; done/skipped runs never change) and only UNPAID invoices follow (scheduled: issue + due date;
- * issued/partial: due date). Paid invoices and amounts never change here (re-pricing is the fee revision wizard's job).
+ * "Shift schedule" and re-join: a person moves the not-started part of one schedule. The first planned run starts on the first working day
+ * from $from and the rest follow back to back; seats are checked (refusal with a suggestion when the room is full). Done and skipped runs
+ * never change, a running run only gets the end its calendar says. Unpaid invoices of the moved runs follow (scheduled: issue + due date;
+ * issued/partial: due date); paid invoices and amounts never change here (re-pricing is the fee revision wizard's job).
  *
- *  - calendar mode (CalendarChanged, $manual = false): every run touching [$from, ...] is re-laid on working days, never earlier
- *    than it was; later runs follow back to back.
- *  - manual mode ("shift schedule", $manual = true): the first planned run starts on the first working day from $from and the
- *    rest follow back to back; seats are checked (refusal with a suggestion when the room is full).
+ * The new dates are the intention from now on (planned_from), so later calendar changes (CalendarReschedule) start from them.
  *
  * Returns the number of runs moved.
  */
@@ -33,15 +32,16 @@ class ScheduleRebuilder
 {
     public function __construct(private readonly CapacityService $capacity, private readonly AuditLogger $audit, private readonly StudentTimetable $timetable) {}
 
-    public function shiftFrom(Enrollment $enrollment, CarbonInterface $from, ?string $reason = null, bool $manual = false): int
+    public function shiftFrom(Enrollment $enrollment, CarbonInterface $from, string $reason): int
     {
-        if ($manual && trim((string) $reason) === '') {
+        if (trim($reason) === '') {
             throw new RuleViolation('reason_required', __('A reason is required to shift a schedule.'));
         }
 
-        return DbRules::guard(fn () => DB::transaction(function () use ($enrollment, $from, $reason, $manual) {
+        return DbRules::guard(fn () => DB::transaction(function () use ($enrollment, $from, $reason) {
             /** @var Enrollment $e */
             $e = Enrollment::allBranches()->with('pacePlan')->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
+            $this->capacity->lockRooms($e->branch_id); // before any seat check: locking room by room in course order could deadlock
             $calendar = WorkingCalendar::for($e->company_id, $e->branch_id);
             $from = CarbonImmutable::parse($from->toDateString());
             $items = EnrollmentItem::query()->with(['course', 'slot'])->where('enrollment_id', $e->id)->orderBy('sequence')->lockForUpdate()->get();
@@ -55,7 +55,7 @@ class ScheduleRebuilder
                 }
             }
 
-            if ($manual && ! $items->contains(fn ($i) => $i->status === EnrollmentItemStatus::Planned)) {
+            if (! $items->contains(fn ($i) => $i->status === EnrollmentItemStatus::Planned)) {
                 throw new RuleViolation('nothing_to_shift', __('Every course of this enrolment has already started: nothing can be shifted.'));
             }
 
@@ -76,7 +76,7 @@ class ScheduleRebuilder
 
                 if ($item->status === EnrollmentItemStatus::Running) {
                     if ($item->ends_on->gte($from)) {
-                        $end = $item->course->runEnd($e->pacePlan, $calendar, CarbonImmutable::parse($item->starts_on->toDateString()));
+                        $end = $item->lastDay($e->pacePlan, $calendar, CarbonImmutable::parse($item->starts_on->toDateString()));
                         if (! $end->equalTo($item->ends_on)) {
                             $moved[] = [$item, $item->starts_on, $end];
                         }
@@ -89,26 +89,17 @@ class ScheduleRebuilder
                 }
 
                 // planned
-                if ($manual) {
-                    if ($firstPlanned) {
-                        $start = $calendar->firstWorkingDayFrom($from);
-                        if ($cursor !== null && $start->lt($cursor)) {
-                            throw new RuleViolation('shift_overlaps', __('The new start date overlaps the running course, which ends on :date.', ['date' => $calendar->previousWorkingDay($cursor)->format('d-M-Y')]));
-                        }
-                    } else {
-                        $start = $cursor;
+                $start = $cursor;
+                if ($firstPlanned) {
+                    $start = $calendar->firstWorkingDayFrom($from);
+                    if ($cursor !== null && $start->lt($cursor)) {
+                        throw new RuleViolation('shift_overlaps', __('The new start date overlaps the running course, which ends on :date.', ['date' => $calendar->previousWorkingDay($cursor)->format('d-M-Y')]));
                     }
-                    $firstPlanned = false;
-                } else {
-                    if ($item->ends_on->lt($from) && ($cursor === null || $item->starts_on->gte($cursor))) {
-                        $cursor = $calendar->nextWorkingDay($item->ends_on);
-
-                        continue;
-                    }
-                    $start = $calendar->firstWorkingDayFrom(self::max($cursor, $item->starts_on));
                 }
+                $item->forceFill(['planned_from' => $firstPlanned ? $start->toDateString() : null])->save();
+                $firstPlanned = false;
 
-                $end = $item->course->runEnd($e->pacePlan, $calendar, $start);
+                $end = $item->lastDay($e->pacePlan, $calendar, $start);
                 if (! $start->equalTo($item->starts_on) || ! $end->equalTo($item->ends_on)) {
                     $moved[] = [$item, $start, $end];
                 }
@@ -119,19 +110,19 @@ class ScheduleRebuilder
                 return 0;
             }
 
-            // write new dates (sequence order), checking seats for manual shifts
+            // write new dates (sequence order), checking seats
             foreach ($moved as [$item, $start, $end]) {
-                if ($manual && $item->room_id !== null) {
-                    $this->capacity->assertAvailable($item->room_id, $item->slot_id, $start, $end, $item->slot_count, $e->id, ['course' => $item->course->name]);
+                if ($item->room_id !== null) {
+                    $this->capacity->assertAvailable($item->room_id, $item->slot_id, $start, $end, $item->slot_count, $e->id, ['course' => $item->course->name], $item->slot_ids);
                     $this->timetable->assertFree($e->student_id, $e->branch_id, $item->room_id, $item->slot_id, $item->slot_count,
-                        $start->toDateString(), $end->toDateString(), $e->id, ['course' => $item->course->name]);
+                        $start->toDateString(), $end->toDateString(), $e->id, ['course' => $item->course->name], $item->slot_ids);
                 }
                 $item->forceFill(['starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString()])->save();
             }
 
-            $this->moveInvoices($e, $moved, $items);
+            $this->moveInvoices($e, array_map(fn ($m) => $m[0]->id, $moved), $items);
 
-            $this->audit->log($manual ? 'schedule.shifted' : 'schedule.calendar_shift', $e, [
+            $this->audit->log('schedule.shifted', $e, [
                 'from' => $from->toDateString(), 'reason' => $reason, 'moved' => count($moved),
                 'runs' => array_map(fn ($m) => [$m[0]->course->code, $m[1]->toDateString(), $m[2]->toDateString()], $moved),
             ]);
@@ -140,25 +131,23 @@ class ScheduleRebuilder
         }));
     }
 
-    /** @param list<array{0: EnrollmentItem, 1: CarbonImmutable, 2: CarbonImmutable}> $moved */
-    private function moveInvoices(Enrollment $e, array $moved, $items): void
+    /** @param list<string> $movedIds @param Collection<int, EnrollmentItem> $items every run, by sequence */
+    private function moveInvoices(Enrollment $e, array $movedIds, Collection $items): void
     {
         $settings = BillingSettings::for($e->company_id, $e->branch_id);
         $today = CarbonImmutable::today();
 
-        foreach ($moved as [$item, $start]) {
-            $invoiceIds = InvoiceLine::query()->where('enrollment_item_id', $item->id)->distinct()->pluck('invoice_id');
-            $invoices = Invoice::allBranches()->whereIn('id', $invoiceIds)->lockForUpdate()->get();
-            foreach ($invoices as $inv) {
-                $this->retime($inv, $start, $settings->invoiceLeadDays(), $today);
+        // an invoice for several courses is due with the first of them
+        $lines = InvoiceLine::query()->whereIn('enrollment_item_id', $items->pluck('id'))->get(['invoice_id', 'enrollment_item_id'])->groupBy('invoice_id');
+        $invoices = Invoice::allBranches()->whereIn('id', $lines->keys())->orderBy('id')->lockForUpdate()->get();
+        foreach ($invoices as $inv) {
+            $first = $items->first(fn ($i) => $lines[$inv->id]->contains('enrollment_item_id', $i->id));
+            if (in_array($first->id, $movedIds, true)) {
+                $this->retime($inv, $first->starts_on, $settings->invoiceLeadDays(), $today);
             }
         }
 
         // closing invoice: an invoice of this enrolment without course lines follows the last run's end
-        $lastEnd = $items->sortBy('sequence')->last()?->ends_on;
-        if ($lastEnd === null) {
-            return;
-        }
         $closing = Invoice::allBranches()->where('enrollment_id', $e->id)
             ->whereNotIn('id', InvoiceLine::query()->select('invoice_id')->whereNotNull('enrollment_item_id'))
             ->whereIn('id', InvoiceLine::query()->select('invoice_lines.invoice_id')
@@ -166,7 +155,7 @@ class ScheduleRebuilder
                 ->whereIn('fee_types.kind', ['diploma', 'exam', 'other']))
             ->lockForUpdate()->get();
         foreach ($closing as $inv) {
-            $this->retime($inv, CarbonImmutable::parse($lastEnd), $settings->closingLeadDays(), $today);
+            $this->retime($inv, $items->last()->ends_on, $settings->closingLeadDays(), $today);
         }
     }
 
@@ -175,6 +164,7 @@ class ScheduleRebuilder
         if (in_array($inv->status, [InvoiceStatus::Paid, InvoiceStatus::Void], true)) {
             return;
         }
+        $inv->forceFill(['due_anchor' => null, 'due_offset' => 0, 'due_late_since' => null]); // from now on it follows its course again
 
         if ($inv->status === InvoiceStatus::Scheduled) {
             $issue = $due->subDays($lead);

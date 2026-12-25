@@ -49,7 +49,7 @@ final class PayrollReports
                 FROM payroll_run_items GROUP BY line_id) AS k"), 'k.line_id', '=', 'l.id')
             ->groupBy('l.profile_id')
             ->selectRaw('MAX(l.name) AS name, COUNT(*) AS months, COALESCE(SUM(k.base), 0) AS base, COALESCE(SUM(k.share), 0) AS share, COALESCE(SUM(k.classes), 0) AS classes,
-                SUM(l.earnings) AS earnings, SUM(l.deductions) AS deductions, SUM(l.retention) AS retention, SUM(l.recovery) AS recovery, SUM(l.net) AS net,
+                SUM(l.earnings) AS earnings, SUM(l.deductions) AS deductions, SUM(l.retention) AS retention, SUM(l.recovery) AS recovery, SUM(GREATEST(l.net, 0)) AS net,
                 COALESCE(SUM(l.net) FILTER (WHERE l.paid_on IS NOT NULL), 0) AS paid')
             ->orderBy('name')->get();
 
@@ -68,7 +68,7 @@ final class PayrollReports
             ->groupBy('r.id', 'r.period', 'r.number', 'b.name')
             ->selectRaw("to_char(r.period, 'YYYY-MM') AS month, r.number, b.name AS branch, COUNT(l.id) AS people, COALESCE(SUM(l.earnings), 0) AS earnings,
                 COALESCE(SUM(l.deductions), 0) AS deductions, COALESCE(SUM(l.retention), 0) AS retention, COALESCE(SUM(l.recovery), 0) AS recovery,
-                COALESCE(SUM(l.net), 0) AS net, COALESCE(SUM(l.net) FILTER (WHERE l.paid_on IS NOT NULL), 0) AS paid")
+                COALESCE(SUM(GREATEST(l.net, 0)), 0) AS net, COALESCE(SUM(l.net) FILTER (WHERE l.paid_on IS NOT NULL), 0) AS paid")
             ->orderBy('r.period')->orderBy('b.name')->get();
 
         return [[
@@ -81,7 +81,7 @@ final class PayrollReports
 
     private function share($q): array
     {
-        $rows = $q->join('payroll_share_basis as s', 's.run_id', '=', 'r.id')->join('payroll_profiles as p', 'p.id', '=', 's.profile_id')
+        $rows = $q->join('payroll_share_basis as s', fn ($j) => $j->on('s.run_id', '=', 'r.id')->where('s.left_out', false))->join('payroll_profiles as p', 'p.id', '=', 's.profile_id')
             ->leftJoin('courses as c', 'c.id', '=', 's.course_id')
             ->groupBy('s.profile_id', 's.course_id')
             ->selectRaw("MAX(p.name) AS name, COALESCE(MAX(c.name), '-') AS course, COUNT(DISTINCT s.student_id) AS students,

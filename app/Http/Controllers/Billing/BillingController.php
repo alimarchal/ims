@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Billing;
 
 use App\Exceptions\RuleViolation;
 use App\Http\Controllers\Controller;
+use App\Models\Academic\Program;
+use App\Models\Branch;
 use App\Models\Student\Student;
 use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Spatie\QueryBuilder\AllowedFilter;
 
 /** Shared helpers of the enrolment / billing screens. */
 abstract class BillingController extends Controller
@@ -65,6 +70,51 @@ abstract class BillingController extends Controller
 
         return User::query()->forCompany((string) $companyId)->where('uuid', $uuid)->value('id')
             ?? throw new RuleViolation('teacher_invalid', __('The chosen teacher was not found.'));
+    }
+
+    /**
+     * Branch filter options: only while "all branches" is open (inside one branch the list has one branch anyway).
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    protected function branchOptions(): array
+    {
+        if ($this->tenant()->branchId() !== null) {
+            return [];
+        }
+
+        return Branch::query()->whereIn('id', $this->tenant()->accessibleBranchIds())->orderBy('name')->get(['id', 'name'])
+            ->map(fn (Branch $b) => ['value' => $b->id, 'label' => $b->name])->all();
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    protected function programOptions(): array
+    {
+        return Program::query()->orderBy('name')->get(['id', 'name'])->map(fn (Program $p) => ['value' => $p->id, 'label' => $p->name])->all();
+    }
+
+    /** Multi-value filter: "a,b" or a list. @return list<string> */
+    protected static function many(mixed $v): array
+    {
+        return array_values(array_filter(array_map(fn ($x) => trim((string) $x), is_string($v) ? explode(',', $v) : (array) $v), fn ($x) => $x !== ''));
+    }
+
+    /** Uuids only, so a hand-typed URL never reaches the database as a bad cast. @return list<string> */
+    protected static function uuids(mixed $v): array
+    {
+        return array_values(array_filter(self::many($v), fn ($id) => Str::isUuid($id)));
+    }
+
+    /** Date bound filter (Y-m-d; anything else is ignored). */
+    protected static function dateFilter(string $name, string $column, string $op): AllowedFilter
+    {
+        return AllowedFilter::callback($name, fn ($q, $v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) !== false ? $q->whereDate($column, $op, $v) : $q);
+    }
+
+    /** Money bound filter (plain number; anything else is ignored). */
+    protected static function amountFilter(string $name, string|Expression $column, string $op): AllowedFilter
+    {
+        return AllowedFilter::callback($name, fn ($q, $v) => is_string($v) && preg_match('/^\d{1,9}(\.\d{1,2})?$/', $v) ? $q->where($column, $op, $v) : $q);
     }
 
     protected static function student(Student $s): array

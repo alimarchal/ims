@@ -2,6 +2,11 @@
 
 namespace App\Services\Students;
 
+use App\Exceptions\RuleViolation;
+use App\Models\Academic\Enrollment;
+use App\Models\Billing\Invoice;
+use App\Models\Billing\Payment;
+use App\Models\Student\ContactPoint;
 use App\Models\Student\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,5 +62,63 @@ final class StudentAccess
         }
 
         return self::scope($query, $user)->whereKey($uuid)->firstOrFail();
+    }
+
+    /**
+     * Every student of the institute, for looking up the student of an enrolment, invoice or receipt that the current branch owns: the
+     * student may have moved to another branch or been archived since. Use it only as a filter on (or for the name of) such a document.
+     */
+    public static function ofDocuments(): Builder
+    {
+        return Student::allBranches()->withTrashed();
+    }
+
+    /**
+     * The student whose fees the current branch handles: its own student, or one who left but has invoices or receipts here (those stay
+     * with the branch that issued them). Everybody else is a 404. Gives the right to these documents only, not to profile or contacts.
+     */
+    public static function billed(string $uuid): Student
+    {
+        return Student::query()->find($uuid) ?? self::ofDocuments()->whereKey($uuid)
+            ->where(fn (Builder $q) => $q->whereIn('id', Invoice::query()->select('student_id'))->orWhereIn('id', Payment::query()->select('student_id')))
+            ->firstOrFail();
+    }
+
+    /** Mobile number of a student of the current branch (archived ones too); null for a student who moved to another branch. */
+    public static function phone(string $uuid): ?string
+    {
+        return self::phones([$uuid])[$uuid] ?? null;
+    }
+
+    /** @param iterable<string> $uuids @return array<string, string> student id => primary mobile, see phone() */
+    public static function phones(iterable $uuids): array
+    {
+        return ContactPoint::query()->whereIn('student_id', Student::withTrashed()->select('id')->whereIn('id', $uuids))->where('kind', 'mobile')->where('is_active', true)
+            ->orderBy('is_primary')->pluck('value', 'student_id')->all(); // the primary one comes last and wins
+    }
+
+    /** Refuse an action that needs the student's contacts when they belong to another branch now. */
+    public static function assertHere(Student $student): void
+    {
+        if (! Student::query()->whereKey($student->id)->exists()) {
+            throw new RuleViolation('student_elsewhere', self::left($student));
+        }
+    }
+
+    /** Why the profile does not open, for a student who has documents in the current branch; null for anybody else. */
+    public static function leftMessage(string $uuid, User $user): ?string
+    {
+        $student = self::scope(self::ofDocuments(), $user)->whereKey($uuid)
+            ->where(fn (Builder $q) => $q->whereIn('id', Enrollment::query()->select('student_id'))->orWhereIn('id', Invoice::query()->select('student_id'))
+                ->orWhereIn('id', Payment::query()->select('student_id')))->first();
+
+        return $student === null || Student::query()->whereKey($uuid)->exists() ? null : self::left($student);
+    }
+
+    private static function left(Student $student): string
+    {
+        return $student->trashed()
+            ? __(':name is archived. Restore the student first.', ['name' => $student->full_name])
+            : __(':name is now in another branch. That branch keeps the profile and the contact numbers.', ['name' => $student->full_name]);
     }
 }

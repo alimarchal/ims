@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Ban, Undo2 } from 'lucide-react';
+import { Ban, Download, FileText, Paperclip, Undo2 } from 'lucide-react';
 import { MoneyInput } from '@/components/form';
 import { Button, Card, DescriptionList, Modal, Select, StatusPill, Textarea, useDialog } from '@/components/ui';
-import { DateText, InvoiceStatus, Money, PrintMenu, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
+import { AttachmentField, uploadAttachment } from '@/components/billing/Attachment';
+import { DateText, InvoiceStatus, Money, SimpleTable, type Option, type StudentRef } from '@/components/billing/parts';
+import { PrintMenu } from '@/components/print';
 import { SendMenu } from '@/components/documents/SendMenu';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -13,14 +15,16 @@ interface Payment {
     id: string; number: string; student: StudentRef; received_on: string; method: string; amount: string; reference: string | null; status: string;
     cashier: string | null; created_at: string | null; void_reason: string | null; voided_by: string | null; unallocated: string;
     allocations: { invoice_id: string; number: string | null; due_date: string | null; status: string | null; amount: string }[];
+    attachments: { id: string; name: string; mime: string; size: number; at: string | null; by: string | null; url: string }[];
     refunds: { id: string; number: string; date: string; method: string; amount: string; reason: string; status: string; by: string | null }[];
 }
-interface Props { payment: Payment; methods: Option[]; can: { void: boolean; refund: boolean } }
+interface Props { payment: Payment; methods: Option[]; can: { attach: boolean; void: boolean; refund: boolean } }
 
 export default function PaymentShow({ payment: p, methods, can }: Props) {
     const { t } = useT();
     const dialog = useDialog();
     const [refund, setRefund] = useState(false);
+    const [attach, setAttach] = useState(false);
     const label = (m: string) => methods.find((x) => x.value === m)?.label ?? m;
 
     const voidIt = async () => {
@@ -30,7 +34,7 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
 
     const actions = (
         <div className="flex flex-wrap gap-2">
-            <PrintMenu url={`/payments/${p.id}/pdf`} title={p.number} thermal variant="primary" />
+            <PrintMenu url={`/payments/${p.id}/pdf`} title={p.number} variant="primary" />
             <SendMenu type="receipt" id={p.id} />
             {can.refund ? <Button variant="secondary" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setRefund(true)}>{t('billing.refund')}</Button> : null}
             {can.void ? <Button variant="danger-ghost" icon={<Ban className="size-4" aria-hidden />} onClick={() => void voidIt()}>{t('billing.void')}</Button> : null}
@@ -39,7 +43,8 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
 
     return (
         <AppLayout title={p.number} subtitle={`${p.student.name} · ${p.student.admission_no}`} backHref="/payments" actions={actions}>
-            <div className="flex flex-col gap-4">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="flex min-w-0 flex-col gap-4">
                 {p.status === 'void' ? (
                     <div className="rounded-[14px] bg-danger-soft px-4 py-3 text-[14px]">
                         <p className="font-semibold text-danger">{t('billing.receipt.voided')}</p>
@@ -88,9 +93,59 @@ export default function PaymentShow({ payment: p, methods, can }: Props) {
                         </SimpleTable>
                     </Card>
                 ) : null}
+                </div>
+                <Card className="flex h-fit flex-col gap-3" data-testid="attachments">
+                    <h2 className="text-[15px] font-semibold">{t('billing.attachments')}</h2>
+                    {p.attachments.length === 0 ? <p className="text-[13.5px] text-ink-3">{t('billing.attach.none')}</p> : (
+                        <ul className="flex flex-col gap-3">
+                            {p.attachments.map((a) => (
+                                <li key={a.id} className="flex flex-col gap-2">
+                                    {a.mime.startsWith('image/') ? (
+                                        <a href={a.url} target="_blank" rel="noopener" className="overflow-hidden rounded-[12px] bg-surface-2"><img src={a.url} alt={a.name} loading="lazy" className="max-h-56 w-full object-contain" /></a>
+                                    ) : null}
+                                    <div className="flex items-center gap-2 text-[13px]">
+                                        <FileText className="size-4 shrink-0 text-ink-3" aria-hidden />
+                                        <a href={a.url} target="_blank" rel="noopener" className="min-w-0 flex-1 truncate font-medium text-accent hover:underline">{a.name}</a>
+                                        <a href={`${a.url}?download=1`} aria-label={t('billing.attach.download', { name: a.name })} className="grid size-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-hover"><Download className="size-4" aria-hidden /></a>
+                                    </div>
+                                    <p className="text-[12px] text-ink-3">{a.by ?? ''}{a.at ? ` · ${formatDate(a.at, true)}` : ''}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {can.attach ? <Button variant="secondary" icon={<Paperclip className="size-4" aria-hidden />} onClick={() => setAttach(true)}>{t('billing.attach.add')}</Button> : null}
+                </Card>
             </div>
-            {can.refund ? <RefundModal open={refund} onClose={() => setRefund(false)} payment={p} methods={methods} /> : null}
+            {can.attach ? <AttachModal open={attach} onClose={() => setAttach(false)} id={p.id} /> : null}
+            {can.refund && refund ? <RefundModal open onClose={() => setRefund(false)} payment={p} methods={methods} /> : null}
         </AppLayout>
+    );
+}
+
+function AttachModal({ open, onClose, id }: { open: boolean; onClose: () => void; id: string }) {
+    const { t } = useT();
+    const dialog = useDialog();
+    const [file, setFile] = useState<File | null>(null);
+    const [busy, setBusy] = useState(false);
+    const save = async () => {
+        if (!file) return;
+        setBusy(true);
+        try {
+            await uploadAttachment(id, file);
+            setFile(null);
+            onClose();
+            router.reload({ only: ['payment'] });
+        } catch (e) {
+            await dialog.error(e);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Modal open={open} onClose={onClose} title={t('billing.attach.add')} size="sm"
+            footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!file} onClick={() => void save()}>{t('common.save')}</Button></>}>
+            <AttachmentField file={file} onChange={setFile} />
+        </Modal>
     );
 }
 

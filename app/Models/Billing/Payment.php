@@ -6,6 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Scopes\BranchScope;
 use App\Models\Student\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +51,7 @@ class Payment extends Model
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withoutGlobalScope(BranchScope::class)->withTrashed(); // the student may have moved to another branch since
     }
 
     public function allocations(): HasMany
@@ -61,6 +62,11 @@ class Payment extends Model
     public function refunds(): HasMany
     {
         return $this->hasMany(Refund::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(PaymentAttachment::class);
     }
 
     public function receiver(): BelongsTo

@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { Badge, Card, EmptyState, Switch, errorMessage, useToast } from '@/components/ui';
+import { useMemo, useState } from 'react';
+import { Search, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input, SegmentedControl, Switch, errorMessage, useToast } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { api } from '@/lib/http';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -27,6 +27,13 @@ export default function TeachingPermissions({ switches, teachers }: Props) {
     const toast = useToast();
     const [rows, setRows] = useState(teachers);
     const [busy, setBusy] = useState<string | null>(null);
+    const [q, setQ] = useState('');
+    const [show, setShow] = useState<'active' | 'changed' | 'all'>('active');
+    const shown = useMemo(() => {
+        const needle = q.trim().toLowerCase();
+        return rows.filter((r) => (needle === '' || `${r.name} ${r.email ?? ''}`.toLowerCase().includes(needle))
+            && (show === 'all' || (show === 'active' ? r.is_active : switches.some((s) => r.values[s] !== r.defaults[s]))));
+    }, [rows, q, show, switches]);
 
     const toggle = async (tc: Teacher, perm: string, on: boolean) => {
         if (busy) return;
@@ -44,10 +51,18 @@ export default function TeachingPermissions({ switches, teachers }: Props) {
     };
 
     return (
-        <AppLayout title={t('teach.perm.title')} subtitle={t('teach.perm.subtitle')}>
+        <AppLayout title={t('teach.perm.title')} subtitle={t('teach.perm.subtitle')} crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}>
             {rows.length === 0 ? <Card><EmptyState icon={ShieldCheck} title={t('teach.perm.none')} description={t('teach.perm.noneHint')} compact /></Card> : (
-                <div className="grid gap-4 md:grid-cols-2">
-                    {rows.map((tc) => (
+                <>
+                <Card className="mb-4 flex flex-wrap items-center gap-2 !p-4">
+                    <Input label={t('core.common.search')} hideLabel type="search" placeholder={t('core.common.search')} fieldClassName="min-w-52 flex-1 sm:max-w-md" leading={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} />
+                    <SegmentedControl<'active' | 'changed' | 'all'> label={t('core.common.status')} value={show} onChange={setShow} className="max-sm:w-full"
+                        options={[{ value: 'active', label: t('core.common.active') }, { value: 'changed', label: t('admin.teachers.changed') }, { value: 'all', label: t('admin.all') }]} />
+                    <span className="ms-auto text-[13px] text-ink-3 tabular-nums">{t('admin.teachers.count', { n: shown.length })}</span>
+                </Card>
+                {shown.length === 0 ? <Card><EmptyState icon={Search} title={t('list.emptyFiltered')} action={<Button onClick={() => { setQ(''); setShow('all'); }}>{t('filters.clearAll')}</Button>} compact /></Card> : null}
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {shown.map((tc) => (
                         <Card key={tc.uuid} data-testid="teacher-perm">
                             <div className="mb-3 flex items-center gap-2">
                                 <div className="min-w-0 flex-1">
@@ -66,6 +81,7 @@ export default function TeachingPermissions({ switches, teachers }: Props) {
                         </Card>
                     ))}
                 </div>
+                </>
             )}
         </AppLayout>
     );

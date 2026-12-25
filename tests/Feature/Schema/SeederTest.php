@@ -43,6 +43,9 @@ test('demo seeder builds consistent money and is idempotent', function () {
     $this->assertGreaterThan(40, DB::table('invoices')->where('company_id', $c)->count());
     $this->assertGreaterThan(0, DB::table('payments')->where('company_id', $c)->count());
 
+    // a late fine only on an invoice that was late (5 grace days), never on one still to fall due
+    $this->assertSame(0, DB::table('invoices')->where('company_id', $c)->where('fine_total', '>', 0)->where('due_date', '>=', now('Asia/Karachi')->subDays(5)->toDateString())->count());
+
     // paid_amount cache = allocations of posted payments (what `ims:verify-billing`-style checks assert)
     $drift = DB::selectOne("SELECT count(*) AS n FROM invoices i WHERE i.company_id = ? AND i.paid_amount <> COALESCE((
         SELECT sum(a.amount) FROM payment_allocations a JOIN payments p ON p.id = a.payment_id AND p.status = 'posted' WHERE a.invoice_id = i.id), 0)", [$c]);

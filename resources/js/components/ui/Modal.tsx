@@ -122,7 +122,8 @@ export function Modal({
             )}
             data-testid={testId}
         >
-            <div className="glass-scrim anim-fade absolute inset-0" onClick={dismissible ? onClose : undefined} aria-hidden />
+            {/* detail > 1 = the second click of a double click on the button that opened this dialog: not a wish to close it */}
+            <div className="glass-scrim anim-fade absolute inset-0" onClick={dismissible ? (e) => { if (e.detail < 2) onClose(); } : undefined} aria-hidden />
             <div
                 ref={panel}
                 role={dismissible ? 'dialog' : 'alertdialog'}

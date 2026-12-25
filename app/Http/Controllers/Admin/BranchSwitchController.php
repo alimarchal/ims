@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Middleware\ResolveTenant;
 use App\Services\Audit\AuditLogger;
+use App\Support\Tenancy\OtherBranch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +25,6 @@ class BranchSwitchController extends AdminController
         $request->session()->put(ResolveTenant::SESSION_BRANCH, $target);
         app(AuditLogger::class)->log('branch.switched', null, ['branch_id' => $target]);
 
-        return back(303);
+        return back(303)->with(OtherBranch::SWITCHED, true);
     }
 }

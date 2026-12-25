@@ -15,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
 
 /** Fee types (heads of income) and the effective-dated late-fee rules. */
 class FeeTypeController extends CatalogController
@@ -24,10 +26,19 @@ class FeeTypeController extends CatalogController
         $today = today()->toDateString();
         $user = $request->user();
 
+        $types = QueryBuilder::for(FeeType::query()->withCount(['rates as rates_count' => fn ($q) => $q->effectiveOn($today)]))
+            ->allowedFilters([
+                AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
+                AllowedFilter::callback('kind', fn ($q, $v) => $q->whereIn('kind', array_intersect((array) $v, FeeKind::values()))),
+                $this->statusFilter(),
+            ])
+            ->allowedSorts(['sort', 'name', 'code', 'kind'])->defaultSort('sort', 'name')
+            ->paginate($this->perPage($request))->withQueryString();
+
         return Inertia::render('Catalog/Fees/Types', [
-            'types' => FeeType::query()->active()->get()->merge(FeeType::query()->where('is_active', false)->get())
-                ->map(fn (FeeType $t) => ['id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'name_ur' => $t->name_ur, 'kind' => $t->kind->value,
-                    'income_account_role' => $t->income_account_role, 'sort' => $t->sort, 'is_active' => $t->is_active])->values(),
+            'types' => $this->page($types, fn (FeeType $t) => ['id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'name_ur' => $t->name_ur, 'kind' => $t->kind->value,
+                'income_account_role' => $t->income_account_role, 'sort' => $t->sort, 'is_active' => $t->is_active, 'rates_count' => $t->rates_count]),
+            'fines' => FeeType::query()->active()->where('kind', FeeKind::Fine->value)->get(['id', 'name']),
             'late_rules' => LateFeeRule::query()->with(['feeType:id,name', 'branch:id,name,code'])->orderByDesc('effective_from')->get()
                 ->map(fn (LateFeeRule $r) => ['id' => $r->id, 'fee_type' => $r->feeType?->name, 'fee_type_id' => $r->fee_type_id, 'branch' => $r->branch?->only(['id', 'name', 'code']),
                     'grace_days' => $r->grace_days, 'type' => $r->type->value, 'value' => (string) $r->value, 'cap' => $r->cap === null ? null : (string) $r->cap,
@@ -58,12 +69,9 @@ class FeeTypeController extends CatalogController
         return back()->with('success', __('Fee type saved.'));
     }
 
-    public function destroy(FeeType $feeType, AuditLogger $audit): RedirectResponse
+    public function status(Request $request, FeeType $feeType, AuditLogger $audit): RedirectResponse
     {
-        $this->deleteOrExplain($feeType, 'fee_type_in_use', __('This fee type has rates or invoice lines. Deactivate it instead.'));
-        $audit->log('fee_type.deleted', $feeType, ['code' => $feeType->code]);
-
-        return back()->with('success', __('Fee type deleted.'));
+        return $this->setActive($request, $feeType, 'fee_type', $audit);
     }
 
     public function storeLateRule(LateFeeRuleRequest $request, FeeRateService $service): RedirectResponse

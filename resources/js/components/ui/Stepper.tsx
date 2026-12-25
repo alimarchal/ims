@@ -11,22 +11,22 @@ export interface StepDef {
 }
 
 /** Progress header for wizards. Horizontal with labels on tablet+, compact "Step 2 of 4" bar on phones. */
-export function Stepper({ steps, current, onStepClick }: { steps: ReadonlyArray<StepDef>; current: number; onStepClick?: (index: number) => void }) {
+export function Stepper({ steps, current, onStepClick, free }: { steps: ReadonlyArray<StepDef>; current: number; onStepClick?: (index: number) => void; free?: boolean }) {
     const step = steps[current];
     return (
         <nav aria-label={t('wizard.progress')}>
-            <div className="sm:hidden">
+            <div className={cn('sm:hidden', free && 'mb-2')}>
                 <p className="text-[12px] font-medium text-ink-3">{t('wizard.stepOf', { n: current + 1, total: steps.length })}</p>
                 <p className="text-[17px] font-semibold text-ink">{step?.title}</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-active">
                     <div className="h-full rounded-full bg-accent-solid transition-[width] duration-300" style={{ width: `${((current + 1) / steps.length) * 100}%` }} />
                 </div>
             </div>
-            <ol className="hidden items-center gap-2 sm:flex">
+            <ol className={cn('items-center gap-2 sm:flex', free ? 'flex' : 'hidden')}>
                 {steps.map((s, i) => {
-                    const done = i < current;
+                    const done = !free && i < current;
                     const on = i === current;
-                    const clickable = onStepClick && i < current;
+                    const clickable = onStepClick && (free ? i !== current : i < current);
                     return (
                         <li key={s.key} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
                             <button
@@ -76,13 +76,15 @@ interface WizardProps {
     step?: number;
     onStepChange?: (i: number) => void;
     onCancel?: () => void;
+    /** Editing an existing record: every step is reachable from the header and the record can be saved from any step. */
+    free?: boolean;
 }
 
 /**
  * Wizard shell: Stepper on top, one step's content, sticky Back / Next bar (thumb reach on phones). Each step validates before moving on.
  * Keep 3-6 steps with few fields each (reception staff: one decision per screen).
  */
-export function Wizard({ steps, onFinish, finishLabel, busy, step: controlled, onStepChange, onCancel }: WizardProps) {
+export function Wizard({ steps, onFinish, finishLabel, busy, step: controlled, onStepChange, onCancel, free }: WizardProps) {
     const [inner, setInner] = useState(0);
     const [checking, setChecking] = useState(false);
     const current = controlled ?? inner;
@@ -110,7 +112,7 @@ export function Wizard({ steps, onFinish, finishLabel, busy, step: controlled, o
 
     return (
         <div className="flex flex-col gap-6">
-            <Stepper steps={steps} current={current} onStepClick={go} />
+            <Stepper steps={steps} current={current} onStepClick={go} free={free} />
             <div key={def?.key} className="anim-pop">
                 {def?.render()}
             </div>
@@ -125,13 +127,18 @@ export function Wizard({ steps, onFinish, finishLabel, busy, step: controlled, o
                     </Button>
                 ) : null}
                 <div className="flex-1" />
+                {free && !last ? (
+                    <Button variant="tinted" onClick={() => void onFinish()} disabled={busy || checking} data-testid="wizard-save">
+                        {finishLabel ?? t('common.save')}
+                    </Button>
+                ) : null}
                 <Button
                     variant="primary"
                     onClick={() => void next()}
                     loading={busy || checking}
                     iconEnd={last ? undefined : <ChevronRight className="size-4 rtl:rotate-180" aria-hidden />}
                     data-testid="wizard-next"
-                    className="min-w-32"
+                    className="min-w-24 sm:min-w-32"
                 >
                     {last ? (finishLabel ?? t('wizard.finish')) : t('wizard.next')}
                 </Button>

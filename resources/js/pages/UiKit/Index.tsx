@@ -11,7 +11,7 @@ import {
     AsyncSelect, CameraCapture, CnicInput, CodeInput, Combobox, EmailInput, LandlineInput, PercentInput, DateInput, FileDrop, FormSection, FullRow, MoneyInput, MultiSelect, PhoneInput, staticLoader, type ComboOption,
 } from '@/components/form';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { PdfPreview, PrintButton } from '@/components/print';
+import { PdfPreview, PrintMenu } from '@/components/print';
 import { HttpError } from '@/lib/http';
 import { formatDate, formatMoney, formatPhone } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -122,7 +122,7 @@ function UiKit() {
             crumbs={[{ label: L('Developer', 'ڈویلپر'), href: '/ui-kit' }, { label: 'UI kit' }]}
             actions={
                 <>
-                    <PrintButton title="UI kit" />
+                    <PrintMenu title="UI kit" url={async () => demoPdfUrl()} thermal={false} color={false} />
                     <Button variant="primary" icon={<UserPlus className="size-4" aria-hidden />} onClick={() => setSheet(true)}>
                         {L('New admission', 'نیا داخلہ')}
                     </Button>

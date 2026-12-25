@@ -277,6 +277,8 @@ const ur: Dict<typeof en> = {
     'online.links.pause': 'روکیں',
     'online.links.resume': 'دوبارہ چلائیں',
     'online.links.visits': '{n} وزٹ',
+    'online.links.visitsHead': 'وزٹ',
+    'online.links.formsHead': 'فارم',
     'online.links.submissions': '{n} فارم',
     'online.links.paused': 'رکا ہوا',
     'online.links.expired': 'ختم',

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { CalendarClock, CheckCircle2, HandCoins, Lock, ScrollText } from 'lucide-react';
 import { DateInput } from '@/components/form';
-import { PdfPreview } from '@/components/print';
+import { PdfPreview, PrintMenu } from '@/components/print';
 import { Badge, Button, Card, DescriptionList, LinkButton, Modal, StatusPill, Textarea } from '@/components/ui';
-import { DateText, InvoiceStatus, Money, PrintMenu, SimpleTable, Totals, type StudentRef } from '@/components/billing/parts';
+import { DateText, InvoiceStatus, Money, SimpleTable, Totals, type StudentRef } from '@/components/billing/parts';
+import { discountText } from '@/components/billing/plan';
 import AppLayout from '@/layouts/AppLayout';
 import { useT } from '@/lib/i18n';
 
@@ -15,7 +16,7 @@ interface Props {
         id: string; student: StudentRef; status: string;
         program: { name: string; name_ur: string | null; code: string }; pace: { name: string; name_ur: string | null; hours_per_day: string };
         enrolled_on: string; joining_date: string; price_locked_as_of: string | null; teacher: string | null; created_by: string | null;
-        discounts: { name: string | null; type: string; value: string }[]; items: Item[];
+        discounts: { name: string | null; manual: boolean; scope: string | null; type: string; value: string; note: string | null }[]; items: Item[];
     };
     invoices: InvoiceRow[];
     totals: { amount: string; discount: string; paid: string; balance: string; overdue: string } | null;
@@ -42,7 +43,7 @@ export default function EnrollmentShow({ enrollment: e, invoices, totals, create
     );
 
     return (
-        <AppLayout title={`${e.student.name} · ${e.program.code}`} subtitle={`${nm(e.program)} · ${nm(e.pace)}`} backHref="/enrollments" actions={actions} wide>
+        <AppLayout title={`${e.student.name} · ${e.program.code}`} subtitle={`${nm(e.program)} · ${nm(e.pace)}`} backHref="/enrollments" actions={actions}>
             <div className="flex flex-col gap-4">
                 <Card>
                     <DescriptionList columns={3} items={[
@@ -51,7 +52,7 @@ export default function EnrollmentShow({ enrollment: e, invoices, totals, create
                         { label: t('billing.col.enrolledOn'), value: <DateText value={e.enrolled_on} /> },
                         { label: t('billing.col.starts'), value: <DateText value={e.joining_date} /> },
                         { label: t('billing.priceLock'), value: e.price_locked_as_of ? <Badge tone="info" icon={<Lock className="size-3" aria-hidden />}>{t('billing.lockedAsOf', { date: e.price_locked_as_of })}</Badge> : t('billing.priceLockOff') },
-                        { label: t('billing.discounts'), value: e.discounts.length ? e.discounts.map((d) => d.name).join(', ') : '—' },
+                        { label: t('billing.discounts'), value: e.discounts.length ? <ul>{e.discounts.map((d, k) => <li key={k}>{discountText(t, d)}{d.note ? <span className="block text-[12.5px] text-ink-3">{d.note}</span> : null}</li>)}</ul> : '—' },
                     ]} />
                 </Card>
 
@@ -64,7 +65,7 @@ export default function EnrollmentShow({ enrollment: e, invoices, totals, create
                                 <td><span className="font-medium">{locale === 'ur' && i.course_ur ? i.course_ur : i.course}</span> <span className="ltr-iso text-[12px] text-ink-3">{i.code}</span></td>
                                 <td><DateText value={i.starts_on} />{i.moved_reason ? <div className="text-[11px] text-warning" data-testid="moved-hint">{t('billing.movedBy')}: {i.moved_reason.replace(/^holiday: /, '')}</div> : null}</td>
                                 <td><DateText value={i.ends_on} /></td>
-                                <td className="ltr-iso tabular-nums">{i.time ? `${i.time}${i.hours > 1 ? ` ×${i.hours}` : ''}` : '—'}</td>
+                                <td className="ltr-iso tabular-nums">{i.time ?? '—'}</td>
                                 <td>{i.room ?? <span className="text-ink-3">{t('billing.seats.unassigned')}</span>}</td>
                                 <td>{i.teacher ?? '—'}{i.co_teachers?.length ? <div className="text-[12px] text-ink-3">+ {i.co_teachers.join(', ')}</div> : null}</td>
                                 <td><StatusPill status={i.status} /></td>
@@ -82,12 +83,13 @@ export default function EnrollmentShow({ enrollment: e, invoices, totals, create
                             { label: t('billing.balance'), value: <Money value={totals.balance} /> },
                             { label: t('billing.overdue'), value: <Money value={totals.overdue} />, tone: Number(totals.overdue) > 0 ? 'danger' : 'muted' },
                         ]} />
-                        <SimpleTable head={<tr><th>{t('billing.col.due')}</th><th>{t('billing.col.number')}</th><th>{t('billing.col.for')}</th><th className="!text-end">{t('billing.col.payable')}</th><th className="!text-end">{t('billing.paid')}</th><th className="!text-end">{t('billing.balance')}</th><th className="!text-end">{t('billing.col.remaining')}</th><th>{t('billing.col.status')}</th></tr>}>
+                        <SimpleTable head={<tr><th>{t('billing.col.due')}</th><th>{t('billing.col.number')}</th><th>{t('billing.col.for')}</th><th className="!text-end">{t('billing.col.discount')}</th><th className="!text-end">{t('billing.col.payable')}</th><th className="!text-end">{t('billing.paid')}</th><th className="!text-end">{t('billing.balance')}</th><th className="!text-end">{t('billing.col.remaining')}</th><th>{t('billing.col.status')}</th></tr>}>
                             {invoices.map((i) => (
                                 <tr key={i.id} className={i.status === 'void' ? 'opacity-50' : undefined}>
                                     <td><DateText value={i.due_date} /></td>
                                     <td><Link href={`/invoices/${i.id}`} className="ltr-iso font-medium text-accent hover:underline">{i.number ?? t('billing.invoice.unissued')}</Link></td>
                                     <td className="max-w-64">{i.for}</td>
+                                    <td className="text-end">{Number(i.discount) > 0 ? <Money value={i.discount} className="text-success" /> : <span className="text-ink-3">—</span>}</td>
                                     <td className="text-end"><Money value={i.total} /></td>
                                     <td className="text-end"><Money value={i.paid} /></td>
                                     <td className="text-end"><Money value={i.balance} strong danger={i.overdue} /></td>

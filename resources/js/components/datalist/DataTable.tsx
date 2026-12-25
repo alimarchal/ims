@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -29,10 +29,11 @@ interface Props<T> {
     density: Density;
     loading: boolean;
     condensed: boolean;
+    groupBy?: (row: T) => { key: string; label: ReactNode };
 }
 
 /** Desktop / tablet table: sticky frosted header, sortable headers, roving-tabindex keyboard rows, optional checkboxes and row menu. */
-export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onActivate, rowActions, selection, density, loading, condensed }: Props<T>) {
+export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onActivate, rowActions, selection, density, loading, condensed, groupBy }: Props<T>) {
     const [focusIdx, setFocusIdx] = useState(0);
     const body = useRef<HTMLTableSectionElement>(null);
 
@@ -135,9 +136,19 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                         : rows.map((row, i) => {
                               const k = rowKey(row);
                               const on = selection?.selected.has(k) ?? false;
+                              const group = groupBy?.(row);
+                              const prev = rows[i - 1];
+                              const starts = group !== undefined && (prev === undefined || groupBy?.(prev).key !== group.key);
                               return (
+                                  <Fragment key={k}>
+                                  {starts ? (
+                                      <tr>
+                                          <th scope="colgroup" colSpan={columns.length + (selection ? 1 : 0) + (rowActions ? 1 : 0)} className={cn('border-b border-line bg-surface-2 py-2 text-start text-[13px] font-semibold text-ink-2', pad, edge)}>
+                                              {group.label}
+                                          </th>
+                                      </tr>
+                                  ) : null}
                                   <tr
-                                      key={k}
                                       data-row
                                       aria-selected={selection ? on : undefined}
                                       tabIndex={i === Math.min(focusIdx, rows.length - 1) ? 0 : -1}
@@ -174,6 +185,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                           </td>
                                       ) : null}
                                   </tr>
+                                  </Fragment>
                               );
                           })}
                 </tbody>

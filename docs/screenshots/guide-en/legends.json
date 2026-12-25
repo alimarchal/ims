@@ -135,10 +135,160 @@
    {
     "n": 2,
     "see": false,
-    "label": "Full menu"
+    "label": "More: the full menu"
    }
   ],
   "mobile": true
+ },
+ "07-list-tools": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Search"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Filters"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Views: save this search and these filters"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Columns: tick what you want to see"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Export (CSV)"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Print this list"
+   }
+  ],
+  "mobile": false
+ },
+ "08-print-menu": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Print button"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "A4 page in colour"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "A4 in black and white"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "80 mm slip for a thermal printer"
+   }
+  ],
+  "mobile": false
+ },
+ "09-print-preview": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Paper: A4 or 80 mm"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Upright or sideways"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Black and white"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Save as PDF"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Print"
+   }
+  ],
+  "mobile": false
+ },
+ "0a-help": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Search all help"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "All topics; this page is chosen"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Go to the page"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "The full manual (PDF)"
+   }
+  ],
+  "mobile": false
+ },
+ "0b-user-menu": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Light, dark or automatic"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Your name, e-mail and phone"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Password and second code"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Help and manual"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Sign out"
+   }
+  ],
+  "mobile": false
  },
  "10-branches": {
   "title": "",
@@ -251,6 +401,21 @@
     "n": 4,
     "see": false,
     "label": "Save"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Discounts typed at the desk: on or off"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "A holiday moves the unpaid fees"
+   },
+   {
+    "n": 7,
+    "see": false,
+    "label": "Without the holiday they come back"
    }
   ],
   "mobile": false
@@ -307,13 +472,80 @@
   "marks": [
    {
     "n": 1,
-    "see": false,
-    "label": "Filter by event (auth, payment, offer ...)"
+    "see": true,
+    "label": "Counts of today: actions, people, sign-ins, sensitive actions"
    },
    {
     "n": 2,
-    "see": true,
-    "label": "Who did what, and when"
+    "see": false,
+    "label": "Search a person, record or reason"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Filters: who, what, branch, dates"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Click a row for the full details"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Export (CSV)"
+   }
+  ],
+  "mobile": false
+ },
+ "18-settings-hub": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Search: discount, document, logo ..."
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Open a settings page"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Straight to one part of a page"
+   }
+  ],
+  "mobile": false
+ },
+ "19-form-lists": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Choose a list"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Add a value"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Move up or down (order in the forms)"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Edit, or switch off"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Show the values that are switched off"
    }
   ],
   "mobile": false
@@ -383,6 +615,11 @@
     "n": 3,
     "see": false,
     "label": "Weekly off days"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Close today, or open again"
    }
   ],
   "mobile": false
@@ -462,6 +699,142 @@
     "n": 2,
     "see": true,
     "label": "Hours per day; sets the length of each course"
+   }
+  ],
+  "mobile": false
+ },
+ "28-deactivate": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Who still uses it; nothing they have is changed"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Deactivate (Activate brings it back)"
+   }
+  ],
+  "mobile": false
+ },
+ "29-fee-types": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "New fee type"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Late fee rules"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Edit or switch off"
+   }
+  ],
+  "mobile": false
+ },
+ "2a-price-list": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Search a course or fee"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Everything, general fees, courses or programmes"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Fees of another day"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Print for the counter"
+   }
+  ],
+  "mobile": false
+ },
+ "2b-import": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Empty file with samples"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Your present courses and fees"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Upload the filled file"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Check it; nothing is saved yet"
+   }
+  ],
+  "mobile": false
+ },
+ "2c-closed-today": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "How many students, and how many days"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Close today"
+   }
+  ],
+  "mobile": false
+ },
+ "2d-holiday-form": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Date of the holiday"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "All branches or one"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Closed, or a day with classes"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "What it changes for the students"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Save"
    }
   ],
   "mobile": false
@@ -607,6 +980,11 @@
     "n": 4,
     "see": false,
     "label": "Enrol in a programme"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Change status: freeze, inactive, re-join ..."
    }
   ],
   "mobile": false
@@ -628,6 +1006,151 @@
     "n": 3,
     "see": false,
     "label": "Orientation"
+   }
+  ],
+  "mobile": false
+ },
+ "36-student-edit": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "The same five steps as an admission; click any step"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Applied for: search and add programmes"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Save changes from any step"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Or go on to the next step"
+   }
+  ],
+  "mobile": false
+ },
+ "37-student-more": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "More"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Admission form for the file (A4)"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "ID card"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Transfer to another branch"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Archive"
+   }
+  ],
+  "mobile": false
+ },
+ "38-student-documents": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Documents tab"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Add a document or scan"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Click a document to open it"
+   }
+  ],
+  "mobile": false
+ },
+ "3a-card-contents": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Details on the front"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Details on the back"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Print the back side"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Days the card stays valid after the last course"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Whose signature"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Rules, one on each line"
+   },
+   {
+    "n": 7,
+    "see": false,
+    "label": "Save"
+   }
+  ],
+  "mobile": false
+ },
+ "3b-card-print": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Another design only for this card"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Colour or black and white"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Landscape or portrait"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Print"
    }
   ],
   "mobile": false
@@ -669,12 +1192,17 @@
    {
     "n": 3,
     "see": false,
-    "label": "Click a free seat (number = free seats)"
+    "label": "Click a free hour (number = free seats)"
    },
    {
     "n": 4,
     "see": false,
     "label": "Or assign the seat later"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "Counter: hours chosen of the hours needed"
    }
   ],
   "mobile": false
@@ -784,6 +1312,84 @@
   ],
   "mobile": false
  },
+ "47-enrol-hours-apart": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Click a ticked hour again to untick it"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Click another hour, not next to the first"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "The number of hours is right"
+   }
+  ],
+  "mobile": false
+ },
+ "48-enrol-manual-discount": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Manual discount: percent or amount"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Switch to an amount in rupees"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Or press a ready percent"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Reason (or write a note)"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "New total at once"
+   }
+  ],
+  "mobile": false
+ },
+ "49-enrolments": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Quick filter by status"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Find a student"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Click a row to open the enrolment"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Print"
+   }
+  ],
+  "mobile": false
+ },
  "50-collect": {
   "title": "",
   "marks": [
@@ -816,6 +1422,11 @@
     "n": 6,
     "see": false,
     "label": "Receive payment"
+   },
+   {
+    "n": 7,
+    "see": false,
+    "label": "Photo of the slip or cheque (optional)"
    }
   ],
   "mobile": false
@@ -1024,6 +1635,79 @@
   ],
   "mobile": false
  },
+ "5a-fee-day-print": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Tick the students"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Print the ticked ones"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "What to print: both, invoices, receipts, or the day list"
+   }
+  ],
+  "mobile": false
+ },
+ "5b-statement": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "What the student owes now"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Each invoice and receipt, oldest first"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Print the statement"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Collect a fee"
+   }
+  ],
+  "mobile": false
+ },
+ "5c-upcoming": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "How many days ahead"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Darker = more money due that day; click a day"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Day, students and amount"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Collect early"
+   }
+  ],
+  "mobile": false
+ },
  "60-matrix-teachers": {
   "title": "",
   "marks": [
@@ -1124,7 +1808,7 @@
    {
     "n": 2,
     "see": false,
-    "label": "Financial year (or other period)"
+    "label": "Your own dates"
    },
    {
     "n": 3,
@@ -1207,7 +1891,7 @@
    {
     "n": 4,
     "see": false,
-    "label": "Print / CSV"
+    "label": "Print"
    }
   ],
   "mobile": false
@@ -1293,6 +1977,58 @@
     "n": 2,
     "see": false,
     "label": "Save settings (channels, quiet hours)"
+   }
+  ],
+  "mobile": false
+ },
+ "75-contacts-import": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Sample file"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Choose your file"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Four steps: file, columns, check, permission"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "76-campaign-new": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Who: students, inquiries or contacts"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Narrow the group"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Steps: who, message, review, send"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Continue"
    }
   ],
   "mobile": false
@@ -1528,6 +2264,32 @@
   ],
   "mobile": false
  },
+ "8b-crm-today": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": true,
+    "label": "Today's visits"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Inquiries to call today"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "New inquiries without a person"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Students to call about fees"
+   }
+  ],
+  "mobile": false
+ },
  "90-attendance": {
   "title": "",
   "marks": [
@@ -1676,6 +2438,188 @@
   ],
   "mobile": false
  },
+ "98-cert-designs": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Click a design to choose it"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "The tick shows the present default"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Make the chosen design the default"
+   }
+  ],
+  "mobile": false
+ },
+ "99-cert-special": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Training, workshop, award ..."
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "One person, students, or a list"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Name of the person"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Continue"
+   }
+  ],
+  "mobile": false
+ },
+ "9a-cert-branding": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Another logo only for certificates"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Registration line"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Who signs: name and title"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Picture of the signature"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "Live preview: every change shows here"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Save"
+   }
+  ],
+  "mobile": false
+ },
+ "9b-cert-fields": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Add a field or your own line"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Student photo on or off"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "How much of the result is printed"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "QR code"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Watermark text"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Look at the preview in black and white"
+   }
+  ],
+  "mobile": false
+ },
+ "9c-cert-rules": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Only when all fees are paid"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Only when the result is a pass"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Only when marks are entered"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Pass mark in percent"
+   },
+   {
+    "n": 5,
+    "see": true,
+    "label": "Grades and from which percent"
+   }
+  ],
+  "mobile": false
+ },
+ "9d-cert-verify-settings": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "How the name shows to visitors"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Who gets the daily list"
+   }
+  ],
+  "mobile": false
+ },
+ "9e-cert-grading": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "How teachers enter marks"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Another way for one programme"
+   }
+  ],
+  "mobile": false
+ },
  "a0-payroll": {
   "title": "",
   "marks": [
@@ -1687,17 +2631,12 @@
    {
     "n": 2,
     "see": false,
-    "label": "People and how they are paid"
+    "label": "The parts of payroll: people, advances, absences, reports"
    },
    {
     "n": 3,
     "see": false,
-    "label": "Absences"
-   },
-   {
-    "n": 4,
-    "see": false,
-    "label": "Reports"
+    "label": "Click a month to open it"
    }
   ],
   "mobile": false
@@ -1759,18 +2698,33 @@
   "marks": [
    {
     "n": 1,
-    "see": false,
-    "label": "Trial balance"
-   },
-   {
-    "n": 2,
-    "see": false,
+    "see": true,
     "label": "Income statement"
    },
    {
+    "n": 2,
+    "see": true,
+    "label": "Trial balance"
+   },
+   {
     "n": 3,
-    "see": false,
+    "see": true,
     "label": "Receivables ageing"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Period of all reports"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Open on the screen"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Print (PDF) at once"
    }
   ],
   "mobile": false
@@ -1807,17 +2761,27 @@
    {
     "n": 1,
     "see": false,
-    "label": "How paid: the pay rules"
+    "label": "How paid: choose one or more"
    },
    {
     "n": 2,
     "see": false,
-    "label": "Add or change pay (from a date)"
+    "label": "Amount or percent of each choice"
    },
    {
     "n": 3,
     "see": true,
-    "label": "Each rule with its start date"
+    "label": "Live example: what this person would get"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Starts on: older payrolls never change"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Save"
    }
   ],
   "mobile": false
@@ -1843,7 +2807,179 @@
    {
     "n": 4,
     "see": false,
-    "label": "PDF / CSV"
+    "label": "Print; CSV is next to it"
+   }
+  ],
+  "mobile": false
+ },
+ "a7-payroll-students": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "All my students, or only selected ones"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Find and add a student"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Own percent (empty = the percent above)"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Example with this student"
+   }
+  ],
+  "mobile": false
+ },
+ "a8-payroll-absence": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "One day, or from – to"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "First day"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Last day"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Not paid, half paid, paid or own amount"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Cut the fee share too, if agreed"
+   },
+   {
+    "n": 6,
+    "see": false,
+    "label": "Save"
+   }
+  ],
+  "mobile": false
+ },
+ "a9-pay-period": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Pay period: calendar month or e.g. 5th to 4th"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "What the fee share is worked out on"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Save"
+   }
+  ],
+  "mobile": false
+ },
+ "aa-payslip-one": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Write this payslip by hand"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Approve only this person"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Add a bonus or a cut"
+   }
+  ],
+  "mobile": false
+ },
+ "ab-payslip-by-hand": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Change an amount"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Add a line"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Reason (required)"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Save"
+   }
+  ],
+  "mobile": false
+ },
+ "ac-payroll-people": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Add a person"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "How the person is paid"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Click to open the person"
+   }
+  ],
+  "mobile": false
+ },
+ "ad-payroll-advances": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Give an advance or loan"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Cut from each payroll"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "Still to be paid back"
    }
   ],
   "mobile": false
@@ -1907,6 +3043,126 @@
     "n": 4,
     "see": false,
     "label": "Filters"
+   }
+  ],
+  "mobile": false
+ },
+ "b3-transfer": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Into the bank, or out of it"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Amount"
+   },
+   {
+    "n": 3,
+    "see": true,
+    "label": "What will be written in the books"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Save"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Journal voucher for everything else"
+   }
+  ],
+  "mobile": false
+ },
+ "b4-vouchers": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Number, reference or words"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Filters: date, type"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Click a voucher to open, print or reverse it"
+   }
+  ],
+  "mobile": false
+ },
+ "b5-chart": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Find an account"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Click an account to see its ledger"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Close or open a month"
+   }
+  ],
+  "mobile": false
+ },
+ "b6-close-month": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Close this month"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Read this first"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Check before closing"
+   }
+  ],
+  "mobile": false
+ },
+ "b7-password": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "A second code when signing in"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "Your present password"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "New password"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Change it"
    }
   ],
   "mobile": false
@@ -2000,6 +3256,11 @@
     "n": 4,
     "see": false,
     "label": "Confirm"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Choose another room or hour"
    }
   ],
   "mobile": false
@@ -2020,7 +3281,7 @@
    {
     "n": 3,
     "see": false,
-    "label": "Print history (A4 PDF)"
+    "label": "Print history"
    },
    {
     "n": 4,
@@ -2115,6 +3376,63 @@
     "n": 3,
     "see": true,
     "label": "Role default, or changed for this teacher"
+   }
+  ],
+  "mobile": false
+ },
+ "c9-status-many": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "What happened"
+   },
+   {
+    "n": 2,
+    "see": false,
+    "label": "From which date"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Reason (required)"
+   },
+   {
+    "n": 4,
+    "see": true,
+    "label": "Preview: how many students, seats and fees"
+   },
+   {
+    "n": 5,
+    "see": false,
+    "label": "Confirm"
+   }
+  ],
+  "mobile": false
+ },
+ "ca-rejoin-seat": {
+  "title": "",
+  "marks": [
+   {
+    "n": 1,
+    "see": false,
+    "label": "Hours that will be booked; click another free one"
+   },
+   {
+    "n": 2,
+    "see": true,
+    "label": "Counter: hours chosen of the hours needed"
+   },
+   {
+    "n": 3,
+    "see": false,
+    "label": "Back to the old seat"
+   },
+   {
+    "n": 4,
+    "see": false,
+    "label": "Confirm"
    }
   ],
   "mobile": false

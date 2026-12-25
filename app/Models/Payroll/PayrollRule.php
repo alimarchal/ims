@@ -19,7 +19,7 @@ class PayrollRule extends Model
     protected $table = 'payroll_rules';
 
     /** Mass-assignable whitelist; company_id/branch_id come from the tenant traits, actor and ledger columns are set by services. */
-    protected $fillable = ['profile_id', 'kind', 'amount', 'percent', 'unit', 'cap', 'label', 'branch_id', 'course_id', 'program_id', 'effective_from', 'effective_to', 'reason'];
+    protected $fillable = ['profile_id', 'kind', 'amount', 'percent', 'unit', 'cap', 'label', 'branch_id', 'course_id', 'program_id', 'student_id', 'enrollment_id', 'effective_from', 'effective_to', 'reason', 'time_from', 'time_to'];
 
     protected function casts(): array
     {

@@ -107,15 +107,23 @@ class Course extends Model
      */
     public function runEnd(PacePlan $pace, WorkingCalendar $calendar, CarbonImmutable $start): CarbonImmutable
     {
-        if ($this->hasFixedDuration() && $this->duration_unit !== DurationUnit::Days) {
-            $limit = $this->duration_unit === DurationUnit::Weeks
-                ? $start->addWeeks($this->duration_value)->subDay()
-                : $start->addMonthsNoOverflow($this->duration_value)->subDay();
-            $end = $calendar->isWorkingDay($limit) ? $limit : $calendar->previousWorkingDay($limit);
+        return self::endAfter($calendar, $start, ...$this->runLength($pace));
+    }
 
-            return $end->lt($start) ? $start : $end;
+    /** Length of a run: [4, weeks], [1, months] or [26, days] (working days). @return array{0: int, 1: DurationUnit} */
+    public function runLength(PacePlan $pace): array
+    {
+        return $this->hasFixedDuration() ? [$this->duration_value, $this->duration_unit] : [$this->runDays($pace), DurationUnit::Days];
+    }
+
+    public static function endAfter(WorkingCalendar $calendar, CarbonImmutable $start, int $length, DurationUnit $unit): CarbonImmutable
+    {
+        if ($unit === DurationUnit::Days) {
+            return $calendar->runEnd($start, $length);
         }
+        $limit = ($unit === DurationUnit::Weeks ? $start->addWeeks($length) : $start->addMonthsNoOverflow($length))->subDay();
+        $end = $calendar->isWorkingDay($limit) ? $limit : $calendar->previousWorkingDay($limit);
 
-        return $calendar->runEnd($start, $this->runDays($pace));
+        return $end->lt($start) ? $start : $end;
     }
 }

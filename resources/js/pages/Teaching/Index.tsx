@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { AlarmClock, CalendarCheck, CalendarDays, ClipboardList, GraduationCap, NotebookPen, RotateCcw, Users, Wallet } from 'lucide-react';
 import { Badge, Card, EmptyState, LinkButton, Stat } from '@/components/ui';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -45,6 +46,8 @@ type PendingKey = 'attendance' | 'marks' | 'retake' | 'ending' | 'starting';
 interface Props {
     today: string;
     classes: TeacherClass[];
+    /** running + planned, each student once (a student of two hours is in two classes) */
+    students: number;
     pending: Record<PendingKey, PendingRow[]> & { counts: Record<PendingKey, number> };
     can: { marks: boolean; attendance: boolean; contacts: boolean; fees: boolean; payslip: boolean; reports: boolean };
 }
@@ -60,11 +63,10 @@ export const classHref = (c: { course_id: string; room_id: string | null; slot_i
 const time = (v: string | null) => (v ? v.slice(0, 5) : '');
 
 /** Teacher portal landing page: today's classes, pending work, own timetable and payslip. Only the teacher's own students. */
-export default function TeachingIndex({ today, classes, pending, can }: Props) {
+export default function TeachingIndex({ today, classes, students, pending, can }: Props) {
     const { t } = useT();
     const todays = classes.filter((c) => c.today > 0).sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''));
     const sorted = [...classes].sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? '') || a.course.localeCompare(b.course));
-    const students = classes.reduce((n, c) => n + c.running + c.planned, 0);
     const attendanceHref = (r: { room_id: string | null; slot_id: string | null }) => `/attendance?${new URLSearchParams({ date: today, ...(r.room_id ? { room: r.room_id } : {}), ...(r.slot_id ? { slot: r.slot_id } : {}) }).toString()}`;
 
     const groups: { key: PendingKey; icon: typeof CalendarCheck; show: boolean; href: (r: PendingRow) => string; tone: 'warning' | 'danger' | 'info' }[] = [
@@ -79,7 +81,13 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
 
     return (
         <AppLayout title={t('teach.title')} subtitle={t('teach.subtitle', { date: formatDate(today) })}
-            actions={can.payslip ? <LinkButton href="/payroll/my" icon={<Wallet className="size-4" aria-hidden />}>{t('teach.payslip')}</LinkButton> : null}>
+            actions={<>
+                <PagePrint title={t('teach.timetable')} disabled={classes.length === 0} sections={() => [section(sorted, [
+                    { header: t('teach.col.course'), text: (c) => c.course }, { header: t('teach.col.time'), text: (c) => `${time(c.starts_at)}${c.ends_at ? `–${time(c.ends_at)}` : ''}` }, { header: t('teach.col.room'), text: (c) => c.room },
+                    { header: t('teach.col.dates'), text: (c) => (c.first_day ? `${formatDate(c.first_day)} – ${formatDate(c.last_day)}` : '') }, { header: t('teach.col.students'), end: true, text: (c) => c.running + c.planned },
+                ])]} />
+                {can.payslip ? <LinkButton href="/payroll/my" icon={<Wallet className="size-4" aria-hidden />}>{t('teach.payslip')}</LinkButton> : null}
+            </>}>
             <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Stat label={t('teach.stat.classes')} value={classes.length} icon={<GraduationCap className="size-4" aria-hidden />} />
                 <Stat label={t('teach.stat.today')} value={todays.length} icon={<CalendarDays className="size-4" aria-hidden />} />
@@ -87,7 +95,8 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
                 <Stat label={t('teach.stat.pending')} value={pendingTotal} tone={pendingTotal > 0 ? 'warning' : 'success'} icon={<ClipboardList className="size-4" aria-hidden />} />
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&>*]:min-w-0">
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start [&>*]:min-w-0">
+                <div className="flex min-w-0 flex-col gap-5">
                 <Card flush>
                     <div className="border-b border-line px-5 py-3"><h2 className="text-[15px] font-semibold">{t('teach.todayClasses')}</h2></div>
                     {todays.length === 0 ? <EmptyState icon={CalendarDays} title={t('teach.noClassToday')} compact /> : (
@@ -106,43 +115,7 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
                     )}
                 </Card>
 
-                <Card flush>
-                    <div className="border-b border-line px-5 py-3"><h2 className="text-[15px] font-semibold">{t('teach.pending')}</h2></div>
-                    <div className="divide-y divide-line">
-                        {visible.map((g) => {
-                            const rows = pending[g.key];
-                            const Icon = g.icon;
-                            return (
-                                <details key={g.key} className="group px-5 py-3" open={rows.length > 0 && rows.length <= 6} data-testid={`pending-${g.key}`}>
-                                    <summary className="flex cursor-pointer list-none items-center gap-2 text-[14px] font-medium text-ink">
-                                        <Icon className="size-4 text-ink-3" aria-hidden />
-                                        <span className="flex-1">{t(`teach.p.${g.key}` as MessageKey)}</span>
-                                        <Badge tone={rows.length > 0 ? g.tone : 'success'}>{rows.length}</Badge>
-                                    </summary>
-                                    {rows.length > 0 ? (
-                                        <ul className="mt-2 flex flex-col gap-1">
-                                            {rows.slice(0, 30).map((r) => (
-                                                <li key={`${g.key}-${r.item_id}`}>
-                                                    <Link href={g.href(r)} className="flex flex-wrap items-center gap-x-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover">
-                                                        <span className="font-medium text-ink">{r.student}</span>
-                                                        <span className="ltr-iso text-ink-3">{r.admission_no}</span>
-                                                        <span className="min-w-0 flex-1 truncate text-ink-2">{r.course}</span>
-                                                        <span className="text-[12px] text-ink-3">
-                                                            {g.key === 'starting' ? formatDate(r.starts_on) : g.key === 'retake' && r.result ? `${r.result.percent}% · ${r.result.grade}` : formatDate(r.ends_on)}
-                                                        </span>
-                                                    </Link>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : <p className="mt-1 text-[12px] text-ink-3">{t('teach.p.clear')}</p>}
-                                </details>
-                            );
-                        })}
-                    </div>
-                </Card>
-            </div>
-
-            <Card flush className="mt-5">
+            <Card flush>
                 <div className="border-b border-line px-5 py-3"><h2 className="text-[15px] font-semibold">{t('teach.timetable')}</h2><p className="text-[12px] text-ink-3">{t('teach.timetableHint')}</p></div>
                 {classes.length === 0 ? <EmptyState icon={GraduationCap} title={t('teach.noClasses')} description={t('teach.noClassesHint')} compact /> : (
                     <>
@@ -187,6 +160,43 @@ export default function TeachingIndex({ today, classes, pending, can }: Props) {
                     </>
                 )}
             </Card>
+                </div>
+
+                <Card flush>
+                    <div className="border-b border-line px-5 py-3"><h2 className="text-[15px] font-semibold">{t('teach.pending')}</h2></div>
+                    <div className="divide-y divide-line">
+                        {visible.map((g) => {
+                            const rows = pending[g.key];
+                            const Icon = g.icon;
+                            return (
+                                <details key={g.key} className="group px-5 py-3" open={rows.length > 0 && rows.length <= 6} data-testid={`pending-${g.key}`}>
+                                    <summary className="flex cursor-pointer list-none items-center gap-2 text-[14px] font-medium text-ink">
+                                        <Icon className="size-4 text-ink-3" aria-hidden />
+                                        <span className="flex-1">{t(`teach.p.${g.key}` as MessageKey)}</span>
+                                        <Badge tone={rows.length > 0 ? g.tone : 'success'}>{rows.length}</Badge>
+                                    </summary>
+                                    {rows.length > 0 ? (
+                                        <ul className="mt-2 flex flex-col gap-1">
+                                            {rows.slice(0, 30).map((r) => (
+                                                <li key={`${g.key}-${r.item_id}`}>
+                                                    <Link href={g.href(r)} className="flex flex-wrap items-center gap-x-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover">
+                                                        <span className="font-medium text-ink">{r.student}</span>
+                                                        <span className="ltr-iso text-ink-3">{r.admission_no}</span>
+                                                        <span className="min-w-0 flex-1 truncate text-ink-2">{r.course}</span>
+                                                        <span className="text-[12px] text-ink-3">
+                                                            {g.key === 'starting' ? formatDate(r.starts_on) : g.key === 'retake' && r.result ? `${r.result.percent}% · ${r.result.grade}` : formatDate(r.ends_on)}
+                                                        </span>
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : <p className="mt-1 text-[12px] text-ink-3">{t('teach.p.clear')}</p>}
+                                </details>
+                            );
+                        })}
+                    </div>
+                </Card>
+            </div>
         </AppLayout>
     );
 }

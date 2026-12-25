@@ -1,4 +1,4 @@
-"""Builds the print-ready HTML of the Urdu docs (user guide and the two proposals).
+"""Builds the print-ready HTML of the Urdu docs (the two proposals; the user guides: build_guide.py).
 
     python3 scripts/guide/build_docs.py            # writes the .html files next to the .md files
     node scripts/guide/pdf.mjs                     # then prints them to PDF with Chromium
@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from urdu_html import ROOT, md_to_html, page  # noqa: E402
 
 DOCS = [
-    ("docs/guides/urdu/user-guide.md", "آئی ایم ایس — صارف گائیڈ", "داخلہ، فیس، کلاسیں، سرٹیفکیٹ اور حسابات: ہر عہدے کے لیے قدم بہ قدم، تصویروں کے ساتھ"),
     ("docs/pitch/proposal-short.md", "آئی ایم ایس — مختصر تجویز", "تعلیمی اداروں کے لیے مکمل انتظامی سافٹ ویئر", "compact"),
     ("docs/pitch/proposal-long.md", "آئی ایم ایس — تفصیلی تجویز", "تعلیمی اداروں کے لیے مکمل انتظامی سافٹ ویئر"),
 ]

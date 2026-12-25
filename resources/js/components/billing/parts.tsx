@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { FileText, Printer, Receipt } from 'lucide-react';
 import { AsyncSelect, endpointLoader, type ComboOption } from '@/components/form';
-import { PdfPreview } from '@/components/print';
-import { Button, Popover, MenuItem, StatusPill } from '@/components/ui';
+import { StatusPill } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney, formatPhone } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import type { PageMeta } from '@/types/core';
 
@@ -31,7 +29,7 @@ export function StudentLink({ s, sub = true }: { s: StudentRef; sub?: boolean })
     return (
         <span className="min-w-0">
             <Link href={`/students/${s.id}`} className="block truncate font-medium text-ink hover:underline">{s.name}</Link>
-            {sub ? <span className="ltr-iso block truncate text-[12px] text-ink-3">{s.admission_no}{s.phone ? ` · ${s.phone}` : ''}</span> : null}
+            {sub ? <span className="ltr-iso block truncate text-[12px] text-ink-3">{s.admission_no}{s.phone ? ` · ${formatPhone(s.phone)}` : ''}</span> : null}
         </span>
     );
 }
@@ -42,7 +40,7 @@ export function StudentPicker({ value, onChange, label, autoFocus }: { value: St
     const [cache] = useState(() => new Map<string, StudentRef>());
     const loader = endpointLoader<StudentRef>('/enrollments/students', (s) => {
         cache.set(s.id, s);
-        return { value: s.id, label: s.name, description: `${s.admission_no}${s.phone ? ` · ${s.phone}` : ''}` };
+        return { value: s.id, label: s.name, description: `${s.admission_no}${s.phone ? ` · ${formatPhone(s.phone)}` : ''}` };
     });
     const opt: ComboOption | null = value ? { value: value.id, label: value.name, description: value.admission_no } : null;
     return (
@@ -50,29 +48,6 @@ export function StudentPicker({ value, onChange, label, autoFocus }: { value: St
             <AsyncSelect label={label ?? t('billing.student')} placeholder={t('billing.studentSearch')} value={opt} loader={loader} minChars={1}
                 onChange={(o) => onChange(o ? (cache.get(o.value) ?? { id: o.value, name: o.label, admission_no: o.description ?? '' }) : null)} />
         </div>
-    );
-}
-
-/** "Print" menu: A4 / A4 black & white / 80 mm thermal, opened in the frosted PDF preview. */
-export function PrintMenu({ url, title, thermal, label, variant = 'secondary' }: { url: string; title: string; thermal?: boolean; label?: string; variant?: 'secondary' | 'primary' | 'ghost' | 'tinted' }) {
-    const { t } = useT();
-    const [src, setSrc] = useState<string | null>(null);
-    const join = (q: string) => `${url}${url.includes('?') ? '&' : '?'}${q}`;
-    return (
-        <>
-            <Popover role="menu" align="end" label={label ?? t('billing.print')}
-                trigger={(p) => <Button {...p} variant={variant} icon={<Printer className="size-4" aria-hidden />}>{label ?? t('billing.print')}</Button>}
-            >
-                {({ close }) => (
-                    <>
-                        <MenuItem icon={<FileText className="size-4" aria-hidden />} onClick={() => { close(); setSrc(url); }}>{t('billing.printA4')}</MenuItem>
-                        <MenuItem icon={<FileText className="size-4" aria-hidden />} onClick={() => { close(); setSrc(join('bw=1')); }}>{t('billing.printBw')}</MenuItem>
-                        {thermal ? <MenuItem icon={<Receipt className="size-4" aria-hidden />} onClick={() => { close(); setSrc(join('format=80mm&bw=1')); }}>{t('billing.print80')}</MenuItem> : null}
-                    </>
-                )}
-            </Popover>
-            <PdfPreview open={src !== null} onClose={() => setSrc(null)} title={title} src={src} />
-        </>
     );
 }
 

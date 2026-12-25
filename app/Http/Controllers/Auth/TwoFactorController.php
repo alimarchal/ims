@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Services\Audit\AuditLogger;
 use App\Support\Auth\Totp;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +24,7 @@ class TwoFactorController extends Controller
 
         return Inertia::render('Auth/TwoFactorSetup', [
             'enabled' => $user->hasTwoFactorEnabled(),
+            'required' => EnsurePasswordIsCurrent::needsTwoFactor($user),
             'pending' => $pending !== null,
             'secret' => $pending,
             'qr_svg' => $pending ? Totp::qrSvg(Totp::uri($pending, $user->email, (string) config('app.name'))) : null,

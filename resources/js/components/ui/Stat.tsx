@@ -38,7 +38,7 @@ export function Stat({ label, value, delta, deltaGood, hint, icon, tone = 'accen
             {loading ? (
                 <span className="skeleton mt-2 block h-8 w-24 rounded-md" aria-hidden />
             ) : (
-                <p className="mt-1 text-[28px] leading-tight font-semibold tracking-tight text-ink tabular-nums">{value}</p>
+                <p className="mt-1 text-[22px] leading-tight sm:text-[28px] font-semibold tracking-tight text-ink tabular-nums">{value}</p>
             )}
             {delta || hint ? (
                 <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-3">

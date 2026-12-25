@@ -82,6 +82,18 @@ test('csv import creates updates never deletes and is audited', function () {
     $this->actingAs($u)->post("/academics/import/{$token}/apply")->assertSessionHas('rule.reason', 'import_expired');
 });
 
+test('a new row needs its required columns, a known code only what changes', function () {
+    $u = $this->staff(['head_office_admin']);
+    $csv = fn (string $code) => $this->upload('c.csv', $this->csv(['code', 'name'], [[$code, 'Typing']]));
+    DB::table('courses')->where('code', 'NEW-9')->delete();
+    $known = DB::table('courses')->where('company_id', $this->company->id)->value('code');
+
+    foreach ([['NEW-9', 'error'], [$known, 'update']] as [$code, $action]) {
+        $token = $this->preview($u, $csv($code), 'courses');
+        $this->actingAs($u)->get("/academics/import/{$token}")->assertInertia(fn ($p) => $p->where('sheets.0.rows.0.action', $action));
+    }
+});
+
 test('programs links and dated fee rows', function () {
     $u = $this->staff(['head_office_admin']);
     $wb = $this->csv(['program_code', 'course_code', 'sequence'], [['CIT', 'ACCESS', 4], ['CIT', 'WORD', 1], ['CIT', 'EXCEL', 1]]);

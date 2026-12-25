@@ -11,7 +11,7 @@ export default function NotificationSettings({ preferences }: { preferences: Fee
     useEffect(() => adoptServerPrefs(preferences), [preferences]);
 
     return (
-        <AppLayout title={t('notif.settings.title')} subtitle={t('notif.settings.subtitle')} narrow backHref="/notifications">
+        <AppLayout title={t('notif.settings.title')} subtitle={t('notif.settings.subtitle')} backHref="/notifications">
             <SoundSettings />
         </AppLayout>
     );

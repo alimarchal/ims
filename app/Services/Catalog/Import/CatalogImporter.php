@@ -148,7 +148,7 @@ final class CatalogImporter
             throw $e;
         } catch (Throwable $e) {
             report($e);
-            throw new RuleViolation('import_failed', __('The import was cancelled and nothing was saved: :msg', ['msg' => $e->getMessage()]));
+            throw new RuleViolation('import_failed', __('The import was cancelled and nothing was saved. Export the catalogue again, copy your changes into it and try once more.'));
         }
 
         $this->audit->log('catalog.imported', null, ['file' => $fileName] + $done + ['codes' => array_map(fn ($l) => array_slice($l, 0, 100), $touched)]);
@@ -177,7 +177,7 @@ final class CatalogImporter
                 'duration_value' => ['nullable', 'integer', 'between:1,400'], 'duration_unit' => ['nullable', Rule::in(['days', 'weeks', 'months'])],
                 'hours_per_day' => ['nullable', 'numeric', 'gt:0', 'max:12'], 'room_kind' => ['nullable', Rule::in(RoomKind::values())],
                 'nvqf_level' => ['nullable', 'integer', 'between:1,8'], 'software_version' => ['nullable', 'string', 'max:80'], 'is_active' => ['nullable', 'boolean'],
-            ], $d + ['code' => 1]), ['code.regex' => __('code must be capital letters, numbers and dashes, e.g. WEB-101.')], $this->attributeNames());
+            ], $d + ($existing ? ['code' => 1] : array_flip(CatalogSheets::required(CatalogSheets::COURSES)))), ['code.regex' => __('code must be capital letters, numbers and dashes, e.g. WEB-101.')], $this->attributeNames());
             $errors = array_merge($errors, $v->errors()->all());
 
             $final = $existing ? array_merge($existing->only(['duration_value']) + ['duration_unit' => $existing->duration_unit?->value], $d) : $d;
@@ -223,7 +223,7 @@ final class CatalogImporter
                 'kind' => ['required', Rule::in(ProgramKind::values())], 'duration_months' => ['nullable', 'integer', 'between:1,60'],
                 'category' => ['nullable', Rule::in(CourseCategory::values())], 'billing_mode' => ['nullable', Rule::in(['per_course', 'single'])],
                 'nvqf_level' => ['nullable', 'integer', 'between:1,8'], 'note' => ['nullable', 'string', 'max:255'], 'is_active' => ['nullable', 'boolean'],
-            ], $d + ['code' => 1]), ['code.regex' => __('code must be capital letters, numbers and dashes, e.g. WEB-101.')], $this->attributeNames());
+            ], $d + ($existing ? ['code' => 1] : array_flip(CatalogSheets::required(CatalogSheets::PROGRAMS)))), ['code.regex' => __('code must be capital letters, numbers and dashes, e.g. WEB-101.')], $this->attributeNames());
             $errors = $v->errors()->all();
             if ($code && isset($seen[$code])) {
                 $errors[] = __('Code :c appears twice in this sheet (first on row :r).', ['c' => $code, 'r' => $seen[$code]]);

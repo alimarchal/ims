@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Services\Notifications\Notifier;
 use App\Support\NotificationPresenter;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -17,6 +19,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * `notifications.sse_interval` seconds (2) with a heartbeat comment, then ends; EventSource reconnects by itself with `Last-Event-ID`
  * (= created_at cursor), so nothing is missed or repeated. Where holding a request would block the server (PHP built-in server
  * without PHP_CLI_SERVER_WORKERS, or sse_seconds = 0) it answers once with `event: fallback` and the client polls every 25 s.
+ *
+ * A held request occupies one PHP worker. So that streams can never use up the pool (Herd has 5 workers), at most `notifications.sse_max`
+ * are held at a time on this server; everybody else gets `fallback` with "busy" and polls, trying again later. A browser opens one stream
+ * for all its tabs (lib/notifications.ts).
  */
 class StreamController extends Controller
 {
@@ -31,47 +37,50 @@ class StreamController extends Controller
         $hold = $this->holdSeconds();
         $interval = max(1, (int) config('notifications.sse_interval', 2));
         $request->session()->save(); // release the session before a long response
+        $slot = $hold > 0 ? $this->slot($hold) : null;
+        $busy = $hold > 0 && $slot === null;
+        $hold = $busy ? 0 : $hold;
 
-        $response = new StreamedResponse(function () use ($user, $cursor, $hold, $interval): void {
-            @ini_set('zlib.output_compression', '0');
-            // drop the web server's output buffers so events leave at once; tests capture the stream in their own buffer
-            if (! app()->runningUnitTests()) {
-                while (ob_get_level() > 0) {
-                    @ob_end_flush();
+        $response = new StreamedResponse(function () use ($user, $cursor, $hold, $interval, $slot, $busy): void {
+            try { // whatever fails from here on, the place is given back
+                @ini_set('zlib.output_compression', '0');
+                // drop the web server's output buffers so events leave at once; tests capture the stream in their own buffer
+                if (! app()->runningUnitTests()) {
+                    while (ob_get_level() > 0) {
+                        @ob_end_flush();
+                    }
+                    // per-request limit for the long-held connection; never in tests (it would arm a timer for the whole PHPUnit run)
+                    set_time_limit($hold + 10);
+                    ignore_user_abort(true); // a closed tab ends the loop below, which then gives the slot back
                 }
-                // per-request limit for the long-held connection; never in tests (it would arm a timer for the whole PHPUnit run)
-                set_time_limit($hold + 10);
-            }
 
-            echo "retry: 3000\n\n";
-            $this->flush();
-
-            if ($hold === 0) {
-                $cursor = $this->emit($user, $cursor);
-                echo "event: fallback\ndata: {\"poll\":25}\n\n";
+                echo "retry: 3000\n\n";
                 $this->flush();
 
-                return;
-            }
-
-            $deadline = microtime(true) + $hold;
-            $lastBeat = microtime(true);
-
-            while (microtime(true) < $deadline && ! connection_aborted()) {
-                $before = $cursor;
-                $cursor = $this->emit($user, $cursor);
-
-                if ($cursor === $before && microtime(true) - $lastBeat >= 10) {
-                    echo ": heartbeat\n\n";
+                if ($hold === 0) {
+                    $cursor = $this->emit($user, $cursor);
+                    echo "event: fallback\ndata: ".json_encode(['poll' => 25, 'busy' => $busy])."\n\n";
                     $this->flush();
-                    $lastBeat = microtime(true);
+
+                    return;
                 }
 
-                sleep($interval);
-            }
+                $deadline = microtime(true) + $hold;
+                $sent = $this->notifier->inbox($user)->whereBetween('created_at', [$this->lookback($cursor), $cursor])->pluck('id')->all();
 
-            echo "event: bye\ndata: {}\n\n";
-            $this->flush();
+                while (microtime(true) < $deadline && ! connection_aborted()) {
+                    $cursor = $this->emit($user, $cursor, $sent);
+                    // PHP only notices a closed tab when it writes: a comment every round frees the worker within one interval
+                    echo ": heartbeat\n\n";
+                    $this->flush();
+                    sleep($interval);
+                }
+
+                echo "event: bye\ndata: {}\n\n";
+                $this->flush();
+            } finally {
+                $slot?->release();
+            }
         });
 
         $response->headers->add(['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache, no-transform', 'X-Accel-Buffering' => 'no', 'Connection' => 'keep-alive']);
@@ -79,13 +88,40 @@ class StreamController extends Controller
         return $response;
     }
 
-    /** Emit every notification newer than the cursor; returns the new cursor (ISO timestamp with microseconds). */
-    private function emit(User $user, string $cursor): string
+    /** One of the `sse_max` places for held streams, or null when all are taken (the lock expires by itself if PHP dies). */
+    private function slot(int $hold): ?Lock
     {
-        $rows = $this->notifier->inbox($user)->where('created_at', '>', $cursor)->orderBy('created_at')->orderBy('id')->limit(50)->get();
+        for ($i = 1, $max = max(0, (int) config('notifications.sse_max', 2)); $i <= $max; $i++) {
+            $lock = Cache::lock("ims:sse:slot:{$i}", $hold + 15);
+            if ($lock->get()) {
+                return $lock;
+            }
+        }
+
+        return null;
+    }
+
+    /** A row gets its time when it is written but shows up when its transaction commits, maybe a little later: look back some seconds. */
+    private function lookback(string $cursor): string
+    {
+        return CarbonImmutable::parse($cursor)->subSeconds(10)->format('Y-m-d\TH:i:s.uP');
+    }
+
+    /**
+     * Emit every notification newer than the cursor; returns the new cursor (ISO timestamp with microseconds).
+     *
+     * @param  list<string>|null  $sent  ids already sent on this connection: with it, rows committed late are found too
+     */
+    private function emit(User $user, string $cursor, ?array &$sent = null): string
+    {
+        $rows = $this->notifier->inbox($user)->where('created_at', '>', $sent === null ? $cursor : $this->lookback($cursor))
+            ->when($sent, fn ($q, $ids) => $q->whereNotIn('id', $ids))->orderBy('created_at')->orderBy('id')->limit(50)->get();
 
         foreach ($rows as $row) {
-            $cursor = CarbonImmutable::parse($row->created_at)->format('Y-m-d\TH:i:s.uP');
+            $cursor = max($cursor, CarbonImmutable::parse($row->created_at)->setTimezone('UTC')->format('Y-m-d\TH:i:s.uP'));
+            if ($sent !== null) {
+                $sent[] = $row->id;
+            }
             echo "event: notification\nid: {$cursor}\ndata: ".json_encode(NotificationPresenter::row($row), JSON_UNESCAPED_UNICODE)."\n\n";
         }
 
@@ -105,13 +141,13 @@ class StreamController extends Controller
 
         try {
             if (is_string($raw) && $raw !== '') {
-                return CarbonImmutable::parse($raw)->format('Y-m-d\TH:i:s.uP');
+                return CarbonImmutable::parse($raw)->setTimezone('UTC')->format('Y-m-d\TH:i:s.uP');
             }
         } catch (\Throwable) {
             // bad cursor: start from now
         }
 
-        return CarbonImmutable::now()->format('Y-m-d\TH:i:s.uP');
+        return CarbonImmutable::now('UTC')->format('Y-m-d\TH:i:s.uP');
     }
 
     private function holdSeconds(): int

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { ArrowUpRight, BookOpen, FileText, Printer } from 'lucide-react';
-import { PdfPreview } from '@/components/print';
+import { ArrowUpRight, BookOpen, FileText } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { Button, Card, SegmentedControl, Select } from '@/components/ui';
 import { DateInput } from '@/components/form';
 import { Kpis } from '@/components/reporting/parts';
@@ -31,7 +31,6 @@ const AGEING = ['not_due', 'days_1_30', 'days_31_60', 'days_61_90', 'over_90'] a
 
 export default function BusinessPage({ data, selection, branches, can_consolidate, statements, analysis }: Props) {
     const { t, pick } = useT();
-    const [pdf, setPdf] = useState<string | null>(null);
     const [custom, setCustom] = useState({ from: data.period.from, to: data.period.to });
     const params = (next: Record<string, string>) => ({ preset: data.period.preset, branch: selection, ...(data.period.preset === 'custom' ? { from: data.period.from, to: data.period.to } : {}), ...next });
     const go = (next: Record<string, string>) => router.get('/reporting/business', params(next), { preserveScroll: true });
@@ -41,8 +40,8 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
     const net = Number(data.profit.net);
 
     return (
-        <AppLayout wide title={t('reporting.biz.title')} subtitle={t('reporting.biz.sub', { from: formatDate(data.period.from), to: formatDate(data.period.to) })}
-            actions={<Button variant="primary" icon={<Printer className="size-4" aria-hidden />} onClick={() => setPdf(`/reporting/business/pdf?${qs}`)} data-testid="biz-print">{t('reporting.print')}</Button>}>
+        <AppLayout title={t('reporting.biz.title')} subtitle={t('reporting.biz.sub', { from: formatDate(data.period.from), to: formatDate(data.period.to) })}
+            actions={<PrintMenu url={`/reporting/business/pdf?${qs}`} title={t('reporting.biz.title')} thermal={false} color={false} variant="primary" />}>
             <div className="mb-4 flex flex-wrap items-end gap-3">
                 <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
                     <SegmentedControl<Preset> label={t('reporting.biz.period')} value={data.period.preset} onChange={(v) => (v === 'custom' ? go({ preset: v, ...custom }) : go({ preset: v }))} className="whitespace-nowrap"
@@ -69,7 +68,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                 { label: t('reporting.biz.k.collected'), value: data.fees.efficiency === null ? '—' : `${data.fees.efficiency}%`, tone: (data.fees.efficiency ?? 100) < 80 ? 'warning' : undefined },
             ]} />
 
-            <div className="mt-4 grid gap-4 xl:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <Card className="xl:col-span-2">
                     <h2 className="mb-1 text-[15px] font-semibold">{t('reporting.biz.trend')}</h2>
                     <TrendChart trend={data.trend} />
@@ -80,7 +79,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                 </Card>
             </div>
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card>
                     <h2 className="mb-3 text-[15px] font-semibold">{t('reporting.biz.fees')}</h2>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
@@ -105,6 +104,9 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                                 </li>
                             );
                         })}
+                        {Number(data.ageing.unapplied ?? 0) !== 0 ? (
+                            <li className="mt-1 flex justify-between border-t border-line pt-1.5"><span className="text-ink-3">{t('accounting.totals.unapplied')}</span><span className="tabular-nums">{formatMoney(data.ageing.unapplied!)}</span></li>
+                        ) : null}
                     </ul>
                 </Card>
                 <Card>
@@ -137,7 +139,7 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                 </Card>
             ) : null}
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {statements.length ? (
                     <Card>
                         <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold"><BookOpen className="size-4 text-ink-3" aria-hidden />{t('reporting.biz.statements')}</h2>
@@ -167,7 +169,6 @@ export default function BusinessPage({ data, selection, branches, can_consolidat
                 </Card>
             </div>
 
-            <PdfPreview open={pdf !== null} src={pdf} title={t('reporting.biz.title')} onClose={() => setPdf(null)} />
         </AppLayout>
     );
 }

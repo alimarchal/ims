@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { Copy, Download, ExternalLink, FileText, Image, MessageCircle, Pause, Play, Plus, QrCode } from 'lucide-react';
 import { Badge, Button, EmptyState, Input, Modal, Popover, MenuItem, MenuSeparator, Select } from '@/components/ui';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
+import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 import { useToast } from '@/components/ui';
 
@@ -23,8 +25,17 @@ export default function Links({ links, branches, all_branches_allowed, png }: Pr
     const toggle = (l: LinkRow) => router.put(`/online/links/${l.id}`, { is_active: !l.is_active }, { preserveScroll: true });
 
     return (
-        <AppLayout title={t('online.links.title')} subtitle={t('online.links.subtitle')} wide
-            actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)} data-testid="new-link">{t('online.links.new')}</Button>}>
+        <AppLayout title={t('online.links.title')} subtitle={t('online.links.subtitle')}
+            actions={<>
+                <PagePrint title={t('online.links.title')} disabled={links.length === 0} sections={() => [section(links, [
+                    { header: t('online.links.name'), text: (l) => `${l.name}\n${l.url.replace(/^https?:\/\//, '')}` }, { header: t('online.links.page'), text: (l) => t(`online.links.page.${l.page}` as MessageKey) },
+                    { header: t('online.col.source'), text: (l) => t(`online.channel.${l.channel}` as MessageKey) }, { header: t('online.links.branch'), text: (l) => l.branch ?? t('online.links.allBranchesShort') },
+                    { header: t('online.links.expires'), text: (l) => (l.expires_on ? formatDate(l.expires_on) : '') },
+                    { header: t('catalog.status'), text: (l) => (!l.is_active ? t('online.links.paused') : l.live ? t('catalog.active') : t('online.links.expired')) },
+                    { header: t('online.links.visitsHead'), end: true, text: (l) => l.visits }, { header: t('online.links.formsHead'), end: true, text: (l) => l.submissions },
+                ])]} />
+                <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)} data-testid="new-link">{t('online.links.new')}</Button>
+            </>}>
             {links.length === 0 ? (
                 <EmptyState title={t('online.links.empty')} description={t('online.links.emptyHint')}
                     action={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('online.links.new')}</Button>} />

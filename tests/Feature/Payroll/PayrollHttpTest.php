@@ -38,9 +38,32 @@ test('permission matrix of the default roles', function () {
 
     // the teacher sees and prints only their own payslip
     $this->actingAs($teacher)->get('/payroll/my/'.$line->id.'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    foreach (['', '&lang=ur'] as $lang) {
+        $this->assertStringContainsString('/MediaBox [0 0 226.77', $this->actingAs($teacher)->get('/payroll/my/'.$line->id.'/pdf?format=80mm'.$lang)->assertOk()->getContent());
+    }
     $other = $this->teacher($this->branchA, 'Other');
     $this->actingAs($other)->get('/payroll/my/'.$line->id.'/pdf')->assertNotFound();
     $this->actingAs($teacher)->get('/payroll/runs/'.$run->id.'/payslips.pdf')->assertForbidden();
+});
+
+test('payroll lists filter by month, branch, pay type and advances', function () {
+    [, $p, $run] = $this->draft();
+    $props = fn (string $url) => $this->actingAs($this->owner)->get($url)->assertOk()->viewData('page')['props'];
+    $month = substr((string) $run->period, 0, 7);
+
+    expect(array_column($props('/payroll?filter[month]='.$month)['runs']['data'], 'id'))->toContain($run->id)
+        ->and($props('/payroll?filter[month]=2020-01')['runs']['data'])->toBe([])
+        ->and($props('/payroll?filter[branch]='.$this->branchB->id)['runs']['data'])->toBe([]);
+
+    $kind = DB::table('payroll_rules')->where('profile_id', $p->id)->value('kind');
+    expect(array_column($props('/payroll/staff?filter[pay]='.$kind)['staff']['data'], 'id'))->toContain($p->id)
+        ->and(array_column($props('/payroll/staff?filter[advance]=yes')['staff']['data'], 'id'))->not->toContain($p->id);
+
+    $this->actingAs($this->owner)->post('/payroll/staff/'.$p->id.'/advances', ['kind' => 'advance', 'amount' => '3000', 'instalment' => '1000', 'given_on' => now()->toDateString(), 'method' => 'cash'])->assertSessionHas('success');
+    $rows = $props('/payroll/advances?filter[status]=active')['advances']['data'];
+    expect($rows)->toHaveCount(1)->and($rows[0]['outstanding'])->toBe('3000.00');
+    expect(array_column($props('/payroll/staff?filter[advance]=yes')['staff']['data'], 'id'))->toContain($p->id);
+    $this->actingAs($this->staff($this->company, ['receptionist'], [$this->branchA]))->get('/payroll/advances')->assertForbidden();
 });
 
 test('other branch and other company get 404', function () {

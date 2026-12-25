@@ -4,7 +4,7 @@
  *   BASE_URL=http://127.0.0.1:8742 node tests/e2e/journeys.mjs [reception accountant manager owner teacher certificates tablet]
  */
 import { join } from 'node:path';
-import { audit, base, context, gate, inertia, launch, login, root, save, shot } from './lib.mjs';
+import { audit, base, context, gate, inertia, launch, login, root, save, shot, optionValues, pick } from './lib.mjs';
 
 const only = process.argv.slice(2);
 const photo = join(root, 'tests/e2e/fixtures/photo.jpg');
@@ -66,7 +66,7 @@ await journey('reception', 'desktop', 'reception.main@demo.test', async (page, s
         const gender = page.getByLabel('Gender');
         if (await gender.count()) {
             const tag = await gender.first().evaluate((e) => e.tagName);
-            if (tag === 'SELECT') await gender.first().selectOption({ index: 1 });
+            if (tag === 'SELECT' || (await gender.first().getAttribute('role')) === 'combobox') await pick(gender.first(), { index: 1 });
             else await page.getByRole('radio').first().check({ force: true }).catch(() => page.getByText(/^Male$/).first().click());
         }
     }, { screenshot: '02-admission-person' });
@@ -304,13 +304,13 @@ await journey('teacher', 'desktop', 'teacher1@demo.test', async (page, step) => 
     await step('attendance: pick room/slot and mark', async () => {
         await go(page, '/attendance');
         const room = page.getByLabel('Room');
-        const opts = await room.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
+        const opts = await optionValues(room);
         if (!opts.length) return 'teacher has no rooms today';
-        await room.selectOption(opts[0]);
+        await pick(room, { value: opts[0] });
         await page.waitForLoadState('networkidle');
         const slot = page.getByLabel('Time slot');
-        const sl = await slot.locator('option').evaluateAll((o) => o.map((x) => x.value).filter(Boolean));
-        if (sl.length) { await slot.selectOption(sl[0]); await page.waitForLoadState('networkidle'); }
+        const sl = await optionValues(slot);
+        if (sl.length) { await pick(slot, { value: sl[0] }); await page.waitForLoadState('networkidle'); }
         const groups = page.locator('[role=group][aria-label]');
         const g = await groups.count();
         if (g) await groups.first().getByRole('button').first().click();

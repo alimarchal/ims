@@ -31,7 +31,9 @@ class ProgramController extends CatalogController
             ->allowedFilters([
                 AllowedFilter::callback('q', fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'ilike', '%'.$v.'%')->orWhere('code', 'ilike', '%'.$v.'%')->orWhere('name_ur', 'ilike', '%'.$v.'%'))),
                 AllowedFilter::callback('kind', fn ($q, $v) => $q->whereIn('kind', array_intersect((array) $v, ProgramKind::values()))),
-                AllowedFilter::callback('status', fn ($q, $v) => $q->where('is_active', $v === 'active')),
+                AllowedFilter::callback('category', fn ($q, $v) => $q->whereIn('category', array_intersect((array) $v, CourseCategory::values()))),
+                AllowedFilter::callback('nvqf', fn ($q, $v) => $q->whereIn('nvqf_level', array_map('intval', (array) $v))),
+                $this->statusFilter(),
             ])
             ->allowedSorts(['name', 'code', 'duration_months'])->defaultSort('name')
             ->paginate($this->perPage($request))->withQueryString();
@@ -40,8 +42,10 @@ class ProgramController extends CatalogController
             'programs' => $this->page($programs, fn (Program $p) => [
                 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'name_ur' => $p->name_ur, 'kind' => $p->kind->value,
                 'duration_months' => $p->duration_months, 'is_active' => $p->is_active, 'courses_count' => $p->program_courses_count,
+                'category' => $p->category?->value, 'nvqf_level' => $p->nvqf_level,
             ]),
             'kinds' => ProgramKind::values(),
+            'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseCategory::cases()),
             'can' => ['manage' => $request->user()->can('catalog.manage')],
         ]);
     }
@@ -55,12 +59,14 @@ class ProgramController extends CatalogController
         return Inertia::render('Catalog/Programs/Show', [
             'program' => ['id' => $program->id, 'code' => $program->code, 'name' => $program->name, 'name_ur' => $program->name_ur, 'kind' => $program->kind->value,
                 'duration_months' => $program->duration_months, 'is_active' => $program->is_active,
-                'category' => $program->category?->value ?? 'computer', 'billing_mode' => $program->billing_mode?->value ?? 'per_course', 'course_mode' => $program->courseMode()],
+                'category' => $program->category?->value ?? 'computer', 'billing_mode' => $program->billing_mode?->value ?? 'per_course', 'course_mode' => $program->courseMode(),
+                'nvqf_level' => $program->nvqf_level, 'note' => $program->note],
             'courses' => $program->programCourses->map(fn ($pc) => $courses[$pc->course_id]->only(['id', 'code', 'name', 'name_ur', 'credit_hours', 'is_active'])
                 + ['group' => $pc->elective_group_id, 'duration_value' => $pc->duration_value, 'duration_unit' => $pc->duration_unit?->value])->values()->all(),
             'groups' => $program->electiveGroups->map(fn ($g) => ['key' => $g->id, 'name' => $g->name, 'min' => $g->min_select, 'max' => $g->max_select])->values()->all(),
             'categories' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseCategory::cases()),
             'billing_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], BillingMode::cases()),
+            'units' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], DurationUnit::cases()),
             'course_modes' => array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], CourseMode::cases()),
             'available' => Course::query()->active()->whereNotIn('id', $inProgram)->orderBy('name')->get(['id', 'code', 'name', 'name_ur', 'credit_hours']),
             'paces' => PacePlan::query()->active()->get(['id', 'name', 'name_ur', 'hours_per_day']),
@@ -113,11 +119,8 @@ class ProgramController extends CatalogController
         return back()->with('success', __('Programme choices saved.'));
     }
 
-    public function destroy(Program $program, AuditLogger $audit): RedirectResponse
+    public function status(Request $request, Program $program, AuditLogger $audit): RedirectResponse
     {
-        $this->deleteOrExplain($program, 'program_in_use', __('This program has enrolments or fee rates. Deactivate it instead.'));
-        $audit->log('program.deleted', $program, ['code' => $program->code]);
-
-        return redirect()->route('catalog.programs.index')->with('success', __('Program deleted.'));
+        return $this->setActive($request, $program, 'program', $audit);
     }
 }

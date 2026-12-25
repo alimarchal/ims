@@ -46,6 +46,8 @@ const ur: Dict<typeof en> = {
     'notif.toast.open': 'کھولیں',
     'notif.net.offline': 'آپ آف لائن ہیں۔ کنکشن واپس آنے تک تبدیلیاں محفوظ نہیں ہوں گی۔',
     'notif.net.online': 'دوبارہ آن لائن۔',
+    'notif.show': 'دکھائیں',
+    'notif.levelFilter': 'قسم',
 };
 
 export default ur;

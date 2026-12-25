@@ -96,6 +96,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            // the same zone as config/app.php: times are sent without an offset, so another zone here would shift every saved time
+            'timezone' => env('APP_TIMEZONE', 'Asia/Karachi'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 

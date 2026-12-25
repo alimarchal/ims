@@ -5,6 +5,7 @@ namespace App\Services\Students;
 use App\Enums\ContactKind;
 use App\Enums\Gender;
 use App\Enums\GuardianRelationship;
+use App\Models\Student\Student;
 use App\Rules\Cnic;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Validation\Rule;
@@ -29,30 +30,41 @@ final class StudentRules
         return Rule::exists($table, 'id')->where('company_id', self::companyId());
     }
 
-    private static function lookup(string $type): Exists
+    /** An active value of a form list; $current (what the record already has) stays valid after it was switched off. */
+    private static function offered(string $table, ?string $current, ?string $type = null): Exists
     {
-        return self::exists('lookups')->where('type', $type)->where('is_active', true);
+        $rule = self::exists($table)->where(fn ($q) => $q->where('is_active', true)->when($current, fn ($w) => $w->orWhere('id', $current)));
+
+        return $type === null ? $rule : $rule->where('type', $type);
     }
 
-    /** Person + legacy fields (students table). */
-    public static function person(string $prefix = ''): array
+    /** Code of an active document type of the institute (Settings > Form lists). */
+    public static function documentType(): Exists
     {
+        return Rule::exists('lookups', 'code')->where('company_id', self::companyId())->where('type', 'document_type')->where('is_active', true);
+    }
+
+    /** Person + legacy fields (students table). $current = the student being edited. */
+    public static function person(string $prefix = '', ?Student $current = null): array
+    {
+        $value = fn (string $table, string $column, ?string $type = null) => self::offered($table, $current?->getAttribute($column), $type);
+
         return [
             $prefix.'first_name' => ['required', 'string', 'max:60', 'regex:/\S/'],
             $prefix.'last_name' => ['nullable', 'string', 'max:60'],
             $prefix.'gender' => ['required', Rule::in(Gender::values())],
             $prefix.'dob' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before:today'],
             $prefix.'cnic' => ['nullable', 'string', 'max:15', Cnic::bForm()],
-            $prefix.'qualification_id' => ['nullable', 'uuid', self::exists('qualifications')],
-            $prefix.'district_id' => ['nullable', 'uuid', self::exists('districts')],
+            $prefix.'qualification_id' => ['nullable', 'uuid', $value('qualifications', 'qualification_id')],
+            $prefix.'district_id' => ['nullable', 'uuid', $value('districts', 'district_id')],
             $prefix.'address' => ['nullable', 'string', 'max:255'],
-            $prefix.'blood_group_id' => ['nullable', 'uuid', self::exists('blood_groups')],
+            $prefix.'blood_group_id' => ['nullable', 'uuid', $value('blood_groups', 'blood_group_id')],
             $prefix.'admitted_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now()->addDays(31)->toDateString()],
-            $prefix.'referral_source_id' => ['nullable', 'uuid', self::lookup('referral_source')],
-            $prefix.'admission_type_id' => ['nullable', 'uuid', self::lookup('admission_type')],
-            $prefix.'computer_knowledge_id' => ['nullable', 'uuid', self::lookup('computer_knowledge')],
-            $prefix.'certification_required_id' => ['nullable', 'uuid', self::lookup('certification_required')],
-            $prefix.'applied_program_ids' => ['sometimes', 'array', 'max:30'],
+            $prefix.'referral_source_id' => ['nullable', 'uuid', $value('lookups', 'referral_source_id', 'referral_source')],
+            $prefix.'admission_type_id' => ['nullable', 'uuid', $value('lookups', 'admission_type_id', 'admission_type')],
+            $prefix.'computer_knowledge_id' => ['nullable', 'uuid', $value('lookups', 'computer_knowledge_id', 'computer_knowledge')],
+            $prefix.'certification_required_id' => ['nullable', 'uuid', $value('lookups', 'certification_required_id', 'certification_required')],
+            $prefix.'applied_program_ids' => ['sometimes', 'array', 'max:200'],
             $prefix.'applied_program_ids.*' => ['uuid', 'distinct', self::exists('programs')],
         ];
     }

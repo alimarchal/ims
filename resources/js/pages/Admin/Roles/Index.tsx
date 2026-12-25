@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
-import { ChevronRight, Lock, Plus, ShieldCheck, UserRoundCog } from 'lucide-react';
-import { Badge, Button, Card, Input, Modal, Select, Textarea } from '@/components/ui';
+import { ChevronRight, Lock, Plus, Search, ShieldCheck, UserRoundCog } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input, Modal, SegmentedControl, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -29,15 +29,29 @@ interface Props {
 export default function RolesIndex({ roles, permissions_total, can }: Props) {
     const { t, pick } = useT();
     const [creating, setCreating] = useState<string | null>(null);
+    const [q, setQ] = useState('');
+    const [kind, setKind] = useState<'all' | 'default' | 'custom' | 'unused'>('all');
+    const shown = useMemo(() => {
+        const needle = q.trim().toLowerCase();
+        return roles.filter((r) => (needle === '' || `${r.label.en} ${r.label.ur} ${r.description ?? ''}`.toLowerCase().includes(needle))
+            && (kind === 'all' || (kind === 'unused' ? r.users_count === 0 : r.is_default === (kind === 'default'))));
+    }, [roles, q, kind]);
 
     return (
         <AppLayout
             title={t('access.roles.title')}
             subtitle={t('access.roles.subtitle')}
+            crumbs={[{ label: t('admin.hub.title'), href: '/admin/setup' }]}
             actions={can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating('')} data-testid="role-new">{t('access.roles.new')}</Button> : null}
         >
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="roles-list">
-                {roles.map((r) => {
+            <Card className="mb-4 flex flex-wrap items-center gap-2 !p-4">
+                <Input label={t('core.common.search')} hideLabel type="search" placeholder={t('core.common.search')} fieldClassName="min-w-52 flex-1 sm:max-w-md" leading={<Search className="size-4" aria-hidden />} value={q} onChange={(e) => setQ(e.target.value)} />
+                <SegmentedControl<'all' | 'default' | 'custom' | 'unused'> label={t('admin.roles.kind')} value={kind} onChange={setKind} className="max-sm:w-full max-sm:overflow-x-auto"
+                    options={[{ value: 'all', label: t('admin.all') }, { value: 'default', label: t('access.roles.default') }, { value: 'custom', label: t('access.roles.custom') }, { value: 'unused', label: t('admin.roles.unused') }]} />
+            </Card>
+            {shown.length === 0 ? <Card><EmptyState icon={Search} title={t('list.emptyFiltered')} action={<Button onClick={() => { setQ(''); setKind('all'); }}>{t('filters.clearAll')}</Button>} compact /></Card> : null}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" data-testid="roles-list">
+                {shown.map((r) => {
                     const pct = Math.round((r.permissions_count / Math.max(1, permissions_total)) * 100);
                     return (
                         <Card key={r.name} flush className="group relative flex flex-col p-4 transition hover:shadow-[var(--shadow-md)] sm:p-5">

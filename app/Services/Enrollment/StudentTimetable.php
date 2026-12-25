@@ -11,23 +11,23 @@ use Carbon\CarbonImmutable;
 
 /**
  * A student may attend several programmes at the same time (a computer diploma + Spoken English + an IELTS short course), but
- * can never sit in two classes at once. This compares a planned run (date range + clock time of its consecutive slots) with
+ * can never sit in two classes at once. This compares a planned run (date range + clock time of its daily hours) with
  * every OTHER live run (planned/running, with a seat) of the same student, in any branch.
  *
  * Invoices, discounts and price locks stay per enrolment: nothing here touches money.
  */
 class StudentTimetable
 {
-    public function __construct(private readonly CapacityService $capacity) {}
+    public function __construct(private readonly CapacityService $capacity, private readonly ItemSlots $itemSlots) {}
 
     /**
      * First clash of a run with the student's other runs, or null.
      *
      * @return array{course: string, program: string, starts_on: string, ends_on: string, time: string, enrollment_id: string}|null
      */
-    public function clash(string $studentId, string $branchId, string $slotId, int $slotCount, string $from, string $to, ?string $excludeEnrollmentId = null): ?array
+    public function clash(string $studentId, string $branchId, string $slotId, int $slotCount, string $from, string $to, ?string $excludeEnrollmentId = null, ?array $slotIds = null): ?array
     {
-        [$start, $end] = $this->clock($branchId, $slotId, $slotCount);
+        $wanted = $this->itemSlots->ranges($branchId, (object) ['slot_id' => $slotId, 'slot_count' => $slotCount, 'slot_ids' => $slotIds]);
 
         // the student's open enrolments (any branch: student timetables cross branches), then their live runs in the period
         $enrolments = Enrollment::allBranches()->where('student_id', $studentId)->whereIn('status', ['active', 'frozen'])
@@ -42,14 +42,14 @@ class StudentTimetable
         foreach ($others as $item) {
             $item->item_branch_id = $enrolments[$item->enrollment_id]->branch_id;
             $item->program_name = $enrolments[$item->enrollment_id]->program?->name;
-            [$s, $e] = $this->clock($item->item_branch_id, $item->slot_id, $item->slot_count);
-            if ($s < $end && $start < $e) {
+            $hit = self::overlap($wanted, $this->itemSlots->ranges($item->item_branch_id, $item));
+            if ($hit !== null) {
                 $course = Course::query()->whereKey($item->course_id)->value('name');
 
                 return [
                     'course' => (string) $course, 'program' => (string) $item->program_name,
                     'starts_on' => $item->starts_on->toDateString(), 'ends_on' => $item->ends_on->toDateString(),
-                    'time' => substr($s, 0, 5).'-'.substr($e, 0, 5), 'enrollment_id' => $item->enrollment_id,
+                    'time' => $hit[0].'-'.$hit[1], 'enrollment_id' => $item->enrollment_id,
                 ];
             }
         }
@@ -62,9 +62,9 @@ class StudentTimetable
      *
      * @param  array<string, mixed>  $context
      */
-    public function assertFree(string $studentId, string $branchId, string $roomId, string $slotId, int $slotCount, string $from, string $to, ?string $excludeEnrollmentId = null, array $context = []): void
+    public function assertFree(string $studentId, string $branchId, string $roomId, string $slotId, int $slotCount, string $from, string $to, ?string $excludeEnrollmentId = null, array $context = [], ?array $slotIds = null): void
     {
-        $clash = $this->clash($studentId, $branchId, $slotId, $slotCount, $from, $to, $excludeEnrollmentId);
+        $clash = $this->clash($studentId, $branchId, $slotId, $slotCount, $from, $to, $excludeEnrollmentId, $slotIds);
         if ($clash === null) {
             return;
         }
@@ -75,7 +75,7 @@ class StudentTimetable
             'from' => CarbonImmutable::parse($clash['starts_on'])->format('d-M-Y'), 'to' => CarbonImmutable::parse($clash['ends_on'])->format('d-M-Y'),
         ]);
         $message .= ' '.($suggestion !== null
-            ? __('Free for this student and the room: :slot (:n seats).', ['slot' => $suggestion['slot'], 'n' => $suggestion['free']])
+            ? __('Free for this student and the room: :slot (free seats: :n).', ['slot' => $suggestion['slot'], 'n' => $suggestion['free']])
             : __('Pick another time slot or a later joining date.'));
 
         throw new RuleViolation('student_time_clash', $message, $context + ['clash' => $clash, 'suggestion' => $suggestion]);
@@ -105,26 +105,23 @@ class StudentTimetable
         return null;
     }
 
-    /** Clock range "HH:MM:SS" of $slotCount consecutive slots from $slotId. @return array{0: string, 1: string} */
-    private function clock(string $branchId, string $slotId, int $slotCount): array
+    /**
+     * First of $theirs that overlaps one of $mine ("HH:MM" pairs; back to back is no clash).
+     *
+     * @param  list<array{0: string, 1: string}>  $mine
+     * @param  list<array{0: string, 1: string}>  $theirs
+     * @return array{0: string, 1: string}|null
+     */
+    private static function overlap(array $mine, array $theirs): ?array
     {
-        try {
-            $covered = $this->capacity->coveredSlotIds($branchId, $slotId, max(1, $slotCount));
-        } catch (RuleViolation) {
-            // the slot was deactivated after booking: its own clock time still counts
-            $slot = TimeSlot::allBranches()->findOrFail($slotId);
-
-            return [self::t((string) $slot->starts_at), self::t((string) $slot->ends_at)];
+        foreach ($theirs as $b) {
+            foreach ($mine as $a) {
+                if ($a[0] < $b[1] && $b[0] < $a[1]) {
+                    return $b;
+                }
+            }
         }
-        $slots = $this->capacity->branchSlots($branchId);
-        $first = $slots->firstWhere('id', $covered[0]);
-        $last = $slots->firstWhere('id', end($covered));
 
-        return [self::t((string) $first->starts_at), self::t((string) $last->ends_at)];
-    }
-
-    private static function t(string $time): string
-    {
-        return strlen($time) === 5 ? $time.':00' : substr($time, 0, 8);
+        return null;
     }
 }

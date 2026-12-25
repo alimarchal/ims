@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Activity, PhoneCall, UserRoundCheck, Users } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Stat, StatusPill } from '@/components/ui';
-import { DateInput } from '@/components/form';
+import { Badge, Card, EmptyState, Stat, StatusPill } from '@/components/ui';
+import { FilterBar, type FilterDef } from '@/components/datalist';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
@@ -25,18 +25,38 @@ const TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 /** Who is active, who left mid-course, who came back: counts by status, changes in a period and a follow-up list. */
 export default function LifecycleReport({ filters, students, enrolments, moves, recent, follow_up }: Props) {
     const { t, pick } = useT();
-    const [from, setFrom] = useState(filters.from);
-    const [to, setTo] = useState(filters.to);
+    const defs: FilterDef[] = [{ key: 'period', label: t('life.report.period'), type: 'dateRange', fromKey: 'from', toKey: 'to' }];
+    /** A half-open choice keeps the other end, without ever ending before it starts. No dates = this month. */
+    const show = (from?: string, to?: string) => {
+        const end = to ?? (from && from > filters.to ? from : filters.to);
+        const start = from ?? (end < filters.from ? end : filters.from);
+        router.get('/lifecycle', from || to ? { from: start, to: end } : {}, { preserveState: true, preserveScroll: true });
+    };
     const days = (d: string) => Math.max(0, Math.round((Date.now() - new Date(`${d}T00:00:00`).getTime()) / 86400000));
 
     return (
-        <AppLayout title={t('life.report.title')} subtitle={t('life.report.subtitle')}>
+        <AppLayout title={t('life.report.title')} subtitle={t('life.report.subtitle')}
+            actions={<PagePrint title={t('life.report.title')} period={`${formatDate(filters.from)} – ${formatDate(filters.to)}`} sections={() => [
+                section(students, [{ header: t('life.report.status'), text: (s) => pick(s) }, { header: t('life.report.student'), end: true, text: (s) => s.n }], t('life.report.students')),
+                section(ENROLMENT_ORDER, [{ header: t('life.report.status'), text: (s) => t(`life.st.${s}` as MessageKey) }, { header: t('life.tl.type.enrolment'), end: true, text: (s) => enrolments[s] ?? 0 }], t('life.report.enrolments')),
+                section(MOVE_ORDER, [{ header: t('life.report.event'), text: (m) => t(`life.ev.${m}` as MessageKey) }, { header: t('life.report.moves'), end: true, text: (m) => moves[m] ?? 0 }], t('life.report.moves')),
+                section(recent, [
+                    { header: t('life.report.student'), text: (r) => `${r.student}\n${r.admission_no}` }, { header: t('life.report.event'), text: (r) => t(`life.ev.${r.event}` as MessageKey) }, { header: t('life.report.date'), text: (r) => formatDate(r.date) },
+                    { header: t('life.report.program'), text: (r) => [r.program, r.reason].filter(Boolean).join('\n') }, { header: t('life.report.by'), text: (r) => r.by },
+                ], t('life.report.recent')),
+                section(follow_up, [
+                    { header: t('life.report.student'), text: (r) => `${r.student}\n${r.admission_no}` }, { header: t('life.report.status'), text: (r) => t(`life.st.${r.status}` as MessageKey) },
+                    { header: t('life.report.date'), text: (r) => `${formatDate(r.since)}\n${t('life.report.days', { n: days(r.since) })}` },
+                    { header: t('life.report.returnOn'), text: (r) => (r.return_on ? formatDate(r.return_on) : '') }, { header: t('life.report.program'), text: (r) => r.program },
+                ], t('life.report.followUp')),
+            ]} />}>
             <Card className="mb-5">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); router.get('/lifecycle', { from, to }, { preserveState: true }); }}>
-                    <DateInput fieldClassName="min-w-40 flex-1 sm:flex-none" label={t('life.tl.from')} value={from} onChange={setFrom} />
-                    <DateInput fieldClassName="min-w-40 flex-1 sm:flex-none" label={t('life.tl.to')} value={to} onChange={setTo} />
-                    <Button type="submit" variant="primary">{t('life.report.apply')}</Button>
-                </form>
+                <FilterBar
+                    id="lifecycle"
+                    values={{ ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) }}
+                    onChange={(next) => show(next.from, next.to)}
+                    filters={defs}
+                />
             </Card>
 
             <h2 className="mb-2 text-[15px] font-semibold">{t('life.report.students')}</h2>

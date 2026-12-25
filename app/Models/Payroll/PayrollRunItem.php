@@ -22,6 +22,6 @@ class PayrollRunItem extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'qty' => 'decimal:2', 'rate' => 'decimal:2', 'percent' => 'decimal:2', 'basis' => 'decimal:2', 'is_manual' => 'boolean', 'meta' => 'array', 'sort' => 'integer'];
+        return ['amount' => 'decimal:2', 'auto_amount' => 'decimal:2', 'qty' => 'decimal:2', 'rate' => 'decimal:2', 'percent' => 'decimal:2', 'basis' => 'decimal:2', 'is_manual' => 'boolean', 'meta' => 'array', 'sort' => 'integer'];
     }
 }

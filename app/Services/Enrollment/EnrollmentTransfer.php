@@ -2,6 +2,7 @@
 
 namespace App\Services\Enrollment;
 
+use App\Enums\DiscountType;
 use App\Enums\EnrollmentItemStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\InvoiceStatus;
@@ -12,8 +13,10 @@ use App\Models\Billing\InvoiceLine;
 use App\Models\Billing\PaymentAllocation;
 use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
+use App\Services\Lifecycle\LifecycleService;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,11 +26,12 @@ use Illuminate\Support\Facades\DB;
  *    (scheduled) invoices are removed (any advance allocated to them goes back to the receipt as credit, refundable there).
  *  - At the new branch a new enrolment continues with the remaining courses (same program, pace, price lock and discounts), from
  *    the later of today and the next planned start, WITHOUT a room/slot (the new branch assigns a seat) and without a second
- *    admission fee. Its fee schedule is priced with the new branch's rates.
+ *    admission fee. Its fee schedule is priced with the new branch's rates; fees that were on the removed invoices are charged even
+ *    when their fee type was switched off meanwhile.
  */
 class EnrollmentTransfer
 {
-    public function __construct(private readonly ScheduleGenerator $generator, private readonly CurrentTenant $tenant, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly ScheduleGenerator $generator, private readonly LifecycleService $lifecycle, private readonly CurrentTenant $tenant, private readonly AuditLogger $audit) {}
 
     /** @return list<string> ids of the new enrolments */
     public function handle(string $companyId, string $studentId, string $fromBranchId, string $toBranchId): array
@@ -48,6 +52,7 @@ class EnrollmentTransfer
             $enrollments = Enrollment::query()->where('student_id', $studentId)->open()->with(['discounts'])->lockForUpdate()->get();
 
             foreach ($enrollments as $e) {
+                $was = $e->status;
                 $planned = EnrollmentItem::query()->where('enrollment_id', $e->id)->whereIn('status', [EnrollmentItemStatus::Planned->value, EnrollmentItemStatus::Paused->value])
                     ->orderBy('sequence')->get();
 
@@ -56,6 +61,9 @@ class EnrollmentTransfer
                 $closingPending = ! Invoice::query()->where('enrollment_id', $e->id)->whereNotIn('status', ['scheduled', 'void'])
                     ->whereIn('id', InvoiceLine::query()->select('invoice_lines.invoice_id')->join('fee_types', 'fee_types.id', '=', 'invoice_lines.fee_type_id')
                         ->whereIn('fee_types.kind', ['diploma', 'exam', 'other']))->exists();
+
+                $manual = self::manualDiscount($e, $scheduled->pluck('id')->all());
+                $pendingTypes = InvoiceLine::query()->whereIn('invoice_id', $scheduled->pluck('id'))->distinct()->pluck('fee_type_id')->all();
 
                 foreach ($scheduled as $inv) {
                     PaymentAllocation::query()->where('invoice_id', $inv->id)->delete();
@@ -69,10 +77,11 @@ class EnrollmentTransfer
 
                 if ($planned->isNotEmpty()) {
                     $carry[] = [
+                        'was' => $was, 'return_on' => $e->expected_return_on?->toDateString(),
                         'program_id' => $e->program_id, 'pace_plan_id' => $e->pace_plan_id, 'teacher_id' => null,
                         'course_ids' => $planned->pluck('course_id')->all(), 'first_start' => $planned->first()->starts_on->toDateString(),
                         'price_locked_as_of' => $e->price_locked_as_of?->toDateString(),
-                        'discount_scheme_ids' => $e->discounts->pluck('discount_scheme_id')->all(), 'charge_closing' => $closingPending,
+                        'discount_scheme_ids' => $e->discounts->pluck('discount_scheme_id')->filter()->values()->all(), 'manual_discount' => $manual, 'charge_closing' => $closingPending, 'fee_type_ids' => $pendingTypes,
                         'from_enrollment' => $e->id,
                     ];
                 }
@@ -83,15 +92,20 @@ class EnrollmentTransfer
 
         $created = [];
         foreach ($carry as $c) {
-            $created[] = $this->tenant->runAs($companyId, $toBranchId, function () use ($c, $studentId, $toBranchId) {
+            $created[] = $this->tenant->handOver($companyId, $toBranchId, function () use ($c, $studentId, $toBranchId) {
                 $student = Student::allBranches()->findOrFail($studentId);
                 $today = CarbonImmutable::today()->toDateString();
                 $enrollment = $this->generator->create($student, [
                     'program_id' => $c['program_id'], 'pace_plan_id' => $c['pace_plan_id'], 'branch_id' => $toBranchId,
                     'joining_date' => max($today, $c['first_start']), 'enrolled_on' => $today, 'course_ids' => $c['course_ids'],
-                    'price_locked_as_of' => $c['price_locked_as_of'], 'discount_scheme_ids' => $c['discount_scheme_ids'],
-                    'charge_registration' => false, 'charge_closing' => $c['charge_closing'], 'skip_discount_checks' => true,
+                    'price_locked_as_of' => $c['price_locked_as_of'], 'discount_scheme_ids' => $c['discount_scheme_ids'], 'manual_discount' => $c['manual_discount'],
+                    'charge_registration' => false, 'charge_closing' => $c['charge_closing'], 'skip_discount_checks' => true, 'carried_fee_type_ids' => $c['fee_type_ids'],
+                    'leave_unissued' => $c['was'] !== EnrollmentStatus::Active,
                 ]);
+                if ($c['was'] !== EnrollmentStatus::Active) {   // frozen / inactive stays so: no invoice falls due until the student re-joins
+                    $this->lifecycle->apply($enrollment, $c['was'] === EnrollmentStatus::Frozen ? 'freeze' : 'inactive',
+                        ['reason' => __('Moved from another branch'), 'return_on' => $c['return_on']], Auth::user() ?? $enrollment->creator);
+                }
                 $this->audit->log('enrollment.transferred_in', $enrollment, ['from_enrollment' => $c['from_enrollment']]);
 
                 return $enrollment->id;
@@ -99,5 +113,25 @@ class EnrollmentTransfer
         }
 
         return $created;
+    }
+
+    /**
+     * The manual discount for the rest of the programme. A percentage and an amount per course go on unchanged; of an amount "once
+     * over the whole plan" only the part on the fees not yet issued moves along (the rest was already given at the old branch).
+     *
+     * @param  list<string>  $scheduledInvoiceIds
+     * @return array{type: string, value: string, scope: string, note: ?string}|null
+     */
+    private static function manualDiscount(Enrollment $e, array $scheduledInvoiceIds): ?array
+    {
+        $d = $e->discounts->first(fn ($d) => $d->isManual());
+        if ($d === null) {
+            return null;
+        }
+        $value = $d->type === DiscountType::Flat && $d->manual_scope === 'plan'
+            ? (string) InvoiceLine::query()->whereIn('invoice_id', $scheduledInvoiceIds)->where('enrollment_discount_id', $d->id)->sum('discount_amount')
+            : (string) $d->value;
+
+        return ['type' => $d->type->value, 'value' => $value, 'scope' => $d->manual_scope, 'note' => $d->note];
     }
 }

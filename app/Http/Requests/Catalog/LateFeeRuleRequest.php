@@ -10,7 +10,7 @@ class LateFeeRuleRequest extends CatalogRequest
     public function rules(): array
     {
         return [
-            'fee_type_id' => ['required', 'uuid', Rule::exists('fee_types', 'id')->where('company_id', $this->companyId())->where('kind', 'fine')],
+            'fee_type_id' => ['required', 'uuid', Rule::exists('fee_types', 'id')->where('company_id', $this->companyId())->where('kind', 'fine')->where('is_active', true)],
             'branch_id' => ['nullable', 'uuid', $this->existsInCompany('branches')],
             'grace_days' => ['required', 'integer', 'between:0,365'],
             'type' => ['required', Rule::in(DiscountType::values())],

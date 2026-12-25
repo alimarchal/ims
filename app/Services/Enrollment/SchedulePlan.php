@@ -10,7 +10,7 @@ use JsonSerializable;
  * (course runs with dates and seats, one row per fee event with due date, amount, discount and running balance). Nothing is
  * written. Money values are strings with 2 decimals.
  *
- * @phpstan-type Line array{fee_type_id: string, fee_kind: string, description: string, qty: int, unit_amount: string, discount_amount: string, amount: string, fee_rate_id: ?string, discount_scheme_id: ?string, item_sequence: ?int}
+ * @phpstan-type Line array{fee_type_id: string, fee_kind: string, description: string, qty: int, unit_amount: string, discount_amount: string, amount: string, fee_rate_id: ?string, discount_scheme_id: ?string, manual_discount: bool, item_sequence: ?int}
  * @phpstan-type Inv array{key: string, kind: string, title: string, issue_date: string, due_date: string, item_sequence: ?int, lines: list<Line>, subtotal: string, discount: string, total: string, balance_after: string}
  */
 final class SchedulePlan implements Arrayable, JsonSerializable

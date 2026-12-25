@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Company;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pdf\Letterhead;
+use App\Services\Pdf\ListDocument;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reports\ReportRunner;
 use App\Services\Reports\Teachers\TeacherReports;
@@ -36,20 +36,29 @@ class TeacherReportsController extends Controller
     }
 
     /** A4 print (landscape for the grid), black & white friendly, page numbers. */
-    public function pdf(Request $request, PdfFactory $pdf): HttpResponse
+    public function pdf(Request $request, PdfFactory $pdf, ListDocument $list): HttpResponse
     {
         $r = $this->reports($request);
         $view = $this->view($request);
-        $tenant = app(CurrentTenant::class);
-        $branch = ($id = $r->applied()['branch'] ?? $tenant->branchId()) ? Branch::query()->find($id) : null;
-        $bytes = $pdf->fromView('reports.teachers.pdf', [
+        $letterhead = Letterhead::data($r->applied()['branch'] ?? app(CurrentTenant::class)->branchId());
+        $bytes = $request->query('format') === PdfFactory::RECEIPT_80MM ? $list->render($this->slip($r, $view), $letterhead, PdfFactory::RECEIPT_80MM) : $pdf->fromView('reports.teachers.pdf', [
             'view' => $view, 'data' => $this->data($r, $view), 'from' => $r->from, 'to' => $r->to,
-            'company' => Company::query()->find($tenant->companyId()), 'branch' => $branch, 'printedBy' => $request->user()->name,
             'title' => self::titles()[$view], 'teacher' => $r->ownOnly ? $request->user()->name : null,
-        ], $view === 'timetable' || $view === 'slots' ? PdfFactory::A4_LANDSCAPE : PdfFactory::A4, true, 'Teacher report');
+        ] + $letterhead, $view === 'timetable' || $view === 'slots' ? PdfFactory::A4_LANDSCAPE : PdfFactory::A4, true, 'Teacher report');
         app(AuditLogger::class)->log('report.printed', null, ['report' => 'teachers.'.$view, 'filters' => $r->applied()]);
 
         return PdfFactory::inline($bytes, 'teacher-'.$view.'-'.$r->from->toDateString().'.pdf');
+    }
+
+    /** The same table (the CSV shape) for the roll. @return array<string, mixed> */
+    private function slip(TeacherReports $r, string $view): array
+    {
+        [$head, $rows] = $this->table($r, $view);
+
+        return ['title' => self::titles()[$view], 'period' => $r->from->format('d-M-Y').' to '.$r->to->format('d-M-Y'), 'sections' => [[
+            'columns' => array_map(fn (string $h) => ['header' => $h, 'align' => $h === 'Students' ? 'end' : null], $head),
+            'rows' => array_map(fn (array $row) => array_map(fn ($v) => preg_replace_callback('/^\d{4}-\d{2}-\d{2}$/', fn (array $m) => date('d-M-Y', strtotime($m[0])), (string) $v), array_values($row)), $rows),
+        ]]];
     }
 
     public function export(Request $request): StreamedResponse

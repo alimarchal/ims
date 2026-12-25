@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { BarChart3, Megaphone, Plus, Send, Ticket } from 'lucide-react';
-import { Card, EmptyState, Input, LinkButton, SegmentedControl, Stat } from '@/components/ui';
+import { Button, Card, EmptyState, LinkButton, Stat } from '@/components/ui';
+import { FilterBar, type FilterDef } from '@/components/datalist';
 import { StatusBadge, ValueLabel, type OfferCard } from '@/components/promotions/parts';
+import { PagePrint, section } from '@/components/print';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
+import { Can } from '@/lib/permissions';
 
 interface Props {
     offers: OfferCard[];
@@ -15,13 +18,27 @@ interface Props {
 
 export default function OffersIndex({ offers, totals, can }: Props) {
     const { t } = useT();
-    const [q, setQ] = useState('');
-    const [status, setStatus] = useState('all');
-    const rows = useMemo(() => offers.filter((o) => (status === 'all' || o.status === status) && (q === '' || o.name.toLowerCase().includes(q.toLowerCase()))), [offers, q, status]);
+    const [values, setValues] = useState<Record<string, string>>({});
+    const rows = useMemo(
+        () => offers.filter((o) => (!values.status || o.status === values.status) && o.name.toLowerCase().includes((values.q ?? '').toLowerCase())),
+        [offers, values],
+    );
+    const filters: FilterDef[] = [
+        { key: 'status', label: t('promotions.filter.status'), type: 'select', options: ['active', 'upcoming', 'ended', 'paused'].map((v) => ({ value: v, label: t(`promotions.status.${v}` as MessageKey) })) },
+    ];
 
     const actions = (
         <>
-            <LinkButton href="/reports/promotions" icon={<BarChart3 className="size-4" aria-hidden />}>{t('promotions.report')}</LinkButton>
+            <PagePrint title={t('promotions.title')} filters={[...filters, { key: 'q', label: t('catalog.search'), type: 'text' }]} values={values} disabled={rows.length === 0} sections={() => [section(rows, [
+                { header: t('promotions.title'), text: (o) => o.name }, { header: t('promotions.filter.status'), text: (o) => t(`promotions.status.${o.status}` as MessageKey) },
+                { header: t('catalog.disc.value'), text: (o) => (o.type === 'percent' ? `${Number(o.value)}%` : formatMoney(o.value)) },
+                { header: t('life.report.period'), text: (o) => `${o.valid_from ? formatDate(o.valid_from) : '…'} – ${o.valid_to ? formatDate(o.valid_to) : '…'}` },
+                { header: t('promotions.m.coupons'), end: true, text: (o) => o.stats.coupons }, { header: t('promotions.m.reached'), end: true, text: (o) => o.stats.people }, { header: t('promotions.m.redeemed'), end: true, text: (o) => o.stats.redeemed },
+                { header: t('promotions.m.saved'), text: (o) => formatMoney(o.stats.discount), total: (o) => o.stats.discount },
+            ])]} />
+            <Can perm="reports.view">
+                <LinkButton href="/reports/promotions" icon={<BarChart3 className="size-4" aria-hidden />}>{t('promotions.report')}</LinkButton>
+            </Can>
             {can.send ? <LinkButton href="/promotions/send" icon={<Send className="size-4" aria-hidden />}>{t('promotions.send')}</LinkButton> : null}
             {can.manage ? <LinkButton href="/promotions/offers/create" variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('promotions.new')}</LinkButton> : null}
         </>
@@ -35,17 +52,11 @@ export default function OffersIndex({ offers, totals, can }: Props) {
                 <Stat label={t('promotions.stat.redeemed')} value={totals.redeemed} icon={<Ticket className="size-5" aria-hidden />} tone="success" />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-                <div className="w-full sm:w-72">
-                    <Input label={t('promotions.search')} hideLabel value={q} placeholder={t('promotions.search')} onChange={(e) => setQ(e.target.value)} data-testid="offer-search" />
-                </div>
-                <SegmentedControl label={t('promotions.filter.status')} value={status} onChange={setStatus} size="sm"
-                    options={['all', 'active', 'upcoming', 'ended', 'paused'].map((v) => ({ value: v, label: t(`promotions.status.${v}` as MessageKey) }))} />
-            </div>
+            <div className="my-5"><FilterBar id="offers" values={values} onChange={setValues} filters={filters} quickKey="status" searchKey="q" searchPlaceholder={t('promotions.search')} /></div>
 
             {rows.length === 0 ? (
                 <EmptyState title={offers.length === 0 ? t('promotions.empty') : t('promotions.noMatch')} description={offers.length === 0 ? t('promotions.emptyHint') : undefined}
-                    action={offers.length === 0 && can.manage ? <LinkButton href="/promotions/offers/create" variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('promotions.new')}</LinkButton> : undefined} />
+                    action={offers.length > 0 ? <Button onClick={() => setValues({})}>{t('filters.clearAll')}</Button> : can.manage ? <LinkButton href="/promotions/offers/create" variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('promotions.new')}</LinkButton> : undefined} />
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="offer-list">
                     {rows.map((o) => (

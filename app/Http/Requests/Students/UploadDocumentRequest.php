@@ -2,16 +2,16 @@
 
 namespace App\Http\Requests\Students;
 
-use App\Enums\StudentDocumentKind;
-use Illuminate\Validation\Rule;
+use App\Services\Students\StudentFiles;
+use App\Services\Students\StudentRules;
 
 class UploadDocumentRequest extends StudentFormRequest
 {
     public function rules(): array
     {
         return [
-            'kind' => ['required', Rule::in(StudentDocumentKind::values())],
-            'file' => ['required', 'file', 'max:10240', $this->input('kind') === 'other' ? 'mimes:jpg,jpeg,png,webp,pdf' : 'mimes:jpg,jpeg,png,webp'],
+            'kind' => ['required', 'string', StudentRules::documentType()],
+            'file' => ['required', 'file', 'max:10240', in_array($this->input('kind'), StudentFiles::SINGLE, true) ? 'mimes:jpg,jpeg,png,webp' : 'mimes:jpg,jpeg,png,webp,pdf'],
         ];
     }
 }

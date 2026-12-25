@@ -7,10 +7,11 @@ use App\Models\Platform\Setting;
 use App\Models\User;
 use App\Services\Calendar\WorkingCalendar;
 use App\Services\Dashboard\DashboardScope;
-use App\Services\Enrollment\CapacityService;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Reports\ReportContext;
 use App\Services\Students\StudentAccess;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -184,7 +185,7 @@ final class SlotMatrix
 
         return $cells->unique(fn ($r) => $r->student_id.'|'.$r->item_id)->sortBy('student')->values()->map(fn ($r) => [
             'student_id' => $r->student_id, 'admission_no' => $r->admission_no, 'name' => $r->student, 'course' => $r->course,
-            'room' => $r->room, 'teacher' => $r->teacher, 'time' => $r->time_from.'-'.$r->time_to,
+            'room' => $r->room, 'teacher' => $r->teacher, 'time' => $r->time,
             'from' => CarbonImmutable::parse($r->starts_on)->toDateString(), 'to' => CarbonImmutable::parse($r->ends_on)->toDateString(),
             'enrollment_id' => $r->enrollment_id, 'role' => $r->is_lead ? null : ($r->role ?: 'co-teacher'),
         ])->all();
@@ -272,7 +273,6 @@ final class SlotMatrix
             return $this->cells;
         }
         $c = $this->ctx;
-        $d = $this->date->toDateString();
         $q = $c->q('enrollments as e')
             ->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
             ->leftJoin('enrollment_item_teacher_links as l', fn ($j) => $j->on('l.enrollment_item_id', '=', 'ei.id')->where('l.company_id', $c->scope()->companyId))
@@ -282,9 +282,8 @@ final class SlotMatrix
             ->join('time_slots as ts', 'ts.id', '=', 'ei.slot_id')
             ->leftJoin('rooms as r', 'r.id', '=', 'ei.room_id')
             ->where('ei.company_id', $c->scope()->companyId)
-            ->whereIn('ei.status', ['planned', 'running', 'done'])->whereIn('e.status', ['active', 'completed'])
-            ->whereNull('s.deleted_at')
-            ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$d]);
+            ->whereNull('s.deleted_at');
+        self::liveOn($q, $this->date);
 
         if ($t = $c->filter('teacher')) {
             $q->where('l.teacher_id', (int) $t);
@@ -300,31 +299,35 @@ final class SlotMatrix
         }
 
         $rows = $q->limit(20000)->get([
-            'l.teacher_id', 'u.name as teacher', 'l.is_lead', 'l.role', 'ei.id as item_id', 'ei.slot_id', 'ei.slot_count', 'ei.starts_on', 'ei.ends_on',
+            'l.teacher_id', 'u.name as teacher', 'l.is_lead', 'l.role', 'ei.id as item_id', 'ei.slot_id', 'ei.slot_count', 'ei.slot_ids', 'ei.starts_on', 'ei.ends_on',
             'e.id as enrollment_id', 'e.branch_id', 's.id as student_id', 's.admission_no', DB::raw("trim(s.first_name || ' ' || coalesce(s.last_name, '')) as student"),
             'c.id as course_id', 'c.name as course', 'r.id as room_id', 'r.name as room',
-            DB::raw("to_char(ts.starts_at, 'HH24:MI') as time_from"),
-            DB::raw("to_char(ts.starts_at + ei.slot_count * (ts.ends_at - ts.starts_at), 'HH24:MI') as time_to"),
         ]);
 
-        $capacity = app(CapacityService::class);
+        $hours = app(ItemSlots::class);
         $out = collect();
         foreach ($rows as $r) {
-            try {
-                $ids = $capacity->coveredSlotIds($r->branch_id, $r->slot_id, max(1, (int) $r->slot_count));
-            } catch (\Throwable) {
-                $ids = [$r->slot_id];
-            }
-            foreach ($ids as $id) {
-                $slot = $capacity->branchSlots($r->branch_id)->firstWhere('id', $id);
+            $r->time = $hours->label($r->branch_id, $r);
+            foreach ($hours->of($r->branch_id, $r) as $slot) {
                 $copy = clone $r;
                 $copy->teacher_id = $r->teacher_id !== null ? (int) $r->teacher_id : null;
-                $copy->slot_key = $slot ? substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $slot->ends_at, 0, 5) : $r->time_from.'-'.$r->time_to;
+                $copy->slot_key = substr((string) $slot->starts_at, 0, 5).'-'.substr((string) $slot->ends_at, 0, 5);
                 $out->push($copy);
             }
         }
 
         return $this->cells = $out;
+    }
+
+    /**
+     * Runs attended on a date (aliases `e` and `ei`): the enrolment is active or completed. Today and later only runs that hold
+     * their seat (as CapacityService); a past day also shows the finished ones. The class reports count with the same rule.
+     */
+    public static function liveOn(Builder $q, CarbonImmutable $date): Builder
+    {
+        return $q->whereIn('ei.status', $date->lt(CarbonImmutable::today()) ? ['planned', 'running', 'done'] : ['planned', 'running'])
+            ->whereIn('e.status', ['active', 'completed'])
+            ->whereRaw('?::date between ei.starts_on and ei.ends_on', [$date->toDateString()]);
     }
 
     /** @return list<array<string, mixed>> */
@@ -441,11 +444,13 @@ final class SlotMatrix
         $rows = [];
         foreach ($courses as $course) {
             $mine = $cells->get($course->id, collect());
-            $kind = $course->room_kind ? (string) $course->room_kind : '*';
+            // rooms that suit the course: compatible kinds count too (lab = computer lab ...)
+            $need = $course->room_kind ? RoomKind::tryFrom((string) $course->room_kind) : null;
+            $suited = $need === null ? ['*'] : array_values(array_filter(RoomKind::values(), fn ($k) => $need->accepts(RoomKind::from($k))));
             $out = [];
             foreach ($this->columns() as $col) {
                 $n = $mine->where('slot_key', $col['key'])->pluck('student_id')->unique()->count();
-                $free = (int) ($freeByKind[$kind][$col['key']] ?? 0);
+                $free = array_sum(array_map(fn ($k) => $freeByKind[$k][$col['key']] ?? 0, $suited));
                 $out[$col['key']] = ['n' => $n, 'cap' => $n + $free, 'free' => $free];
             }
             $rows[] = ['key' => $course->id, 'label' => $course->name, 'sub' => $course->code.($course->room_kind ? ' · '.str_replace('_', ' ', (string) $course->room_kind) : ''),

@@ -6,6 +6,7 @@ import { BottomTabs } from '@/components/shell/BottomTabs';
 import { Breadcrumbs, type Crumb } from '@/components/shell/Breadcrumbs';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { FlashBridge } from '@/components/shell/FlashBridge';
+import { HelpHost } from '@/components/shell/Help';
 import { OfflineBanner } from '@/components/shell/OfflineBanner';
 import { AppSidebar } from '@/components/shell/Sidebar';
 import { SidebarProvider, useSidebar } from '@/components/shell/SidebarContext';
@@ -27,10 +28,6 @@ export interface AppLayoutProps {
     crumbs?: Crumb[];
     /** Back link shown before the title on detail pages (phones especially). */
     backHref?: string;
-    /** Remove the 1280 px max width (wide tables, schedules). */
-    wide?: boolean;
-    /** Narrow centred column (forms, wizards). */
-    narrow?: boolean;
     /** Extra tools in the top bar (beside search), e.g. a page-level toggle. Keep it to one or two icon buttons. */
     headerActions?: ReactNode;
     children: ReactNode;
@@ -49,7 +46,7 @@ export default function AppLayout(props: AppLayoutProps) {
     );
 }
 
-function Shell({ title, subtitle, actions, crumbs, backHref, wide, narrow, headerActions, children }: AppLayoutProps) {
+function Shell({ title, subtitle, actions, crumbs, backHref, headerActions, children }: AppLayoutProps) {
     const shared = useShared();
     const { url } = usePage();
     const { t, pick } = useT();
@@ -109,14 +106,12 @@ function Shell({ title, subtitle, actions, crumbs, backHref, wide, narrow, heade
                     <main
                         id="main"
                         tabIndex={-1}
-                        className={cn(
-                            'print-shell-reset mx-auto w-full flex-1 px-4 pt-5 pb-28 outline-none sm:px-6 sm:pt-6 md:pb-12 lg:px-8',
-                            wide ? 'max-w-none' : narrow ? 'max-w-3xl' : 'max-w-[1280px] 3xl:max-w-[1560px]',
-                        )}
+                        className="print-shell-reset w-full flex-1 px-4 pt-5 pb-28 outline-none sm:px-6 sm:pt-6 md:pb-12 lg:px-8"
                     >
                         {phone && crumbs ? <Breadcrumbs crumbs={crumbs} /> : null}
-                        <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
-                            <div className="flex min-w-0 items-start gap-2">
+                        {/* the actions go under the title when both do not fit side by side */}
+                        <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+                            <div className="flex min-w-0 items-start gap-2 sm:flex-[1_1_300px]">
                                 {backHref ? (
                                     <Link href={backHref} aria-label={t('common.back')} className="-ms-2 mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-accent hover:bg-hover">
                                         <ChevronLeft className="size-6 rtl:rotate-180" aria-hidden />
@@ -127,13 +122,14 @@ function Shell({ title, subtitle, actions, crumbs, backHref, wide, narrow, heade
                                     {subtitle ? <div className="mt-1 text-[14px] text-ink-3">{subtitle}</div> : null}
                                 </div>
                             </div>
-                            {actions ? <div className="no-print flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 sm:shrink-0 sm:flex-nowrap">{actions}</div> : null}
+                            {actions ? <div className="no-print flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 sm:max-w-full">{actions}</div> : null}
                         </div>
                         {children}
                     </main>
                 </div>
             </div>
             <CommandPalette open={palette} onClose={closePalette} nav={nav} />
+            <HelpHost />
         </div>
     );
 }

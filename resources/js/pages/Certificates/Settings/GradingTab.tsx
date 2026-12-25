@@ -52,7 +52,7 @@ export default function GradingTab() {
     const pct = (v: string): number | null => (v.trim() === '' ? null : Number(v.replace(/[^0-9.]/g, '')));
 
     return (
-        <div className="flex flex-col gap-5">
+        <div className="grid items-start gap-5 xl:grid-cols-2">
             <Card className="flex flex-col gap-4">
                 <CardHeader title={t('cert.grade.title')} description={t('cert.grade.hint')} />
                 <Select label={t('cert.grade.default')} value={d.mode} options={modeOptions} onChange={(e) => setD({ ...d, mode: e.target.value as Mode })} hint={t(`cert.grade.hint.${d.mode}` as 'cert.grade.hint.marks')} />
@@ -82,7 +82,7 @@ export default function GradingTab() {
             </Card>
             <Card className="flex flex-col gap-3">
                 <CardHeader title={t('cert.grade.courses')} description={t('cert.grade.coursesHint', { pct: d.pass_percent })} />
-                <ul className="grid max-h-96 gap-3 overflow-auto sm:grid-cols-3">
+                <ul className="-mx-1 grid max-h-96 gap-3 overflow-auto px-1 pb-1 sm:grid-cols-3">
                     {d.courses.map((c, i) => (
                         <li key={c.id}>
                             <Input label={c.name} inputMode="decimal" placeholder={String(d.pass_percent)} value={c.pass === null ? '' : String(c.pass)}
@@ -99,7 +99,7 @@ export default function GradingTab() {
                     ))}
                 </ul>
             </Card>
-            <div className="flex justify-end"><Button type="button" variant="primary" loading={busy} onClick={() => void save()}>{t('common.save')}</Button></div>
+            <div className="flex justify-end xl:col-span-2"><Button type="button" variant="primary" loading={busy} onClick={() => void save()}>{t('common.save')}</Button></div>
         </div>
     );
 }

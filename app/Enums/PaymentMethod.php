@@ -12,15 +12,16 @@ enum PaymentMethod: string
     case Easypaisa = 'easypaisa';
     case Card = 'card';
 
-    public function label(): string
+    /** @param  string|null  $locale  'en' on the printed documents, which are in English */
+    public function label(?string $locale = null): string
     {
         return match ($this) {
-            self::Cash => __('Cash'),
-            self::Bank => __('Bank transfer'),
-            self::Cheque => __('Cheque'),
-            self::Jazzcash => __('JazzCash'),
-            self::Easypaisa => __('Easypaisa'),
-            self::Card => __('Card'),
+            self::Cash => __('Cash', [], $locale),
+            self::Bank => __('Bank transfer', [], $locale),
+            self::Cheque => __('Cheque', [], $locale),
+            self::Jazzcash => __('JazzCash', [], $locale),
+            self::Easypaisa => __('Easypaisa', [], $locale),
+            self::Card => __('Card', [], $locale),
         };
     }
 

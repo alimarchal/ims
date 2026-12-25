@@ -15,6 +15,7 @@ import { LinkButton } from '@/components/ui';
 interface Row {
     id: string;
     kind: string;
+    kind_label: string | null;
     serial: string;
     code: string;
     holder: string;
@@ -86,6 +87,7 @@ export default function IssuedIndex({ issues, templates, can }: Props) {
                 rowKey={(r) => r.id}
                 onRowClick={(r) => r.revoked_at === null && setPdf(r)}
                 searchKey="q"
+                quickKey="status"
                 searchPlaceholder={t('cert.issued.search')}
                 filters={filters}
                 emptyTitle={t('cert.issued.empty')}
@@ -95,7 +97,7 @@ export default function IssuedIndex({ issues, templates, can }: Props) {
                     { key: 'holder', header: t('cert.issued.holder'), card: 'title', cell: (r) => (
                         <span className="flex flex-col"><span className="font-medium text-ink">{r.holder}</span>{r.admission_no ? <span className="ltr-iso text-[12px] text-ink-3">{r.admission_no}</span> : null}</span>
                     ), value: (r) => r.holder },
-                    { key: 'program', header: t('cert.issued.program'), show: 'lg', cell: (r) => (r.kind === 'completion' ? r.program : <span>{r.program} <Badge>{r.kind}</Badge></span>) },
+                    { key: 'program', header: t('cert.issued.program'), show: 'lg', cell: (r) => (r.kind_label ? <span>{r.program} <Badge>{r.kind_label}</Badge></span> : r.program) },
                     { key: 'issued_on', header: t('cert.issued.issuedOn'), sortKey: 'issued_on', cell: (r) => <span className="ltr-iso">{formatDate(r.issued_on)}</span>, value: (r) => r.issued_on },
                     { key: 'grade', header: t('cert.issued.grade'), show: 'xl', cell: (r) => r.grade ?? '-' },
                     { key: 'code', header: t('cert.issued.code'), show: 'xl', defaultHidden: true, cell: (r) => <span className="ltr-iso font-mono text-[13px]">{r.code}</span> },

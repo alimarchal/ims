@@ -82,6 +82,8 @@ class HandleInertiaRequests extends Middleware
             'name' => $company->name,
             'short_name' => $company->short_name,
             'logo_url' => $company->logoUrl(),
+            'address' => trim($company->address.' '.$company->city) ?: null,
+            'phone' => $company->phone,
         ];
     }
 
@@ -95,12 +97,12 @@ class HandleInertiaRequests extends Middleware
 
         $ids = $tenant->accessibleBranchIds($user);
         $branches = Branch::withoutGlobalScopes()->whereIn('id', $ids)->where('company_id', $tenant->companyId())
-            ->orderByDesc('is_main')->orderBy('name')->get(['id', 'name', 'code']);
+            ->orderByDesc('is_main')->orderBy('name')->get(['id', 'name', 'code', 'address', 'city', 'phone']);
         $current = $tenant->branchId();
         $shape = fn (Branch $b) => ['id' => $b->id, 'name' => $b->name, 'code' => $b->code];
 
         return [
-            'current' => ($c = $branches->firstWhere('id', $current)) ? $shape($c) : null,
+            'current' => ($c = $branches->firstWhere('id', $current)) ? $shape($c) + ['address' => trim($c->address.' '.$c->city) ?: null, 'phone' => $c->phone] : null, // address, phone: printed letterhead
             'accessible' => $branches->map($shape)->values()->all(),
             'can_view_all' => $user->can('branches.view_all'),
         ];

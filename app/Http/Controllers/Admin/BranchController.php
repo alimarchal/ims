@@ -18,24 +18,26 @@ class BranchController extends AdminController
 {
     public function index(Request $request): Response
     {
-        $q = trim((string) $request->query('q', ''));
+        $q = is_string($v = $request->query('filter')['q'] ?? null) ? addcslashes(trim($v), '\\%_') : '';
+        $status = $request->query('filter')['status'] ?? null;
 
         $branches = $this->visible($request)
             ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('name', 'ilike', "%{$q}%")->orWhere('code', 'ilike', "%{$q}%")->orWhere('city', 'ilike', "%{$q}%")))
+            ->when(in_array($status, ['active', 'inactive'], true), fn ($b) => $b->where('is_active', $status === 'active'))
             ->withCount('users')
             ->orderByDesc('is_main')->orderBy('name')
             ->get(['id', 'code', 'name', 'city', 'phone', 'is_main', 'is_active']);
 
         return Inertia::render('Admin/Branches/Index', [
             'branches' => $branches,
-            'filters' => ['q' => $q],
             'can' => ['create' => $request->user()->can('branches.create'), 'update' => $request->user()->can('branches.update')],
         ]);
     }
 
+    /** The page gets the branch as `record`: the shared prop `branch` feeds the menu and the branch switcher. */
     public function create(): Response
     {
-        return Inertia::render('Admin/Branches/Form', ['branch' => null]);
+        return Inertia::render('Admin/Branches/Form', ['record' => null]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -60,7 +62,7 @@ class BranchController extends AdminController
         $this->ensureVisible($request, $branch);
 
         return Inertia::render('Admin/Branches/Form', [
-            'branch' => $branch->only(['id', 'code', 'name', 'phone', 'email', 'address', 'city', 'is_main', 'is_active']),
+            'record' => $branch->only(['id', 'code', 'name', 'phone', 'email', 'address', 'city', 'is_main', 'is_active']),
         ]);
     }
 

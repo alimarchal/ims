@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Discount granted to an enrolment (type/value snapshot of the scheme at grant time).
+ * Discount granted to an enrolment (type/value snapshot of the scheme at grant time). A manual discount (typed at the desk) has no
+ * scheme: discount_scheme_id is NULL and manual_scope says how a flat amount applies ('course' = off every course, 'plan' = once).
  *
  * Table `enrollment_discounts`. uuid primary key (v7, app generated); relations are never auto-loaded (no $with).
  */
@@ -28,6 +29,7 @@ class EnrollmentDiscount extends Model
     protected $fillable = [
         'enrollment_id',
         'discount_scheme_id',
+        'manual_scope',
         'type',
         'value',
         'concession_reason_id',
@@ -71,6 +73,24 @@ class EnrollmentDiscount extends Model
     public function invoiceLines(): HasMany
     {
         return $this->hasMany(InvoiceLine::class);
+    }
+
+    public function isManual(): bool
+    {
+        return $this->discount_scheme_id === null;
+    }
+
+    public function label(): string
+    {
+        return $this->isManual() ? __('Manual discount') : (string) $this->scheme?->name;
+    }
+
+    /** "Sibling discount 10%" / "Manual discount Rs 500" for printed documents. */
+    public function summary(): string
+    {
+        $value = rtrim(rtrim((string) $this->value, '0'), '.');
+
+        return $this->label().' '.($this->type === DiscountType::Percent ? $value.'%' : 'Rs '.$value.($this->manual_scope === 'course' ? ' '.__('per course') : ''));
     }
 
     public function isApproved(): bool

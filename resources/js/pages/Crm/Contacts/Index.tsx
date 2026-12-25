@@ -76,7 +76,7 @@ export default function ContactsIndex({ contacts, totals, options, can }: Props)
 
     return (
         <AppLayout
-            title={t('crm.contacts.title')} subtitle={t('crm.contacts.subtitle')} wide
+            title={t('crm.contacts.title')} subtitle={t('crm.contacts.subtitle')}
             actions={(
                 <div className="flex flex-wrap gap-2">
                     {can.import ? <LinkButton href="/crm/contacts/import" variant="secondary" icon={<Upload className="size-4" />}>{t('crm.import.title')}</LinkButton> : null}

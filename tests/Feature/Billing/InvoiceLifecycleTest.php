@@ -16,6 +16,7 @@ use App\Services\Billing\InvoiceService;
 use App\Services\Billing\PaymentService;
 use App\Services\Enrollment\ScheduleGenerator;
 use App\Services\Enrollment\ScheduleRebuilder;
+use App\Services\Pdf\PdfFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -87,7 +88,7 @@ test('paid invoice lines are frozen by the database', function () {
 
 test('manual shift moves planned runs and unpaid invoices only', function () {
     $e = $this->enrol();
-    $n = $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-22'), 'student travelling', manual: true));
+    $n = $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-22'), 'student travelling'));
     $this->assertSame(2, $n);
 
     $items = $this->as($this->branchA, fn () => EnrollmentItem::query()->where('enrollment_id', $e->id)->orderBy('sequence')->get());
@@ -100,7 +101,7 @@ test('manual shift moves planned runs and unpaid invoices only', function () {
     $this->assertSame($items[1]->ends_on->toDateString(), $invoices[3]->due_date->toDateString(), 'certificate follows the last run');
 
     try {
-        $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-30'), '', manual: true));
+        $this->as($this->branchA, fn () => app(ScheduleRebuilder::class)->shiftFrom($e, CarbonImmutable::parse('2027-03-30'), ''));
         $this->fail('reason required');
     } catch (RuleViolation $ex) {
         $this->assertSame('reason_required', $ex->reason);
@@ -121,6 +122,23 @@ test('calendar change re lays the schedule', function () {
     $this->assertSame(1, $this->as($this->branchA, fn () => InvoiceLine::query()->whereNotNull('enrollment_item_id')->where('enrollment_item_id', $items[1]->id)->count()));
     $course2 = $this->as($this->branchA, fn () => Invoice::query()->whereIn('id', InvoiceLine::query()->select('invoice_id')->where('enrollment_item_id', $items[1]->id))->first());
     $this->assertSame('2027-03-20', $course2->due_date->toDateString());
+});
+
+test('nothing is owed on a cancelled invoice: list, page, filter, sorting, search and paper', function () {
+    $e = $this->enrol();
+    [$void, $next] = $this->as($this->branchA, fn () => Invoice::query()->where('enrollment_id', $e->id)->orderBy('due_date')->take(2)->get()->all());
+    $this->as($this->branchA, fn () => app(InvoiceService::class)->void($void, 'mistake', $this->owner));
+    $rows = fn (string $query) => collect($this->actingAs($this->cashier())->get('/invoices?per_page=100&'.$query)->assertOk()->inertiaProps('invoices.data'));
+
+    expect($rows('')->firstWhere('id', $void->id)['balance'])->toBe('0.00')
+        ->and($rows('filter[balance_min]=1')->pluck('id'))->not->toContain($void->id)->toContain($next->id)
+        ->and($rows('sort=balance')->first()['id'])->toBe($void->id);
+    $this->get("/invoices/{$void->id}")->assertOk()->assertInertia(fn ($p) => $p->where('invoice.balance', '0.00')->where('invoice.total', '500.00'));
+    expect($this->actingAs($this->owner)->getJson('/search?q='.$void->number)->json('groups.0.items.0.subtitle'))->toContain('Rs 0 / 500');
+
+    $slip = $this->as($this->branchA, fn () => app(PdfFactory::class)->html('billing.pdf.invoice-80mm', ['invoice' => $void->fresh()->load('lines', 'enrollment.program'), 'student' => $e->student,
+        'company' => $this->company, 'branch' => $this->branchA, 'qr' => null]));
+    expect($slip)->toContain('*** VOID ***')->not->toContain('DUE Rs')->not->toContain('PAID IN FULL');
 });
 
 trait InvoiceLifecycleTestHelpers

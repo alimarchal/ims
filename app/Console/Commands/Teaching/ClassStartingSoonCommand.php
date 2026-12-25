@@ -5,6 +5,7 @@ namespace App\Console\Commands\Teaching;
 use App\Models\Branch;
 use App\Notifications\ImsNotification;
 use App\Services\Calendar\WorkingCalendar;
+use App\Services\Enrollment\ItemSlots;
 use App\Services\Teaching\TeacherNotifier;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * "Class starts soon": every few minutes, teachers whose class (a running course run) starts within --minutes get one
- * notification per class and day (dedupe key). Holidays and weekly off days are skipped.
+ * notification per class and day (dedupe key). A run with hours apart (09:00 and 12:00) starts twice; back-to-back hours are one start. Holidays and weekly off days are skipped.
  */
 class ClassStartingSoonCommand extends Command
 {
@@ -35,11 +36,12 @@ class ClassStartingSoonCommand extends Command
                     continue;
                 }
                 $rows = $tenant->withoutTenancy(fn () => DB::table('enrollment_items as i')->join('enrollments as e', 'e.id', '=', 'i.enrollment_id')
-                    ->join('time_slots as ts', 'ts.id', '=', 'i.slot_id')->join('courses as c', 'c.id', '=', 'i.course_id')->leftJoin('rooms as r', 'r.id', '=', 'i.room_id')
+                    ->join('time_slots as ts', fn ($j) => $j->on('ts.branch_id', '=', 'e.branch_id')->whereRaw(ItemSlots::covers('i')))->join('courses as c', 'c.id', '=', 'i.course_id')->leftJoin('rooms as r', 'r.id', '=', 'i.room_id')
                     ->join('enrollment_item_teacher_links as l', 'l.enrollment_item_id', '=', 'i.id')
                     ->where('e.company_id', $b->company_id)->where('e.branch_id', $b->id)->where('e.status', 'active')->where('i.status', 'running')
                     ->where('i.starts_on', '<=', $date)->where('i.ends_on', '>=', $date)
                     ->where('ts.starts_at', '>', $now->format('H:i:s'))->where('ts.starts_at', '<=', $until->format('H:i:s'))
+                    ->whereRaw('not exists (select 1 from time_slots p where p.branch_id = ts.branch_id and p.ends_at = ts.starts_at and '.ItemSlots::covers('i', 'p.id').')')
                     ->groupBy('l.teacher_id', 'ts.id', 'ts.starts_at', 'c.name', 'r.name')
                     ->get(['l.teacher_id', 'ts.id as slot_id', DB::raw("to_char(ts.starts_at, 'HH24:MI') as at"), 'c.name as course', 'r.name as room', DB::raw('count(distinct e.student_id) as students')]));
 

@@ -174,7 +174,37 @@ Expected on a new server: `0 failed`. The three warnings `scheduler heartbeat`, 
 Open the site and sign in with the owner e-mail and password given to the installer. The **Setup checklist**
 (Academics) walks through branches, courses, programmes, rooms, time slots, fee types, fee rates and the calendar.
 
-## 7. Demo data (evaluation only)
+## 7. Empty setup or demo data
+
+### Empty setup (real use)
+
+```bash
+php artisan migrate:fresh --seed --empty
+```
+
+This **wipes the database** and sets up one institute that is ready for its first student:
+
+* **Loaded:** roles and permissions, institute, head office and owner login, districts, qualifications, phone networks, blood groups, student
+  statuses and the other form lists, holidays, courses, programmes, fee types and rates, pace plans, rooms, time slots, discount schemes, message
+  templates and reminder rules, certificate designs, chart of accounts and accounting periods.
+* **Not loaded:** students, guardians, contacts, enrolments, invoices, receipts, attendance, marks, leads, payroll, vouchers, demo staff.
+
+The courses, programmes and fee rates are a starting catalogue: check and change the prices before the first admission. `--empty` does not depend
+on `APP_ENV` or `IMS_SEED_DEMO`. Laravel asks for confirmation in production (`--force` skips it). Without `--empty`, `migrate:fresh --seed`
+behaves as before.
+
+Name the institute and the owner in `.env` (all optional), or use the options of `ims:fresh`, which does the same:
+
+```bash
+# .env: IMS_SETUP_COMPANY, IMS_SETUP_SHORT_NAME, IMS_SETUP_CITY, IMS_SETUP_BRANCH_NAME, IMS_SETUP_BRANCH_CODE,
+#       IMS_SETUP_OWNER_NAME, IMS_SETUP_OWNER_EMAIL, IMS_SETUP_OWNER_PASSWORD
+php artisan ims:fresh --empty --company="My Institute" --short-name=MI --city=Mirpur --owner-email=me@example.pk
+```
+
+Without values the institute is called "My Institute" and the owner is `owner@ims.test`. Without a password a random temporary one is **printed
+once** and must be changed at the first sign-in. After changing `.env`, run `php artisan config:clear` if the configuration is cached.
+
+### Demo data (evaluation only)
 
 ```bash
 php artisan ims:demo --students=300            # WIPES the database, then loads a demo institute

@@ -30,6 +30,9 @@ class CompanyController extends AdminController
     {
         $company = $this->company();
         Normalize::request($request, ['phone' => 'phone', 'email' => 'email', 'name' => 'text', 'ntn' => 'text']);
+        if (is_string($site = $request->input('website')) && $site !== '' && ! str_contains($site, '://')) {
+            $request->merge(['website' => 'https://'.trim($site)]); // "www.example.com" is what people type
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'short_name' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9 _.-]+$/'],

@@ -3,10 +3,17 @@
 use App\Http\Controllers\Lifecycle\HistoryController;
 use App\Http\Controllers\Lifecycle\LifecycleController;
 use App\Http\Controllers\Lifecycle\ReportController;
+use App\Http\Controllers\Lifecycle\StudentStatusController;
 use Illuminate\Support\Facades\Route;
 
 // Student lifecycle (manifest: config/modules/lifecycle.php). web + auth + password.current; uuid binding; every route has a permission.
 Route::get('/lifecycle', [ReportController::class, 'index'])->middleware('permission:lifecycle.view')->name('lifecycle.report');
+
+// "Change status" for one student or many (max 200): the server resolves list filters and answers per student
+Route::prefix('lifecycle/students')->name('lifecycle.students.')->middleware('permission:lifecycle.manage')->group(function () {
+    Route::post('/preview', [StudentStatusController::class, 'preview'])->middleware('throttle:60,1,life-bulk-preview')->name('preview');
+    Route::post('/apply', [StudentStatusController::class, 'apply'])->middleware('throttle:20,1,life-bulk-apply')->name('apply');
+});
 
 Route::prefix('lifecycle/enrollments/{enrollment}')->whereUuid('enrollment')->name('lifecycle.')->group(function () {
     Route::post('/preview', [LifecycleController::class, 'preview'])->middleware(['permission:lifecycle.manage', 'throttle:60,1,life-preview'])->name('preview');

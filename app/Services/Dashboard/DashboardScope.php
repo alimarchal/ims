@@ -83,6 +83,12 @@ final class DashboardScope
         return $this->branchIds === [] ? $q->whereRaw('1 = 0') : $q->whereIn($alias.'.branch_id', $this->branchIds);
     }
 
+    /** Branches on screen as a PostgreSQL array: contacts are shown only of students who are in one of them now (`st.branch_id = any(?::uuid[])`). */
+    public function branchArray(): string
+    {
+        return '{'.implode(',', $this->branchId !== null ? [$this->branchId] : $this->branchIds).'}';
+    }
+
     public function cacheKey(string $suffix = ''): string
     {
         $personal = in_array($this->kind, ['reception', 'teacher'], true) ? ':u'.$this->userId : '';

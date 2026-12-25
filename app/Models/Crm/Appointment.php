@@ -5,6 +5,7 @@ namespace App\Models\Crm;
 use App\Models\Academic\Room;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Scopes\BranchScope;
 use App\Models\Student\Student;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -42,7 +43,7 @@ class Appointment extends Model
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withoutGlobalScope(BranchScope::class)->withTrashed(); // the student may have moved to another branch since
     }
 
     public function staff(): BelongsTo

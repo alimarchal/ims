@@ -26,7 +26,7 @@ class SpecialController extends CertificatesController
     {
         return Inertia::render('Certificates/Special/Wizard', [
             'types' => SpecialTypes::catalog(),
-            'field_labels' => collect(SpecialTypes::FIELDS)->map(fn ($l) => $l[0])->all(),
+            'field_labels' => collect(SpecialTypes::FIELDS)->map(fn ($l) => $l[app()->getLocale() === 'ur' ? 1 : 0])->all(),
             'templates' => collect(CertificateTemplates::all())->map(fn ($t) => ['key' => $t['key'], 'name' => $t['name'], 'description' => $t['description'], 'orientation' => $t['orientation'], 'thumb' => route('certificates.templates.thumbnail', $t['key'])])->values(),
             'defaults' => ['language' => $this->settings->defaultLanguage(), 'bw' => $this->settings->defaultBlackAndWhite(), 'photo' => $this->settings->photoDefault(null)],
             'signers' => collect($this->settings->signers())->map(fn ($s) => ['name' => $s['name'], 'title' => $s['title']])->all(),
@@ -44,9 +44,7 @@ class SpecialController extends CertificatesController
             return response()->json(['data' => []]);
         }
 
-        $like = '%'.addcslashes($q, '%_\\').'%';
-        $rows = Student::query()->where(fn ($w) => $w->where('first_name', 'ilike', $like)->orWhere('last_name', 'ilike', $like)->orWhere('admission_no', 'ilike', $like))
-            ->orderBy('first_name')->limit(15)->get();
+        $rows = Student::query()->search($q)->orderBy('first_name')->limit(15)->get();
 
         return response()->json(['data' => $rows->map(fn (Student $s) => ['id' => $s->id, 'name' => $s->full_name, 'admission_no' => $s->admission_no])->all()]);
     }
@@ -70,6 +68,10 @@ class SpecialController extends CertificatesController
 
         if ($request->input('mode') === 'manual') {
             $recipients[0]['photo_file'] = $request->file('photo_file');
+        }
+
+        if (! app()->runningUnitTests()) {
+            set_time_limit(300); // one PDF per person
         }
 
         $results = $this->issuer->issueMany($request->event(), $recipients, $this->user($request));

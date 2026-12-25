@@ -3,17 +3,15 @@
 namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\Company;
 use App\Services\Accounting\AccountingBridge;
 use App\Services\Accounting\AccountingScope;
 use App\Services\Audit\AuditLogger;
+use App\Services\Pdf\Letterhead;
 use App\Services\Pdf\PdfFactory;
 use App\Services\Reporting\BusinessSummary;
 use App\Services\Reports\Report;
 use App\Services\Reports\ReportRegistry;
-use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -47,11 +45,8 @@ class BusinessController extends Controller
     {
         $summary = $this->summary($request, $books);
         $data = $summary->build();
-        $tenant = app(CurrentTenant::class);
-        $branch = $summary->scope->consolidated ? __('All branches') : (string) DB::table('branches')->where('id', $summary->scope->branchIds[0])->value('name');
 
-        $bytes = $pdf->fromView('reporting.business-pdf', ['d' => $data, 'company' => Company::query()->find($tenant->companyId()), 'branch' => $branch,
-            'printedBy' => $request->user()->name], PdfFactory::A4, true, __('Business summary'));
+        $bytes = $pdf->fromView('reporting.business-pdf', ['d' => $data] + Letterhead::data($summary->scope->consolidated ? null : $summary->scope->branchIds[0]), PdfFactory::A4, true, __('Business summary'));
         app(AuditLogger::class)->log('report.printed', null, ['report' => 'business', 'period' => $data['period']]);
 
         return PdfFactory::inline($bytes, 'business-'.$data['period']['from'].'-'.$data['period']['to'].'.pdf');

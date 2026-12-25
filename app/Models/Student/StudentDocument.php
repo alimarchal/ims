@@ -2,7 +2,6 @@
 
 namespace App\Models\Student;
 
-use App\Enums\StudentDocumentKind;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -10,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Photo / CNIC image / other file of a student on the PRIVATE disk.
+ * Photo / CNIC image / other file of a student on the PRIVATE disk. `kind` = code of a document type (Settings > Form lists).
  *
  * Table `student_documents`. uuid primary key (v7, app generated); relations are never auto-loaded (no $with).
  */
@@ -33,7 +32,6 @@ class StudentDocument extends Model
     protected function casts(): array
     {
         return [
-            'kind' => StudentDocumentKind::class,
             'size_bytes' => 'integer',
             'taken_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

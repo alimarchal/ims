@@ -18,7 +18,7 @@
 <div class="abs" style="left:30mm; top:{{ $bi ? 55 : 59 }}mm; width:150mm; text-align:center; font-family:certserif; font-style:italic; font-weight:bold; font-size:{{ $bi ? 25 : 30 }}pt; color:#ffffff; line-height:1.2;">{!! $t->title() !!}</div>
 @if(! $bi)<div class="abs" style="left:30mm; top:75mm; width:150mm; text-align:center;"><img src="{{ $div }}" style="width:56mm; height:2.8mm;" /></div>@endif
 <div class="abs" style="left:24mm; top:{{ $bi ? 92 : 92 }}mm; width:{{ $t->bodyW(162) }}mm; height:128mm; overflow:hidden;">@include('certificates.blocks.body', ['o' => ['nameSize' => 25, 'scale' => 1.3, 'gap' => $bi ? 2.6 : 5, 'progSize' => 18, 'cols' => 2, 'maxCourses' => $bi ? 8 : 12, 'nameColor' => $t->c('primary'), 'ruleW' => '74%']])</div>
-<div class="abs" style="left:24mm; top:226mm; width:162mm;">@include('certificates.blocks.bottom', ['o' => ['stack' => true, 'qr' => 25, 'seal' => 27, 'sigW' => 48]])</div>
+<div class="abs" style="left:24mm; top:217mm; width:162mm;">@include('certificates.blocks.bottom', ['o' => ['stack' => true, 'qr' => 25, 'seal' => 27, 'sigW' => 48]])</div>
 <div class="abs" style="left:24mm; top:267mm; width:162mm;">@include('certificates.blocks.footer')</div>
 @include('certificates.blocks.overlay')
 </body></html>

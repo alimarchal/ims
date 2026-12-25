@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { FileText, Printer, Receipt, Send } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, MenuItem, MenuLabel, MenuSeparator, Modal, Popover, SegmentedControl, Select, Skeleton, buttonClass, useToast, type SelectOption } from '@/components/ui';
-import { PdfPreview } from '@/components/print';
-import { DayStepper, FilterSheet, Kpis, query } from '@/components/reporting/parts';
+import { Send } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Modal, SegmentedControl, Skeleton, useDialog, useToast, type SelectOption } from '@/components/ui';
+import { PrintMenu } from '@/components/print';
+import { Toolbar } from '@/components/catalog/Toolbar';
+import type { FilterDef } from '@/components/datalist';
+import { DayStepper, Kpis, query } from '@/components/reporting/parts';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/cn';
-import { formatMoney, formatPhone } from '@/lib/format';
+import { formatMoney, formatPhone, isoDate } from '@/lib/format';
 import { api } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 
@@ -30,67 +32,63 @@ type Docs = 'all' | 'invoices' | 'receipts';
 
 export default function FeeDayPage({ applied, rows, hours, totals, options, can, max }: Props) {
     const { t } = useT();
-    const [f, setF] = useState<Record<string, string>>(applied);
+    const [find, setFind] = useState('');
     const [picked, setPicked] = useState<Set<string>>(new Set());
-    const [pdf, setPdf] = useState<string | null>(null);
     const [send, setSend] = useState(false);
     useEffect(() => setPicked(new Set()), [rows]);
-    const go = (next: Record<string, string> = f) => router.get(`/reporting/fee-day?${query({}, next)}`, {}, { preserveScroll: true });
-    const setFilter = (k: string, v: string) => { const next = { ...f, [k]: v }; setF(next); go(next); };
+    const go = (next: Record<string, string>) => router.get(`/reporting/fee-day?${query({}, next)}`, {}, { preserveScroll: true });
+    const setFilter = (k: string, v: string) => { go({ ...applied, [k]: v }); };
     const qs = query({}, applied);
-    const ids = picked.size ? `&ids=${[...picked].join(',')}` : '';
-    const open = (params: string) => setPdf(`/reporting/fee-day/print?${qs}&${params}${ids}`);
+    // one request for the whole selection: the ids go in the body, the server answers with a short link to ONE PDF (A4 pages or 80 mm slips)
+    const prepare = async (docs: Docs) => (await api.post<{ url: string }>('/reporting/fee-day/print', { docs, format: 'a4', ids: picked.size ? [...picked] : null, filter: applied })).url;
     const groups = useMemo(() => {
         const m = new Map<string, Row[]>();
-        rows.forEach((r) => { const k = r.hour ?? 'none'; m.set(k, [...(m.get(k) ?? []), r]); });
+        const q = find.trim().toLowerCase();
+        rows.filter((r) => q === '' || `${r.student} ${r.admission_no} ${r.number} ${r.phone ?? ''}`.toLowerCase().includes(q)).forEach((r) => { const k = r.hour ?? 'none'; m.set(k, [...(m.get(k) ?? []), r]); });
         return [...m.entries()];
-    }, [rows]);
-    const active = ['teacher', 'room', 'kind', 'branch'].filter((k) => applied[k]).length;
-    const any = { value: '', label: t('reporting.any') };
+    }, [rows, find]);
+    const shown = groups.flatMap(([, list]) => list);
+    const allShown = shown.length > 0 && shown.every((r) => picked.has(r.id));
+    const filters = useMemo<FilterDef[]>(() => [
+        { key: 'q', label: t('reporting.student'), type: 'text' },
+        { key: 'teacher', label: t('reporting.teacher'), type: 'select', options: options.teachers },
+        { key: 'room', label: t('reporting.room'), type: 'select', options: options.rooms },
+        ...(options.branches.length ? [{ key: 'branch', label: t('reporting.branch'), type: 'select', options: options.branches } as FilterDef] : []),
+    ], [options, t]);
+    const value = Object.fromEntries([...['teacher', 'room', 'branch'].filter((k) => applied[k]).map((k) => [k, applied[k]]), ...(find ? [['q', find]] : [])]) as Record<string, string>;
+    const applyFilters = (next: Record<string, string>) => {
+        setFind(next.q ?? '');
+        const { q: _q, ...server } = next;
+        const { q: _p, ...before } = value;
+        if (JSON.stringify(server) !== JSON.stringify(before)) go({ date: applied.date ?? '', hour: applied.hour ?? '', kind: applied.kind ?? '', ...server });
+    };
     const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = isoDate(new Date());
 
     return (
         <AppLayout
-            wide
             title={t('reporting.feeday.title')}
             subtitle={t('reporting.feeday.sub')}
             actions={
                 <div className="flex gap-2">
                     {can.send && rows.length ? <Button variant="secondary" icon={<Send className="size-4" aria-hidden />} onClick={() => setSend(true)} data-testid="feeday-send">{picked.size ? t('reporting.feeday.sendN', { n: picked.size }) : t('reporting.feeday.send')}</Button> : null}
-                    <Popover label={t('reporting.print')} role="menu" align="end" trigger={(p) => (
-                        <button {...p} type="button" className={buttonClass('primary')} disabled={rows.length === 0} data-testid="feeday-print">
-                            <Printer className="size-4" aria-hidden />{picked.size ? t('reporting.feeday.printN', { n: picked.size }) : t('reporting.feeday.printAll')}
-                        </button>
-                    )}>
-                        {({ close }) => (
-                            <>
-                                <MenuLabel>{t('reporting.feeday.documents')}</MenuLabel>
-                                <MenuItem icon={<FileText className="size-4" aria-hidden />} onClick={() => { open('docs=all&format=a4'); close(); }}>{t('reporting.feeday.allA4')}</MenuItem>
-                                <MenuItem onClick={() => { open('docs=invoices&format=a4'); close(); }}>{t('reporting.feeday.invoicesA4')}</MenuItem>
-                                <MenuItem onClick={() => { open('docs=receipts&format=a4'); close(); }}>{t('reporting.feeday.receiptsA4')}</MenuItem>
-                                <MenuItem icon={<Receipt className="size-4" aria-hidden />} onClick={() => { open('docs=receipts&format=thermal'); close(); }}>{t('reporting.feeday.thermal')}</MenuItem>
-                                <MenuSeparator />
-                                <MenuItem onClick={() => { setPdf(`/reporting/fee-day/list?${qs}`); close(); }}>{t('reporting.feeday.list')}</MenuItem>
-                            </>
-                        )}
-                    </Popover>
+                    <PrintMenu title={t('reporting.feeday.title')} variant="primary" color={false} disabled={rows.length === 0}
+                        label={picked.size ? t('reporting.feeday.printN', { n: picked.size }) : t('reporting.feeday.printAll')}
+                        docs={[
+                            { label: t('reporting.feeday.both'), url: () => prepare('all') },
+                            { label: t('reporting.feeday.invoicesOnly'), url: () => prepare('invoices') },
+                            { label: t('reporting.feeday.receiptsOnly'), url: () => prepare('receipts') },
+                            { label: t('reporting.feeday.list'), url: `/reporting/fee-day/list?${qs}` },
+                        ]} />
                 </div>
             }
         >
             <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <DayStepper value={applied.date ?? today} today={today} onChange={(d) => setFilter('date', d)} />
+                <Toolbar id="fee-day" filters={filters} value={value} onChange={applyFilters} searchKey="q" searchPlaceholder={t('reporting.feeday.search')}>
                     <SegmentedControl label={t('reporting.feeday.kind')} value={(applied.kind ?? '') as '' | 'due' | 'paid'} onChange={(v) => setFilter('kind', v)}
                         options={[{ value: '', label: t('reporting.feeday.kindAll') }, { value: 'due', label: t('reporting.feeday.kindDue') }, { value: 'paid', label: t('reporting.feeday.kindPaid') }]} />
-                    <div className="ms-auto">
-                        <FilterSheet count={active} onApply={() => go()} onReset={() => { const next = { date: f.date ?? '' }; setF(next); go(next); }}>
-                            {options.branches.length ? <Select label={t('reporting.branch')} options={[any, ...options.branches]} value={f.branch ?? ''} onChange={(e) => setF({ ...f, branch: e.target.value })} /> : null}
-                            <Select label={t('reporting.teacher')} options={[any, ...options.teachers]} value={f.teacher ?? ''} onChange={(e) => setF({ ...f, teacher: e.target.value })} />
-                            <Select label={t('reporting.room')} options={[any, ...options.rooms]} value={f.room ?? ''} onChange={(e) => setF({ ...f, room: e.target.value })} />
-                        </FilterSheet>
-                    </div>
-                </div>
+                    <DayStepper value={applied.date ?? today} today={today} onChange={(d) => setFilter('date', d)} />
+                </Toolbar>
 
                 <Kpis items={[
                     { label: t('reporting.feeday.k.invoices'), value: totals.invoices },
@@ -109,18 +107,24 @@ export default function FeeDayPage({ applied, rows, hours, totals, options, can,
                     </div>
                 ) : null}
 
-                {rows.length === 0 ? (
+                {shown.length === 0 ? (
                     <Card><EmptyState title={t('reporting.feeday.empty')} description={t('reporting.feeday.emptyHint')} /></Card>
                 ) : (
                     <Card className="!p-0 overflow-hidden">
                         {rows.length > max ? <p className="bg-warning-soft px-3 py-2 text-[13px] text-warning">{t('reporting.feeday.tooMany', { n: max })}</p> : null}
+                        {picked.size ? (
+                            <div className="flex items-center justify-between gap-2 bg-accent-soft px-3 py-2 text-[13px] font-medium text-accent">
+                                <span>{t('reporting.feeday.selected', { n: picked.size })}</span>
+                                <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>{t('reporting.feeday.clearSel')}</Button>
+                            </div>
+                        ) : null}
                         <div className="overflow-x-auto">
                             <table className="w-full text-[13.5px]">
                                 <thead className="bg-surface-2 text-[12px] text-ink-3">
                                     <tr>
                                         <th className="w-10 px-3 py-2 text-start">
                                             <input type="checkbox" aria-label={t('reporting.feeday.selectAll')} className="size-4 accent-[var(--color-accent-solid)]"
-                                                checked={picked.size === rows.length} onChange={(e) => setPicked(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} />
+                                                checked={allShown} onChange={(e) => setPicked((old) => { const n = new Set(old); shown.forEach((r) => (e.target.checked ? n.add(r.id) : n.delete(r.id))); return n; })} />
                                         </th>
                                         <th className="px-2 py-2 text-start font-medium">{t('reporting.feeday.doc')}</th>
                                         <th className="px-2 py-2 text-start font-medium">{t('reporting.student')}</th>
@@ -166,7 +170,6 @@ export default function FeeDayPage({ applied, rows, hours, totals, options, can,
                     </Card>
                 )}
             </div>
-            <PdfPreview open={pdf !== null} onClose={() => setPdf(null)} title={t('reporting.feeday.title')} src={pdf} />
             {can.send ? <SendModal open={send} onClose={() => setSend(false)} applied={applied} ids={picked.size ? [...picked] : null} /> : null}
         </AppLayout>
     );
@@ -185,6 +188,7 @@ function HourChip({ on, onClick, label, n }: { on: boolean; onClick: () => void;
 function SendModal({ open, onClose, applied, ids }: { open: boolean; onClose: () => void; applied: Record<string, string>; ids: string[] | null }) {
     const { t } = useT();
     const toast = useToast();
+    const dialog = useDialog();
     const [channel, setChannel] = useState<Channel>('whatsapp');
     const [docs, setDocs] = useState<Docs>('all');
     const [preview, setPreview] = useState<{ documents: number; students: number; reachable: number; no_consent: number } | null>(null);
@@ -200,6 +204,8 @@ function SendModal({ open, onClose, applied, ids }: { open: boolean; onClose: ()
             const r = await api.post<{ queued: number; skipped: number }>('/reporting/fee-day/send', { channel, docs, ids, filter: applied });
             toast.success(t('reporting.feeday.sent', { n: r.queued, s: r.skipped }));
             onClose();
+        } catch (e) {
+            await dialog.error(e);
         } finally {
             setBusy(false);
         }

@@ -20,10 +20,10 @@ class PayrollShareBasis extends Model
     public const UPDATED_AT = null;
 
     /** Mass-assignable whitelist; company_id/branch_id come from the tenant traits, actor and ledger columns are set by services. */
-    protected $fillable = ['branch_id', 'run_id', 'line_id', 'profile_id', 'source', 'source_key', 'allocation_id', 'invoice_line_id', 'invoice_id', 'payment_id', 'student_id', 'course_id', 'program_id', 'basis_on', 'fee_amount', 'weight_share', 'percent', 'share_amount', 'rule_id'];
+    protected $fillable = ['branch_id', 'run_id', 'line_id', 'profile_id', 'source', 'source_key', 'allocation_id', 'invoice_line_id', 'invoice_id', 'payment_id', 'student_id', 'course_id', 'program_id', 'basis_on', 'fee_amount', 'weight_share', 'percent', 'share_amount', 'rule_id', 'left_out'];
 
     protected function casts(): array
     {
-        return ['basis_on' => 'immutable_date', 'fee_amount' => 'decimal:2', 'weight_share' => 'decimal:4', 'percent' => 'decimal:2', 'share_amount' => 'decimal:2', 'counted' => 'boolean'];
+        return ['basis_on' => 'immutable_date', 'fee_amount' => 'decimal:2', 'weight_share' => 'decimal:4', 'percent' => 'decimal:2', 'share_amount' => 'decimal:2', 'counted' => 'boolean', 'left_out' => 'boolean'];
     }
 }

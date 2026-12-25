@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Reporting;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
-use App\Models\Student\Student;
 use App\Services\Audit\AuditLogger;
 use App\Services\Messaging\TemplateDefaults;
 use App\Services\Reporting\ReminderPlan;
+use App\Services\Students\StudentAccess;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +26,8 @@ class ReminderPlanController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $plan = new ReminderPlan($user);
+        $filter = array_filter(array_intersect_key((array) $request->query('filter', []), array_flip(['q', 'event', 'channel', 'status', 'setting', 'branch', 'program'])), fn ($v) => is_string($v) && $v !== '');
+        $plan = (new ReminderPlan($user))->filter($filter);
         $tab = in_array($request->query('tab'), ['plan', 'sent', 'rules', 'students'], true) ? $request->query('tab') : 'plan';
         $days = max(1, min(60, (int) $request->query('days', 14)));
         $tenant = app(CurrentTenant::class);
@@ -34,6 +35,7 @@ class ReminderPlanController extends Controller
         return Inertia::render('Reporting/Reminders', [
             'tab' => $tab,
             'days' => $days,
+            'applied' => (object) $filter,
             'rules' => $plan->rules(),
             // heavy lists only for the tab on screen
             'planned' => $tab === 'plan' ? $plan->planned($days) : [],
@@ -47,8 +49,10 @@ class ReminderPlanController extends Controller
     }
 
     /** One student's own reminder setting (mute until / channels). Clearing both removes the row. */
-    public function student(Request $request, Student $student): RedirectResponse
+    public function student(Request $request, string $student): RedirectResponse
     {
+        $student = StudentAccess::billed($student);
+        StudentAccess::assertHere($student);
         $tenant = app(CurrentTenant::class);
         abort_unless(in_array($student->branch_id, $tenant->accessibleBranchIds($request->user()), true), 403);
         $data = $request->validate([

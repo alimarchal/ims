@@ -3,6 +3,7 @@ import { Menu, Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { Avatar, IconButton, Popover } from '@/components/ui';
 import { Breadcrumbs, type Crumb } from '@/components/shell/Breadcrumbs';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { HelpButton } from '@/components/shell/Help';
 import { ShortcutsDialog, UserMenuContent } from '@/components/shell/NavUser';
 import { Brand } from '@/components/shell/Sidebar';
 import { useSidebar } from '@/components/shell/SidebarContext';
@@ -47,7 +48,7 @@ export function AppSidebarHeader({ crumbs, onSearch, actions }: { crumbs: Readon
 
     return (
         <header className={cn('glass no-print sticky top-0 z-20 border-b border-line', !phone && 'rounded-t-[18px]')} data-testid="app-header">
-            <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-2 sm:px-4 lg:px-5">
+            <div className="flex h-14 items-center gap-0.5 px-2 sm:gap-2 sm:px-4 lg:px-5">
                 <SidebarTrigger className="shrink-0" />
                 {phone ? (
                     <div className="min-w-0 flex-1">
@@ -75,6 +76,7 @@ export function AppSidebarHeader({ crumbs, onSearch, actions }: { crumbs: Readon
                     <kbd className="hidden rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink-3 shadow-[var(--shadow-xs)] lg:block" dir="ltr">Ctrl K</kbd>
                 </button>
                 {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
+                <HelpButton />
                 <LanguageToggle />
                 <IconButton
                     label={theme.resolved === 'dark' ? t('theme.light') : t('theme.dark')}

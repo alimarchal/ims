@@ -1,8 +1,12 @@
-import { Fragment, useState, type FormEvent } from 'react';
+import { Fragment, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Download, Printer, SlidersHorizontal } from 'lucide-react';
-import { Card, EmptyState, Input, Select, Tabs, buttonClass, Button, StatusPill, type SelectOption } from '@/components/ui';
+import { Download } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
+import { Card, EmptyState, Tabs, buttonClass, StatusPill, type SelectOption } from '@/components/ui';
 import { SimpleTable } from '@/components/billing/parts';
+import { Toolbar } from '@/components/catalog/Toolbar';
+import type { FilterDef } from '@/components/datalist';
+import { DateInput } from '@/components/form';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -33,13 +37,14 @@ function query(view: View, f: Record<string, string>): string {
 
 export default function TeacherReportsPage({ view, views, applied, options, own_only, data, can_export }: Props) {
     const { t } = useT();
-    const [f, setF] = useState<Record<string, string>>(applied);
-    const [more, setMore] = useState(Boolean(applied.teacher || applied.room || applied.slot || applied.branch) && !own_only);
-    const go = (v: View, filters = f) => router.get(`/teacher-reports?${query(v, filters)}`, {}, { preserveScroll: true, preserveState: true });
-    const submit = (e: FormEvent) => { e.preventDefault(); go(view); };
-    const set = (k: string) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+    const go = (v: View, next: Record<string, string> = applied) => router.get(`/teacher-reports?${query(v, next)}`, {}, { preserveScroll: true, preserveState: true });
     const qs = query(view, applied);
-    const any = { value: '', label: t('treports.any') };
+    const filters: FilterDef[] = own_only ? [] : [
+        { key: 'teacher', label: t('treports.teacher'), type: 'select', options: options.teachers },
+        { key: 'room', label: t('treports.room'), type: 'select', options: options.rooms },
+        { key: 'slot', label: t('treports.slot'), type: 'select', options: options.slots },
+        ...(options.branches.length ? [{ key: 'branch', label: t('treports.branch'), type: 'select' as const, options: options.branches }] : []),
+    ];
 
     return (
         <AppLayout
@@ -47,10 +52,7 @@ export default function TeacherReportsPage({ view, views, applied, options, own_
             subtitle={`${t('treports.subtitle')} · ${formatDate(applied.from)} – ${formatDate(applied.to)}`}
             actions={
                 <div className="flex gap-2">
-                    <a href={`/teacher-reports/pdf?${qs}`} target="_blank" rel="noopener" className={buttonClass('secondary')} data-testid="treports-print">
-                        <Printer className="size-4" aria-hidden />
-                        {t('treports.print')}
-                    </a>
+                    <PrintMenu url={`/teacher-reports/pdf?${qs}`} title={t('treports.title')} label={t('treports.print')} thermal={view !== 'timetable'} color={false} />
                     {can_export ? (
                         <a href={`/teacher-reports/export?${qs}`} className={buttonClass('secondary')} data-testid="treports-csv">
                             <Download className="size-4" aria-hidden />
@@ -62,32 +64,13 @@ export default function TeacherReportsPage({ view, views, applied, options, own_
         >
             <div className="space-y-4">
                 <Tabs<View> label={t('treports.title')} tabs={views.map((v) => ({ key: v, label: t(`treports.view.${v}`) }))} value={view} onChange={(v) => go(v)} />
-                <Card>
-                    <form onSubmit={submit} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
-                        <Input type="date" label={t('treports.from')} value={f.from ?? ''} onChange={(e) => set('from')(e.target.value)} />
-                        <Input type="date" label={t('treports.to')} value={f.to ?? ''} onChange={(e) => set('to')(e.target.value)} />
-                        <div className="col-span-2 flex gap-2 sm:col-span-2">
-                            <Button type="submit">{t('treports.apply')}</Button>
-                            {!own_only ? (
-                                <Button type="button" variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>
-                                    <SlidersHorizontal className="size-4" aria-hidden />
-                                    {t('treports.filters')}
-                                </Button>
-                            ) : null}
-                        </div>
-                        {more && !own_only ? (
-                            <>
-                                <Select label={t('treports.teacher')} options={[any, ...options.teachers]} value={f.teacher ?? ''} onChange={(e) => set('teacher')(e.target.value)} />
-                                <Select label={t('treports.room')} options={[any, ...options.rooms]} value={f.room ?? ''} onChange={(e) => set('room')(e.target.value)} />
-                                <Select label={t('treports.slot')} options={[any, ...options.slots]} value={f.slot ?? ''} onChange={(e) => set('slot')(e.target.value)} />
-                                {options.branches.length ? (
-                                    <Select label={t('treports.branch')} options={[any, ...options.branches]} value={f.branch ?? ''} onChange={(e) => set('branch')(e.target.value)} />
-                                ) : null}
-                            </>
-                        ) : null}
-                    </form>
-                    {own_only ? <p className="mt-3 text-[13px] text-ink-3">{t('treports.own')}</p> : null}
-                </Card>
+                <Toolbar id="teacher-reports" filters={filters} value={Object.fromEntries(Object.entries(applied).filter(([k, v]) => v && ['teacher', 'room', 'slot', 'branch'].includes(k) && !own_only))}
+                    onChange={(next) => go(view, { ...next, from: applied.from ?? '', to: applied.to ?? '' })}>
+                    <DateInput label={t('treports.from')} hideLabel value={applied.from ?? ''} onChange={(v) => v && go(view, { ...applied, from: v })} fieldClassName="w-40 max-sm:flex-1" />
+                    <span className="text-ink-3" aria-hidden>–</span>
+                    <DateInput label={t('treports.to')} hideLabel value={applied.to ?? ''} onChange={(v) => v && go(view, { ...applied, to: v })} fieldClassName="w-40 max-sm:flex-1" />
+                </Toolbar>
+                {own_only ? <p className="text-[13px] text-ink-3">{t('treports.own')}</p> : null}
                 <Body view={view} data={data} />
             </div>
         </AppLayout>

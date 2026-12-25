@@ -1,4 +1,5 @@
-import { Download, FileText } from 'lucide-react';
+import { Download } from 'lucide-react';
+import { PrintMenu } from '@/components/print';
 import { Card, buttonClass } from '@/components/ui';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { Amount, scopeName, scopeOptions, type ScopeProps } from '@/components/accounting/parts';
@@ -7,7 +8,7 @@ import { formatDate } from '@/lib/format';
 import { useT, type MessageKey } from '@/lib/i18n';
 
 type Row = Record<string, string>;
-interface Result { columns: string[]; rows: Row[]; totals: Record<string, string>; from: string; to: string; as_of?: boolean; needs_account?: boolean; account?: { code: string; name: string } }
+interface Result { columns: string[]; rows: Row[]; totals: Record<string, string>; from: string; to: string; as_of?: boolean; needs_account?: boolean; cut?: string | null; account?: { code: string; name: string } }
 interface Props extends ScopeProps { report: string; result: Result; filters: Record<string, string>; accounts: { code: string; name: string }[] }
 
 const TEXT = new Set(['code', 'account', 'student', 'section', 'date', 'voucher', 'description']);
@@ -44,20 +45,21 @@ export default function ReportShow({ report, result, accounts, ...scope }: Props
     const subtitle = [scopeName(t, scope), period, result.account ? `${result.account.code} ${result.account.name}` : null].filter(Boolean).join(' · ');
 
     return (
-        <AppLayout title={title} subtitle={subtitle} backHref="/accounting/reports" wide
+        <AppLayout title={title} subtitle={subtitle} backHref="/accounting/reports"
             actions={
                 <div className="flex gap-2">
                     <a href={`/accounting/reports/${report}/export.csv${qs ? `?${qs}` : ''}`} className={buttonClass('secondary')} data-testid="export-csv"><Download className="size-4" aria-hidden />{t('accounting.exportCsv')}</a>
-                    <a href={`/accounting/reports/${report}/export.pdf${qs ? `?${qs}` : ''}`} target="_blank" rel="noreferrer" className={buttonClass('secondary')} data-testid="export-pdf"><FileText className="size-4" aria-hidden />{t('accounting.exportPdf')}</a>
+                    <PrintMenu url={`/accounting/reports/${report}/export.pdf${qs ? `?${qs}` : ''}`} title={title} label={t('accounting.reports.print')} orient color={false} variant="primary" disabled={result.needs_account} />
                 </div>
             }>
+            {result.cut ? <p className="mb-3 rounded-[14px] bg-warning-soft px-4 py-3 text-[14px] text-warning">{result.cut}</p> : null}
             <DataList<Row>
                 id={`accounting-${report}`} title={title} list={list} rows={result.rows.map((r, i) => ({ ...r, _k: String(i) }))} meta={null} rowKey={(r) => r._k ?? ''}
-                columns={columns} filters={filters}
+                columns={columns} filters={filters} noPrint
                 emptyTitle={result.needs_account ? t('accounting.chooseAccount') : t('accounting.noRows')}
             />
             {Object.keys(result.totals).length > 0 ? (
-                <Card className="print-scope mt-4" data-testid="report-totals">
+                <Card className="mt-4" data-testid="report-totals">
                     <dl className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
                         {Object.entries(result.totals).map(([k, v]) => (
                             <div key={k}>
