@@ -45,7 +45,7 @@
     </section>
 
     @if($status === 'not_found')
-        <p class="note" style="padding-top:18px;">No certificate matches this code. Check the code printed under the QR code on the certificate and try again. If you still cannot verify it, contact the issuing institute.</p>
+        <p class="note" style="padding-top:18px;">No certificate matches {!! $result->code === '' ? 'this code' : 'the code <b>'.e($result->code).'</b>' !!}. Check the code printed under the QR code on the certificate and try again. If you still cannot verify it, contact the issuing institute.</p>
     @else
         @if($status === 'revoked')
             <p class="warn" style="margin-top:16px;">This certificate was revoked{{ $result->revokedAt ? ' on '.$fmt($result->revokedAt) : '' }}.@if($result->revokedReason) Reason: {{ $result->revokedReason }}@endif Do not accept it as proof of qualification.</p>
