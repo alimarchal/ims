@@ -95,7 +95,7 @@ class PromotionsReport extends Report
                 ->where('cr.company_id', $scope->companyId)->whereColumn('cr.offer_id', 'o.id')->when($branch, fn ($x) => $x->where('cr.branch_id', $branch))->selectRaw('coalesce(sum(i.total), 0)'), 'billed')
             ->selectRaw(Sql::text('o.id')." as row_key, o.name as offer, s.valid_to, case when s.type = 'percent' then trim(trailing '.' from trim(trailing '0' from $value))||'%' else 'Rs '||trim(trailing '.' from trim(trailing '0' from $value)) end as discount_text")
             ->selectRaw('coalesce(round(100.0 * (select count(*) from coupon_redemptions r1 where r1.company_id = ? and r1.offer_id = o.id'.($branch ? ' and r1.branch_id = ?' : '').")
-                / nullif((select count(distinct s1.recipient_id) from coupon_sends s1 where s1.company_id = ? and s1.offer_id = o.id and s1.status = 'queued'".($branch ? ' and s1.branch_id = ?' : '').'), 0), 1), 0) as rate',
+                / nullif((select count(distinct s1.recipient_id) from coupon_sends s1 where s1.company_id = ? and s1.offer_id = o.id and s1.status = 'queued'".($branch ? ' and s1.branch_id = ?' : '').'), 0), 1), 0.0) as rate',
                 array_values(array_filter([$scope->companyId, $branch, $scope->companyId, $branch], fn ($v) => $v !== null)));
     }
 }

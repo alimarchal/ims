@@ -77,6 +77,7 @@ class StudentController extends Controller
             'teacher_only' => StudentAccess::teacherOnly($user),
             'can' => [
                 'create' => $user->can('students.create'),
+                'update' => $user->can('students.update'),
                 'export' => $user->can('students.export'),
                 'archive' => $user->can('students.delete'),
                 'lifecycle' => $user->can('lifecycle.manage'),

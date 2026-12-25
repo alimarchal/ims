@@ -137,6 +137,7 @@ export class SoundEngine {
         const t = this.now();
         // never stack identical cues (a burst of 20 live items should chirp once, not 20 times)
         if (source !== 'test' && t - this.lastAt < 350 && (this.lastLevel === level || level !== 'urgent')) return false;
+        if (!this.ctx && navigator.userActivation?.hasBeenActive === false) return false; // the browser would only log a warning
         if (!this.ctx) this.ctx = this.factory();
         const ctx = this.ctx;
         if (!ctx) return false;

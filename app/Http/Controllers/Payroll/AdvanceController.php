@@ -36,7 +36,7 @@ class AdvanceController extends PayrollController
                 AllowedFilter::callback('from', fn ($q, $v) => ($d = $date($v)) ? $q->where('given_on', '>=', $d) : $q),
                 AllowedFilter::callback('to', fn ($q, $v) => ($d = $date($v)) ? $q->where('given_on', '<=', $d) : $q),
             ])
-            ->allowedSorts(['given_on', 'amount'])->defaultSort('-given_on')
+            ->allowedSorts(['given_on', 'amount'])->defaultSort('-given_on')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
         $recoveredOf = AdvanceLedger::recoveredMap($companyId, array_map(fn ($a) => (string) $a->id, $rows->items()));
         $branches = $this->branchOptions($request);

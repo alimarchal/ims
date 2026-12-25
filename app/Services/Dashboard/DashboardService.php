@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Enums\PaymentMethod;
 use App\Models\User;
+use App\Services\Calendar\WorkingCalendar;
 use App\Services\Enrollment\ItemSlots;
 use App\Services\Enrollment\TeacherLinks;
 use App\Support\Database\Sql;
@@ -454,13 +455,18 @@ class DashboardService
 
     /**
      * Today's classes (course runs in progress or starting today) grouped by course + room + slot; a run of several hours is
-     * listed at each of them.
+     * listed at each of them. None on a holiday or weekly off day.
      *
      * @return list<array<string,mixed>>
      */
     private function classes(DashboardScope $s, bool $startingToday = false, ?int $teacher = null, ?int &$people = null): array
     {
         $d = $s->today->toDateString();
+        if (! WorkingCalendar::for($s->companyId, $s->branchId)->isWorkingDay($d)) {
+            $people = 0;
+
+            return [];
+        }
         $q = $s->q('enrollments as e')
             ->join('enrollment_items as ei', 'ei.enrollment_id', '=', 'e.id')
             ->join('courses as c', 'c.id', '=', 'ei.course_id')->join('students as st', 'st.id', '=', 'e.student_id')

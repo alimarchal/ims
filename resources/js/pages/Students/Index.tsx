@@ -13,7 +13,7 @@ interface Props {
     students: { data: StudentListRow[]; meta: PageMeta };
     options: StudentOptions;
     teacher_only: boolean;
-    can: { create: boolean; export: boolean; archive: boolean; all_branches: boolean; lifecycle: boolean };
+    can: { create: boolean; update: boolean; export: boolean; archive: boolean; all_branches: boolean; lifecycle: boolean };
 }
 
 export default function StudentsIndex({ students, options, teacher_only, can }: Props) {
@@ -80,7 +80,7 @@ export default function StudentsIndex({ students, options, teacher_only, can }: 
                 columns={columns}
                 rowActions={(s) => [
                     { key: 'open', label: t('common.view'), href: `/students/${s.uuid}` },
-                    { key: 'edit', label: t('common.edit'), href: `/students/${s.uuid}/edit`, hidden: s.archived },
+                    { key: 'edit', label: t('common.edit'), href: `/students/${s.uuid}/edit`, hidden: s.archived || !can.update },
                     { key: 'status', label: t('students.status.change'), icon: <BadgeCheck className="size-4" aria-hidden />, onClick: () => setTarget({ ids: [s.uuid] }), hidden: s.archived || !can.lifecycle },
                 ]}
                 selectAllLimit={can.lifecycle ? 200 : undefined}

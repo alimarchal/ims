@@ -83,7 +83,6 @@ const en = {
     'crm.appt.noRoom': 'No room',
     'crm.appt.room': 'Room / lab',
     'crm.appt.staff': 'Staff member',
-    'crm.appt.saved': 'Appointment saved',
     'crm.cal.day': 'Day',
     'crm.cal.week': 'Week',
     'crm.cal.free': 'Free',

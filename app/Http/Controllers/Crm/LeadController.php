@@ -56,7 +56,7 @@ class LeadController extends Controller
                 }),
             ])
             ->allowedSorts(['created_at', 'name', AllowedSort::callback('next_follow_up_on', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('next_follow_up_on', $desc))), 'status'])
-            ->defaultSort('-created_at')
+            ->defaultSort('-created_at')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         $counts = Lead::query()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');

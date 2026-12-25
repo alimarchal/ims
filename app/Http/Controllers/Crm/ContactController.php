@@ -30,7 +30,7 @@ class ContactController extends Controller
 
     public function index(Request $request): Response
     {
-        $page = $this->query()->with('tags:contact_id,tag')->paginate($this->perPage($request))->withQueryString();
+        $page = $this->query()->with('tags:contact_id,tag')->orderByDesc('id')->paginate($this->perPage($request))->withQueryString();
         $user = $request->user();
         $company = (string) app(CurrentTenant::class)->companyId();
 

@@ -48,7 +48,7 @@ class RunController extends PayrollController
                 AllowedFilter::callback('month', fn ($q, $v) => preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $v) === 1 ? $q->whereDate('period', $v.'-01') : $q),
                 AllowedFilter::callback('year', fn ($q, $v) => ctype_digit((string) $v) ? $q->whereRaw('extract(year from period) = ?', [(int) $v]) : $q),
             ])
-            ->allowedSorts([AllowedSort::field('period', 'starts_on'), 'number'])->defaultSort(AllowedSort::field('period', 'starts_on')->defaultDirection('desc'))
+            ->allowedSorts([AllowedSort::field('period', 'starts_on'), 'number'])->defaultSort(AllowedSort::field('period', 'starts_on')->defaultDirection('desc'))->orderByDesc('number')
             ->paginate($this->perPage($request))->withQueryString();
 
         $companyId = (string) $this->tenant()->companyId();

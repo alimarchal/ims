@@ -48,7 +48,7 @@ class OutboxController extends Controller
                 }),
             ])
             ->allowedSorts(['created_at', 'scheduled_at', AllowedSort::callback('sent_at', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('sent_at', $desc))), 'status'])
-            ->defaultSort('-created_at')
+            ->defaultSort('-created_at')->orderByDesc('message_outbox.id')
             ->paginate($perPage)->withQueryString();
 
         $counts = $this->visibleOutbox($request)->where('message_outbox.created_at', '>=', now()->subDays(30))

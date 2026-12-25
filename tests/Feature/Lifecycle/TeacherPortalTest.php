@@ -57,6 +57,16 @@ test('a teacher lands on My classes and sees only own classes and students', fun
     $this->actingAs($this->t1)->get('/teaching/classes/not-a-uuid')->assertNotFound();
 });
 
+test('there are no classes today on a holiday', function () {
+    $today = fn () => array_sum(array_column($this->actingAs($this->t1)->get('/teaching')->assertOk()->viewData('page')['props']['classes'], 'today'));
+    expect($today())->toBe(1);
+
+    DB::table('holidays')->insert(['id' => (string) Str::uuid7(), 'company_id' => $this->company->id, 'date' => now()->toDateString(), 'name' => 'Closed', 'kind' => 'custom',
+        'is_closed' => true, 'created_at' => now(), 'updated_at' => now()]);
+    expect($today())->toBe(0)
+        ->and($this->actingAs($this->t1)->get('/dashboard')->assertOk()->viewData('page')['props']['dashboard']['kpis']['classes_today'])->toBe(0);
+});
+
 test('office roles without the portal permission cannot open it, admins manage the switches', function () {
     $this->actingAs($this->cashier('accountant'))->get('/teaching')->assertForbidden();
     $this->actingAs($this->t1)->get('/teaching/permissions')->assertForbidden();

@@ -51,7 +51,7 @@ class UserController extends AdminController
                 AllowedFilter::callback('login_to', fn ($q, $v) => $this->loginDay($q, '<=', $v)),
             ])
             ->allowedSorts(['name', 'email', AllowedSort::callback('last_login_at', fn ($q, bool $desc) => $q->orderByRaw(Sql::order('users.last_login_at', $desc))), 'created_at'])
-            ->defaultSort('name')
+            ->defaultSort('name')->orderBy('users.id')
             ->with(['roles:id,name', 'branches:id,name,code'])
             ->paginate($this->perPage($request))
             ->withQueryString();

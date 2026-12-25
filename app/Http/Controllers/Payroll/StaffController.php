@@ -54,7 +54,7 @@ class StaffController extends PayrollController
                     ->where('r.effective_from', '<=', $today)->where(fn ($w) => $w->whereNull('r.effective_to')->orWhere('r.effective_to', '>=', $today)))),
                 AllowedFilter::callback('advance', fn ($q, $v) => $q->whereExists(fn ($s) => $s->from('payroll_advances as a')->whereColumn('a.profile_id', 'payroll_profiles.id')->where('a.status', 'active'), 'and', $v === 'no')),
             ])
-            ->allowedSorts(['name', 'joined_on'])->defaultSort('name')
+            ->allowedSorts(['name', 'joined_on'])->defaultSort('name')->orderBy('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         $ids = collect($rows->items())->pluck('id');

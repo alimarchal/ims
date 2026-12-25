@@ -41,7 +41,7 @@ class FeeRevisionController extends CatalogController
                 AllowedFilter::callback('q', fn ($q, $v) => $q->where('title', Sql::ilike(), '%'.$v.'%')),
                 AllowedFilter::callback('status', fn ($q, $v) => $q->whereIn('status', array_intersect((array) $v, ['draft', 'previewed', 'applied', 'reversed']))),
             ])
-            ->allowedSorts(['effective_from', 'created_at', 'title'])->defaultSort('-created_at')
+            ->allowedSorts(['effective_from', 'created_at', 'title'])->defaultSort('-created_at')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Catalog/Fees/Revisions/Index', [

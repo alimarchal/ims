@@ -124,7 +124,7 @@ class BuilderController extends Controller
         $saved = $this->visible($request, $saved);
         $b = $this->builder($request, $saved);
         $cols = $b->columns();
-        $rows = $b->query()->limit(ListDocument::MAX_ROWS + 1)->get()->map(fn ($r) => (array) $r)->all();
+        $rows = $b->query()->limit(ListDocument::MAX_ROWS + 1)->get()->map($b->words())->all();
         $loc = app()->getLocale() === 'ur' ? 'ur' : 'en';
         $columns = array_map(fn ($c) => ['key' => $c['key'], 'text' => $c['label'][$loc] ?? $c['label']['en'], 'type' => $c['type']], $cols);
 
@@ -149,8 +149,7 @@ class BuilderController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, array_map(fn ($c) => $c['label']['en'], $cols), ',', '"', '\\');
-            foreach ($b->query()->limit(self::CSV_ROWS)->cursor() as $r) {
-                $r = (array) $r;
+            foreach ($b->query()->limit(self::CSV_ROWS)->cursor()->map($b->words()) as $r) {
                 fputcsv($out, array_map(fn ($c) => ReportRunner::csvCell($r[$c['key']] ?? '', $c['type']), $cols), ',', '"', '\\');
             }
             fclose($out);
