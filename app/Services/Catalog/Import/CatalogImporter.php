@@ -480,14 +480,15 @@ final class CatalogImporter
             if (is_numeric($v) && (float) $v > 20000 && (float) $v < 80000) {
                 return CarbonImmutable::create(1899, 12, 30)->addDays((int) $v)->toDateString();
             }
-            if (preg_match('/^\d{4}-\d{2}-\d{2}/', $v)) {
-                return CarbonImmutable::parse(substr($v, 0, 10))->toDateString();
+            // checkdate: PHP would turn 31 February into 3 March
+            if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                return $m[0];
             }
-            if (preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/', $v, $m)) {
-                return CarbonImmutable::createStrict((int) $m[3], (int) $m[2], (int) $m[1])->toDateString();
+            if (preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/', $v, $m) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+                return sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
             }
-            if (preg_match('/^\d{1,2}[ \-][A-Za-z]{3,9}[ \-]\d{4}$/', $v)) {
-                return CarbonImmutable::parse($v)->toDateString();
+            if (preg_match('/^(\d{1,2})[ \-][A-Za-z]{3,9}[ \-]\d{4}$/', $v, $m) && ($d = CarbonImmutable::parse($v))->day === (int) $m[1]) {
+                return $d->toDateString();
             }
         } catch (Throwable) {
         }

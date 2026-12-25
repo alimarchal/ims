@@ -35,7 +35,7 @@ Scheduled tasks (`php artisan schedule:list` shows the live list; files `routes/
 | `ims:enrollments:progress` | daily 00:20 | starts / completes course runs by date |
 | `ims:invoices:issue-due` | daily 00:30 | scheduled instalments become issued invoices |
 | `ims:invoices:apply-late-fees` | daily 01:10 | late fines per the late-fee rules |
-| `ims:backup` | daily 02:10 (`IMS_BACKUP_AT`) | database dump, keep 14 (`IMS_BACKUP_KEEP`), encrypted if `IMS_BACKUP_ENCRYPT=true` |
+| `ims:backup` | daily from 02:10 (`IMS_BACKUP_AT`) | database dump, keep 14 (`IMS_BACKUP_KEEP`), encrypted if `IMS_BACKUP_ENCRYPT=true` |
 | `ims:notifications:prune` | daily 03:20 | removes old read notifications |
 | `ims:accounting:verify` | daily 03:30 | proves the books balance, branches never mix and no posted entry was changed behind the application |
 | `ims:messages:prune` | daily 03:30 | trims old outbox rows |
@@ -45,7 +45,8 @@ Scheduled tasks (`php artisan schedule:list` shows the live list; files `routes/
 | `accounting:run-recurring` | daily 02:00 | the accounting package's recurring vouchers (if any are defined) |
 | `accounting:run-auto-reversals` | daily 02:00 | the accounting package's self-reversing accruals (IMS makes none: nothing to do) |
 
-All tasks are idempotent and use `withoutOverlapping()`/`onOneServer()`, so a missed or doubled run is harmless.
+The daily work of the night (enrolments, invoices, late fees, backup, books check, clean-up) needs no computer that runs at night: what was missed is done once,
+within five minutes after the scheduler is running again that day. All tasks are idempotent and use `withoutOverlapping()`/`onOneServer()`, so a missed or doubled run is harmless.
 
 ## 3. Queue worker
 

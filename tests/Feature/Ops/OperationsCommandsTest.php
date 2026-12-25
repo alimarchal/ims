@@ -99,6 +99,27 @@ test('every scheduled task is documented in operations guide', function () {
     }
 });
 
+test('work of the night is done when the computer is switched on, once a day', function () {
+    $events = fn (string $command) => collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains((string) $e->command, $command));
+    $due = function (string $time, string $command) use ($events): bool {
+        $this->travelTo($time);
+
+        return $events($command)->contains(fn ($e) => $e->filtersPass($this->app));
+    };
+    $finish = fn (string $command, int $code) => $events($command)->each(function ($e) use ($code): void {
+        $e->exitCode = $code;
+        $e->callAfterCallbacks($this->app);
+    });
+
+    foreach (['ims:backup', 'ims:enrollments:progress', 'ims:invoices:issue-due', 'ims:invoices:apply-late-fees', 'ims:accounting:verify'] as $command) {
+        expect($events($command))->toHaveCount(1)->and($due('2027-01-05 00:05:00', $command))->toBeFalse()->and($due('2027-01-05 11:00:00', $command))->toBeTrue();
+        $finish($command, 0);
+        expect($due('2027-01-05 11:05:00', $command))->toBeFalse()->and($due('2027-01-08 10:00:00', $command))->toBeTrue();
+        $finish($command, 1); // failed: again after an hour
+        expect($due('2027-01-08 10:30:00', $command))->toBeFalse()->and($due('2027-01-08 11:05:00', $command))->toBeTrue();
+    }
+});
+
 trait OperationsCommandsTestHelpers
 {
     private string $dir;

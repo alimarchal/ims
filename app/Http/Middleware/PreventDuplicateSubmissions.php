@@ -26,7 +26,8 @@ use Symfony\Component\HttpFoundation\Response;
 class PreventDuplicateSubmissions
 {
     private const EXCLUDED = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password', 'locale', 'notifications/*',
-        '*/preview']; // read-only previews must always show the present state
+        '*/preview', // read-only previews must always show the present state
+        'branch/switch']; // kept in the session: a replayed answer would leave a second device of the same person in the old branch
 
     private const MONEY = ['payments', 'payments/*/refund', '*apply-credit/*', 'enrollments', 'accounting/money-in', 'accounting/money-out',
         'accounting/transfers', 'accounting/journals', 'payroll/*/pay', 'payroll/*/pay-all', 'payroll/*advances', 'payroll/*/security-refund'];

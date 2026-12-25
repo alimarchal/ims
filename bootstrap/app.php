@@ -5,6 +5,7 @@ use App\Exceptions\TenantViolationException;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepSessionChoices;
 use App\Http\Middleware\PreventDuplicateSubmissions;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
 
         $middleware->web(append: [
+            KeepSessionChoices::class,
             ResolveTenant::class,
             SetLocale::class,
             HandleInertiaRequests::class,
@@ -50,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The chosen branch must be known before {invoice}, {payment} ... are looked up, or records are searched in the user's default branch.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveTenant::class);
+        $middleware->prependToPriorityList(before: ResolveTenant::class, prepend: KeepSessionChoices::class);
 
         $middleware->alias([
             'permission' => PermissionMiddleware::class,
