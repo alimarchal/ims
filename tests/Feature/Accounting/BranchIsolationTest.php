@@ -133,6 +133,61 @@ test('every posting carries a branch', function () {
     $this->assertSame([], $this->bridge()->verify($this->company->id)['problems']);
 });
 
+test('balances of every accounting screen are those of the users branch only', function () {
+    $totals = function ($user, string $branch = '') {
+        $page = fn (string $url, string $prop) => $this->actingAs($user)->get('/accounting'.$url.(str_contains($url, '?') ? '&' : '?').$branch)->assertOk()->inertiaProps($prop);
+
+        return [
+            'cash' => $page('', 'kpis.cash'),
+            'receivable' => $page('', 'kpis.receivable'),
+            'chart' => collect($page('/chart', 'accounts'))->firstWhere('code', '1101')['balance'],
+            'cash book' => $page('/reports/cash-book?to=2027-03-31', 'result.totals.closing'),
+            'trial balance' => collect($page('/reports/trial-balance', 'result.rows'))->firstWhere('code', '1101')['debit'],
+            'balance sheet' => collect($page('/reports/balance-sheet', 'result.rows'))->firstWhere('code', '1101')['amount'],
+        ];
+    };
+    // receipts of 700 / 900 and the vouchers of 1111 / 2222
+    $expected = [
+        'a' => ['cash' => '1811.00', 'chart' => '1811.00', 'cash book' => '1811.00', 'trial balance' => '1811.00', 'balance sheet' => '1811.00'],
+        'b' => ['cash' => '3122.00', 'chart' => '3122.00', 'cash book' => '3122.00', 'trial balance' => '3122.00', 'balance sheet' => '3122.00'],
+        'all' => ['cash' => '4933.00', 'chart' => '4933.00', 'cash book' => '4933.00', 'trial balance' => '4933.00', 'balance sheet' => '4933.00'],
+    ];
+
+    $a = $totals($this->accountant($this->branchA));
+    $b = $totals($this->accountant($this->branchB));
+    $all = $totals($this->owner, 'branch=all');
+    foreach (['a' => $a, 'b' => $b, 'all' => $all] as $who => $seen) {
+        $this->assertEquals($expected[$who], collect($seen)->except('receivable')->all(), $who);
+    }
+    $this->assertSame((float) $all['receivable'], (float) $a['receivable'] + (float) $b['receivable']);
+});
+
+test('a user without any branch sees no accounting data and cannot post', function () {
+    $nobody = $this->staff($this->company, ['accountant'], []);
+    $before = DB::table('accounting_journal_entries')->count();
+
+    foreach (['', '/vouchers', '/vouchers/'.$this->voucherA, '/vouchers/'.$this->voucherA.'/pdf', '/chart', '/reports/trial-balance', '/reports/cash-book', '/reports/receivables',
+        '/reports/general-ledger/export.csv?filter[account]=4103', '/vouchers?branch='.$this->branchA->id, '/vouchers?branch=all'] as $url) {
+        $this->actingAs($nobody)->get('/accounting'.$url)->assertNotFound();
+    }
+    $this->actingAs($nobody)->get('/accounting/periods')->assertForbidden();
+    foreach ([null, $this->branchA->id] as $branch) {
+        $this->actingAs($nobody)->post('/accounting/money-in', ['branch_id' => $branch, 'category' => 'exam', 'method' => 'cash', 'amount' => '500', 'date' => '2027-03-01',
+            'description' => 'sneaky', 'idempotency_key' => (string) Str::uuid()])->assertNotFound();
+    }
+    $this->assertSame($before, DB::table('accounting_journal_entries')->count());
+});
+
+test('the package own branch assignment stays off because it would hide the books from everyone', function () {
+    $this->assertFalse(config('accounting.branches.require_assignment'));
+    $this->actingAs($this->owner)->get('/accounting/vouchers/'.$this->voucherB)->assertOk();
+    $this->actingAs($this->accountant($this->branchA))->get('/accounting/vouchers/'.$this->voucherA)->assertOk();
+
+    config(['accounting.branches.require_assignment' => true]);
+    $this->actingAs($this->owner)->get('/accounting/vouchers/'.$this->voucherB)->assertNotFound();
+    $this->actingAs($this->accountant($this->branchA))->get('/accounting/vouchers/'.$this->voucherA)->assertNotFound();
+});
+
 trait BranchIsolationTestHelpers
 {
     private string $voucherA;

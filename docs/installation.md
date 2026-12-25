@@ -248,12 +248,14 @@ git pull
 composer install --no-dev -o
 npm ci && npm run build
 php artisan migrate --force
-php artisan ims:install --skip-company -n     # new permissions and accounting books, idempotent
+php artisan ims:install --skip-company -n     # accounting triggers, new permissions and accounting books, idempotent
 php artisan optimize
 php artisan queue:restart
 php artisan up
 php artisan ims:doctor
 ```
+
+An update that brings accounting package 3.10 has extra checks and a way back: `docs/operations.md` section 7.
 
 ## 11. Running the tests (developers)
 

@@ -37,12 +37,13 @@ Scheduled tasks (`php artisan schedule:list` shows the live list; files `routes/
 | `ims:invoices:apply-late-fees` | daily 01:10 | late fines per the late-fee rules |
 | `ims:backup` | daily 02:10 (`IMS_BACKUP_AT`) | pg_dump, keep 14 (`IMS_BACKUP_KEEP`), encrypted if `IMS_BACKUP_ENCRYPT=true` |
 | `ims:notifications:prune` | daily 03:20 | removes old read notifications |
-| `ims:accounting:verify` | daily 03:30 | proves the books balance and branches never mix |
+| `ims:accounting:verify` | daily 03:30 | proves the books balance, branches never mix and no posted entry was changed behind the application |
 | `ims:messages:prune` | daily 03:30 | trims old outbox rows |
 | `ims:certificates:daily-digest` | daily 17:30 Asia/Karachi | "certificates issued today" e-mail |
 | `queue:prune-failed --hours=720` | daily | forgets failed jobs older than 30 days |
 | `activitylog:clean --force` | weekly | trims the audit log per `activitylog.delete_records_older_than_days` |
 | `accounting:run-recurring` | daily 02:00 | the accounting package's recurring vouchers (if any are defined) |
+| `accounting:run-auto-reversals` | daily 02:00 | the accounting package's self-reversing accruals (IMS makes none: nothing to do) |
 
 All tasks are idempotent and use `withoutOverlapping()`/`onOneServer()`, so a missed or doubled run is harmless.
 
@@ -135,7 +136,53 @@ of the last backup.
 ```
 php artisan down --render="errors::503"
 git pull && composer install --no-dev -o && npm ci && npm run build
-php artisan migrate --force && php artisan ims:install --skip-company -n   # roles/permissions + books repair, idempotent
+php artisan migrate --force && php artisan ims:install --skip-company -n   # accounting triggers + roles/permissions + books repair, idempotent
 php artisan optimize && php artisan queue:restart
 php artisan up && php artisan ims:doctor
 ```
+
+### Accounting package 3.9 -> 3.10 (once per server)
+
+Nine migrations add columns and indexes to the `accounting_*` tables; no entry, amount or voucher number is changed. The release notes of
+the package name the command `accounting:sync-database-objects`; the command that exists is **`accounting:sync-db-objects`**
+(`ims:install` runs it too). Do it when nobody is working, with the queue worker stopped, and keep this order.
+
+1. Look at the books as they are now and keep the output (it must be the same in step 6):
+
+   ```
+   php artisan ims:accounting:verify
+   psql -d ims -c "SELECT e.company_id, e.branch_id, COUNT(DISTINCT e.id) AS entries, SUM(l.base_debit) AS debit, SUM(l.base_credit) AS credit
+     FROM accounting_journal_entries e JOIN accounting_journal_entry_lines l ON l.journal_entry_id = e.id
+     WHERE e.status = 'posted' GROUP BY 1, 2 ORDER BY 1, 2"
+   ```
+
+   Both amounts of a row must be equal. If `verify` reports problems, stop and solve them first.
+2. `php artisan down --render="errors::503"`, then `sudo systemctl stop ims-queue` (supervisor: `supervisorctl stop ims-queue`).
+3. `php artisan ims:backup`, copy the file off the server, and write down the running version: `git rev-parse HEAD`.
+4. `git pull && composer install --no-dev -o && npm ci && npm run build`
+5. `php artisan migrate --force`, then `php artisan accounting:sync-db-objects`, then `php artisan ims:install --skip-company -n`.
+6. Checks: `php artisan migrate:status --pending` lists nothing; the query of step 1 gives the same rows; `php artisan ims:accounting:verify`
+   says OK; `php artisan accounting:verify-ledger` says the hash chain is intact (entries posted before the update are counted as "posted
+   before the chain started": that is normal).
+7. `php artisan optimize`, `sudo systemctl start ims-queue`, `php artisan up`, `php artisan ims:doctor`. Collect one small fee, open its voucher,
+   and run `php artisan ims:accounting:verify` again: it now counts sealed entries.
+
+Going back:
+
+* **Nobody has worked since the update** (site still down): `git checkout <version of step 3> && composer install --no-dev -o && npm ci && npm run build`,
+  restore the backup of step 3 into a **new, empty** database (over the updated one `pg_restore --clean` fails, because the new table refers to
+  old ones), then `php artisan optimize`, start the worker, `php artisan up`:
+
+  ```
+  sudo -u postgres psql -c 'ALTER DATABASE ims RENAME TO ims_after_310'     # kept until everything is checked
+  sudo -u postgres createdb -O ims -E UTF8 -T template0 ims
+  pg_restore --no-owner -d ims storage/app/backups/<file of step 3>.dump
+  php artisan ims:accounting:verify                                         # and the query of step 1
+  ```
+* **There is new work to keep**: do not restore the backup. With the new code still in place run `php artisan down`, stop the worker, make a new
+  backup, check that `php artisan migrate:rollback --pretend --force` names only the nine migrations `2026_11_28_000069` to `2026_12_25_000077`, run
+  `php artisan migrate:rollback --force`, and only then check out and build the old version as above. Run
+  `php artisan accounting:sync-db-objects` and `php artisan ims:accounting:verify`. Entries keep their amounts and numbers; only the seals are lost.
+
+`ACCOUNTING_BRANCHES_REQUIRE_ASSIGNMENT` (new in the package) has no effect in IMS and must stay off: IMS decides who sees which branch itself
+(`docs/guides/accounting.md`, Branch isolation).

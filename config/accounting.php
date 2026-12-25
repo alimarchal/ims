@@ -43,6 +43,10 @@ return [
         'header' => env('ACCOUNTING_BRANCH_HEADER', 'X-Branch'),
         // These roles always work in every branch. Anyone else works in the branches given to them (none given = all).
         'unrestricted_roles' => ['super-admin', 'admin'],
+        // On: a user with no branch in the package's own accounting_branch_user table sees no records. IMS: always OFF. IMS never fills that
+        // table (branches come from branch_user through App\Services\Accounting\AccountingScope, which already refuses a user without a
+        // branch), so switching it on would hide the books from everyone, the owner included.
+        'require_assignment' => false,
     ],
 
     // REST API switches and limits.

@@ -480,10 +480,10 @@ trait ReadsLedger
     private function ledgerRows(array $ids, string $from, string $to): array
     {
         $gl = app(GeneralLedgerReport::class);
-        $opening = $ids === [] ? 0 : Money::toCents(number_format($gl->totals(['account_ids' => $ids, 'date_to' => CarbonImmutable::parse($from)->subDay()->toDateString()])['closing_balance'], 2, '.', ''));
-        $running = $opening;
         $rows = [];
-        $sum = $ids === [] ? ['total_debit' => 0, 'total_credit' => 0] : $gl->totals(['account_ids' => $ids, 'date_from' => $from, 'date_to' => $to]);
+        $sum = $ids === [] ? ['opening_balance' => 0, 'total_debit' => 0, 'total_credit' => 0] : $gl->totals(['account_ids' => $ids, 'date_from' => $from, 'date_to' => $to]);
+        $opening = Money::toCents(number_format($sum['opening_balance'], 2, '.', ''));
+        $running = $opening;
         $debit = Money::toCents(number_format($sum['total_debit'], 2, '.', ''));
         $credit = Money::toCents(number_format($sum['total_credit'], 2, '.', ''));
         $lines = $ids === [] ? [] : $gl->query(['account_ids' => $ids, 'date_from' => $from, 'date_to' => $to])->limit(self::LEDGER_LINES + 1)->get();

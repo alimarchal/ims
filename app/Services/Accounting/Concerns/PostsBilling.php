@@ -432,7 +432,7 @@ trait PostsBilling
                     app(JournalEntryService::class)->reverse(JournalEntry::query()->findOrFail($doc->journal_entry_id), "Void of {$doc->number}", $doc->issue_date->toDateString());
                 }
 
-                $doc->forceFill(['status' => 'void'])->save();
+                $doc->forceFill(['status' => 'void', 'voided_on' => $doc->issue_date->toDateString()])->save();
             });
 
             return;
@@ -494,7 +494,8 @@ trait PostsBilling
     }
 
     /**
-     * Run $fn in a transaction holding a per-source advisory lock, as the given IMS company.
+     * Run $fn in a transaction holding a per-source advisory lock, as the given IMS company. A deadlock with another posting is tried
+     * again (three attempts in all): only the outermost transaction can do that, so the package's own retry does not help here.
      *
      * @template T
      *
@@ -503,11 +504,17 @@ trait PostsBilling
      */
     private function underLock(string $companyId, string $key, callable $fn): mixed
     {
-        return app(CurrentTenant::class)->runAs($companyId, null, fn () => DB::transaction(function () use ($key, $fn) {
+        $attempt = 0;
+
+        return app(CurrentTenant::class)->runAs($companyId, null, fn () => DB::transaction(function () use ($key, $fn, &$attempt) {
+            if ($attempt++ > 0) {
+                $this->forgetBooks();
+            }
+
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['acc:'.$key]);
 
             return $fn();
-        }));
+        }, 3));
     }
 
     /** @return Collection<int, object> */

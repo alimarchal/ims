@@ -170,7 +170,7 @@ trait ManagesEntries
                 }
 
                 return $entry;
-            });
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             return (string) JournalEntry::query()->where('idempotency_key', $key)->value('voucher_number');
         }

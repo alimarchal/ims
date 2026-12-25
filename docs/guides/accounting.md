@@ -43,6 +43,8 @@ everyone else sees only the branch selected in the top bar (or their assigned br
 **404** (vouchers by number, attachments, `?branch=` / `filter[branch]=`, posting with another `branch_id`, reversing).
 Every journal entry, fee document and receipt carries its accounting branch; reports run with the package's branch filter
 (`CurrentBranch`) and the voucher list / receivables ageing add an explicit branch filter.
+A user without any branch gets 404 on every accounting screen. The package's own switch for this, `accounting.branches.require_assignment`,
+stays **off**: it reads the package table `accounting_branch_user`, which IMS does not use, so it would hide the books from everyone.
 Proof: `tests/Feature/Accounting/BranchIsolationTest.php`.
 
 ## How billing reaches the ledger
@@ -86,7 +88,8 @@ Provisioning fixes the package defaults (coa_api.md section 7): control accounts
 fiscal year from the oldest IMS document to next year, one voucher series per branch.
 
 `verify` checks: unbalanced entries, entries without a branch, posting branch = IMS document branch, missing or stale postings,
-per-student IMS balance = sub-ledger balance, and per branch receivable control account = sub-ledger.
+per-student IMS balance = sub-ledger balance, per branch receivable control account = sub-ledger, and the package's hash chain (no entry
+posted since package 3.10 was changed, removed or added behind the application).
 
 Demo (local): `accountant.main@demo.test`, `accountant.gd@demo.test`, `manager.main@demo.test`, `manager.gd@demo.test`,
 password `password` (created by `backfill --demo-users`). Backfill of the demo data takes about 3 minutes.
@@ -96,7 +99,7 @@ password `password` (created by `backfill --demo-users`). Backfill of the demo d
 Everything in the ledger (chart, entries, party documents, receipts, periods, trial balance, income statement, balance sheet,
 cash / bank book, general ledger) is the package's. Where the package had a gap, IMS adds a thin layer in `app/Services/Accounting`:
 
-| # | Package gap / bug (v3.9.0) | IMS workaround | Where |
+| # | Package gap / bug (checked against v3.10.0) | IMS workaround | Where |
 |---|---|---|---|
 | 1 | Default `ui_driver=inertia` registers `accounting.*` routes and React pages that clash with the IMS screens | `ui_driver=api`, `api_enabled=false`; IMS pages are its own | `config/accounting.php` |
 | 2 | `CurrentBranch` is static and request-scoped; queued jobs / CLI have no branch | Every bridge call wraps `CurrentCompany::runAs` + a stacked `CurrentBranch::set` / `flush` | `AccountingBridge::inCompany/inBranch/inScope` |
@@ -107,8 +110,8 @@ cash / bank book, general ledger) is the package's. Where the package had a gap,
 | 7 | `AccountingPeriodService` close / reopen checks package permissions on `Auth::user()` | Calls `CloseAccountingPeriodAction` / `ReopenAccountingPeriodAction` directly; IMS permission `accounting.periods.manage` guards the route | `ReadsLedger::closePeriod/reopenPeriod` |
 | 8 | One voucher series per company only | Voucher types per branch (`CRV-<code>`, `BRV-`, `CPV-`, `BPV-`, `JV-`) | `ProvisionsBooks::ensureBranchVouchers` |
 | 9 | `PartyPaymentService` / `PartyDocumentService` accept no `voucher_type_id` (fee documents get `JV-<FY>-n`) | UI labels them by `source_document_type` (Fee receipt / invoice / credit note) | `ReadsLedger::voucherRow` |
-| 10 | The package's receivables ageing is company wide (ignores the branch scope) | Ageing computed from the package's party documents / payments / allocations, filtered by branch | `ReadsLedger::receivables` |
-| 11 | No refund flow for a receipt's unapplied amount | Refund document on 2108 settled from the receipt + JE Dr 2108 / Cr cash or bank | `PostsBilling::syncRefund` |
+| 10 | The package's receivables ageing uses the due date of posting (it follows the branch since 3.10); IMS moves due dates afterwards | Ageing computed from the package's party documents / payments / allocations, filtered by branch, with the invoice's due date | `ReadsLedger::receivables` |
+| 11 | No refund flow for a receipt's unapplied amount before 3.10 (`is_refund`); kept, because existing refunds are booked this way and `verify` relies on it | Refund document on 2108 settled from the receipt + JE Dr 2108 / Cr cash or bank | `PostsBilling::syncRefund` |
 | 12 | `Money::productToCents` falls back to float math when bcmath is missing (this server has none) | Integer-paisa `lineCents()` (qty to 3 decimals) | `PostsBilling::lineCents` |
 | 13 | `AccountingRuleViolation` / validation exceptions are not IMS-shaped | Converted to `RuleViolation` (422 + blurred modal) | `AccountingBridge::guard` |
 | 14 | WhatsApp receipts would send messages | Forced off (`whatsapp.enabled=false`); messaging module owns messaging | `config/accounting.php` |

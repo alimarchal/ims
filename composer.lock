@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ab73bc984ffcce84206b829cbaee56c2",
+    "content-hash": "9a0e2e1cb7eca2b10700f1da0a104fb0",
     "packages": [
         {
             "name": "alimarchal/laravel-chart-of-accounts",
-            "version": "v3.9.0",
+            "version": "v3.10.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/alimarchal/laravel-chart-of-accounts-package.git",
-                "reference": "cbf493d86475adfe7be5b7596b62ed551751bb23"
+                "reference": "f64d923beb145ecea2ea654c89c2e2d67eba1244"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/alimarchal/laravel-chart-of-accounts-package/zipball/cbf493d86475adfe7be5b7596b62ed551751bb23",
-                "reference": "cbf493d86475adfe7be5b7596b62ed551751bb23",
+                "url": "https://api.github.com/repos/alimarchal/laravel-chart-of-accounts-package/zipball/f64d923beb145ecea2ea654c89c2e2d67eba1244",
+                "reference": "f64d923beb145ecea2ea654c89c2e2d67eba1244",
                 "shasum": ""
             },
             "require": {
@@ -89,9 +89,10 @@
             ],
             "support": {
                 "issues": "https://github.com/alimarchal/laravel-chart-of-accounts-package/issues",
-                "source": "https://github.com/alimarchal/laravel-chart-of-accounts-package/tree/v3.9.0"
+                "source": "https://github.com/alimarchal/laravel-chart-of-accounts-package/tree/v3.10.0"
             },
-            "time": "2026-11-09T17:29:15+00:00"
+            "time": "2026-12-25T00:47:50+00:00",
+            "published-time": "2026-12-25T00:47:58+00:00"
         },
         {
             "name": "bacon/bacon-qr-code",
@@ -11022,5 +11023,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }
