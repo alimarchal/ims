@@ -51,6 +51,7 @@ final class TeacherWorkload
     public function classes(User $teacher): array
     {
         $today = CarbonImmutable::today()->toDateString();
+        $working = WorkingCalendar::for((string) $this->tenant->companyId(), $this->tenant->branchId())->isWorkingDay($today);
         $rows = $this->items($teacher)
             ->join('courses as c', 'c.id', '=', 'enrollment_items.course_id')
             ->leftJoin('rooms as r', 'r.id', '=', 'enrollment_items.room_id')
@@ -71,7 +72,7 @@ final class TeacherWorkload
             'course_id' => $r->course_id, 'course' => $r->course, 'course_code' => $r->course_code,
             'room_id' => $r->room_id, 'room' => $r->room, 'slot_id' => $r->slot_id, 'slot' => $r->slot,
             'starts_at' => $r->starts_at, 'ends_at' => $r->ends_at,
-            'running' => (int) $r->running, 'planned' => (int) $r->planned, 'done' => (int) $r->done, 'today' => (int) $r->today,
+            'running' => (int) $r->running, 'planned' => (int) $r->planned, 'done' => (int) $r->done, 'today' => $working ? (int) $r->today : 0,
             'first_day' => $r->first_day, 'last_day' => $r->last_day,
         ])->all();
     }

@@ -131,3 +131,16 @@ test('permissions: viewers run but do not design; reception has no builder', fun
     $this->actingAs($viewer)->postJson('/reporting/builder/preview', ['definition' => balanceReport()])->assertForbidden();
     $this->actingAs($this->cashier('receptionist'))->get('/reporting/builder')->assertForbidden();
 });
+
+test('codes are words in the language of the user, on the screen and in the CSV', function () {
+    $def = ['source' => 'students', 'columns' => ['student', 'gender']];
+    $this->actingAs($this->owner)->post('/reporting/builder', ['name' => 'People', 'shared' => true, 'definition' => $def]);
+    $id = DB::table('saved_reports')->where('name', 'People')->value('id');
+
+    foreach (['en' => ['Male', 'Female', 'Other'], 'ur' => ['مرد', 'خاتون', 'دیگر']] as $locale => $words) {
+        $this->owner->forceFill(['locale' => $locale])->save();
+        $rows = $this->actingAs($this->owner)->get("/reporting/builder/run/$id")->assertOk()->viewData('page')['props']['result']['rows'];
+        expect($rows)->not->toBeEmpty()->and(array_diff(array_column($rows, 'gender'), $words))->toBe([]);
+        expect($this->get("/reporting/builder/run/$id/csv")->streamedContent())->toContain($rows[0]['gender'])->not->toContain(',male');
+    }
+});

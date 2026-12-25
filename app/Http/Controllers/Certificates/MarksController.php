@@ -45,7 +45,7 @@ class MarksController extends CertificatesController
                 self::dateFilter('to', 'enrollment_items.starts_on', '<='),
             ])
             ->allowedSorts(['starts_on', 'ends_on', 'status'])
-            ->defaultSort('-starts_on')
+            ->defaultSort('-starts_on')->orderByDesc('enrollment_items.id')
             ->when(! $hasStatus, fn ($q) => $q->whereIn('enrollment_items.status', ['running', 'done']))
             ->with(['enrollment.student', 'enrollment.program', 'course', 'teacher', 'marks'])
             ->paginate($this->perPage($request))

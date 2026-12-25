@@ -2,10 +2,12 @@
 
 namespace App\Services\Reporting\Builder;
 
+use App\Enums\PaymentMethod;
 use App\Services\Dashboard\DashboardScope;
 use App\Support\Database\Sql;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -120,6 +122,21 @@ final class ReportBuilder
         return $out;
     }
 
+    /** Turns a database row into an array that says "Paid" or "ادا شدہ" where the column holds a code. @return \Closure(object): array<string, mixed> */
+    public function words(): \Closure
+    {
+        $codes = array_column(array_filter($this->columns(), fn ($c) => $c['type'] === 'enum'), 'key');
+
+        return function (object $row) use ($codes): array {
+            $row = (array) $row;
+            foreach ($codes as $key) {
+                $row[$key] = $row[$key] === null ? null : __(PaymentMethod::tryFrom((string) $row[$key])?->label() ?? Str::ucfirst(str_replace('_', ' ', (string) $row[$key])));
+            }
+
+            return $row;
+        };
+    }
+
     /** The final query (sorted, unpaginated). */
     public function query(): Builder
     {
@@ -173,7 +190,7 @@ final class ReportBuilder
     {
         $q = $this->query();
         $total = (int) DB::query()->fromSub($this->query()->reorder(), 'c')->count();
-        $rows = $q->forPage(max(1, $page), $perPage)->get()->map(fn ($r) => (array) $r)->all();
+        $rows = $q->forPage(max(1, $page), $perPage)->get()->map($this->words())->all();
 
         return ['rows' => $rows, 'total' => $total, 'page' => max(1, $page), 'per_page' => $perPage, 'totals' => $this->totals()];
     }

@@ -33,7 +33,7 @@ class AbsenceController extends PayrollController
                 AllowedFilter::callback('kind', fn ($q, $v) => $q->whereIn('kind', array_intersect(is_array($v) ? $v : explode(',', (string) $v), ['leave', 'absent', 'missed_class']))),
                 AllowedFilter::callback('paid', fn ($q, $v) => $q->where('is_paid', $v === 'yes')),
             ])
-            ->allowedSorts(['absent_on'])->defaultSort('-absent_on')
+            ->allowedSorts(['absent_on'])->defaultSort('-absent_on')->orderByDesc('id')
             ->paginate($this->perPage($request))->withQueryString();
 
         return Inertia::render('Payroll/Absences', [

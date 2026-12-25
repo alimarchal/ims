@@ -83,7 +83,6 @@ const ur: Dict<typeof en> = {
     'crm.appt.noRoom': 'کمرہ نہیں',
     'crm.appt.room': 'کمرہ / لیب',
     'crm.appt.staff': 'اسٹاف',
-    'crm.appt.saved': 'ملاقات محفوظ ہو گئی',
     'crm.cal.day': 'دن',
     'crm.cal.week': 'ہفتہ',
     'crm.cal.free': 'خالی',
